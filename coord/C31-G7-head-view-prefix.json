@@ -1,0 +1,608 @@
+{
+  "task": "C31-G7-head-view",
+  "owner": "codex-s4p3",
+  "source_base": 1689,
+  "protocol": 4,
+  "change": "Marker-aware checkout items/bytes/actions through the complete prefix equality chain; wsView in loaded/mapped/local producers and all three daemon selectors; headws uses --base head --view.",
+  "proofs": [
+    "Mochi.Remote.WsNewB.checkoutItemsMark_ofBase",
+    "Mochi.Remote.WsNewB.checkoutItemsMark_toAct",
+    "Mochi.Remote.WsNewB.checkoutMark_notAppend",
+    "Mochi.Remote.WsNewB.checkoutMark_server",
+    "Mochi.Remote.WsNewB.checkoutOutMark_client",
+    "Mochi.Remote.WsNewB.checkoutOutMark_notAppend",
+    "Mochi.Remote.WsNewB.checkoutOutMark_server",
+    "Mochi.Remote.WsNewB.planOnB_eq",
+    "Mochi.Remote.WsNewB.wsNewBytesMark_ofBase",
+    "Mochi.Remote.wsNewOnB_eq",
+    "Mochi.Remote.wsNewOnBT_eq",
+    "Mochi.Foot.checkoutItemsOnceMark_eq",
+    "Mochi.Foot.checkoutItemsOnceMark_ofBase",
+    "Mochi.Foot.checkoutItemsRdMark_eq",
+    "Mochi.Foot.checkoutItemsRdMark_eq_once",
+    "Mochi.Foot.checkoutItemsRdMark_ofBase",
+    "Mochi.Foot.wsNewBytesRdMark_eq",
+    "Mochi.Foot.wsNewBytesRdMark_ofBase",
+    "Mochi.Foot.wsNewBytesRd_eq",
+    "Mochi.Foot.wsNewRd_eq",
+    "Mochi.Foot.Direct.checkoutItemsOnceMark_eq",
+    "Mochi.Foot.Direct.checkoutItemsOnceMark_ofBase",
+    "Mochi.Foot.Direct.checkoutItemsRdMark_eq",
+    "Mochi.Foot.Direct.checkoutItemsRdMark_eq_once",
+    "Mochi.Foot.Direct.checkoutItemsRdMark_ofBase",
+    "Mochi.Foot.Direct.wsNewBytesRdMark_eq",
+    "Mochi.Foot.Direct.wsNewBytesRdMark_ofBase",
+    "Mochi.Foot.Direct.wsNewBytesRd_eq",
+    "Mochi.Foot.Direct.wsNewRd_eq",
+    "Mochi.Foot.Direct.wsNewRd_eq_original",
+    "Mochi.Foot.Direct.wsNewRdCached_eq",
+    "Mochi.Foot.Direct.checkoutItemsSharedMark_ofBase",
+    "Mochi.Foot.Direct.checkoutItemsTabMark_eq",
+    "Mochi.Foot.Direct.checkoutItemsTabMark_eq_shared",
+    "Mochi.Foot.Direct.checkoutItemsTabMark_ofBase",
+    "Mochi.Foot.Direct.wsNewBytesTabMark_eq",
+    "Mochi.Foot.Direct.wsNewBytesTabMark_ofBase",
+    "Mochi.Foot.Direct.wsNewBytesTab_eq",
+    "Mochi.Foot.Direct.wsNewPrefix_eq",
+    "Mochi.Foot.Direct.checkoutItemsRowsMark_canonical",
+    "Mochi.Foot.Direct.checkoutItemsRowsMark_flat",
+    "Mochi.Foot.Direct.checkoutItemsRowsMark_ofBase",
+    "Mochi.Foot.Direct.checkoutItemsRows_canonical",
+    "Mochi.Foot.Direct.checkoutItemsRows_flat",
+    "Mochi.Foot.Direct.checkoutItemsSavedMark_eq",
+    "Mochi.Foot.Direct.checkoutItemsSavedMark_ofBase",
+    "Mochi.Foot.Direct.wsNewBytesSavedMark_eq",
+    "Mochi.Foot.Direct.wsNewBytesSavedMark_ofBase",
+    "Mochi.Foot.Direct.wsNewBytesSaved_eq",
+    "Mochi.Foot.Direct.wsNewSaved_eq",
+    "Mochi.Foot.checkoutActsTabMark_eq",
+    "Mochi.Foot.checkoutActsTabMark_ofBase",
+    "Mochi.Foot.checkoutMark_split",
+    "Mochi.Foot.wsNewLocal_eq",
+    "Mochi.Remote.wsNewOnB_take"
+  ],
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "assumptions": [
+    "Existing st.Inv and R.Agrees st",
+    "Existing Fast.TabIFor st tab",
+    "Existing KeyCache.Valid R for cached-frontier soundness",
+    "Existing saved rows equal FlatBootReuse.canonical at their base"
+  ],
+  "original_statements_unchanged": 10534,
+  "spec_definitions_unchanged": 173,
+  "meaning_exact": true,
+  "gates": {
+    "all_Mochi_modules": 915,
+    "native_jobs": 1744,
+    "native": [
+      "mochi",
+      "mochid",
+      "mogi",
+      "leanfacts"
+    ],
+    "default_build": true,
+    "runtime_initial": [
+      {
+        "mode": "default",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 21.67878016922623
+      },
+      {
+        "mode": "default",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 2.585035697557032
+      },
+      {
+        "mode": "default",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 18.261572437360883
+      },
+      {
+        "mode": "default",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 25.668146998621523
+      },
+      {
+        "mode": "default",
+        "suite": "workflow",
+        "exit": 0,
+        "seconds": 43.57229074276984
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 23.236295151524246
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 3.780828755348921
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 20.545232580974698
+      },
+      {
+        "mode": "loaded-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 23.357318251393735
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "remote",
+        "exit": 0,
+        "seconds": 24.127763444557786
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "retry",
+        "exit": 0,
+        "seconds": 4.162301765754819
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "crash60",
+        "exit": 0,
+        "seconds": 23.912081670947373
+      },
+      {
+        "mode": "footprint-hot",
+        "suite": "limits",
+        "exit": 0,
+        "seconds": 42.9126685699448
+      }
+    ],
+    "fresh_head_five_suites": true,
+    "head_view_loaded_and_mapped": true,
+    "actual_headws_helper": true,
+    "snapshotU_loaded_and_mapped": true,
+    "deploy_install": true,
+    "no_sorry_text": 0,
+    "TCB": true,
+    "fuzz": {
+      "head": 1689,
+      "passed": 15,
+      "known_expected": 2,
+      "unexpected": 0,
+      "real_Cove_seed": true,
+      "native_no_Git_mode_rename_fixture": true
+    },
+    "fresh_head": 1689,
+    "runtime_initial_head": 1677
+  },
+  "comparisons": {
+    "ab-tiny1680": {
+      "mode": "footprint",
+      "seed": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-headview-p4/.lake/headview/snapshot-u/footprint/store",
+      "fixture_before": {
+        "objects": "f9f5394a09c911494e44be54cffb7317abb6b64a750ab54d1b18c22aa8c29576",
+        "log": "1ece5d8c51506c6c4da6c8e0b52100a575d60ac9531676c64193c153075868df"
+      },
+      "requests": [
+        {
+          "name": "view0",
+          "view": true,
+          "seconds": 0.16419789101928473,
+          "exit": 0,
+          "store_before": {
+            "objects": "f9f5394a09c911494e44be54cffb7317abb6b64a750ab54d1b18c22aa8c29576",
+            "log": "1ece5d8c51506c6c4da6c8e0b52100a575d60ac9531676c64193c153075868df"
+          },
+          "store_after": {
+            "objects": "f9f5394a09c911494e44be54cffb7317abb6b64a750ab54d1b18c22aa8c29576",
+            "log": "1ece5d8c51506c6c4da6c8e0b52100a575d60ac9531676c64193c153075868df"
+          }
+        },
+        {
+          "name": "head1",
+          "view": false,
+          "seconds": 0.11472801491618156,
+          "exit": 0,
+          "store_before": {
+            "objects": "f9f5394a09c911494e44be54cffb7317abb6b64a750ab54d1b18c22aa8c29576",
+            "log": "1ece5d8c51506c6c4da6c8e0b52100a575d60ac9531676c64193c153075868df"
+          },
+          "store_after": {
+            "objects": "f9f5394a09c911494e44be54cffb7317abb6b64a750ab54d1b18c22aa8c29576",
+            "log": "1ece5d8c51506c6c4da6c8e0b52100a575d60ac9531676c64193c153075868df"
+          }
+        },
+        {
+          "name": "view2",
+          "view": true,
+          "seconds": 0.11390759516507387,
+          "exit": 0,
+          "store_before": {
+            "objects": "f9f5394a09c911494e44be54cffb7317abb6b64a750ab54d1b18c22aa8c29576",
+            "log": "1ece5d8c51506c6c4da6c8e0b52100a575d60ac9531676c64193c153075868df"
+          },
+          "store_after": {
+            "objects": "f9f5394a09c911494e44be54cffb7317abb6b64a750ab54d1b18c22aa8c29576",
+            "log": "1ece5d8c51506c6c4da6c8e0b52100a575d60ac9531676c64193c153075868df"
+          }
+        },
+        {
+          "name": "head3",
+          "view": false,
+          "seconds": 0.11390331480652094,
+          "exit": 0,
+          "store_before": {
+            "objects": "f9f5394a09c911494e44be54cffb7317abb6b64a750ab54d1b18c22aa8c29576",
+            "log": "1ece5d8c51506c6c4da6c8e0b52100a575d60ac9531676c64193c153075868df"
+          },
+          "store_after": {
+            "objects": "f9f5394a09c911494e44be54cffb7317abb6b64a750ab54d1b18c22aa8c29576",
+            "log": "1ece5d8c51506c6c4da6c8e0b52100a575d60ac9531676c64193c153075868df"
+          }
+        }
+      ],
+      "binaries": {
+        "mochi": "87f94674ac8d9bc873fb293402bf67798a10b096be06b08249a9396fee0b7ae1",
+        "mochid": "caf5ff4e81fd28562e843822827747c5ead16131f48668007af3ee6ec1866f27"
+      },
+      "serve_args": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "36891",
+        "--footprint"
+      ],
+      "boot_seconds": 0.20165060460567474,
+      "files_compared": 3,
+      "checks": 13,
+      "mismatches": 0,
+      "passed": true,
+      "parent_peak_kb": 83528,
+      "daemon_exit": -15,
+      "fixture_after": {
+        "objects": "f9f5394a09c911494e44be54cffb7317abb6b64a750ab54d1b18c22aa8c29576",
+        "log": "1ece5d8c51506c6c4da6c8e0b52100a575d60ac9531676c64193c153075868df"
+      },
+      "implementation_head": 1680
+    },
+    "ab-production1680": {
+      "mode": "footprint",
+      "seed": "/data/home/kirancodes/Documents/code/mochi-ws/.s4p0-ops/headview/production-seed",
+      "fixture_before": {
+        "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+        "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+      },
+      "requests": [
+        {
+          "name": "view0",
+          "view": true,
+          "seconds": 18.354133314453065,
+          "exit": 0,
+          "store_before": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          },
+          "store_after": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          }
+        },
+        {
+          "name": "head1",
+          "view": false,
+          "seconds": 19.812421629205346,
+          "exit": 0,
+          "store_before": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          },
+          "store_after": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          }
+        },
+        {
+          "name": "view2",
+          "view": true,
+          "seconds": 19.203113264404237,
+          "exit": 0,
+          "store_before": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          },
+          "store_after": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          }
+        },
+        {
+          "name": "head3",
+          "view": false,
+          "seconds": 19.705421902239323,
+          "exit": 0,
+          "store_before": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          },
+          "store_after": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          }
+        }
+      ],
+      "binaries": {
+        "mochi": "87f94674ac8d9bc873fb293402bf67798a10b096be06b08249a9396fee0b7ae1",
+        "mochid": "caf5ff4e81fd28562e843822827747c5ead16131f48668007af3ee6ec1866f27"
+      },
+      "serve_args": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "43317",
+        "--footprint"
+      ],
+      "boot_seconds": 34.88276663608849,
+      "files_compared": 3725,
+      "checks": 11179,
+      "mismatches": 0,
+      "passed": true,
+      "parent_peak_kb": 2955344,
+      "daemon_exit": -15,
+      "fixture_after": {
+        "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+        "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+      },
+      "implementation_head": 1680
+    },
+    "ab-production-warm1680": {
+      "mode": "footprint",
+      "seed": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-headview-p4/.lake/headview/ab-production1680/store",
+      "fixture_before": {
+        "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+        "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+      },
+      "requests": [
+        {
+          "name": "view0",
+          "view": true,
+          "seconds": 20.911321722902358,
+          "exit": 0,
+          "store_before": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          },
+          "store_after": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          }
+        },
+        {
+          "name": "head1",
+          "view": false,
+          "seconds": 20.31204138044268,
+          "exit": 0,
+          "store_before": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          },
+          "store_after": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          }
+        },
+        {
+          "name": "view2",
+          "view": true,
+          "seconds": 20.362682570703328,
+          "exit": 0,
+          "store_before": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          },
+          "store_after": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          }
+        },
+        {
+          "name": "head3",
+          "view": false,
+          "seconds": 19.80624505225569,
+          "exit": 0,
+          "store_before": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          },
+          "store_after": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          }
+        }
+      ],
+      "binaries": {
+        "mochi": "87f94674ac8d9bc873fb293402bf67798a10b096be06b08249a9396fee0b7ae1",
+        "mochid": "caf5ff4e81fd28562e843822827747c5ead16131f48668007af3ee6ec1866f27"
+      },
+      "serve_args": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "60543",
+        "--footprint"
+      ],
+      "copied_caches": true,
+      "boot_seconds": 14.530004864558578,
+      "files_compared": 3725,
+      "checks": 11179,
+      "mismatches": 0,
+      "passed": true,
+      "parent_peak_kb": 683476,
+      "daemon_exit": -15,
+      "fixture_after": {
+        "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+        "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+      },
+      "implementation_head": 1680
+    },
+    "ab-production-warm1689": {
+      "mode": "footprint",
+      "seed": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-headview-p4/.lake/headview/ab-production1680/store",
+      "fixture_before": {
+        "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+        "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+      },
+      "requests": [
+        {
+          "name": "view0",
+          "view": true,
+          "seconds": 17.55317197088152,
+          "exit": 0,
+          "store_before": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          },
+          "store_after": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          }
+        },
+        {
+          "name": "head1",
+          "view": false,
+          "seconds": 17.398931209929287,
+          "exit": 0,
+          "store_before": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          },
+          "store_after": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          }
+        },
+        {
+          "name": "view2",
+          "view": true,
+          "seconds": 18.002164688892663,
+          "exit": 0,
+          "store_before": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          },
+          "store_after": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          }
+        },
+        {
+          "name": "head3",
+          "view": false,
+          "seconds": 18.09719005227089,
+          "exit": 0,
+          "store_before": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          },
+          "store_after": {
+            "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+            "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+          }
+        }
+      ],
+      "binaries": {
+        "mochi": "e1e2ce771f9f10149221c2f5409c83c6187a517a8af0616dd6d2164ad666dbfa",
+        "mochid": "a4720a0e16be599f64dffb08f82451614fecb5a3d5d1c50f02abb24518eee897"
+      },
+      "serve_args": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "55639",
+        "--footprint"
+      ],
+      "copied_caches": true,
+      "boot_seconds": 13.646697611548007,
+      "files_compared": 3725,
+      "checks": 11179,
+      "mismatches": 0,
+      "passed": true,
+      "parent_peak_kb": 680804,
+      "daemon_exit": -15,
+      "fixture_after": {
+        "objects": "9a539633376a4656fa97c23d1fbdb108af201ad66b61d81b42bcb9d2170e4ef5",
+        "log": "0e78f9c04fec3713c59e7c65e271e9c87ab1133d717d01195151a618fdcb5cdd"
+      },
+      "implementation_head": 1689
+    }
+  },
+  "limitations": [
+    "Fast prefix eligibility remains the original single-frontier check; other inputs keep the proved planner fallback. The multi-head tiny fixture compares files/modes and proves/tests no append; large multi-head latency is not claimed.",
+    "Cold boot with no persisted flat prefix peaked at 2955344 kB before requests. Warm stamped-cache reuse peaked at 683476 kB over the entire A/B. This is the existing boot producer, not a memory reduction claim for cold boot."
+  ],
+  "deployment": {
+    "headws": "--base head --view",
+    "daemon": "deploy this landing before using the switched helper",
+    "box_no_merge_check": "Lead to confirm mochi log adds no merge heads change across a statement-check run after deploying",
+    "default_mode_changed": false
+  },
+  "artifacts": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-headview-p4/.lake/headview",
+  "primary_comparison": "ab-production-warm1689",
+  "resolution_confirmation": {
+    "base": 1702,
+    "ids": [
+      "F1904495",
+      "L1701"
+    ],
+    "native_jobs": 1635,
+    "audited_obligations": 55,
+    "ExitsKnown": true,
+    "five_suites": true,
+    "loaded_mapped_headws": true,
+    "text": 0,
+    "TCB": true,
+    "board": true,
+    "fuzz": {
+      "passed": 16,
+      "known_expected": 1,
+      "unexpected": 0
+    },
+    "registry": "Retain main1694 removal of the fixed refresh-mode exemption; no regression skipped.",
+    "all_modules_jobs": 920,
+    "resolved_by": 1703,
+    "open_file_conflicts": 0,
+    "owned_open_flags": 0
+  },
+  "final_confirmation": {
+    "base": 1707,
+    "implementation": [
+      1701,
+      1702
+    ],
+    "flags_cleared_by": 1703,
+    "native_all_modules_jobs": 1745,
+    "statements_unchanged": 10534,
+    "spec_definitions_unchanged": 173,
+    "meaning_exact": true,
+    "fuzz": {
+      "passed": 18,
+      "known_expected": 1,
+      "unexpected": 0
+    }
+  }
+}

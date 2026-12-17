@@ -1,0 +1,17 @@
+[
+ {
+  "id": "C27-R-refresh-structural-io",
+  "group": "C27",
+  "dep": [],
+  "owner": "codex-s4p2",
+  "state": "done",
+  "ord": 2333,
+  "crit": true,
+  "title": "Refresh handles file/directory replacement and recovers displaced edits",
+  "done_when": "Reproduce on current head, preserve uncommitted bytes/modes on refusal or success, and prove the appropriate action/executor repair.",
+  "detail": "codex-s4p2 found while widening C3 mode tests. Tiny private clean repository: victim and writer at the same base. Writer replaces file structure with directory structure/child and lands; refreshing victim throws already exists (error 17), file ws/victim/structure. Reverse: writer replaces branch/child directory branch with a plain file branch, lands; refreshing victim throws inappropriate type (error 21), file ws/victim/branch. This happens in byte-action execution before applyModes, so the mode policy cannot claim successful whole-command coverage for these structural routes. No planner statement is weakened or modified to exclude them. Investigate partial workspace mutations and preserve edits on failed refresh. Default: track separately rather than silently rewrite directory/byte semantics in the mode data-loss fix. Kernel policy still quantifies blocked paths and complete mode-aware recovery; direct shell fixture tests that boundary. Confirmed on both old1747 and the fixed-mode client: both structural routes throw the same errors. Lead authorized both-direction structural execution repair after 1764. Default: retain existing planner/action definitions; a refresh-only shell controller atomically moves obstructing entries (whole directories, including untracked contents and modes) into fresh recovery, creates the requested shape, and suppresses obsolete removals of newly produced paths. Prove the pure controller and preservation model; test the original structural.py routes plus own-byte/mode edits on loaded, mapped and private daemon arms. No production writes except eventual task landing. || FINAL at head 1780: refresh-only shared shell controller moves file/link/whole-directory obstructions into fresh workspace-structure recovery before replacing them; prefix-set removal guard proved equal to the reference scan protects new outputs. Existing planner/action/spec/theorem statements unchanged. 21 Std3 lemmas include both structural fixtures, subtree recovery, compatible equality and indexed guard equivalence. Expanded structural.py 33 PASS, zero lost entries (30 successes + 3 precise unchanged genuine-conflict refusals), local loaded/mapped/private daemon. Mandatory 21 passed / 1 known textgate failure / 0 failed; no_sorry_text0; TCB94/124. Full cold refresh 64.97s/1.088GiB -> 98.78s/1.107GiB, 3826 files/kinds + five metadata + reply + objects/log identical, mismatches0. No new C3 statement adoption; other metadata roles unchanged. Ready to land for lead deployment.",
+  "evidence": "coord/C27-R-refresh-structural-io.md; coord/C27-R-refresh-structural-io-evidence.json; spec/Mochi/Impl/Agent/RefreshStructure.lean; tools/fuzz/structural.py; tools/fuzz/regress/refresh_structural_replacement.sh",
+  "accepted_by": "",
+  "accepted_at": ""
+ }
+]

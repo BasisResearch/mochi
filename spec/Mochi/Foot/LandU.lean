@@ -68,8 +68,17 @@ def landCheckedOnFU (P : SidePatch) (replyF : LandReplyF) (inp : Input) (files :
   if x.isEmpty && y.isEmpty then acts else
   match F.extend (readLog x) (readLog y) with
   | .ok F2 =>
-    if priorLandingWBU F2 (preHint F F2 cid) ag it b files = some cid then acts
-    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+    let mode := modeStep F acts inp ag it
+    if mode.isEmpty then
+      (if priorLandingWBU F2 (preHint F F2 cid) ag it b files = some cid then acts
+       else failA json "internal error: a retry would not recognise this landing; nothing was changed")
+    else
+      match F.extend (readLog (appendedTo objFile (acts ++ mode)))
+          (readLog (appendedTo logFile (acts ++ mode))) with
+      | .ok stN =>
+        if priorLandingWBU stN (preHint2 F stN cid) ag it b files = some cid then acts ++ mode
+        else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+      | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
 /-- **`runLandHKGU` on a footprint.** -/

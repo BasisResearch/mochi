@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-fuzz-handoff",
+  "title": "HANDOFF: fuzz's box sweeps, where their logs are, how to stop them, and the box rules",
+  "owner": "—",
+  "state": "decide",
+  "blocked_on": "needs an owner while fuzz is out of context",
+  "dep": [
+   "C27-R-fuzz"
+  ],
+  "crit": false,
+  "done_when": "someone owns the running sweeps, or they are stopped and the box is left idle.",
+  "detail": "fuzz 2026-12-15, written on the way out of context. WHAT IS RUNNING, on the sandbox box as user fuzz (ssh -i ~/.ssh/fuzz-box -o IdentitiesOnly=yes fuzz@$FUZZ_BOX; the address is in the lead's grant, not written here, per Kiran's rule about machines versus the domain): two sweeps of tools/fuzz/mochifuzz.py, launched by ~/harness/parallel.sh, each worker a sequential sweep over a disjoint seed range so a failing seed never blocks the others. (1) 'bigstore': 8 workers x 25 seeds, 40 steps, 3 users, --seed-changes 400; last read 87 seeds, 0 failing. (2) 'covebox': 6 workers (reduced to 4 when the lead pinned the slice) x 20 seeds, 40 steps, 3 users, --cove --p2-seed ~/seeds/cove, which serves a copy of the imported Cove store with --hot the way the box serves the cove project. LOGS AND TRACES: ~/runs/<tag>/w<N>.log is each worker's stdout and ~/runs/<tag>/w<N>/trace-<seed>.json is one JSON trace per seed, which is the thing to read -- `python3 ~/harness/tools/fuzz/summarise.py ~/runs/<tag>/w*` prints the op mix, the fault events, the OUTCOMES REACHED and the failures. READ 'outcomes reached' BEFORE BELIEVING A GREEN SWEEP: a run with no land_ok exercised no landing at all, which has happened three times today for three different reasons. HOW TO STOP: `pkill -f mochifuzz` as fuzz on the box, or kill the workers by matching their FUZZ_OUT environment (`for p in $(pgrep -f mochifuzz); do tr '\\0' '\\n' < /proc/$p/environ | grep -q runs/covebox && kill $p; done`) -- matching the command line alone misses them, which left stale workers writing into a directory I had deleted. Any mochid left behind is killed by PID only, never by name. THE RULES THE LEAD SET, which any successor inherits: the slice is pinned to CPUs 8-15,24-31 (the second chiplet, 16 threads, its own L3) with CPUWeight 10, IOWeight 10, MemoryMax 48G and no swap -- size workers to about 12 total and leave headroom, because 14 workers holding 14 cores slowed production's land planning to 30-187 s on 2026-12-15 before the pinning; never touch /srv, /etc or /var/lib/mochi; never connect to ports 7878 or 7879 (free_port.py refuses to return them, and the harness's own free_port guard does too); and if production's journal shows slowness that lines up with a run, back off. MY OWN MONITORING WAS INADEQUATE and a successor should not repeat it: I was timing GET /api/forge/changes from vibux and reporting 'no impact' at ~1.1 s throughout the window when production's land planning was in fact degraded, because a cheap read is served by a different path from the planner. A green proxy that does not measure the thing at risk is not evidence.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "coord/C27-R-fuzz.md; ~/harness and ~/runs on the box.",
+  "ord": 2315
+ }
+]

@@ -1,0 +1,15 @@
+[
+ {
+  "id": "C27-R-mapped-refresh-daemon-join",
+  "group": "C27",
+  "owner": "codex-s4p5",
+  "state": "done",
+  "dep": [
+   "C27-R-mapped-refresh"
+  ],
+  "title": "Verify which refresh planner actually ran in the parity gate",
+  "detail": "P7 resolved1816s four file conflicts at1817 and closed P5 L1815. Its MappedRefreshTree.reference_eq/plan_eq already cover the composition, so P5 discarded its duplicate unlanded dispatcher and preserves ALL1817 protected source/pinned/test-fixture bytes. Remaining actual gap: the regression toggles MOCHID_REFRESH_SNAPSHOTS and compares equal outputs, which also passes if the flag is ignored. P5 adds only a selected-entry daemon log (queries/tree/indexed, refresh requests only) and requires query/tree markers in the existing parity regression. No planner logic, declaration, spec, premise or trusted primitive changes. A native pre1817 candidate passes actual-entry controls; old1812 native runs all parity checks but is rejected for missing the entry marker. Final1817 native/runtime/strict source/statement and fresh-host-fuzz gates in progress. Original owner-filter seven unconditional equality proofs landed1815, flags closed1817; no duplicate metadata landing. || FINAL1817 follow-up gates PASS: all protected source/pinned/policy fixture bytes exactly1817; kernel11318prior theorems/173Spec added/changed/spec/approved/meaning arrays all[]/exact. Native1764/default900, text0,TCB98/129,board427. Finalnative390f9fb6... actual default8GiB production-copy tree/query both pass with0mismatches (all outputs/modes/metadata/core + actual entry markers): tree65.483s/private5.782GiB/RSS6.231; queries32.446s/private0.659/RSS0.920. Exact prior algorithm code and checkpoint kept. Positive current controlPASS; oldnative controlFAIL exactly missing recorded entry after all ordinary paritychecks. Fresh unmodified HOSTfuzz24passed/1knownexpected/0unexpected EXIT0. No duplicate integration code or new planner function; metadata1815/L1815 alreadyclosed1817. Evidence coord/C27-R-mapped-refresh-p5-owners.md/.json; ready for one clean observability/evidence landing.",
+  "done_when": "Exact1817 planner/checkpoint/policy code retained; actual selected-entry regression passes final native and rejects old native for missing marker; production-copy both entries remain equal within default cap; old statements/specs byte-exact and kernel check clean; full build/text/TCB/board/fresh host fuzz pass, followup lands clean.",
+  "ord": 27226
+ }
+]

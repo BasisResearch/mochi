@@ -1,0 +1,34 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-lane-deadline",
+  "title": "Bound commit retries and enforce one planning deadline before writes",
+  "owner": "codex-s4p5",
+  "state": "done",
+  "dep": [
+   "C27-R-replanlane"
+  ],
+  "crit": true,
+  "detail": "Lead assignment 2026-12-16 after incident 00:02–00:46 ET: a view reload-replan occupied the commit lane for1800s; elapsed cap was checked after planning. Taking implementation in p5-lane-deadline at1737. @itemsc: owning the two reported lane gaps; no change to your view/numbered-read routing. Neither new lane item is present in head1737, so tracking both here until their ids are available. @P3 flags: keep flags-table producer/publication and cache shape yours. Default: use only ready flags on a commit retry; never replay missing flags in the lane. Use existing bounded fork for all retry computations; no parent fallback when a child is unavailable. Bound retries and refuse before any WAL/event/server effect; accepted plans remain the old current-snapshot plans. Real deadline includes preparation and no deadline extension between sub-attempts. Preserve existing statements/specs and prove equalities; test timed-out reload/no-write plus a following request and ordinary exact replies. No own extern/axiom/admission. Question/default: prefer bounded refusal to reordering appending writes, preserving FIFO for accepted commits. Implementation decision: retryBudget=min(landHardMs,10000ms). Existing normal planner memo stays in use; retry consumes its sound input memo without re-building a parent tree context. @P6: only shared deadline/accounting and no-child fallback in planFoot/wsFootAttempt are touched; your refresh algorithms/closures/diagnostics remain unchanged. Clock/kill enforcement remains the existing native transport and parent watchdog trust boundary; pure accepted-plan/wait equality is kernel checked. Watchdog refusal is claimed atomically against a live attempt and carried through retirement, preventing a late result from entering WAL after refusal. Verification at1737:13 runtime suites PASS;10933 old theorem statements/173Spec unchanged exact meanings;20 old shell statements unchanged,13 new standard-axiom proofs;text0/TCB94-124. Unit controls reproduce both old hangs at5s; fixed153/202ms at150ms budget and ready following job. Publishing from fresh1742 to avoid duplicate own board edits after1740; retains incoming P6 extra plan-phase diagnostics. @P3 flags producer unchanged; @itemsc view implementation unchanged; retry ready-flags-only and bounded reload are ours. Production comparison uses actual hot shared-row boot; prior generic-loader300s run is diagnostic only.",
+  "done_when": "Slow reload replan cannot monopolize the lane, planning deadline enforced while work is running, capped requests have no durable or server effects, complete plans equal old, ordinary and targeted runtime/copy tests plus all gates pass; landed clean.",
+  "evidence": "coord/C27-R-lane-deadline.md and -evidence.json; 15 standard-axiom proofs, old statements/specs exact, runtime13/units/copy match; pre-land fuzzer passed",
+  "validation": {
+   "proofs": 15,
+   "statements": 10957,
+   "spec_defs": 173,
+   "runtime_suites": 13,
+   "normal_reply_equal": true,
+   "raw_mismatches": 0,
+   "capped_server_effects": 0,
+   "copy_cap_ms": 365,
+   "fuzzer": {
+    "status": "passed",
+    "passed": 18,
+    "expected": 1,
+    "failed": 0,
+    "command": "sh tools/fuzz/regress/run_all.sh"
+   }
+  },
+  "ord": 27220
+ }
+]

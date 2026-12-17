@@ -162,7 +162,7 @@ theorem declReadsIndexed_eq (v : ReplyRd.View) (c : Change R)
       [("changed", chgJ), ("sides", sdsJ)] ++
       [("decl_stale", dwJ), ("p4_dropped", p4J), ("gate", .obj gvF), ("dropped", lostJ),
         ("tree_conflicts", .arr ((if treeBad then (treeConflicts src.tree).eraseDups else []).map fun f => .str s!"F{f}"))] ++ xj ++
-      [("exit", .num code)]))]
+      replyTail code))]
      else ReplyRd.reportLines src R2 r ++ (lostText ++ treeText).map (fun t => say (t ++ "\n")) ++
       chg.map (fun (p, d) => say s!"--- {pathStr p}: changed on main since you read it (your file -> main)\n{d}\n") ++
       sds.map (fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {ReplyRd.label R2 i}'s side\n{d}\n") ++
@@ -283,6 +283,7 @@ def checked (tab : Option TabI) (cache : KeyCache) (R : Rd) (P : SidePatch)
   let stored := landCertified added A o inp json ws dir on pr.2 extra h
   let acts := stored.1
   if stored.2 then
+    if !(PreviewRd.modeOpsRd A inp).isEmpty then none else
     if UntouchedRd.retry added A ag it b files == some (some o.id) then some acts else none
   else none
 

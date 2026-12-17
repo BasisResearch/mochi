@@ -1,0 +1,105 @@
+{
+ "product_source_base": 1748,
+ "coordination_land": 1753,
+ "outcome": "Retry bound works; uninterrupted commits NOT confirmed: first-plan FIFO wait remains",
+ "mode": "loaded",
+ "pool": 2,
+ "initial_budget_ms": 600000,
+ "retry_budget_ms": 10000,
+ "child_private_cap_MiB": 8192,
+ "binaries": {
+  "mochi": "8f8ec76333bcff52da161c21414b92d72f47fdf05154ca8a0acb2571fd1f742f",
+  "mochid": "a4c9d6e690d7f55466746b1f4523d9b7cb7047f3b19012a3de68be730c3d674a"
+ },
+ "frozen_binaries": "/home/kirancodes/Documents/code/mochi-ws/.worker/p5-incident1748/bin1748",
+ "heads": {
+  "after-seeds-changes.json": [
+   1421,
+   1422
+  ],
+  "after-lead-changes.json": [
+   1421,
+   1423
+  ]
+ },
+ "t0": "First probe POST forwarded to private daemon; excludes boot and client body preparation",
+ "first_view_plan_ms": 600429,
+ "first_view_request_ms": 600631,
+ "first_view_refusal_seconds": 609.5359,
+ "view_journal": "mochid: request id=9 kind=agent:workspace-view ws=incident-view ms=600631 rss_start_mb=5959 peak_mb=6595 grow_mb=636 concurrent=6 path=- queue_ms=600437 plan_ms=600429 wait_ms=0 replan_ms=0 replanned=0 cand=capped-time outcome=answered",
+ "old_candidate_multihead_view_retry_ms": 10649,
+ "old_candidate_view_journal": "mochid: request id=33 kind=agent:workspace-view ws=incident-view ms=79533 rss_start_mb=6273 peak_mb=6676 grow_mb=403 concurrent=6 path=bytes queue_ms=68882 plan_ms=68665 wait_ms=0 replan_ms=10649 replanned=1 cand=ws outcome=answered",
+ "commits": [
+  {
+   "change": 1423,
+   "seconds": 46.1491,
+   "journal": "mochid: commit batch=some log_before=78083 log_after=78138 published=true"
+  },
+  {
+   "change": 1424,
+   "seconds": 677.5202,
+   "journal": "mochid: commit batch=some log_before=78138 log_after=78193 published=true"
+  },
+  {
+   "change": 1425,
+   "seconds": 719.8861,
+   "journal": "mochid: commit batch=some log_before=78193 log_after=78248 published=true"
+  }
+ ],
+ "queued_refusals": [
+  {
+   "workspace": "refresh-a",
+   "seconds": 630.6482,
+   "replan_ms": 10567,
+   "journal": "mochid: request id=11 kind=agent:refresh ws=refresh-a ms=620183 rss_start_mb=6264 peak_mb=6595 grow_mb=331 concurrent=6 path=hot queue_ms=609408 plan_ms=118694 wait_ms=0 replan_ms=10567 replanned=1 cand=plan outcome=answered"
+  },
+  {
+   "workspace": "refresh-b",
+   "seconds": 620.0528,
+   "replan_ms": 10513,
+   "journal": "mochid: request id=10 kind=agent:refresh ws=refresh-b ms=609819 rss_start_mb=6358 peak_mb=6595 grow_mb=237 concurrent=6 path=hot queue_ms=599108 plan_ms=129845 wait_ms=0 replan_ms=10513 replanned=1 cand=plan outcome=answered"
+  },
+  {
+   "workspace": "tail-a",
+   "seconds": 640.9708,
+   "replan_ms": 10288,
+   "journal": "mochid: request id=12 kind=agent:land ws=tail-a ms=628420 rss_start_mb=6254 peak_mb=6595 grow_mb=341 concurrent=6 path=hot queue_ms=617909 plan_ms=38750 wait_ms=0 replan_ms=10288 replanned=1 cand=plan outcome=answered"
+  },
+  {
+   "workspace": "tail-b",
+   "seconds": 651.0873,
+   "replan_ms": 10256,
+   "journal": "mochid: request id=13 kind=agent:land ws=tail-b ms=638257 rss_start_mb=6271 peak_mb=6595 grow_mb=324 concurrent=6 path=hot queue_ms=627949 plan_ms=37521 wait_ms=0 replan_ms=10256 replanned=1 cand=plan outcome=answered"
+  }
+ ],
+ "longest_completed_commit_gap_s": 631.3711,
+ "capped_request_object_log_appends": 0,
+ "capped_request_events": 0,
+ "daemon_restart_between_requests": false,
+ "original_and_prior_private_seeds_unchanged": true,
+ "caveats": [
+  "Run1 post-write assertion failed from test-created shared directory; its view retry observation is retained as a diagnostic.",
+  "Run2 uses unique root probe files, starts with two real heads, and fresh writes1424/1425 succeeded.",
+  "Run2 harness expected a stale view retry; instead the first view was capped and correctly not retried, so the harness exits1. This is a negative availability result, not a passing liveness test.",
+  "Only initial children were paused to force admission order; retry children were never paused.",
+  "Run2 copies matching checked flags and sets boot-rows-max0 to avoid redundant fixture certification; request caps unchanged.",
+  "Three queued clients exceeded the reverse proxy620s response wait; server journal still records each bounded refusal. No retry was sent for those ambiguous client replies.",
+  "Loaded mode already holds the state; the costly multi-head fallback merges snapshots rather than re-decoding the byte store."
+ ],
+ "evidence": {
+  "real-loaded": {
+   "daemon.log": "64e9fe19d0d9146a9353fb78f7cd06a01f6445ee3cf5140782bfe35dce045b3a",
+   "timeline.jsonl": "8760dd7985d1416d0d84e0a229fbbab142e779f6bd6289442523a15a27ce3da0",
+   "report.json": "9462cae6d47b03c47007339eeec9a3bbbf50f9b3b9b00eeb6acaa032428e0c14"
+  },
+  "real-loaded-v2": {
+   "daemon.log": "ba04775be7d30298254980650f406412a59e0ec58d68527e3aa80fb31d32da90",
+   "timeline.jsonl": "c25d6223e64f2e1cca6691370148ec719526189ce61128f301611a48ab169870",
+   "report.json": "dc4a1079d6ceed1d4a3da99198a4a8202ab905db2515b00ae5a4d1b7d38ade8e"
+  }
+ },
+ "scripts": {
+  "reproduce.py": "de0be5160f6550e2cab510603af0f38ecc342f142f35c7d1bee560039220f607",
+  "reproduce_v2.py": "adacd0b74c0f722edb3834787c3686048fc7e317eac8b6c89a39d4ed9998f19d"
+ }
+}

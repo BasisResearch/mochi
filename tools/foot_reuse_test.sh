@@ -20,7 +20,9 @@ T=$(mktemp -d); PID=
 cleanup() { if [ -n "$PID" ]; then kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; fi; rm -rf "$T"; }
 trap cleanup EXIT
 fail() { echo "FAIL: $1"; exit 1; }
-PORT=$((26000 + $$ % 9000))
+# C27-R-daemon-crash-flake: a derived port (PORT + N) is not free just because PORT
+# was; a helper server bound to one failed with EADDRINUSE about once in nine runs.
+PORT=$(python3 "$R/tools/remote/free_port.py")
 
 # a store with a handful of changes over a few files
 mkdir -p "$T/S" "$T/src/a" "$T/src/b"
@@ -32,7 +34,7 @@ for i in 1 2 3 4 5 6; do
 done
 
 serve() {                      # serve LABEL: boot the mapped daemon, wait for ready
-  PORT=$((PORT + 1)); URL=http://127.0.0.1:$PORT
+  PORT=$(python3 "$R/tools/remote/free_port.py"); URL=http://127.0.0.1:$PORT
   rm -f "$T/$1.log"
   # `exec`, so `$!` is the daemon itself: killing a shell around it would leave
   # the daemon holding the store and the next boot waiting for the lock.

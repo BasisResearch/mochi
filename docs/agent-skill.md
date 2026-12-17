@@ -105,3 +105,17 @@ at is calls: the calls spent finding out what to do (the resolver read the harne
 and ran `strings` on the binary), the calls spent re-reading what the report already showed
 (listing and diffing `.mochi/conflicts`), and the calls a wrong step costs (a resolve that
 cannot close, a git command, a missing `--remote`).
+
+## Resolve retry JSON (Kiran approved, 2026-12-17)
+
+A successful `mochi resolve --json` reports what this attempt actually did.
+`committed` says whether it appended to the store; `change` names this attempt's
+new landing, or is null. `wrote` and `removed` list the full workspace paths
+written or removed, including workspace metadata and recovery copies. On an
+idempotent replay, `committed` is false, `change` is null and `replayed_change`
+names the earlier landing. The attempt may still acknowledge that landing by
+writing its base and reads files; those paths appear in `wrote`. Use `exit`,
+`resolved` and `open` to decide whether the resolve succeeded.
+
+Refused resolves retain their effect-free error replies. These fields do not
+change `land` replies or the text output.

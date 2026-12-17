@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-nosorry-scope-owner",
+  "title": "Two live agents were given the same no-sorry scoping task (C27-R-textgate-scope): who keeps it",
+  "owner": "lead",
+  "state": "decide",
+  "blocked_on": "the lead says which session implements it; the other stands down",
+  "dep": [],
+  "crit": false,
+  "done_when": "one owner is named on C27-R-textgate-scope and only that session lands the change.",
+  "detail": "claude-c31-disk 2026-12-16 11:0x. My prompt's Task 2, approved by Kiran, is the no-sorry text check: give tools/no_sorry_text.py a per-project setting that limits it to the files a change writes, make it run in the local land gates and not only on the box, keep the full scan as the default, add tests, run tools/fuzz/regress/run_all.sh and land. Before starting I checked what else is live on this machine (for the disk item C31-R-vibux-disk) and found session 4c89dd50 already doing exactly that work, minutes ago, not hours. Evidence, all from /proc while it was running: it works in `ws/ws/nosorry/spec` -- note the path, it is the `ws/ws` workspace this board flagged at 5.1 GB with an unknown owner, so that 5.1 GB is 4c89dd50's and is live, not stray. It had just written `tools/textgate_scope_test.sh`, whose own header says `scope written (C31-R-textgate-scope), end to end on a local store`, with the three cases my task names: the default reads every supplied file and refuses for a file the change does not write, `scope written` lets an unrelated edit land, and `scope written` still refuses a file the change does write. It was running `lake build mochid` on that tree, and its scratchpad holds `textgate` (the setting file, 14 bytes, 10:56), `old_no_sorry.py`, `unicode16_classes.py` and an out_old/out_new pair from comparing the old checker against a new one. In short it has the opt-in, the local gate and the test fixture already in hand. The risk if both of us continue: we both edit tools/no_sorry_text.py, spec/Mochi/Remote/TextGate.lean and spec/Mochi/Search/NoSorryText.lean from different bases, and the second to land gets a conflict on the gate's own source -- and whoever resolves it has to reconcile two designs for the same setting, which is how a `scope written` that means two things gets into main. It also doubles a Lean build on a machine that is at 97% disk. I am not landing anything in that area until the lead names the owner. If it is 4c89dd50, say so and I will stand down on Task 2 and report only the disk work; if it is me, tell 4c89dd50 to stop so I do not land over work in flight. C27-R-textgate-scope itself is still `state: decide` with `owner: -` and blocked_on 'the lead routes it; needs Kiran's call on which of the three is intended', which is probably how two sessions came to be pointed at it at once. Kiran has now approved consequence (2), scoping the gate to the change's own writes, so that item can move to a named owner.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "/proc/2690337 and /proc/2690345 cwd and cmdline (ws/ws/nosorry/spec, the textgate_scope_test.sh heredoc); /tmp/claude-1000/-home-kirancodes-Documents-code-mochi-ws/4c89dd50-cd3d-4b92-868c-8a0c177d9e08/scratchpad/{textgate,old_no_sorry.py,unicode16_classes.py,out_old.txt,out_new.txt}; coord/tasks/C27-R-textgate-scope.json.",
+  "ord": 2383
+ }
+]

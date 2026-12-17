@@ -70,6 +70,15 @@ theorem checkoutActs_split (now : Nat) (json : Bool) (ws : String) (st : FState)
   exact split_of_server _ _ _ (serverSide_event _ _ _) (serverSide_exit _)
     (WsNewB.checkoutActs_server now json ws st v dir marker)
 
+theorem checkoutMark_split (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView)
+    (dir : String) (marker : Marker) :
+    ((checkoutMark now json ws st v dir marker).filter clientSide).dropLast ++
+        [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk] =
+      checkoutMark now json ws st v dir marker := by
+  conv => rw [checkoutMark]
+  exact split_of_server _ _ _ (serverSide_event _ _ _) (serverSide_exit _)
+    (WsNewB.checkoutMark_server now json ws st v dir marker)
+
 /-! ## The actions, read from the table -/
 
 /-- The actions of a `workspace new` on change `i`, with the head's live files
@@ -78,6 +87,14 @@ def checkoutActsTab (tab : Option TabI) (now : Nat) (json : Bool) (ws : String) 
     (i : Nat) (dir : String) (marker : Base) : List Action :=
   ((Direct.checkoutItemsTab tab now json ws R i dir marker).map WsNewB.Item.toAct).dropLast ++
     [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
+
+def checkoutActsTabMark (tab : Option TabI) (now : Nat) (json : Bool) (ws : String) (R : Rd)
+    (i : Nat) (dir : String) (marker : Marker) : List Action :=
+  ((Direct.checkoutItemsTabMark tab now json ws R i dir marker).map WsNewB.Item.toAct).dropLast ++
+    [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)], .exit exitOk]
+
+theorem checkoutActsTabMark_ofBase (tab now json ws R i dir marker) :
+    checkoutActsTabMark tab now json ws R i dir (.ofBase marker) = checkoutActsTab tab now json ws R i dir marker := rfl
 
 /-- **It is `checkoutActs`**, on the table being one the state's own flattenings
 agree with (`Fast.TabIFor`), which is what `Shell.FootRead.flatTab`'s rows
@@ -89,6 +106,14 @@ theorem checkoutActsTab_eq (tab : Option TabI) {R : Rd} {st : FState}
   rw [checkoutActsTab, Direct.checkoutItemsTab_eq tab I hR ht, Direct.checkoutItemsOnce_eq,
     Direct.checkoutItemsRd_eq I hR, WsNewB.checkoutItems_toAct]
   exact checkoutActs_split now json ws st (st.changeView i) dir marker
+
+theorem checkoutActsTabMark_eq (tab : Option TabI) {R : Rd} {st : FState}
+    (I : st.Inv) (hR : R.Agrees st) (ht : TabIFor st tab) (now json ws i dir marker) :
+    checkoutActsTabMark tab now json ws R i dir marker =
+      checkoutMark now json ws st (st.changeView i) dir marker := by
+  rw [checkoutActsTabMark, Direct.checkoutItemsTabMark_eq tab I hR ht, Direct.checkoutItemsOnceMark_eq,
+    Direct.checkoutItemsRdMark_eq I hR, WsNewB.checkoutItemsMark_toAct]
+  exact checkoutMark_split now json ws st (st.changeView i) dir marker
 
 #print axioms checkoutActsTab_eq
 
@@ -104,6 +129,12 @@ def wsNewLocal (tab : Option TabI) (R : Rd) (cmd : ACmd) (inp : InputB) : Option
     if validWsName n && inp.files.isEmpty && inp.base.isEmpty then
       match readFrontier R with
       | [f] => some (checkoutActsTab tab inp.now json n R f (wsDir n) (.change f))
+      | _ => none
+    else none
+  | .wsView n json =>
+    if validWsName n && inp.files.isEmpty && inp.base.isEmpty then
+      match readFrontier R with
+      | [f] => some (checkoutActsTabMark tab inp.now json n R f (wsDir n) (viewMarker [f]))
       | _ => none
     else none
   | _ => none
@@ -138,6 +169,30 @@ theorem wsNewLocal_eq (tab : Option TabI) {R : Rd} {st : FState}
           ↓reduceIte]
         rw [WsNewB.headWorkspace_one inp.toInput json n o l st f hfr]
         exact checkoutActsTab_eq tab I hR ht _ json n f (wsDir n) (.change f)
+      · exact absurd h (by simp)
+    · exact absurd h (by simp)
+  · next n json =>
+    split at h
+    · next hc =>
+      split at h
+      · next f hf =>
+        cases h
+        have hfr : st.frontier = [f] := (readFrontier_eq hR).symm.trans hf
+        simp only [Bool.and_eq_true] at hc
+        obtain ⟨⟨hv, hfi⟩, hba⟩ := hc
+        have hfi' : inp.toInput.files.isEmpty = true := by
+          have hnil : inp.files = [] := by simpa using hfi
+          simp [InputB.toInput, hnil]
+        have hba' : inp.toInput.base.isEmpty = true := by
+          have hs : inp.base.size = 0 := by simpa [ByteArray.isEmpty] using hba
+          have hlen : (bl inp.base).length = 0 := by
+            simpa only [bl, Array.length_toList, ByteArray.size] using hs
+          simp [InputB.toInput, List.eq_nil_of_length_eq_zero hlen]
+        change _ = (if !validWsName n then _ else if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then _ else _)
+        simp only [hv, hfi', hba', Bool.not_true, Bool.or_false, Bool.false_eq_true,
+          ↓reduceIte]
+        simp only [headView, hfr]
+        exact checkoutActsTabMark_eq tab I hR ht _ json n f (wsDir n) (viewMarker [f])
       · exact absurd h (by simp)
     · exact absurd h (by simp)
   · exact absurd h (by simp)

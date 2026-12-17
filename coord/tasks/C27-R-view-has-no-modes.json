@@ -1,0 +1,19 @@
+[
+ {
+  "id": "C27-R-view-has-no-modes",
+  "group": "C27",
+  "dep": [
+   "C27-R-refresh-drops-modes"
+  ],
+  "owner": "itemsc",
+  "state": "done",
+  "ord": 2306,
+  "crit": false,
+  "title": "WITHDRAWN (my measurement error): workspace new --view does write .mochi/modes and does set the bits",
+  "done_when": "A --view checkout writes the same .mochi/modes a --base head checkout does, and a script in a view is executable; a check covers it.",
+  "detail": "itemsc 2026-12-15, FILED AND WITHDRAWN THE SAME DAY. I reported that `mochi workspace new NAME --base head --view` wrote no `.mochi/modes` and set no executable bits. That is WRONG and nobody should spend time on it. The error was mine and it was in the measurement, not the code: I ran `workspace new` from `~/Documents/code/mochi-ws/ws`, so the workspace was created at `ws/ws/NAME` relative to that directory, and I looked for the modes file at `ws/NAME` -- a path that did not exist. The reply even said '3748 files', which should have told me the checkout had happened somewhere. || WHAT IS ACTUALLY TRUE, measured four ways after the mistake: a LOCAL single-head view, a local MULTI-head view, a view from a local daemon with production's `--hot` flag, and a view from PRODUCTION itself all write `.mochi/modes` and apply it -- the production view at 1709 names all five `exe` entries main holds plus the two under tools/remote, and the files are executable on disk. The reason is structural, which is why this was never likely: `headView` is `checkoutMark` with a view marker (`checkoutMark_ofBase`), so it emits the same action list a `--base head` checkout does, modes write included, and the byte-array route emits the same item (`checkoutItemsRdMark`). || THE LESSON I AM WRITING DOWN RATHER THAN THE BUG: check a workspace path from the STORE root, or by the path the reply names, before concluding that a command did not write something. A missing file and a file written somewhere else look identical from one `cat`.",
+  "evidence": "withdrawn: the production view at 1709 writes .mochi/modes with all seven entries and sets the bits; local single-head, multi-head and --hot daemon views all do the same. No code change.",
+  "accepted_by": "itemsc",
+  "accepted_at": "2026-12-15"
+ }
+]

@@ -157,7 +157,9 @@ run $G export g; code 1
 # C14 P6: sorry obligations as a claimable queue (a fresh repository)
 mkdir q && cd q && mkdir src
 printf 'namespace Demo\n\ntheorem one : 1 = 1 := by\n  sorry\n\ntheorem two : 2 = 2 := by\n  sorry\n\nend Demo\n' > src/Demo.lean
-$M init >/dev/null; $M snapshot src >/dev/null
+$M init >/dev/null
+mkdir -p .mochi; printf 'gate off\n' > .mochi/textgate   # P6's queue needs sorry text to land (docs/no-sorry-text-gate.md)
+$M snapshot src >/dev/null
 run $M obligations --json; code 4; has "$out" '"decl":"Demo.one"'; has "$out" '"holder":null'
 O=$(printf '%s' "$out" | python3 -c "import json,sys; print(json.load(sys.stdin)['obligations'][0]['id'])")
 for a in a1 a2 a3 a4; do $M claim "$O" --workspace $a --json > claim.$a 2>/dev/null & done; wait
@@ -193,7 +195,9 @@ cd ..
 # C14 P4: two proofs of the same statement do not leave a conflict (a fresh repository)
 mkdir p4 && cd p4 && mkdir src
 printf 'namespace D\n\ntheorem one : 1 + 1 = 2 := by\n  sorry\n\ntheorem two : 2 = 2 := by\n  sorry\n\ndef k : Nat := 1\n\nend D\n' > src/D.lean
-$M init >/dev/null; $M snapshot src >/dev/null
+$M init >/dev/null
+mkdir -p .mochi; printf 'gate off\n' > .mochi/textgate   # P6's queue needs sorry text to land (docs/no-sorry-text-gate.md)
+$M snapshot src >/dev/null
 for w in a b c d e; do run $M workspace new $w --base 1; code 0; done
 sed -i.bak '4s/  sorry/  rfl/' ws/a/D.lean
 sed -i.bak '4s/  sorry/  norm_num/' ws/b/D.lean
@@ -519,18 +523,30 @@ if [ -x "$B/leanfacts" ]; then
   # the exact verdict recomputed from the store agrees
   set +e; $LF . gate >/dev/null 2>&1; rc=$?; set -e
   [ "$rc" = 3 ] || fail "leanfacts gate exit $rc, expected 3"
-  # P2 and P3: a proof replaced by `sorry` gains sorryAx and loses the theorem
+  # The text gate refuses a placeholder before any store or base change.
   $LF . write >/dev/null 2>&1
   run $M workspace new p2 --base 2; code 0
   printf 'namespace G\n\ntheorem key (n : Nat) : 0 + n = n := Nat.zero_add n\n\ntheorem two : 2 = 2 := by sorry\n\nend G\n' > ws/p2/G.lean
   $LF . write p2 >/dev/null 2>&1
+  cp .mochi/log p2-log.before
+  cp .mochi/objects p2-objects.before
+  cp ws/p2/.mochi/base p2-base.before
+  run $M land p2 --json; code 1
+  has "$out" 'Lean text gate'
+  cmp -s .mochi/log p2-log.before || fail "text refusal changed the log"
+  cmp -s .mochi/objects p2-objects.before || fail "text refusal changed objects"
+  cmp -s ws/p2/.mochi/base p2-base.before || fail "text refusal changed the base"
+  # C17 P2/P3 remain separate: this temporary malicious candidate replaces
+  # a theorem with an explicit axiom, exercising semantic facts and loss.
+  printf 'namespace G\n\ntheorem key (n : Nat) : 0 + n = n := Nat.zero_add n\n\naxiom two : 2 = 2\n\nend G\n' > ws/p2/G.lean
+  $LF . write p2 >/dev/null 2>&1
   run $M land p2 --json; code 3
-  has "$out" '"new_axioms":\[{"decl":"G.two","axiom":"sorryAx"}\]'
+  has "$out" '"new_axioms":\[{"decl":"G.two","axiom":"G.two"}\]'
   has "$out" '"theorems_lost":\["G.two"\]'
   # an unrelated change passes
   $LF . write >/dev/null 2>&1
   run $M workspace new p3 --base 3; code 0
-  printf 'namespace G\n\ntheorem key (n : Nat) : 0 + n = n := Nat.zero_add n\n\ntheorem two : 2 = 2 := by sorry\n\ntheorem three : 3 = 3 := rfl\n\nend G\n' > ws/p3/G.lean
+  printf 'namespace G\n\ntheorem key (n : Nat) : 0 + n = n := Nat.zero_add n\n\naxiom two : 2 = 2\n\ntheorem three : 3 = 3 := rfl\n\nend G\n' > ws/p3/G.lean
   $LF . write p3 >/dev/null 2>&1
   run $M land p3 --json; code 0; has "$out" '"ok":true'
   has "$out" '"gate":{"how":"exact","ok":true'
@@ -538,7 +554,7 @@ if [ -x "$B/leanfacts" ]; then
   printf 'pin G.key\napprove G.key\n' > .mochi/pinned
   $LF . write >/dev/null 2>&1
   run $M workspace new p4 --base 4; code 0
-  printf 'namespace G\n\ntheorem key (n : Nat) : n + 0 = n := Nat.add_zero n\n\ntheorem two : 2 = 2 := by sorry\n\ntheorem three : 3 = 3 := rfl\n\nend G\n' > ws/p4/G.lean
+  printf 'namespace G\n\ntheorem key (n : Nat) : n + 0 = n := Nat.add_zero n\n\naxiom two : 2 = 2\n\ntheorem three : 3 = 3 := rfl\n\nend G\n' > ws/p4/G.lean
   $LF . write p4 >/dev/null 2>&1
   run $M land p4 --json; code 0; has "$out" '"pinned_changed":\[\]'
   # stale facts are reported, not used

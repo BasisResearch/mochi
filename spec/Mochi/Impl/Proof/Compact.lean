@@ -49,6 +49,7 @@ theorem head_eq_content_compact_built {st : Cli.State} (h : Cli.Built st) (f : N
     | snapshot _ hW hs ih => exact BuiltMain.good_snapshot ih hW hs
     | merge _ hl ih => exact BuiltMain.good_merge ih hl
     | mergeHeads _ hm ih => exact BuiltMain.good_mergeHeads ih hm
+    | chmods _ hm ih => exact BuiltMain.good_chmods ih hm
   exact head_eq_content_compact_of_hist (Cli.built_run h) "f" [toString f] X d (G.histH f) hX
 
 /-! ## `HeadEqContentCompact` is false

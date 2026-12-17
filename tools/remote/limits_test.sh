@@ -3,8 +3,8 @@
 # slow heads, bounded reads with landings still admitted, the read soft cap,
 # and the landing time and memory caps (C27-D-overcap: the plan is computed in
 # a child, stopped alone at a cap; the landing is refused, nothing is written,
-# the daemon keeps serving; with --plan-in-process the daemon stops instead
-# and restarts with the same state).
+# the daemon keeps serving. In-process caps also refuse only the request
+# (C27-R-parent-cap-refusal); its late result must have no effects).
 # Usage: tools/remote/limits_test.sh   (after `lake build mochi mochid`)
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
@@ -12,7 +12,10 @@ T=$(mktemp -d); cd "$T"
 DPID=
 trap '[ -n "$DPID" ] && kill -9 $DPID 2>/dev/null; rm -rf "$T"' EXIT
 fail() { echo "FAIL: $1"; echo "--- daemon log:"; tail -10 "$T/daemon.log"; exit 1; }
-PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
+# C27-R-daemon-crash-flake: a port from `$$ % 20000` can already be in use, and a
+# daemon that fails to bind is not noticed -- the client then talks to whatever else
+# holds the port. Ask the kernel for a free one instead.
+PORT=$(python3 "$R/tools/remote/free_port.py"); URL=http://127.0.0.1:$PORT
 export MOCHI_TOKEN=test-token
 echo test-token > token
 
@@ -25,6 +28,10 @@ start() {
   fail "the daemon did not start"
 }
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+alive() {
+  state=$(ps -o stat= -p "$DPID" 2>/dev/null) || return 1
+  case "$state" in ''|*Z*) return 1 ;; esac
+}
 
 start --reads 1 --head-ms 1000
 # the token
@@ -71,10 +78,11 @@ echo "60 parallel reads with 1 slot: $ok answered, $busy refused (503); the land
 kill -9 $DPID; DPID=
 
 # the landing time cap. A plan that ends past the cap is refused ('not
-# landed', nothing written); a plan still running at the cap stops the daemon
-# (it cannot be interrupted), after the same reply; the restart lands it.
+# landed', nothing written); a plan still running at the cap is refused too,
+# and its result is discarded when it eventually finishes.
 start --land-hard-ms 1
 cp S/.mochi/log log.before
+cp S/.mochi/objects objects.before
 echo '# capped' >> C/ws/w/m2.py
 # big enough that planning it takes longer than 1 ms however fast the landing
 # path gets (a one-file landing often plans in under 1 ms and lands, which is
@@ -106,7 +114,7 @@ case "$out" in *"exceeded the server's time cap"*) ;; *) fail "big landing cap r
 case "$out" in *"the server kept running"*) ;; *) fail "the child cap reply does not say the server kept running: $out" ;; esac
 case "$out" in *"restarts after this"*) fail "the child cap reply promises a restart: $out" ;; esac
 sleep 1
-kill -0 $DPID 2>/dev/null || fail "the daemon stopped for a plan past the time cap (planned in a child)"
+alive || fail "the daemon stopped for a plan past the time cap (planned in a child)"
 grep -q "exceeded the time cap while being planned (in a child); refused" daemon.log || fail "no log of the refusal"
 cmp -s log.before S/.mochi/log || fail "a capped landing wrote to the log"
 (cd C && $M workspace new w2 --base head --remote $URL >/dev/null) || fail "the daemon did not serve after a capped plan"
@@ -118,7 +126,7 @@ if [ "$(uname)" = Linux ]; then
   set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
   case "$out" in *"exceeded the server's memory cap"*) ;; *) fail "landing memory cap reply: $out" ;; esac
   sleep 1
-  kill -0 $DPID 2>/dev/null || fail "the daemon stopped for a plan past the memory cap (planned in a child)"
+  alive || fail "the daemon stopped for a plan past the memory cap (planned in a child)"
   grep -q "exceeded the memory cap while being planned (in a child); refused" daemon.log || fail "no log of the memory refusal"
   cmp -s log.before S/.mochi/log || fail "a landing past the memory cap wrote to the log"
   (cd C && $M workspace new w3 --base head --remote $URL >/dev/null) || fail "the daemon did not serve after a plan past the memory cap"
@@ -127,16 +135,26 @@ if [ "$(uname)" = Linux ]; then
 else
   echo "landing memory cap (child): skipped (RLIMIT_AS is Linux's)"
 fi
-# planned in-process (--plan-in-process): a plan still running at the cap stops
-# the daemon (it cannot be interrupted), after the same reply
+# C27-R-parent-cap-refusal (1772): an in-process plan may finish after
+# refusal, but must not stop the daemon or apply its late result.
 start --land-hard-ms 150 --plan-in-process
 set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
 case "$out" in *"exceeded the server's time cap"*) ;; *) fail "big landing cap reply (in-process): $out" ;; esac
 sleep 1
-kill -0 $DPID 2>/dev/null && fail "the daemon did not stop with a plan running past the cap (in-process)"
-grep -q "exceeded the time cap while being planned; exiting" daemon.log || fail "no log of the stop"
-cmp -s log.before S/.mochi/log || fail "a capped landing wrote to the log"
+alive || fail "the daemon stopped for an in-process planning cap"
+grep -q "exceeded the time cap while being planned; refused" daemon.log || fail "no request-local parent refusal"
+cmp -s log.before S/.mochi/log || fail "a capped parent wrote to the log"
+cmp -s objects.before S/.mochi/objects || fail "a capped parent wrote objects"
+[ "$(code "$URL/api/project")" = 200 ] || fail "the daemon did not answer after a parent cap"
+(cd C && $M workspace new w4 --base head --remote $URL >/dev/null) || fail "the next request did not finish after a parent cap"
+cmp -s log.before S/.mochi/log || fail "a late capped parent wrote to the log"
+cmp -s objects.before S/.mochi/objects || fail "a late capped parent wrote objects"
+echo "landing time cap (in-process): refused, no late effects, daemon and next request survive"
+# Remove the test's deliberately tiny budget, then verify the refused work
+# can still be landed. This restart is explicit, not a watchdog side effect.
+kill -9 $DPID; DPID=
 start
-(cd C && $M land w --remote $URL >/dev/null) || fail "landing after the restart"
-echo "landing time cap (in-process): stopped the daemon when still planning; nothing written; the restarted daemon lands it"
+(cd C && $M land w --remote $URL >/dev/null) || fail "uncapped retry after the parent refusal"
+echo "landing time cap (in-process): the uncapped retry lands the original edits"
+
 echo PASS

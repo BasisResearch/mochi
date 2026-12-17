@@ -75,6 +75,13 @@ theorem exitOf_append (A B : List Action) :
   simp only [exitOf, List.foldl_append]
   exact foldExit_eq B _
 
+/-- A suffix that sets no exit leaves the whole list's exit the prefix's: the mode
+change a landing adds (C27-R-modes-land) keeps the landing's reply code. -/
+theorem exitSet_append_left {A B : List Action} (hA : ExitSet A) (hB : exitOf B = none) :
+    ExitSet (A ++ B) := by
+  obtain ⟨k, hk, hle⟩ := hA
+  exact ⟨k, by rw [exitOf_append, hB, hk], hle⟩
+
 /-- A suffix that sets an exit fixes the whole list's exit. -/
 theorem exitSet_append {A B : List Action} (hB : ExitSet B) : ExitSet (A ++ B) := by
   obtain ⟨k, hk, hle⟩ := hB
@@ -246,13 +253,14 @@ theorem exitSet_landChecked (inp : Input) (json : Bool) (ws : String) (o l : Byt
     ExitSet (landChecked inp json ws o l st dir ag it rd b on cid extra) := by
   unfold landChecked
   dsimp only
-  split
-  · exact exitSet_landWith _ _ _ _ _ _ _ _ _ _ _ hx
-  · split
-    · split
-      · exact exitSet_landWith _ _ _ _ _ _ _ _ _ _ _ hx
-      · exact exitSet_failA _ _
-    · exact exitSet_failA _ _
+  repeat' split
+  all_goals
+    first
+      | exact exitSet_failA _ _
+      | exact exitSet_landWith _ _ _ _ _ _ _ _ _ _ _ hx
+      | exact exitSet_append_left (exitSet_landWith _ _ _ _ _ _ _ _ _ _ _ hx)
+          (exitOf_modeStep _ _ _ _ _)
+      | simpa using exitSet_landWith _ _ _ _ _ _ _ _ _ _ _ hx
 
 theorem exitSet_retryActs (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes)
     (b : Base) (c : ChangeId)
@@ -263,12 +271,66 @@ theorem exitSet_retryActs (inp : Input) (json : Bool) (ws dir : String) (o l : B
   dsimp only
   exact exitSet_append (exitSet_landReplyOf _ _ _ _ _ _ _ _ hx)
 
-/-- `refresh` is the one command whose walk is not done; every code it can report is
-already a known constant (`refuseOpen` is `exitOpen`, its five refusals are `failA`, its
-two success paths `exitOk`, its conflict reply `exitFlagged`) -- what is missing is the
-branch-by-branch walk through `refreshOn`'s moved-workspace path. -/
+theorem exitSet_refuseOpen (json : Bool) (ws : String) (cs : List (Nat × List String)) :
+    ExitSet (refuseOpen json ws cs) :=
+  ⟨exitOpen, by cases json <;> simp [refuseOpen, exitOf], by decide⟩
+
+theorem exitSet_mergeThen (json : Bool) (a1 r : List Action) (h : ExitSet r) :
+    ExitSet (mergeThen json a1 r) := by
+  unfold mergeThen
+  split
+  · exact exitSet_append h
+  · exact h
+
+set_option maxHeartbeats 1000000 in
+theorem exitSet_refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
+    (st : FState) (n h : ChangeId) : ExitSet (refreshOn inp json ws o l st n h) := by
+  unfold refreshOn
+  dsimp only
+  split
+  · split
+    · split
+      · exact exitSet_refuseOpen _ _ _
+      · exact exitSet_failA _ _
+    · split
+      · exact exitSet_failA _ _
+      · exact exitSet_append ⟨exitOk, by simp [exitOf], by decide⟩
+  · split
+    · exact exitSet_failA _ _
+    · split
+      · exact exitSet_failA _ _
+      · split
+        · refine exitSet_exit ?_
+          decide
+        · split
+          · exact exitSet_failA _ _
+          · exact exitSet_append ⟨exitOk, by simp [exitOf], by decide⟩
+
+theorem exitSet_refreshActs (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
+    (st : FState) : ExitSet (refreshActs inp json ws o l st) := by
+  unfold refreshActs
+  dsimp only
+  split
+  · exact exitSet_failA _ _
+  · split
+    · exact exitSet_failA _ _
+    · exact exitSet_failA _ _
+    · split
+      · exact exitSet_failA _ _
+      · split
+        · exact exitSet_refreshOn _ _ _ _ _ _ _ _
+        · split
+          · exact exitSet_failA _ _
+          · split
+            · exact exitSet_failA _ _
+            · exact exitSet_mergeThen _ _ _ (exitSet_refreshOn _ _ _ _ _ _ _ _)
+
+/-- Nothing is outside `exits_known` any more. `refresh` was the last one: its walk is
+now `exitSet_refreshOn` and `exitSet_refreshActs`, and every code it can report was always
+a known constant -- `refuseOpen` is `exitOpen`, its five refusals are `failA`, its two
+success paths `exitOk`, its conflict reply `exitFlagged`. Kept as an empty list rather
+than deleted so the shape stays available if a new command arrives unproved. -/
 def ACmd.exitUnproved : ACmd → Bool
-  | .refresh .. => true
   | _ => false
 
 /-- **exits_known: every command reports one of the six documented exit codes.** Stated
@@ -284,7 +346,7 @@ theorem exits_known (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState)
     | status ws j => exact exitSet_statusActs _ _ _ _
     | claim ob ws j => exact exitSet_claimActs _ _ _ _ _ _ _
     | release ob ws j => exact exitSet_releaseActs _ _ _ _ _ _ _
-    | refresh ws j => simp [ACmd.exitUnproved] at hu
+    | refresh ws j => exact exitSet_refreshActs _ _ _ _ _ _
     | wsRm n j =>
       simp only [runAOn]
       split
@@ -410,5 +472,7 @@ theorem landStore_refusal_replyOnly (o l : Bytes) (files : List (List String × 
 #print axioms noOut_replyOnly
 #print axioms run_snapshot_replyOnly_or_batch
 #print axioms landStore_refusal_replyOnly
+#print axioms exitSet_refreshOn
+#print axioms exitSet_refreshActs
 #print axioms exits_known
 end Mochi.Impl.Agent

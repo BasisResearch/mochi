@@ -140,6 +140,9 @@ def run (cmd : Cmd) (objBytes logBytes : Bytes) (files : List (List String × By
       | .mergeHeads ag it => match st.doMergeHeads ag it with
         | .ok (_, acts) => acts
         | .error e => [.err (e ++ "\n")]
+      | .chmods ag it ops => match st.doChmods ops ag it with
+        | .ok (_, acts) => acts
+        | .error e => [.err (e ++ "\n")]
       | .merge c => match st.land c with
         | some _ => [.append logFile (writeRecords Codec.bytes [.land c]), say s!"change {c} landed\n"]
         | none => [.err s!"cannot land change {c}\n"]

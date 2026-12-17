@@ -20,7 +20,13 @@ for r in range(rounds):
     N, K = rng.randint(1, 4), rng.randint(2, 6)
     src = "namespace D\n\n" + "".join(f"theorem t{i} : {i} = {i} := by\n  sorry\n\n" for i in range(N)) + "end D\n"
     open(os.path.join(d, "src", "D.lean"), "w").write(src)
-    run("init", cwd=d); run("snapshot", "src", cwd=d)
+    run("init", cwd=d)
+    # the point of this check is N `sorry` theorems proved in overlapping
+    # subsets, so the landings carry sorry text: the local text gate is off
+    # for this store (docs/no-sorry-text-gate.md).
+    os.makedirs(os.path.join(d, ".mochi"), exist_ok=True)
+    open(os.path.join(d, ".mochi", "textgate"), "w").write("gate off\n")
+    run("snapshot", "src", cwd=d)
     plans = {}
     for k in range(K):
         run("workspace", "new", f"a{k}", "--base", "1", cwd=d)

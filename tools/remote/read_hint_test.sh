@@ -51,7 +51,10 @@ code=$?
 set -e
 [ "$code" = 2 ] && grep -q '^usage:' err || fail 'invalid count is not a parse error'
 # Supplying the requested option still reaches the read endpoints.
-PORT=$((20000 + $$ % 20000))
+# C27-R-daemon-crash-flake: a port from `$$ % 20000` can already be in use, and a
+# daemon that fails to bind is not noticed -- the client then talks to whatever else
+# holds the port. Ask the kernel for a free one instead.
+PORT=$(python3 "$R/tools/remote/free_port.py")
 URL=http://127.0.0.1:$PORT
 "$R/spec/.lake/build/bin/mochid" serve --hot --no-mapped --port "$PORT" >daemon.log 2>&1 & PID=$!
 for i in $(seq 100); do grep -q ready daemon.log && break; sleep .1; done

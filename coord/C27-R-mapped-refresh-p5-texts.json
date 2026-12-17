@@ -1,0 +1,497 @@
+{
+  "item": "C27-R-mapped-refresh-p5-base",
+  "owner": "codex-s4p5",
+  "base": 1779,
+  "split_landing": 1779,
+  "change": "Consume per-file line-id lists directly in the bounded child-local text cache.",
+  "proofs": [
+    "Mochi.Foot.LandTextCache.fillRows_eq",
+    "Mochi.Foot.LandTextCache.makeRows_eq",
+    "Mochi.Foot.LandTextCache.make_eq_rows"
+  ],
+  "assumptions": "Unconditional producer equality for every reader and arbitrary table. Standard axioms propext, Classical.choice, Quot.sound; same existing runtime/FFI boundary.",
+  "old_source_byte_identical_after_removing_additions": true,
+  "bounds_unchanged": {
+    "address_slots": 8388608,
+    "payload_bytes": 536870912
+  },
+  "unit_checks": 125,
+  "unit_mismatches": 0,
+  "statements": {
+    "theorems_added": [
+      "Mochi.Foot.LandTextCache.fillRows_eq",
+      "Mochi.Foot.LandTextCache.make_eq_rows",
+      "Mochi.Foot.LandTextCache.makeRows_eq"
+    ],
+    "theorems": 11134,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "gates": {
+    "lake_build": true,
+    "mochi_mochid_leanfacts": true,
+    "no_sorry_text": 0,
+    "tcb": "94 entries,124 files",
+    "fuzz": "20 passed,1 expected C27-R-textgate-scope,0 failed",
+    "remote_loaded": "PASS",
+    "remote_mapped": "PASS"
+  },
+  "micro": {
+    "1421": {
+      "old": {
+        "ms": [
+          1101,
+          893,
+          873
+        ],
+        "median_ms": 893,
+        "process_hwm_kib": [
+          482456,
+          482368,
+          487884
+        ],
+        "lifetime_wall_s": [
+          30.809,
+          23.399,
+          24.524
+        ]
+      },
+      "new": {
+        "ms": [
+          1095,
+          838,
+          671
+        ],
+        "median_ms": 838,
+        "process_hwm_kib": [
+          482000,
+          476832,
+          484460
+        ],
+        "lifetime_wall_s": [
+          28.396,
+          27.037,
+          22.219
+        ]
+      }
+    },
+    "1745": {
+      "old": {
+        "ms": [
+          1061,
+          969
+        ],
+        "median_ms": 1015.0,
+        "process_hwm_kib": [
+          509828,
+          510100
+        ],
+        "lifetime_wall_s": [
+          26.02,
+          24.136
+        ]
+      },
+      "new": {
+        "ms": [
+          788,
+          819
+        ],
+        "median_ms": 803.5,
+        "process_hwm_kib": [
+          505044,
+          474892
+        ],
+        "lifetime_wall_s": [
+          27.284,
+          26.103
+        ]
+      }
+    }
+  },
+  "note": "These are producer windows, with fresh process/text memo but warm OS page cache; per-process setup24-31s excluded. Lifetime HWM includes setup; no isolated phase peak or overall-refresh speedup is claimed.",
+  "key_finding": "On the same1745 core P6b measured, old whole text prefetch is969-1061ms. The19s child-minus-warm-plan residual is not yet directly attributed; this producer timing provides no support for treating all19s as text materialisation.",
+  "http": {
+    "mismatches": 0,
+    "cases": 4,
+    "base_before": 1420,
+    "base_after": 1421,
+    "checks": "Exact original-loaded replies, file/mode manifests, base/reads/modes/start, audit(ts only); raw objects/log unchanged in every arm.",
+    "private_land_memory_cap_mib": 16384,
+    "hard_cap_ms": 300000,
+    "mapped_inputs": "rows=true/prov=true; uninstrumented direct planning child",
+    "runs": [
+      {
+        "mode": "loaded",
+        "mapped": false,
+        "flat": true,
+        "daemon_args": [
+          "serve",
+          "--hot",
+          "--port",
+          "60565",
+          "--no-mapped",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "300000",
+          "--land-mem-mb",
+          "16384",
+          "--boot-rows-max",
+          "0"
+        ],
+        "cases": [
+          {
+            "name": "fx-clean-refresh",
+            "edited": false,
+            "base_before": 1420,
+            "base_after": 1421,
+            "setup": {
+              "name": "fx-clean-new",
+              "seconds": 21.1149,
+              "exit": 0
+            },
+            "seconds": 31.7061,
+            "exit": 0,
+            "plan_ms": 29486,
+            "server_ms": 29643,
+            "reply": {
+              "ok": true,
+              "workspace": "fx-clean",
+              "from": 1420,
+              "base": 1421,
+              "changed": [],
+              "also_changed": [
+                "machine/kraken/CrossCheck.lean",
+                "machine/kraken/README.md",
+                "docs/TCB.md",
+                "tools/kraken_mread_certificate.py",
+                "machine/kraken/AxiomsMread.lean",
+                "machine/kraken/MochiMread.lean",
+                "machine/kraken/check_mread.sh",
+                "machine/kraken/MochiMread/AdviceAdvance.lean",
+                "machine/kraken/MochiMread/AdviceAdvanceWorld.lean",
+                "machine/kraken/MochiMread/AdviceBegin.lean",
+                "machine/kraken/MochiMread/AdviceBeginWorld.lean",
+                "machine/kraken/MochiMread/AdviceBounds.lean",
+                "machine/kraken/MochiMread/AdviceClear.lean",
+                "machine/kraken/MochiMread/AdviceClearWorld.lean",
+                "machine/kraken/MochiMread/AdviceComplete.lean",
+                "machine/kraken/MochiMread/AdviceCount.lean",
+                "machine/kraken/MochiMread/AdviceDiscard.lean",
+                "machine/kraken/MochiMread/AdviceDispatchComplete.lean",
+                "machine/kraken/MochiMread/AdviceEntry.lean",
+                "machine/kraken/MochiMread/AdviceEntryWorld.lean",
+                "machine/kraken/MochiMread/AdviceFetch.lean",
+                "machine/kraken/MochiMread/AdviceImmediate.lean",
+                "machine/kraken/MochiMread/AdviceIncrement.lean",
+                "machine/kraken/MochiMread/AdviceInvariant.lean",
+                "machine/kraken/MochiMread/AdviceLea.lean",
+                "machine/kraken/MochiMread/AdviceLoop.lean",
+                "machine/kraken/MochiMread/AdviceLoopGuard.lean",
+                "machine/kraken/MochiMread/AdviceMapArgs.lean",
+                "machine/kraken/MochiMread/AdviceMaps.lean",
+                "machine/kraken/MochiMread/AdviceMemory.lean",
+                "machine/kraken/MochiMread/AdviceOne.lean",
+                "machine/kraken/MochiMread/AdviceOutput.lean",
+                "machine/kraken/MochiMread/AdvicePrepare.lean",
+                "machine/kraken/MochiMread/AdviceReturn.lean",
+                "machine/kraken/MochiMread/AdviceSetup.lean",
+                "machine/kraken/MochiMread/AdviceStep.lean",
+                "machine/kraken/MochiMread/AdviceThrough.lean",
+                "machine/kraken/MochiMread/AdviceTick.lean",
+                "machine/kraken/MochiMread/AdviceTickWorld.lean",
+                "machine/kraken/MochiMread/AdviceWorld.lean"
+              ],
+              "kept": [],
+              "open": [],
+              "conflicted": [],
+              "exit": 0
+            },
+            "files": 3318,
+            "initial_manifest_sha256": "8427f107ef905972efc4bfa9d2bda5f98825af4936307442dee0d74dfcbd67c5",
+            "result_manifest_sha256": "75c49f03a34644850da01687756967867ca172259947439a793782e68fcb07c5"
+          },
+          {
+            "name": "fx-local-refresh",
+            "edited": true,
+            "base_before": 1420,
+            "base_after": 1421,
+            "setup": {
+              "name": "fx-local-new",
+              "seconds": 20.3652,
+              "exit": 0
+            },
+            "seconds": 30.6671,
+            "exit": 0,
+            "plan_ms": 28726,
+            "server_ms": 28793,
+            "reply": {
+              "ok": true,
+              "workspace": "fx-local",
+              "from": 1420,
+              "base": 1421,
+              "changed": [],
+              "also_changed": [
+                "machine/kraken/CrossCheck.lean",
+                "machine/kraken/README.md",
+                "docs/TCB.md",
+                "tools/kraken_mread_certificate.py",
+                "machine/kraken/AxiomsMread.lean",
+                "machine/kraken/MochiMread.lean",
+                "machine/kraken/check_mread.sh",
+                "machine/kraken/MochiMread/AdviceAdvance.lean",
+                "machine/kraken/MochiMread/AdviceAdvanceWorld.lean",
+                "machine/kraken/MochiMread/AdviceBegin.lean",
+                "machine/kraken/MochiMread/AdviceBeginWorld.lean",
+                "machine/kraken/MochiMread/AdviceBounds.lean",
+                "machine/kraken/MochiMread/AdviceClear.lean",
+                "machine/kraken/MochiMread/AdviceClearWorld.lean",
+                "machine/kraken/MochiMread/AdviceComplete.lean",
+                "machine/kraken/MochiMread/AdviceCount.lean",
+                "machine/kraken/MochiMread/AdviceDiscard.lean",
+                "machine/kraken/MochiMread/AdviceDispatchComplete.lean",
+                "machine/kraken/MochiMread/AdviceEntry.lean",
+                "machine/kraken/MochiMread/AdviceEntryWorld.lean",
+                "machine/kraken/MochiMread/AdviceFetch.lean",
+                "machine/kraken/MochiMread/AdviceImmediate.lean",
+                "machine/kraken/MochiMread/AdviceIncrement.lean",
+                "machine/kraken/MochiMread/AdviceInvariant.lean",
+                "machine/kraken/MochiMread/AdviceLea.lean",
+                "machine/kraken/MochiMread/AdviceLoop.lean",
+                "machine/kraken/MochiMread/AdviceLoopGuard.lean",
+                "machine/kraken/MochiMread/AdviceMapArgs.lean",
+                "machine/kraken/MochiMread/AdviceMaps.lean",
+                "machine/kraken/MochiMread/AdviceMemory.lean",
+                "machine/kraken/MochiMread/AdviceOne.lean",
+                "machine/kraken/MochiMread/AdviceOutput.lean",
+                "machine/kraken/MochiMread/AdvicePrepare.lean",
+                "machine/kraken/MochiMread/AdviceReturn.lean",
+                "machine/kraken/MochiMread/AdviceSetup.lean",
+                "machine/kraken/MochiMread/AdviceStep.lean",
+                "machine/kraken/MochiMread/AdviceThrough.lean",
+                "machine/kraken/MochiMread/AdviceTick.lean",
+                "machine/kraken/MochiMread/AdviceTickWorld.lean",
+                "machine/kraken/MochiMread/AdviceWorld.lean"
+              ],
+              "kept": [],
+              "open": [],
+              "conflicted": [],
+              "exit": 0
+            },
+            "files": 3318,
+            "initial_manifest_sha256": "8d9cbc6e94ccd1d7aad2fd011d1f557f76218c9e3eb0be663f92525593b9219d",
+            "result_manifest_sha256": "1ad80292bb6e5da08b06da919aff003c064b898fdfe19588c5088d1d5d9170dc"
+          }
+        ],
+        "boot_ms": 132017,
+        "core_before": {
+          "objects": "8ae78d3e24cbb8d50e1c76ed0d3325531bf0fd7d10aea2a061db7b54a7809fa9",
+          "log": "87b9355dd5c3f1baae90384794603f1f590010a1e86c2b6a82e44c02f7b96647"
+        },
+        "core_after": {
+          "objects": "8ae78d3e24cbb8d50e1c76ed0d3325531bf0fd7d10aea2a061db7b54a7809fa9",
+          "log": "87b9355dd5c3f1baae90384794603f1f590010a1e86c2b6a82e44c02f7b96647"
+        },
+        "peak_including_boot_and_setup": {
+          "parent_rss_kb": 7191772,
+          "parent_hwm_kb": 7191772,
+          "child_rss_kb": 7090808,
+          "child_hwm_kb": 7090808,
+          "child_private_kb": 1556692
+        },
+        "ok": true
+      },
+      {
+        "mode": "mapped-flat",
+        "mapped": true,
+        "flat": true,
+        "daemon_args": [
+          "serve",
+          "--hot",
+          "--port",
+          "40503",
+          "--footprint",
+          "--plan-pool",
+          "1",
+          "--land-hard-ms",
+          "300000",
+          "--land-mem-mb",
+          "16384",
+          "--boot-rows-max",
+          "0"
+        ],
+        "cases": [
+          {
+            "name": "fx-clean-refresh",
+            "edited": false,
+            "base_before": 1420,
+            "base_after": 1421,
+            "setup": {
+              "name": "fx-clean-new",
+              "seconds": 22.4398,
+              "exit": 0
+            },
+            "seconds": 196.9163,
+            "exit": 0,
+            "plan_ms": 195610,
+            "server_ms": 195677,
+            "reply": {
+              "ok": true,
+              "workspace": "fx-clean",
+              "from": 1420,
+              "base": 1421,
+              "changed": [],
+              "also_changed": [
+                "machine/kraken/CrossCheck.lean",
+                "machine/kraken/README.md",
+                "docs/TCB.md",
+                "tools/kraken_mread_certificate.py",
+                "machine/kraken/AxiomsMread.lean",
+                "machine/kraken/MochiMread.lean",
+                "machine/kraken/check_mread.sh",
+                "machine/kraken/MochiMread/AdviceAdvance.lean",
+                "machine/kraken/MochiMread/AdviceAdvanceWorld.lean",
+                "machine/kraken/MochiMread/AdviceBegin.lean",
+                "machine/kraken/MochiMread/AdviceBeginWorld.lean",
+                "machine/kraken/MochiMread/AdviceBounds.lean",
+                "machine/kraken/MochiMread/AdviceClear.lean",
+                "machine/kraken/MochiMread/AdviceClearWorld.lean",
+                "machine/kraken/MochiMread/AdviceComplete.lean",
+                "machine/kraken/MochiMread/AdviceCount.lean",
+                "machine/kraken/MochiMread/AdviceDiscard.lean",
+                "machine/kraken/MochiMread/AdviceDispatchComplete.lean",
+                "machine/kraken/MochiMread/AdviceEntry.lean",
+                "machine/kraken/MochiMread/AdviceEntryWorld.lean",
+                "machine/kraken/MochiMread/AdviceFetch.lean",
+                "machine/kraken/MochiMread/AdviceImmediate.lean",
+                "machine/kraken/MochiMread/AdviceIncrement.lean",
+                "machine/kraken/MochiMread/AdviceInvariant.lean",
+                "machine/kraken/MochiMread/AdviceLea.lean",
+                "machine/kraken/MochiMread/AdviceLoop.lean",
+                "machine/kraken/MochiMread/AdviceLoopGuard.lean",
+                "machine/kraken/MochiMread/AdviceMapArgs.lean",
+                "machine/kraken/MochiMread/AdviceMaps.lean",
+                "machine/kraken/MochiMread/AdviceMemory.lean",
+                "machine/kraken/MochiMread/AdviceOne.lean",
+                "machine/kraken/MochiMread/AdviceOutput.lean",
+                "machine/kraken/MochiMread/AdvicePrepare.lean",
+                "machine/kraken/MochiMread/AdviceReturn.lean",
+                "machine/kraken/MochiMread/AdviceSetup.lean",
+                "machine/kraken/MochiMread/AdviceStep.lean",
+                "machine/kraken/MochiMread/AdviceThrough.lean",
+                "machine/kraken/MochiMread/AdviceTick.lean",
+                "machine/kraken/MochiMread/AdviceTickWorld.lean",
+                "machine/kraken/MochiMread/AdviceWorld.lean"
+              ],
+              "kept": [],
+              "open": [],
+              "conflicted": [],
+              "exit": 0
+            },
+            "files": 3318,
+            "initial_manifest_sha256": "8427f107ef905972efc4bfa9d2bda5f98825af4936307442dee0d74dfcbd67c5",
+            "result_manifest_sha256": "75c49f03a34644850da01687756967867ca172259947439a793782e68fcb07c5"
+          },
+          {
+            "name": "fx-local-refresh",
+            "edited": true,
+            "base_before": 1420,
+            "base_after": 1421,
+            "setup": {
+              "name": "fx-local-new",
+              "seconds": 25.5167,
+              "exit": 0
+            },
+            "seconds": 218.6051,
+            "exit": 0,
+            "plan_ms": 215714,
+            "server_ms": 215768,
+            "reply": {
+              "ok": true,
+              "workspace": "fx-local",
+              "from": 1420,
+              "base": 1421,
+              "changed": [],
+              "also_changed": [
+                "machine/kraken/CrossCheck.lean",
+                "machine/kraken/README.md",
+                "docs/TCB.md",
+                "tools/kraken_mread_certificate.py",
+                "machine/kraken/AxiomsMread.lean",
+                "machine/kraken/MochiMread.lean",
+                "machine/kraken/check_mread.sh",
+                "machine/kraken/MochiMread/AdviceAdvance.lean",
+                "machine/kraken/MochiMread/AdviceAdvanceWorld.lean",
+                "machine/kraken/MochiMread/AdviceBegin.lean",
+                "machine/kraken/MochiMread/AdviceBeginWorld.lean",
+                "machine/kraken/MochiMread/AdviceBounds.lean",
+                "machine/kraken/MochiMread/AdviceClear.lean",
+                "machine/kraken/MochiMread/AdviceClearWorld.lean",
+                "machine/kraken/MochiMread/AdviceComplete.lean",
+                "machine/kraken/MochiMread/AdviceCount.lean",
+                "machine/kraken/MochiMread/AdviceDiscard.lean",
+                "machine/kraken/MochiMread/AdviceDispatchComplete.lean",
+                "machine/kraken/MochiMread/AdviceEntry.lean",
+                "machine/kraken/MochiMread/AdviceEntryWorld.lean",
+                "machine/kraken/MochiMread/AdviceFetch.lean",
+                "machine/kraken/MochiMread/AdviceImmediate.lean",
+                "machine/kraken/MochiMread/AdviceIncrement.lean",
+                "machine/kraken/MochiMread/AdviceInvariant.lean",
+                "machine/kraken/MochiMread/AdviceLea.lean",
+                "machine/kraken/MochiMread/AdviceLoop.lean",
+                "machine/kraken/MochiMread/AdviceLoopGuard.lean",
+                "machine/kraken/MochiMread/AdviceMapArgs.lean",
+                "machine/kraken/MochiMread/AdviceMaps.lean",
+                "machine/kraken/MochiMread/AdviceMemory.lean",
+                "machine/kraken/MochiMread/AdviceOne.lean",
+                "machine/kraken/MochiMread/AdviceOutput.lean",
+                "machine/kraken/MochiMread/AdvicePrepare.lean",
+                "machine/kraken/MochiMread/AdviceReturn.lean",
+                "machine/kraken/MochiMread/AdviceSetup.lean",
+                "machine/kraken/MochiMread/AdviceStep.lean",
+                "machine/kraken/MochiMread/AdviceThrough.lean",
+                "machine/kraken/MochiMread/AdviceTick.lean",
+                "machine/kraken/MochiMread/AdviceTickWorld.lean",
+                "machine/kraken/MochiMread/AdviceWorld.lean"
+              ],
+              "kept": [],
+              "open": [],
+              "conflicted": [],
+              "exit": 0
+            },
+            "files": 3318,
+            "initial_manifest_sha256": "8d9cbc6e94ccd1d7aad2fd011d1f557f76218c9e3eb0be663f92525593b9219d",
+            "result_manifest_sha256": "1ad80292bb6e5da08b06da919aff003c064b898fdfe19588c5088d1d5d9170dc"
+          }
+        ],
+        "boot_ms": 47241,
+        "core_before": {
+          "objects": "8ae78d3e24cbb8d50e1c76ed0d3325531bf0fd7d10aea2a061db7b54a7809fa9",
+          "log": "87b9355dd5c3f1baae90384794603f1f590010a1e86c2b6a82e44c02f7b96647"
+        },
+        "core_after": {
+          "objects": "8ae78d3e24cbb8d50e1c76ed0d3325531bf0fd7d10aea2a061db7b54a7809fa9",
+          "log": "87b9355dd5c3f1baae90384794603f1f590010a1e86c2b6a82e44c02f7b96647"
+        },
+        "peak_including_boot_and_setup": {
+          "parent_rss_kb": 2630440,
+          "parent_hwm_kb": 2630440,
+          "child_rss_kb": 8149528,
+          "child_hwm_kb": 8149528,
+          "child_private_kb": 7765564
+        },
+        "ok": true
+      }
+    ]
+  },
+  "source_sha256": "d9a2d070bd78beaa84c514b59b3d1934a3eb49faa632390e8914e57e1a5679fa",
+  "binaries": {
+    "mochi": "280dec9ec14c8af49702c28bc8fee65f04113dfbf8f754ed52b27585711f27e1",
+    "mochid": "3ce9eb7243231f661b8e86a6b727810c5e999ae837070d2d736dd6184c51d185"
+  }
+}

@@ -128,6 +128,62 @@ theorem priorLandingW_hint {o l : Bytes} {st st2 : FState} (hl : FState.load o l
   unfold priorLanding priorLandingW
   simp only [p4LandedOn_hint hl he]
 
+/-! ## The hint for a batch with a mode change after the landing (C27-R-modes-land) -/
+
+/-- `preSt_hint` where the batch appends more records after the landing's two:
+they come after `cid`'s `land`, so they move neither its index nor the replay
+before it. -/
+theorem preSt_hint2 {o l : Bytes} {st st3 : FState} (hl : FState.load o l = .ok st)
+    {xs ys : List Bytes} (he : st.extend xs ys = .ok st3) {cid : ChangeId} {x y : Record Cli.Hash}
+    {rest : List (Record Cli.Hash)} (hn : st.log.any (isLandOf cid) = false)
+    (hd : st3.log.drop st.log.length = x :: y :: rest)
+    (hy : isLandOf cid y = true) (hx : isLandOf cid x = false) :
+    preSt st3 cid = some { st with objs := st3.objs } := by
+  obtain ⟨⟨rs, hlog⟩, hm⟩ := extend_facts he
+  have hrs : rs = x :: y :: rest := by rw [hlog] at hd; simpa using hd
+  subst hrs
+  unfold preSt
+  rw [hlog, List.findIdx?_append]
+  have hnone : st.log.findIdx? (isLandOf cid) = none := by
+    rw [List.findIdx?_eq_none_iff]
+    intro r hr
+    have := List.any_eq_false.1 hn r hr
+    simpa using this
+  rw [hnone]
+  simp only [List.findIdx?_cons, hx, hy, Option.none_or]
+  simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some]
+  rw [show (0 + 1 + 1 - 1 + st.log.length : Nat) = st.log.length + 1 by omega]
+  simp only [List.take_left']
+  have := (replays_withObjs st.log (load_self hl) (os := st3.objs) hm).1
+  rw [this]
+  rfl
+
+/-- **The check's hint is `preSt`** on the batch's final state, as far as P4 reads it. -/
+theorem p4LandedOn_hint2 {o l : Bytes} {st st3 : FState} (hl : FState.load o l = .ok st)
+    {xs ys : List Bytes} (he : st.extend xs ys = .ok st3) (cid i : ChangeId) (b : Base)
+    (files : List (List String × Bytes)) :
+    p4LandedOn st3 (preHint2 st st3 cid i) i b files = p4LandedOn st3 (preSt st3 i) i b files := by
+  unfold preHint2
+  split
+  · next x y rest hd =>
+    split
+    · next hc =>
+      simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hc
+      obtain ⟨⟨rfl, hn⟩, hy, hx⟩ := hc
+      rw [preSt_hint2 hl he hn hd hy hx]
+      exact (p4LandedOn_objs st3 st st3.objs i b files).symm
+    · rfl
+  · simp
+
+/-- **The landing check with the hint, on a batch with a mode change**: the same
+landing the replay would find. -/
+theorem priorLandingW_hint2 {o l : Bytes} {st st3 : FState} (hl : FState.load o l = .ok st)
+    {xs ys : List Bytes} (he : st.extend xs ys = .ok st3) (cid : ChangeId) (ag it : String) (b : Base)
+    (files : List (List String × Bytes)) :
+    priorLandingW st3 (preHint2 st st3 cid) ag it b files = priorLanding st3 ag it b files := by
+  unfold priorLanding priorLandingW
+  simp only [p4LandedOn_hint2 hl he]
+
 /-- The hint is the replay, or the state before the landing, which the replay is
 with its objects. -/
 theorem preHint_cases {o l : Bytes} {st st2 : FState} (hl : FState.load o l = .ok st)

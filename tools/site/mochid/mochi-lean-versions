@@ -27,7 +27,7 @@ S=$(mktemp -d "$W/run.XXXXXX"); trap 'rm -rf "$S"' EXIT
 n=lv-$(date +%s)
 headws "$S" "$n" >/dev/null 2>&1 || { echo "mochi-lean-versions: no checkout of head" >&2; exit 1; }
 WS=$S/ws/$n
-at=$(cat "$WS/.mochi/base")
+at=$(cat "$WS/.mochi/at")
 pin=$(cat "$WS/spec/lean-toolchain")
 next=$(grep -v '^[[:space:]]*#' "$CONF" 2>/dev/null | grep -v "^[[:space:]]*$" | grep -vx "$pin" | tr '\n' ' ')
 rm -rf "$W/last"; mkdir -p "$W/last"

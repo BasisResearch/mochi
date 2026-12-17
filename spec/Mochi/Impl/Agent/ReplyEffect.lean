@@ -545,11 +545,15 @@ theorem refreshActs_replyOnly_or_ok (inp : Input) (json : Bool) (ws : String) (o
           · subst hG
             exact hmerge _ _ _ (refreshOn_replyOnly_or_ok inp json ws _ _ _ _ _)
 
-/-- **A: a refusal has no effect.** Any exit in `refusalCode` -- `exitFailed`,
+/-- The original unrestricted-state helper, retained to preserve the existing
+`refusal_claims_nothing` statement. The approved public A, with its load equation
+and without `refusalUnproved`, is in `LandRefusalCoherent.lean`.
+
+**A: a refusal has no effect.** Any exit in `refusalCode` -- `exitFailed`,
 `exitUsage`, `exitUnresolved`, and deliberately not `exitOpen`, which `conflicts` and
 `obligations` return from a successful read -- leaves no store append, no workspace
 write, no removal and no event. Stated on `runAOn`, the whole command (S0a). -/
-theorem refusal_has_no_effect (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState)
+theorem refusal_has_no_effect_of_unproved (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState)
     (hc : ACmd.refusalCommits cmd = false) (hu : ACmd.refusalUnproved cmd = false)
     (n : Nat) (hx : exitOf (runAOn cmd inp o l st) = some n) (hr : refusalCode n = true) :
     NoEffect (runAOn cmd inp o l st) := by
@@ -701,7 +705,7 @@ theorem refusal_claims_nothing (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FS
     (hc : ACmd.refusalCommits cmd = false) (hu : ACmd.refusalUnproved cmd = false)
     (n : Nat) (hx : exitOf (runAOn cmd inp o l st) = some n) (hr : refusalCode n = true) :
     claimOf (runAOn cmd inp o l st) = ⟨false, [], []⟩ :=
-  claim_of_noEffect (refusal_has_no_effect cmd inp o l st hc hu n hx hr)
+  claim_of_noEffect (refusal_has_no_effect_of_unproved cmd inp o l st hc hu n hx hr)
 
 #print axioms appends_nil_file
 #print axioms noEffect_of_replyOnly
@@ -718,11 +722,32 @@ theorem refusal_claims_nothing (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FS
 #print axioms doSnapshot_acts
 #print axioms run_snapshot_appends_or_none
 #print axioms landStore_refusal_no_appends
-#print axioms refusal_has_no_effect
+#print axioms refusal_has_no_effect_of_unproved
 #print axioms claim_of_noEffect
 #print axioms reads_claim_nothing
+/-- **B's success half for `land`: the reply says `committed`, and the effect agrees.**
+The reply's field is not an assertion the planner makes about itself -- every land reply
+ends with `replyTail`, and reaching a land reply means the batch succeeded, which
+`land_commits_on_success` turns into a fact about the command's OWN action list. So the
+two halves of B meet on this path: a planner cannot report a landing it did not make.
+
+This is the cell C27-R-bug-audit was really about. Bug 3 was a reply that said one thing
+while the store said another; with the claim computed from the effect (`claimOf`) and the
+reply's field coming from one shared tail, there is no longer a place for the two to
+disagree. -/
+theorem land_reply_agrees_on_committed (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
+    (dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Forge.Json.J) × Nat)
+    (pr : List (List String × Bytes) × List (List String × String)) (code : Nat)
+    (hg : snapAppends ((landStore o l pr.1 dir ag it rd on cid).take 3) = true) :
+    ("committed", Forge.Json.J.bool true) ∈ replyTail code
+      ∧ (claimOf (landWithP inp json ws o l dir ag it rd on cid extra pr)).committed = true :=
+  ⟨by simp [replyTail],
+   land_commits_on_success inp json ws o l dir ag it rd on cid extra pr hg⟩
+
 #print axioms appendsOf_append
 #print axioms appendsOf_noOut_batch
 #print axioms land_commits_on_success
+#print axioms land_reply_agrees_on_committed
 #print axioms refusal_claims_nothing
 end Mochi.Impl.Agent

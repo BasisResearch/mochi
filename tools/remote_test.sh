@@ -18,7 +18,12 @@ PID=; TCPID=; BPID=
 trap '[ -n "$PID" ] && kill $PID; [ -n "$TCPID" ] && kill -9 $TCPID 2>/dev/null;
       [ -n "$BPID" ] && kill -9 $BPID 2>/dev/null; rm -rf "$T"' EXIT
 fail() { echo "FAIL: $1"; exit 1; }
-PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
+# C27-R-daemon-crash-flake: a port from `$$ % 20000` can already be in use, and a
+# daemon that fails to bind is not noticed -- the client then talks to whatever else
+# holds the port. Ask the kernel for a free one instead.
+# C27-R-daemon-crash-flake: a derived port (PORT + N) is not free just because PORT
+# was; a helper server bound to one failed with EADDRINUSE about once in nine runs.
+PORT=$(python3 "$R/tools/remote/free_port.py"); URL=http://127.0.0.1:$PORT
 
 mkdir L S C src
 printf 'def a():\n    return 1\n\n\ndef b():\n    return 2\n' > src/lib.py
@@ -218,7 +223,7 @@ case "$o" in *"did not answer"*) ;; *) fail "no server, hint: $o" ;; esac
 case "$o" in *"almost certainly not applied"*) ;; *) fail "no server does not say so: $o" ;; esac
 case "$o" in *"idempotent retry"*) ;; *) fail "no server does not say to run it again: $o" ;; esac
 # a 502, which is what Caddy answers while mochid restarts: the same situation
-NP=$((PORT + 3))
+NP=$(python3 "$R/tools/remote/free_port.py")
 python3 -c '
 import socketserver, sys
 class H(socketserver.StreamRequestHandler):
@@ -235,6 +240,7 @@ kill -9 $NPID 2>/dev/null
 case "$o" in *"did not answer"*) ;; *) fail "502 hint: $o" ;; esac
 case "$o" in *"idempotent retry"*) ;; *) fail "502 does not say to run it again: $o" ;; esac
 # a connection that drops mid-exchange is NOT the same: it may have been applied
+DROP_PORT=$(python3 "$R/tools/remote/free_port.py")
 python3 -c '
 import socketserver, sys
 class H(socketserver.StreamRequestHandler):
@@ -242,9 +248,9 @@ class H(socketserver.StreamRequestHandler):
         self.rfile.read(1); self.connection.close()
 socketserver.TCPServer.allow_reuse_address = True
 socketserver.TCPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
-' $((NP + 1)) & NPID2=$!
+' $DROP_PORT & NPID2=$!
 sleep 0.5
-set +e; o=$(cd C && $M conflicts --remote http://127.0.0.1:$((NP + 1)) 2>&1); rc=$?; set -e
+set +e; o=$(cd C && $M conflicts --remote http://127.0.0.1:$DROP_PORT 2>&1); rc=$?; set -e
 kill -9 $NPID2 2>/dev/null
 case "$o" in *"may or may not have been applied"*) ;;
   *) fail "a dropped connection is not told apart from a server that never answered: $o" ;; esac
@@ -257,7 +263,7 @@ printf "\\$(printf %03o $OLD)\\001\\000" | curl -s -X POST --data-binary @- $URL
 [ "$(od -An -N1 -tu1 old.reply | tr -d ' ')" = "$OLD" ] || fail "an old client's refusal is not in its version"
 LC_ALL=C grep -aq "upgrade your mochi client" old.reply || fail "an old client is not told to upgrade: $(cat old.reply)"
 # a reply from a server of a newer version (a stand-in that answers version V+1 bytes)
-VP=$((PORT + 1))
+VP=$(python3 "$R/tools/remote/free_port.py")
 python3 -c '
 import http.server, sys
 class H(http.server.BaseHTTPRequestHandler):
@@ -289,7 +295,7 @@ printf 'hello\n' > TC/ws/A/x.txt
 printf 'hello\n' > TC/ws/B/x.txt      # independently add the same path from an old base
 set +e; (cd TC && $M land B >/dev/null 2>&1); set -e
 (cd TC && $M conflicts) | grep -q "tree conflict" || fail "no tree conflict to serve"
-TCPORT=$((PORT + 1)); TCURL=http://127.0.0.1:$TCPORT
+TCPORT=$(python3 "$R/tools/remote/free_port.py"); TCURL=http://127.0.0.1:$TCPORT
 (cd TC && exec "$B/mochid" serve --port $TCPORT) > tc.log 2>&1 & TCPID=$!
 for i in $(seq 100); do curl -s -o /dev/null $TCURL/api 2>/dev/null && break; sleep 0.1; done
 for q in files conflicts tree histories raws bundle blame/a.txt raw/a.txt history/a.txt search/base; do
@@ -316,7 +322,7 @@ echo "forge over HTTP: a main with no flattening is an error status that says wh
 mkdir -p BB/src
 printf 'a\n' > BB/src/a.txt
 (cd BB && $M init >/dev/null && $M snapshot --agent setup src >/dev/null)
-BPORT=$((PORT + 2))
+BPORT=$(python3 "$R/tools/remote/free_port.py")
 echo tok > bb-token
 (cd BB && exec "$B/mochid" serve --port $BPORT --token-file ../bb-token --body-idle-ms 400) > bb.log 2>&1 & BPID=$!
 for i in $(seq 100); do curl -s -o /dev/null http://127.0.0.1:$BPORT/api 2>/dev/null && break; sleep 0.1; done

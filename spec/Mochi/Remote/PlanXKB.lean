@@ -113,8 +113,8 @@ open Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Agent Mochi.Impl.Fast
 
 /-- An agent's input without its files (they travel as byte arrays beside it). -/
 def InputB.meta (i : InputB) : Input :=
-  { files := [], base := bl i.base, reads := bl i.reads, pinned := bl i.pinned, facts := bl i.facts,
-    wsFacts := bl i.wsFacts, mark := i.mark, imports := bl i.imports, now := i.now }
+  { files := [], base := bl i.base, reads := bl i.reads, pinned := bl i.pinned, modes := i.modes,
+    facts := bl i.facts, wsFacts := bl i.wsFacts, mark := i.mark, imports := bl i.imports, now := i.now }
 
 theorem InputB.meta_files (i : InputB) (now : Nat) :
     { { i.meta with now := now } with files := WorkspaceB.toW i.files } = { i.toInput with now := now } := by

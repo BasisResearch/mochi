@@ -26,6 +26,8 @@ structure InputB where
   base : ByteArray := .empty
   reads : ByteArray := .empty
   pinned : ByteArray := .empty
+  /-- The walk's file modes (C27-R-modes-land); `none` when it did not report them. -/
+  modes : Option (List (List String × Tree.Kind)) := none
   facts : ByteArray := .empty
   wsFacts : ByteArray := .empty
   mark : String := ""
@@ -35,7 +37,8 @@ structure InputB where
 /-- The `Input` an `InputB` stands for. -/
 def InputB.toInput (i : InputB) : Input :=
   { files := i.files.map fun f => (f.1, bl f.2), base := bl i.base, reads := bl i.reads,
-    pinned := bl i.pinned, facts := bl i.facts, wsFacts := bl i.wsFacts, mark := i.mark,
+    pinned := bl i.pinned, modes := i.modes, facts := bl i.facts, wsFacts := bl i.wsFacts,
+    mark := i.mark,
     imports := bl i.imports, now := i.now }
 
 namespace B
@@ -66,6 +69,7 @@ def encodeAgentB (cmd : ACmd) (i : InputB) : ByteArray :=
   let acc := B.bytes acc i.base
   let acc := B.bytes acc i.reads
   let acc := B.bytes acc i.pinned
+  let acc := acc ++ ((Codec.option (Codec.list C.modeEntry)).enc i.modes).toByteArray
   let acc := B.bytes acc i.facts
   let acc := B.bytes acc i.wsFacts
   let acc := acc ++ (Codec.string.enc i.mark).toByteArray

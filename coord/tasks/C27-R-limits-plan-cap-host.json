@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-limits-plan-cap-host",
+  "title": "tools/remote/limits_test.sh fails at head on a fast host: a 150 ms hard cap no longer catches an in-process plan still running",
+  "owner": "",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-clone-ckpt"
+  ],
+  "crit": false,
+  "done_when": "either the test makes the plan reliably outlast the cap (a bigger fixture, or a smaller --land-hard-ms) or the check is restated to accept the refusal path, and limits_test.sh passes at head on this host.",
+  "detail": "ckptb1 2026-12-16, found while running C27-R-clone-ckpt's gates and verified NOT to be that change. `tools/remote/limits_test.sh` fails on its last case: `start --land-hard-ms 150 --plan-in-process`, then it expects the daemon to EXIT, because an in-process plan past the hard cap cannot be interrupted (`grep -q \"exceeded the time cap while being planned; exiting\"`). On this host the plan FINISHES at 181 ms, so the daemon takes the refusal path instead -- journal: `a request (agent:land) exceeded the time cap while being planned; refused (nothing of it was written); attempt=0 ws=w elapsed_ms=181 budget_ms=150` -- and stays alive, which the test reads as a failure. ATTRIBUTION, measured rather than assumed: I built `mochi mochid mogi` in a workspace of UNMODIFIED 1799 and ran the same suite there; it fails identically, at the same line, with the same journal line. So this is the test's timing against this machine, not a regression. The behaviour the test is actually about is fine either way -- nothing was written in either path, and `cmp -s log.before S/.mochi/log` would pass -- but as written the suite is red at head on a fast host, which means the gate cannot be read as green by anyone who runs it here. Two ways out, and it is someone's call which: make the plan reliably outlast the cap (a larger fixture, or `--land-hard-ms` well under what a plan costs here), or restate the check to accept EITHER the exit or the refusal, since the invariant is \"nothing written and the daemon serving or restarted\". Raising it rather than quietly excluding the suite from my gate list.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2286
+ }
+]

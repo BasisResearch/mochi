@@ -146,6 +146,23 @@ theorem doMergeHeads_shape {st s : FState} {ag it : String} {acts : List Action}
        intro k i hk
        rcases k with _ | _ | k <;> simp at hk ⊢)
 
+/-- The same for a mode change (C27-R-modes-land): two appends and a line of output, the last
+record a landing. -/
+theorem doChmods_shape {st s : FState} {ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
+    {ag it : String} {acts : List Action} (h : st.doChmods ops ag it = .ok (s, acts)) :
+    ∃ b recs m, acts = [.append objFile (frames [b]), .append logFile (writeRecords Codec.bytes recs), say m] ∧
+      LandLast recs := by
+  unfold FState.doChmods at h
+  simp only [pure, Except.pure] at h
+  repeat' split at h
+  all_goals first
+    | (simp [throw, throwThe, MonadExceptOf.throw] at h; done)
+    | (simp only [Except.ok.injEq, Prod.mk.injEq] at h
+       obtain ⟨-, rfl⟩ := h
+       refine ⟨_, _, _, by rw [frames_one], ?_⟩
+       intro k i hk
+       rcases k with _ | _ | k <;> simp at hk ⊢)
+
 theorem cuts_quiet {fd : Disk} (ih : Cuts fd) {acts : List Action} (h : ∀ a ∈ acts, a.quiet = true) :
     Cuts (fd.performAll acts) := by
   rw [performAll_quiet fd acts h]; exact ih
@@ -214,6 +231,21 @@ theorem twin_cuts {d rd : Disk} (h : Twin d rd) : Cuts d := by
         obtain ⟨s, acts⟩ := p
         rw [hs] at ef; dsimp only at ef
         obtain ⟨b, recs, m, rfl, hll⟩ := doMergeHeads_shape hs
+        exact cuts_append hl ih t2 [b] recs (by rw [ef, performAll_snap]) hll
+    | chmods ag it ops =>
+      have ef : Fast.run (.chmods ag it ops) fd.objs fd.log files =
+          match fst.doChmods ops ag it with
+          | .ok (_, acts) => acts
+          | .error e => [.err (e ++ "\n")] := by
+        simp only [Fast.run, hl]; try rfl
+      cases hs : fst.doChmods ops ag it with
+      | error e =>
+        rw [hs] at ef; dsimp only at ef
+        rw [ef]; exact cuts_quiet ih (quiet_err _)
+      | ok p =>
+        obtain ⟨s, acts⟩ := p
+        rw [hs] at ef; dsimp only at ef
+        obtain ⟨b, recs, m, rfl, hll⟩ := doChmods_shape hs
         exact cuts_append hl ih t2 [b] recs (by rw [ef, performAll_snap]) hll
     | log =>
       have ef : Fast.run .log fd.objs fd.log files = fst.showLog := by simp only [Fast.run, hl]

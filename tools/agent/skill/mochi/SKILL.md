@@ -29,6 +29,29 @@ mochi workspace rm NAME                      # when the task is over and land wa
 
 ## What land (and resolve) exit codes mean
 
+For this repository's `spec/`, an integrating refresh is a publication: on
+several heads it lands the merge before returning. The client and daemon now
+require a joined-tree check receipt for pinned multi-head stores. Raw refresh,
+head checkout, claim/release and low-level merge-heads refuse without it,
+including old clients. Check the joined tree first with
+`python3 tools/checked_refresh.py OLD_SPEC NAME --remote URL --out REPORT.json`,
+where OLD_SPEC is an independently checked numbered baseline (1781 for the
+RefreshFlat incident). Use `--baseline-change N` if that spec directory is not
+inside its numbered workspace. The driver uses a read-only `--view`, builds
+and checks against both OLD_SPEC and every current parent, including new
+theorems on those parents. Type, Spec, approved and meaning deltas must all be
+empty and exact. It sends a version-2 receipt, checked again against the exact
+heads at commit; setting `MOCHI_CHECKED_HEAD` alone is insufficient. Replace
+`--remote URL` with `--local` for a local store. `tools/checked_merge.py` also
+supports `--command new|claim|release|merge-heads` (`--obligation ID` for notes).
+Direct `merge N`, publishing `snapshot` and legacy head-based workspaces
+refuse in pinned stores; use numbered agent workspaces. A failed build/check,
+an older server without support, or main moving during the check refuses
+without publishing the merge.
+Do not replace OLD_SPEC with a failed candidate or a self-comparison. A passing
+post-merge audit is evidence, not a substitute for this pre-publication gate.
+After a successful refresh, rerun the implementation gates before resolve.
+
 | exit | report says | do |
 |---|---|---|
 | 0 | `flags: clean` | Done. |

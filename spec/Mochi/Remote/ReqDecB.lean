@@ -1,5 +1,6 @@
 import Mochi.Remote.RespB
 import Mochi.Remote.ReqB
+import Mochi.Impl.Fast.CkptB
 
 /-!
 # The request read from a byte array (C27-S3)
@@ -153,26 +154,34 @@ def fileM : MDec C.file (List String × ByteArray) (fun x => (x.1, x.2.toList)) 
 
 theorem toInput_eq (i : InputB) : i.toInput =
     { files := i.files.map (fun x => (x.1, x.2.toList)), base := i.base.toList, reads := i.reads.toList,
-      pinned := i.pinned.toList, facts := i.facts.toList, wsFacts := i.wsFacts.toList, mark := i.mark,
+      pinned := i.pinned.toList, modes := i.modes, facts := i.facts.toList,
+      wsFacts := i.wsFacts.toList, mark := i.mark,
       imports := i.imports.toList, now := i.now } := by
   simp [InputB.toInput, bl, BA.toList_data]
+
+/-- `C.modeEntry` in place (C27-R-modes-land). -/
+def modeEntryB : BCodec C.modeEntry := BCodec.prod (BCodec.list BCodec.string) Mochi.Impl.Fast.tkindB
 
 /-- `C.input` in place: the files and byte fields slices. -/
 def inputM : MDec C.input InputB InputB.toInput where
   dec arr i := do
     let (fs, j) ← (MDec.list fileM).dec arr i
     let (ba, j) ← MDec.bytes.dec arr j; let (rd, j) ← MDec.bytes.dec arr j
-    let (pn, j) ← MDec.bytes.dec arr j; let (fa, j) ← MDec.bytes.dec arr j; let (wf, j) ← MDec.bytes.dec arr j
+    let (pn, j) ← MDec.bytes.dec arr j
+    let (md, j) ← (BCodec.option (BCodec.list modeEntryB)).dec arr j
+    let (fa, j) ← MDec.bytes.dec arr j; let (wf, j) ← MDec.bytes.dec arr j
     let (mrk, j) ← BCodec.string.dec arr j; let (im, j) ← MDec.bytes.dec arr j; let (n, j) ← BCodec.nat.dec arr j
-    pure ((⟨fs, ba, rd, pn, fa, wf, mrk, im, n⟩ : InputB), j)
+    pure ((⟨fs, ba, rd, pn, md, fa, wf, mrk, im, n⟩ : InputB), j)
   ok arr r h := by
     have Bt := fun r (h : r <:+ arr.toList) => MDec.bytes.ok arr r h
     exact mbind ((MDec.list fileM).ok arr r h) fun fs r2 hr2 =>
       mbind (Bt r2 hr2) fun ba r3 hr3 => mbind (Bt r3 hr3) fun rd r4 hr4 =>
-      mbind (Bt r4 hr4) fun pn r5 hr5 => mbind (Bt r5 hr5) fun fa r6 hr6 =>
+      mbind (Bt r4 hr4) fun pn r5 hr5 =>
+      mbind (G := id) (idM (BCodec.option (BCodec.list modeEntryB)) hr5) fun md r5' hr5' =>
+      mbind (Bt r5' hr5') fun fa r6 hr6 =>
       mbind (Bt r6 hr6) fun wf r7 hr7 => mbind (G := id) (idM BCodec.string hr7) fun mrk r8 hr8 =>
       mbind (Bt r8 hr8) fun im r9 hr9 => mbind (G := id) (idM BCodec.nat hr9) fun n r10 hr10 => by
-        have := finA (arr := arr) InputB.toInput ⟨fs, ba, rd, pn, fa, wf, mrk, im, n⟩ hr10
+        have := finA (arr := arr) InputB.toInput ⟨fs, ba, rd, pn, md, fa, wf, mrk, im, n⟩ hr10
         rw [toInput_eq] at this
         simpa [C.input] using this
 

@@ -1,0 +1,250 @@
+{
+  "base": 1764,
+  "owner": "codex-s4p5",
+  "gates": [
+    {
+      "name": "default-build",
+      "exit": 0,
+      "wall_s": 136.478
+    },
+    {
+      "name": "statements",
+      "exit": 0,
+      "wall_s": 509.698
+    },
+    {
+      "name": "check-build",
+      "exit": 0,
+      "wall_s": 54.905
+    },
+    {
+      "name": "baseline-check-build",
+      "exit": 0,
+      "wall_s": 51.163
+    },
+    {
+      "name": "deadline",
+      "exit": 0,
+      "wall_s": 8.233
+    },
+    {
+      "name": "text",
+      "exit": 0,
+      "wall_s": 4.238
+    },
+    {
+      "name": "tcb",
+      "exit": 0,
+      "wall_s": 0.088
+    },
+    {
+      "name": "board",
+      "exit": 0,
+      "wall_s": 0.11
+    }
+  ],
+  "proofs": {
+    "Mochi.Remote.ReplanDeadline.completion_accepted": [
+      "propext"
+    ],
+    "Mochi.Remote.ReplanDeadline.completion_expired": [
+      "propext"
+    ],
+    "Mochi.Remote.ReplanDeadline.remaining_queue_independent": [
+      "propext",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.ReplanDeadline.accepted_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.ReplanDeadline.expired_no_step": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "Mochi.Remote.ReplanDeadline.completion_eq": [],
+    "Mochi.Remote.ReplanDeadline.completion_refused": []
+  },
+  "old_shell_statements": 27,
+  "statements": {
+    "theorems_added": [
+      "Mochi.Remote.ReplanDeadline.completion_accepted",
+      "Mochi.Remote.ReplanDeadline.completion_eq",
+      "Mochi.Remote.ReplanDeadline.completion_expired",
+      "Mochi.Remote.ReplanDeadline.completion_refused",
+      "Mochi.Remote.ReplanDeadline.remaining_queue_independent"
+    ],
+    "theorems": 11085,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "unit": [
+    {
+      "test": "lane",
+      "exit": 0,
+      "expected": 0,
+      "wall_s": 0.2182436790317297,
+      "raw_unchanged": true,
+      "server_effect": false
+    },
+    {
+      "test": "no-child",
+      "exit": 0,
+      "expected": 0,
+      "wall_s": 0.06702040508389473,
+      "raw_unchanged": true,
+      "server_effect": false
+    },
+    {
+      "test": "prefix",
+      "exit": 0,
+      "expected": 0,
+      "wall_s": 1.0698231547139585,
+      "raw_unchanged": true,
+      "server_effect": false
+    },
+    {
+      "test": "parent",
+      "exit": 0,
+      "expected": 0,
+      "wall_s": 3.4760497342795134,
+      "raw_unchanged": true,
+      "server_effect": false
+    },
+    {
+      "test": "handoff",
+      "exit": 0,
+      "expected": 0,
+      "wall_s": 1.1699729929678142,
+      "raw_unchanged": true,
+      "server_effect": false
+    },
+    {
+      "test": "memory",
+      "exit": 0,
+      "expected": 0,
+      "wall_s": 1.1706088026985526,
+      "raw_unchanged": true,
+      "server_effect": false
+    },
+    {
+      "test": "queue",
+      "exit": 0,
+      "expected": 0,
+      "wall_s": 0.5681019574403763,
+      "raw_unchanged": true,
+      "server_effect": false
+    }
+  ],
+  "unit_logs": {
+    "lane": "mochid: retry kind=agent:land ws=slow gen=1 budget_ms=150 where=child\nmochid: a request (agent:land) exceeded the time cap while being planned (in a child); refused, nothing of it was written\nmochid: retry kind=agent:land ws=fast gen=1 budget_ms=150 where=child\nmochid: commit batch=none log_before=0 log_after=0 published=false\nPASS stale slow replan: refused in 151ms, following request finished; objects/log/server effects unchanged\n",
+    "no-child": "mochid: retry kind=agent:land ws=slow gen=1 budget_ms=150 where=child\nmochid: a request (agent:land) exceeded the worker unavailable cap while being planned (in a child); refused, nothing of it was written\nmochid: commit batch=none log_before=0 log_after=0 published=false\nPASS no child: refused in 0ms, following request finished; 55 held descriptors\n",
+    "prefix": "mochid: a request (agent:resolve) exceeded the time cap while being planned; refused (nothing of it was written); attempt=0 ws=blocked elapsed_ms=201 budget_ms=150\nmochid: flags table: derived from loaded snapshot to 0 landings (0 flagged) ms=1 rss_start_mb=71 rss_mb=71\nmochid: attempt kind=agent:land ws=fast gen=1 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=1 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 view_keys_in=0 view_keys_out=0 view_common_keys=0 where=child\nPASS blocked preparation: refused in 201ms, daemon survives, late result capped, following attempt finishes\n",
+    "parent": "mochid: a request (agent:land) exceeded the time cap while being planned; refused (nothing of it was written); attempt=0 ws=slow elapsed_ms=201 budget_ms=150\nmochid: attempt kind=agent:land ws=fast gen=1 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=0 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 view_keys_in=0 view_keys_out=0 view_common_keys=0 where=process\nPASS parent plan: refusal 201ms; late machine result discarded; daemon survives and following request finishes\n",
+    "handoff": "mochid: a request (agent:land) exceeded the time cap while being planned; refused (nothing of it was written); attempt=0 ws=fast elapsed_ms=301 budget_ms=150\nPASS child-to-parent time: child exempt, unchanged deadline, refusal retained, daemon survives\n",
+    "memory": "mochid: a request (agent:land) exceeded the memory cap while being planned; refused (nothing of it was written); attempt=0 ws=fast elapsed_ms=301 budget_ms=60000\nPASS child-to-parent memory: child exempt, unchanged deadline, refusal retained, daemon survives\n",
+    "queue": "mochid: attempt kind=agent:land ws=fast gen=1 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=2 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 view_keys_in=0 view_keys_out=0 view_common_keys=0 where=child\nPASS queue excluded: waited500ms with150ms budget, accepted after 2ms planning\n"
+  },
+  "copy": [
+    {
+      "arm": "old-prefix",
+      "exit": 75,
+      "expected": 75,
+      "wall_s": 0.766,
+      "raw_unchanged": true,
+      "reply_sha256": null,
+      "aux": {
+        ".mochi-flags": "857de4433fa77f9a1420ccb23b6ddb5e3360bba437284bb697740341a23aed9f"
+      },
+      "harness_binary_sha256": "a7c32f275f76edd3042d86d6400d0ad94a526a388b7574b632b2d7b67f526166",
+      "production_source_sha256": "e5b546148031ac4d81383e04a2ea79af549c331b34b760f38853be898d861704",
+      "wall_includes_plain_loaded_fixture_reconstruction": false
+    },
+    {
+      "arm": "old-parent",
+      "exit": 75,
+      "expected": 75,
+      "wall_s": 0.766,
+      "raw_unchanged": true,
+      "reply_sha256": null,
+      "aux": {},
+      "harness_binary_sha256": "a7c32f275f76edd3042d86d6400d0ad94a526a388b7574b632b2d7b67f526166",
+      "production_source_sha256": "e5b546148031ac4d81383e04a2ea79af549c331b34b760f38853be898d861704",
+      "wall_includes_plain_loaded_fixture_reconstruction": false
+    },
+    {
+      "arm": "normal-old",
+      "exit": 0,
+      "expected": 0,
+      "wall_s": 105.425,
+      "raw_unchanged": true,
+      "reply_sha256": "d22ef64f7eeb1b52a29dbbc1da11ce8a84f351ce0a1c88d31710dbe38006fe04",
+      "aux": {
+        ".mochi/events.jsonl": "0c0e574b15c1011cab05b2f70da9eccffa7ac0dec791baa4ba3901d656fe78fb"
+      },
+      "harness_binary_sha256": "a7c32f275f76edd3042d86d6400d0ad94a526a388b7574b632b2d7b67f526166",
+      "production_source_sha256": "e5b546148031ac4d81383e04a2ea79af549c331b34b760f38853be898d861704",
+      "wall_includes_plain_loaded_fixture_reconstruction": true
+    },
+    {
+      "arm": "normal-new",
+      "exit": 0,
+      "expected": 0,
+      "wall_s": 111.851,
+      "raw_unchanged": true,
+      "reply_sha256": "d22ef64f7eeb1b52a29dbbc1da11ce8a84f351ce0a1c88d31710dbe38006fe04",
+      "aux": {
+        ".mochi/events.jsonl": "0c0e574b15c1011cab05b2f70da9eccffa7ac0dec791baa4ba3901d656fe78fb"
+      },
+      "harness_binary_sha256": "6f60431fc132340187ada95a1b14690be84b7beef7c086929593fbede11bf436",
+      "production_source_sha256": "5806ffb8a799de018bb9e9d3f340a2227dc33972e8d5e6b7207702cc4dcd28aa",
+      "wall_includes_plain_loaded_fixture_reconstruction": true
+    },
+    {
+      "arm": "cap-new",
+      "exit": 0,
+      "expected": 0,
+      "wall_s": 172.41594797512516,
+      "raw_unchanged": true,
+      "reply_sha256": "1d8d97813add449babd84b45ae205be8e483e2b76b3e06fd4934e95f4f293584",
+      "aux": {},
+      "setup_timeout_diagnostic": "earlier180s limit expired without reply or audit; diagnostic run records setup/plan stages separately",
+      "harness_binary_sha256": "3ab56cf9f18eda56b74cbae1944cc89b3d5be26eefdbd32e07daee31f601ad4b",
+      "production_source_sha256": "5806ffb8a799de018bb9e9d3f340a2227dc33972e8d5e6b7207702cc4dcd28aa",
+      "wall_includes_plain_loaded_fixture_reconstruction": true
+    }
+  ],
+  "binary": {
+    "mochi": "7609068ba17da054489826c5fc46ee9a9cd523bf6c29f00ae0ebd2474612bae7",
+    "mochid": "8080909a84ed5f34aa234f500b153a3a86ea2262f9e46fb5ed3d1a791c989b4a"
+  },
+  "source": {
+    "spec/Mochid.lean": "5806ffb8a799de018bb9e9d3f340a2227dc33972e8d5e6b7207702cc4dcd28aa",
+    "spec/Mochi/Remote/ReplanDeadline.lean": "f55e8062bb6cb673b265c2bc4a044cfc63e1ba0fbaf1587e52c65b3270006c99"
+  },
+  "native_source_is_actual_daemon_except_entry": true,
+  "clock": {
+    "queue_and_lane_excluded": true,
+    "initial_budget_default_ms": 600000,
+    "retry_budget_max_ms": 10000,
+    "initial_plan_ms_is_partial": true,
+    "exact_incident_elapsed_not_in_old_log": true
+  },
+  "assumptions": [
+    "Existing monotonic-clock, IO.ref atomicity and faithful existing native child transport boundary.",
+    "Existing planner/read-cache invariants unchanged; no new axioms."
+  ],
+  "fuzzer": {
+    "status": "passed",
+    "passed": 20,
+    "expected": 1,
+    "failed": 0
+  }
+}

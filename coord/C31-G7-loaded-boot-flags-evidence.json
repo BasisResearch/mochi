@@ -1,0 +1,357 @@
+{
+ "measured_source": 1747,
+ "gated_base": 1752,
+ "claim_change": 1750,
+ "seed": {
+  "objects": "74785e55cdaf55e8c3fa4de51121339419ee2a44ce453097b0cb385fdeba7f1d",
+  "log": "c1773a73a06fff45e893d316fe226b9ad0209b206c459a11efdca58496fd6510"
+ },
+ "seed_landings": 1722,
+ "seed_objects_bytes": 162669477,
+ "seed_log_bytes": 94583,
+ "cold_configuration": [
+  "--no-mapped",
+  "--hot",
+  "--plan-pool",
+  "1",
+  "--boot-rows-max",
+  "0"
+ ],
+ "configuration_note": "Threshold zero deliberately reproduces a missing flags cache; production override unconfirmed. Normal threshold remains2000. No default mode switch.",
+ "native_constructor": {
+  "before_ms": 87863,
+  "after_ms": 9223,
+  "before_peak_kB": 13869608,
+  "after_peak_kB": 6797568,
+  "rows": 271,
+  "encoded_comparison_bytes": 6225,
+  "bytes": 6225,
+  "mismatches": 0,
+  "old_sha256": "a790a1618631f57bba2919752df4b5daf131bbaf7493f54b44a92d8dcc5b6367",
+  "new_sha256": "a790a1618631f57bba2919752df4b5daf131bbaf7493f54b44a92d8dcc5b6367"
+ },
+ "daemon": {
+  "checks": 3818,
+  "mismatches": 0,
+  "comparison": [
+   [
+    "first-refresh.out",
+    true
+   ],
+   [
+    "post-land-refresh.out",
+    true
+   ],
+   [
+    "land.out",
+    true
+   ],
+   [
+    "store/objects",
+    true
+   ],
+   [
+    "store/log",
+    true
+   ],
+   [
+    "complete flags",
+    true
+   ],
+   [
+    "workspace files+modes",
+    true
+   ]
+  ],
+  "file_count": 3811,
+  "wrong_files": [],
+  "source_unchanged": true,
+  "before": {
+   "boot_s": 151.3158313529566,
+   "first_refresh": {
+    "seconds": 162.25500868074596,
+    "exit": 0
+   },
+   "post_land_refresh": {
+    "seconds": 31.42379393056035,
+    "exit": 0
+   },
+   "parent_peak_RSS_kB": 14184720,
+   "parent_peak_HWM_kB": 14187024
+  },
+  "after": {
+   "boot_s": 134.4136707196012,
+   "first_refresh": {
+    "seconds": 26.215736098587513,
+    "exit": 0
+   },
+   "post_land_refresh": {
+    "seconds": 28.527491024695337,
+    "exit": 0
+   },
+   "parent_peak_RSS_kB": 7069352,
+   "parent_peak_HWM_kB": 7070420
+  }
+ },
+ "statements": {
+  "theorems_added": [
+   "Mochi.Remote.LoadedFlags.fromState_eq_bootRows",
+   "Mochi.Remote.LoadedFlags.withFallback_eq",
+   "Mochi.Remote.LoadedFlags.reader_eq",
+   "Mochi.Remote.LoadedFlags.fromState_sound"
+  ],
+  "theorems": 11046,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": []
+ },
+ "proofs": {
+  "Mochi.Remote.LoadedFlags.reader_eq": [],
+  "Mochi.Remote.LoadedFlags.fromState_sound": [
+   "FState.loadB ob lb = .ok st",
+   "st.Inv",
+   "fromState st = some rows"
+  ],
+  "Mochi.Remote.LoadedFlags.fromState_eq_bootRows": [
+   "FState.loadB ob lb = .ok st",
+   "st.Inv",
+   "fromState st = some rows"
+  ],
+  "Mochi.Remote.LoadedFlags.withFallback_eq": [
+   "FState.loadB ob lb = .ok st",
+   "st.Inv",
+   "fallback () = bootRows (storeOf st) (mainOf st)"
+  ]
+ },
+ "axioms": [
+  "propext",
+  "Classical.choice",
+  "Quot.sound"
+ ],
+ "gates": [
+  {
+   "name": "all-modules-native",
+   "exit": 0,
+   "seconds": 19.262592298910022
+  },
+  {
+   "name": "default-build",
+   "exit": 0,
+   "seconds": 0.5915408181026578
+  },
+  {
+   "name": "axioms",
+   "exit": 0,
+   "seconds": 0.8982747998088598
+  },
+  {
+   "name": "text",
+   "exit": 0,
+   "seconds": 4.474035065621138
+  },
+  {
+   "name": "tcb",
+   "exit": 0,
+   "seconds": 0.0649462416768074
+  },
+  {
+   "name": "board",
+   "exit": 0,
+   "seconds": 0.07455656118690968
+  },
+  {
+   "name": "target-cold-flags",
+   "exit": 0,
+   "seconds": 1.0737303839996457
+  },
+  {
+   "name": "default-remote",
+   "exit": 0,
+   "seconds": 19.73671526182443
+  },
+  {
+   "name": "default-retry",
+   "exit": 0,
+   "seconds": 2.545309049077332
+  },
+  {
+   "name": "default-crash",
+   "exit": 0,
+   "seconds": 16.01871045678854
+  },
+  {
+   "name": "default-limits",
+   "exit": 0,
+   "seconds": 24.1925696907565
+  },
+  {
+   "name": "default-workflow",
+   "exit": 0,
+   "seconds": 39.10395864211023
+  },
+  {
+   "name": "hot-four",
+   "exit": 0,
+   "seconds": 57.431993572972715
+  },
+  {
+   "name": "mapped-remote",
+   "exit": 0,
+   "seconds": 19.537702907808125
+  },
+  {
+   "name": "statements",
+   "exit": 0,
+   "seconds": 188.65023099910468
+  },
+  {
+   "name": "diagnostic-build",
+   "exit": 0,
+   "seconds": 13.128849401138723
+  }
+ ],
+ "fuzz": {
+  "passed": 18,
+  "expected_known_failures": 2,
+  "unexpected_failures": 0,
+  "exit": 0
+ },
+ "binary": {
+  "path": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-loaded-boot/spec/.lake/build/bin/mochid",
+  "sha256": "e10bace1283fdeb25404cbbc7c567cef656d70aee488daceab83b9a38ab8196a"
+ },
+ "cleanup": {
+  "before_free_bytes": 46426968064,
+  "after_free_bytes": 176997933056,
+  "free_increase_bytes": 130570964992,
+  "removed_workspaces": 54,
+  "kept": [
+   "s4p0-loaded-boot",
+   "s4p0-headview-p4",
+   "s4p0-parent-u1464"
+  ],
+  "archive_bytes": 498625570
+ },
+ "boot_profile": {
+  "native_entry": "FState.loadLinear (actual BootArrays still calls older FState.loadB; compiler contexts differ)",
+  "load_phase_ms": 120783,
+  "leaf_cycle_percent": {
+   "ancestor_membership_Env_hb": 39.75,
+   "List_reverseAux": 19.27
+  },
+  "flags_phase_kernel_allocation_inclusive_percent": 19.8,
+  "native_clock": "MONOTONIC",
+  "perf_clock": "RAW",
+  "clock_offset_s": 55.0342,
+  "caller_stacks": "not available for user C frames; no caller attribution claimed"
+ },
+ "readiness_regression": "target-readiness-final.log passes after new assertion that no pre-listen log contains ready",
+ "merged1761": {
+  "flags_source_landing": 1760,
+  "stale_against": 1757,
+  "refreshed_base": 1761,
+  "gates": [
+   {
+    "name": "all-modules-native",
+    "exit": 0,
+    "seconds": 49.26159702055156
+   },
+   {
+    "name": "default-build",
+    "exit": 0,
+    "seconds": 1.8840604731813073
+   },
+   {
+    "name": "axioms",
+    "exit": 0,
+    "seconds": 1.165357818827033
+   },
+   {
+    "name": "text",
+    "exit": 0,
+    "seconds": 7.589624845422804
+   },
+   {
+    "name": "tcb",
+    "exit": 0,
+    "seconds": 0.10075671225786209
+   },
+   {
+    "name": "board",
+    "exit": 0,
+    "seconds": 0.3868845431134105
+   },
+   {
+    "name": "target-cold-flags",
+    "exit": 0,
+    "seconds": 1.7940230183303356
+   },
+   {
+    "name": "default-remote",
+    "exit": 0,
+    "seconds": 18.847204693593085
+   },
+   {
+    "name": "default-retry",
+    "exit": 0,
+    "seconds": 2.3280974626541138
+   },
+   {
+    "name": "default-crash",
+    "exit": 0,
+    "seconds": 16.970483619719744
+   },
+   {
+    "name": "default-limits",
+    "exit": 0,
+    "seconds": 27.908898130990565
+   },
+   {
+    "name": "default-workflow",
+    "exit": 0,
+    "seconds": 29.993824936449528
+   },
+   {
+    "name": "hot-four",
+    "exit": 0,
+    "seconds": 52.733409609645605
+   },
+   {
+    "name": "mapped-remote",
+    "exit": 0,
+    "seconds": 24.260412745177746
+   },
+   {
+    "name": "statements",
+    "exit": 0,
+    "seconds": 194.25627534650266
+   },
+   {
+    "name": "diagnostic-build",
+    "exit": 0,
+    "seconds": 1.6040007723495364
+   }
+  ],
+  "fuzz": {
+   "pass": 18,
+   "expected_existing": 2,
+   "unexpected": 0,
+   "exit": 0
+  },
+  "statements": {
+   "baseline": 1752,
+   "original": 11046,
+   "spec_defs": 173,
+   "changed": 0,
+   "meaning_exact": true
+  },
+  "preserved": [
+   "P5 lane deadline1752",
+   "P6b RefreshFlat1757"
+  ]
+ }
+}

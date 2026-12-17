@@ -1,0 +1,13 @@
+[
+ {
+  "id": "C27-R-checkpoint-multihead-base",
+  "group": "C27",
+  "owner": "lead",
+  "state": "decide",
+  "ord": 27315,
+  "dep": [],
+  "title": "Investigate checkpoint workspace base when main has several causal heads",
+  "done_when": "Run a private executable forked-main witness; if the inferred base mismatch is confirmed, propose the minimal behavior/statement repair for Kiran.",
+  "detail": "codex-s4p2 2026-12-17, code finding, not yet runtime-confirmed. Main.ckptBaseFiles returns checkpoint main files while at_ := h.main.getLast?; ckptAgent.wsNew uses Base.change at_. CkptClone.checkpointOf.doc/tree read st.mainView (all main). On observed frontier1837/1838/1839, last1839 only depends1836 and does not include1837 or1838. Inferred risk: a checkpoint workspace can contain merged-head-only paths while claiming a narrower causal base; later scan may treat those paths as new inode placements, the pattern behind699. DEFAULT do not use checkpoint workspace creation as a merge workaround; private finite fixture before any code/statement change. No runtime or statement edit for this finding in A/B."
+ }
+]

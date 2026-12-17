@@ -409,8 +409,17 @@ def landCheckedOnF (replyF : LandReplyF) (inp : Input) (files : WorkspaceB) (jso
   if x.isEmpty && y.isEmpty then acts else
   match F.extend (readLog x) (readLog y) with
   | .ok F2 =>
-    if priorLandingWB F2 (preHint F F2 cid) ag it b files = some cid then acts
-    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+    let mode := modeStep F acts inp ag it
+    if mode.isEmpty then
+      (if priorLandingWB F2 (preHint F F2 cid) ag it b files = some cid then acts
+       else failA json "internal error: a retry would not recognise this landing; nothing was changed")
+    else
+      match F.extend (readLog (appendedTo objFile (acts ++ mode)))
+          (readLog (appendedTo logFile (acts ++ mode))) with
+      | .ok stN =>
+        if priorLandingWB stN (preHint2 F stN cid) ag it b files = some cid then acts ++ mode
+        else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+      | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
 /-- `runLandHKG` on a footprint. -/

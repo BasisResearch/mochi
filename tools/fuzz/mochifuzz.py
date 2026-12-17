@@ -57,12 +57,22 @@ P1_MARK = b"TOK-fixture-project-one"
 LOG_ALL = "1000000"
 
 
+# Ports this harness must never take, whatever the kernel offers: production's mochi,
+# cove and kensa daemons. Asking the kernel for port 0 gives an ephemeral port far above
+# these, but the harness runs on the box now and the rule is not conditional.
+RESERVED_PORTS = {7878, 7879, 7880}
+
+
 def free_port() -> int:
     """A port nobody is listening on right now (several runs share the machine)."""
     import socket
-    with socket.socket() as sk:
-        sk.bind(("127.0.0.1", 0))
-        return sk.getsockname()[1]
+    for _ in range(50):
+        with socket.socket() as sk:
+            sk.bind(("127.0.0.1", 0))
+            port = sk.getsockname()[1]
+        if port not in RESERVED_PORTS:
+            return port
+    raise RuntimeError("no free port outside the reserved set")
 
 
 def dec(b: bytes) -> str:
@@ -354,6 +364,13 @@ class World:
             f.write_bytes(b)
         r = self.sh.run("init", [self.mochi, "init"], self.server)
         self._must(r, "init")
+        # The fixture's D.lean carries the `sorry`s that make `mochi obligations`
+        # non-empty, so its landings carry sorry text: the local text gate is off
+        # for this store (docs/no-sorry-text-gate.md). The served daemon refuses
+        # them whatever this says, which is what
+        # tools/fuzz/regress/textgate_local_vs_remote.sh reports.
+        (self.server / ".mochi").mkdir(parents=True, exist_ok=True)
+        (self.server / ".mochi" / "textgate").write_bytes(b"gate off\n")
         r = self.sh.run("seed", [self.mochi, "snapshot", "--agent", "setup", "src"], self.server)
         self._must(r, "seed snapshot")
         shutil.rmtree(self.server / "src")
@@ -944,7 +961,7 @@ class Gen:
     def __init__(self, rng: random.Random, faults: bool, diskfull: bool = False,
                  obligations: bool = False, churn: bool = False,
                  projects: bool = False, diffsizes: bool = False,
-                 cove: bool = False):
+                 cove: bool = False, modes: bool = False):
         self.rng = rng
         self.faults = faults
         self.diskfull = diskfull
@@ -953,6 +970,7 @@ class Gen:
         self.projects = projects
         self.diffsizes = diffsizes
         self.cove = cove
+        self.modes = modes
         self.ctr = 0
 
     def tok(self, u: str, step: int) -> str:
@@ -992,6 +1010,11 @@ class Gen:
             # The second project driven as a project, not as a side errand: rounds of
             # 2-4 concurrent landings from separate workspaces, each refreshed after.
             ("cove_round", 30.0 if self.cove else 0.0),
+            # C27-R-modes (1591): the executable bit and symlinks, which Mochi did not
+            # record before. A mode lives on the tree's create op with a placed
+            # mode-change op, two changes that disagree are a modeConflict, and the
+            # checkout writes WS/.mochi/modes for the trusted shell to apply.
+            ("modes", (24.0 if self.modes else 3.0) if wss else 0.0),
             ("sorry_edit", 4.0 if (wss and self.obligations) else 0.0),
             # The family both refresh byte-loss findings came from: main removing a
             # path and putting a NEW file at it, under a workspace holding an unlanded
@@ -1077,6 +1100,16 @@ class Gen:
             op["ws"] = rng.choice(wss)
             op["n"] = rng.choice([1, 2, 3, 5, 8, 13, 21, 34, 50])
             op["lines"] = rng.choice([1, 20, 200])
+            op["token"] = self.tok(u.name, w.step)
+        elif kind == "modes":
+            op["ws"] = rng.choice(wss)
+            op["path"] = pick_path(rng, EDIT_TEXT_PATHS, HOT_TEXT_PATHS)
+            op["what"] = rng.choice(["chmod_exe", "chmod_plain", "make_link",
+                                     "link_to_file", "rename_exe", "delete_exe",
+                                     "race_exe_vs_plain", "race_exe_vs_link"])
+            op["other"] = rng.choice([x.idx for x in w.users if x.idx != u.idx]) \
+                if len(w.users) > 1 else u.idx
+            op["other_ws"] = rng.randint(0, 3)
             op["token"] = self.tok(u.name, w.step)
         elif kind == "cove_round":
             op["n"] = rng.randint(2, 4)
@@ -1307,6 +1340,68 @@ def check_claim_reply(w: World, u: User, ob: str, r: Res, before: list[dict], ki
                             f"{kind} {ob} refused (exit {r.rc}) but the holder went "
                             f"from {was[ob]!r} to {after[ob]!r}",
                             {"reply": r.text[-3000:]})
+
+
+def disk_modes(d: Path) -> dict[str, str]:
+    """What the files in a workspace actually are on disk: exe, link or plain."""
+    out: dict[str, str] = {}
+    if not d.is_dir():
+        return out
+    for f in d.rglob("*"):
+        if ".mochi" in f.relative_to(d).parts:
+            continue
+        q = str(f.relative_to(d))
+        if f.is_symlink():
+            out[q] = "link"
+        elif f.is_file():
+            out[q] = "exe" if os.access(f, os.X_OK) else "plain"
+    return out
+
+
+def declared_modes(d: Path) -> dict[str, str]:
+    """What WS/.mochi/modes says: `exe PATH` / `link PATH`, everything else plain."""
+    f = d / ".mochi" / "modes"
+    out: dict[str, str] = {}
+    if f.is_file():
+        for line in f.read_text(errors="replace").splitlines():
+            parts = line.split(" ", 1)
+            if len(parts) == 2 and parts[0] in ("exe", "link"):
+                out[parts[1]] = parts[0]
+    return out
+
+
+def check_modes_applied(w: World, u: User, ws: str, r: Res):
+    """P8 (C27-R-modes): the checkout's bits and symlinks are the merged mode state.
+
+    `WS/.mochi/modes` is what the core decided; the shell applies it (Main.applyModes).
+    So every path the file names must BE that on disk, and no path may be executable or
+    a symlink that the file does not name -- otherwise a bit survived from an earlier
+    checkout or was invented by the shell."""
+    if r.rc not in APPLIED:
+        return
+    d = ws_dir(w, u, ws)
+    if not d.is_dir():
+        return
+    want, have = declared_modes(d), disk_modes(d)
+    for q, m in want.items():
+        got = have.get(q)
+        if got is None:
+            continue                      # the path is not checked out (conflicted)
+        if got != m:
+            raise Violation(
+                "P8-modes-applied",
+                f".mochi/modes says {m} {q} but on disk it is {got}",
+                {"declared": want, "disk": {k: v for k, v in have.items()
+                                            if v != "plain"}, "reply": r.text[-2000:]})
+    for q, got in have.items():
+        if got != "plain" and q not in want:
+            raise Violation(
+                "P8-modes-applied",
+                f"{q} is {got} on disk and .mochi/modes does not say so",
+                {"declared": want, "disk": {k: v for k, v in have.items()
+                                            if v != "plain"}, "reply": r.text[-2000:]})
+    for m in have.values():
+        w.bump("mode_on_disk_" + m)
 
 
 def note_land(w: World, r: Res):
@@ -1731,6 +1826,108 @@ def do_op(w: World, op: dict) -> list[Res]:
                                    f"each) was refused, exit {r.rc}: "
                                    f"{r.text.strip()[:160]}")
 
+    elif kind == "modes":
+        ws = u.workspaces.get(op["ws"])
+        if ws:
+            d = ws_dir(w, u, ws.name)
+            path, what, tok = op["path"], op["what"], op["token"]
+            f = d / path
+            if d.is_dir():
+                before_bytes = f.read_bytes() if f.is_file() and not f.is_symlink() else b""
+                f.parent.mkdir(parents=True, exist_ok=True)
+                if what == "chmod_exe":
+                    if not f.exists():
+                        f.write_bytes(tok.encode() + b"\n")
+                    elif f.is_file() and not f.is_symlink():
+                        with open(f, "ab") as fh:
+                            fh.write(tok.encode() + b"\n")
+                    os.chmod(f, 0o755)
+                elif what == "chmod_plain":
+                    if f.is_file() and not f.is_symlink():
+                        os.chmod(f, 0o644)
+                elif what == "make_link":
+                    # the path becomes a symlink to another fixture path
+                    tgt = op.get("alt") or "README.md"
+                    if f.exists() or f.is_symlink():
+                        f.unlink()
+                    f.symlink_to(tgt)
+                elif what == "link_to_file":
+                    # a symlink becomes a plain file again
+                    if f.is_symlink():
+                        f.unlink()
+                    f.write_bytes(tok.encode() + b"\n")
+                elif what == "rename_exe":
+                    to = d / (path + ".moved")
+                    if f.is_file() or f.is_symlink():
+                        if not f.is_symlink():
+                            os.chmod(f, 0o755)
+                        f.rename(to)
+                elif what == "delete_exe":
+                    if f.is_file() or f.is_symlink():
+                        f.unlink()
+                elif what.startswith("race_"):
+                    # two users set DIFFERENT modes on the same path, then both land:
+                    # the modes disagree, which is what modeConflict is the question for
+                    other = w.users[op["other"]]
+                    ows = sorted(other.workspaces)
+                    if ows:
+                        own = ows[op["other_ws"] % len(ows)]
+                        od = ws_dir(w, other, own)
+                        of = od / path
+                        if f.is_file() and not f.is_symlink():
+                            os.chmod(f, 0o755)
+                        elif not f.exists():
+                            f.write_bytes(tok.encode() + b"\n")
+                            os.chmod(f, 0o755)
+                        if od.is_dir():
+                            if what == "race_exe_vs_link":
+                                if of.exists() or of.is_symlink():
+                                    of.unlink()
+                                of.symlink_to("README.md")
+                            else:
+                                if not of.exists():
+                                    of.write_bytes(tok.encode() + b"\n")
+                                if of.is_file() and not of.is_symlink():
+                                    os.chmod(of, 0o644)
+                            rr = w.sh.run(f"modes-land-other-{own}",
+                                          [M, "land", "--agent", other.name, "--intent",
+                                           f"fuzz modes {what} step {w.step}", own,
+                                           "--remote", URL], other.dir)
+                            out.append(rr)
+                            note_land(w, rr)
+                pt = path_tokens(d)
+                r = w.sh.run(f"modes-land-{what}",
+                             [M, "land", "--agent", u.name, "--intent",
+                              f"fuzz modes {what} step {w.step}", ws.name,
+                              "--remote", URL], u.dir)
+                out.append(r)
+                note_land(w, r)
+                w.bump("modes_" + what)
+                if r.rc in APPLIED:
+                    w.submit(ws, pt, f"modes {what} on {path}")
+                # A mode change must never cost the file its BYTES -- but only where the
+                # operation did not deliberately remove them. `delete_exe` unlinks the
+                # file and `make_link`/`link_to_file` replace its content on purpose, so
+                # those tokens are retired the way apply_edit retires a deletion;
+                # asserting they survive accused Mochi of losing bytes the fixture had
+                # asked it to drop.
+                if before_bytes:
+                    toks = tokens_in(before_bytes)
+                    if toks:
+                        if what in ("delete_exe", "make_link", "link_to_file"):
+                            w.retire(toks, f"the fixture's own modes {what} on {path}")
+                        else:
+                            w.submit(ws, {path: toks},
+                                     f"bytes under a modes {what}")
+                # and a fresh checkout must agree with what the core decided
+                nws = f"m{u.idx + 1}s{w.step}"
+                rn = w.sh.run("modes-checkout", [M, "workspace", "new", nws, "--base",
+                                                 "head", "--remote", URL], u.dir)
+                out.append(rn)
+                if rn.rc == 0:
+                    u.workspaces[nws] = Ws(nws, u.idx)
+                    check_modes_applied(w, u, nws, rn)
+
     elif kind == "cove_round":
         # Make sure n workspaces exist in project two, one per user where possible.
         want = op["n"]
@@ -1828,11 +2025,21 @@ def do_op(w: World, op: dict) -> list[Res]:
             if r.rc == 0:
                 # a clone of project two must hold its content and none of one's
                 rl = w.sh.run("p2-clone-show", [M, "show"], cd)
-                if (rl.rc == 0 and not w.p2_contaminated
-                        and "p2only.txt" not in rl.out):
-                    raise Violation("P7-project-isolation",
-                                    "a clone of project two does not hold its files",
-                                    {"show": rl.out[-2000:]})
+                # What project two's files ARE is a question for project two's store,
+                # not for a filename written into this harness: with --p2-seed the
+                # project is the imported Cove and has no p2only.txt, which is what
+                # hardcoding it cost on the box.
+                rs = w.sh.run("p2-own-show", [M, "show"], w.server2)
+                if (rl.rc == 0 and rs.rc == 0 and not w.p2_contaminated):
+                    want = {x.strip() for x in rs.out.splitlines() if x.strip()}
+                    got = {x.strip() for x in rl.out.splitlines() if x.strip()}
+                    if want and not want <= got:
+                        missing = sorted(want - got)
+                        raise Violation(
+                            "P7-project-isolation",
+                            f"a clone of project two is missing {len(missing)} of its "
+                            f"{len(want)} files, first {missing[:3]}",
+                            {"clone_show": rl.out[-1500:], "own_show": rs.out[-1500:]})
                 objs = cd / ".mochi" / "objects"
                 if (objs.is_file() and not w.p2_contaminated
                         and P1_MARK in objs.read_bytes()):
@@ -1867,6 +2074,22 @@ def do_op(w: World, op: dict) -> list[Res]:
                             f"landing project one's workspace {ws} against project "
                             f"two's URL exited {rl.rc} and changed project two's store",
                             {"reply": rl.text[-3000:]})
+                elif "refused:" in rl.text:
+                    # C27-R-project-id: the refusal must NAME the identity it compared,
+                    # so an agent can tell a real mismatch from a URL spelling. The id
+                    # is the store's own (GET /api/project), recorded at workspace new.
+                    idf = ws_dir(w, u, ws) / ".mochi" / "project"
+                    mine_id = idf.read_text().strip() if idf.is_file() else ""
+                    if mine_id:
+                        if mine_id not in rl.text:
+                            raise Violation(
+                                "P7-project-isolation",
+                                "a cross-project refusal does not name the workspace's "
+                                f"recorded project id ({mine_id[:16]}...)",
+                                {"reply": rl.text[-2500:]})
+                        w.bump("cross_project_refusal_named_the_id")
+                    else:
+                        w.bump("cross_project_refusal_by_url_fallback")
         else:
             argv = [M] + (["log", "-n", LOG_ALL] if what == "log" else [what])
             out.append(w.sh.run(f"p2-{what}", argv + ["--remote", w.url2], d2))
@@ -2098,7 +2321,17 @@ def check_named_paths(w: World, u: User, r: Res):
         ws = m.group(1)
         if ws == "NAME":
             continue
-        d = ws_dir(w, u, ws) / ".mochi" / "conflicts"
+        # Two corrections, both found on the box. A project-two workspace lives under
+        # <user>/p2/ws, not <user>/ws; and a cove round's workspaces are spread across
+        # SEVERAL users, so the reply being checked need not belong to the op's user.
+        # Look wherever a workspace of that name could be, and only call it missing if
+        # it is nowhere.
+        roots = [ws_dir(w, u, ws), u.dir / "p2" / "ws" / ws]
+        for other in w.users:
+            roots += [other.dir / "ws" / ws, other.dir / "p2" / "ws" / ws]
+        found = [q / ".mochi" / "conflicts" for q in roots
+                 if (q / ".mochi" / "conflicts").is_dir()]
+        d = found[0] if found else roots[0] / ".mochi" / "conflicts"
         if not d.is_dir() or not any(d.iterdir()):
             raise Violation(
                 "P2-reply-names-missing-file",
@@ -2261,7 +2494,7 @@ def do_run(cfg, ops: list[dict] | None = None):
     gen = Gen(rng, cfg.faults, getattr(cfg, "diskfull", False),
               getattr(cfg, "obligations", False), getattr(cfg, "churn", False),
               getattr(cfg, "projects", False), getattr(cfg, "diffsizes", False),
-              getattr(cfg, "cove", False))
+              getattr(cfg, "cove", False), getattr(cfg, "modes", False))
     w = World(cfg)
     w.build(cfg.users, seed_store(rng))
     trace: list[dict] = []
@@ -2273,6 +2506,7 @@ def do_run(cfg, ops: list[dict] | None = None):
                "projects": getattr(cfg, "projects", False),
                "diffsizes": getattr(cfg, "diffsizes", False),
                "cove": getattr(cfg, "cove", False),
+               "modes": getattr(cfg, "modes", False),
                "p2_seed": getattr(cfg, "p2_seed", None),
                "mochi": w.mochi, "mochid": w.mochid,
                "binary_sha256": w.binary_sha()}
@@ -2399,6 +2633,11 @@ def main():
                     help="make real-sized landings the dominant operation: diffs of "
                          "1 to 50 files, 1 to 200 lines each, with the outcome counted "
                          "per size so a size-dependent failure names its own size")
+    ap.add_argument("--modes", action="store_true",
+                    help="make file modes the dominant operation (C27-R-modes): the "
+                         "executable bit, symlinks, renames and deletes of both, "
+                         "concurrent disagreeing mode changes, and a mogi export "
+                         "round-trip")
     ap.add_argument("--p2-seed", default=None,
                     help="seed the second project from this directory's .mochi (for "
                          "example .worker/c27-fuzz/cove/store256, the imported Cove), "
@@ -2448,6 +2687,7 @@ def main():
     cfg.churn = a.churn
     cfg.projects = a.projects or a.cove
     cfg.cove = a.cove
+    cfg.modes = a.modes
     cfg.p2_seed = a.p2_seed
     cfg.diffsizes = a.diff_sizes
     if a.diskfull:
@@ -2499,6 +2739,7 @@ def main():
     cfg.projects = data.get("projects", False)
     cfg.diffsizes = data.get("diffsizes", False)
     cfg.cove = data.get("cove", False)
+    cfg.modes = data.get("modes", False)
     cfg.p2_seed = data.get("p2_seed")
     cfg.port = port_for(cfg.seed)
 

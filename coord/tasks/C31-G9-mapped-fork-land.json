@@ -1,0 +1,16 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-G9-mapped-fork-land",
+  "owner": "",
+  "state": "todo",
+  "title": "Profile mapped land after a fork on the production1421 fixture",
+  "crit": false,
+  "dep": [
+   "C31-G9-mapped-everyday"
+  ],
+  "detail": "The original C23 production1421 pair observed land-stale-right at 55.125 seconds mapped versus 20.252 seconds loaded (2.722x), child 5,353,488 kB. The merged-head C30 pair now records 93.584 seconds mapped versus 42.187 seconds loaded (2.218x). Its child peak was 5,338,832 kB; simultaneous aggregate RSS/PSS was 8,112,392/5,575,703 kB. This is separate from the earlier clean-land measurement. Complete reports are in coord/C31-G9-mapped-everyday-evidence.json. Compare the same input on the baseline before calling this a regression.",
+  "default": "After the current everyday-write landing, profile this forked land on the same baseline and production copy. P6 retains refresh; P3 retains parent holders and publication lifetimes. No implementation change is included in this follow-up item.",
+  "ord": 2273
+ }
+]

@@ -15,6 +15,9 @@
 # test needs no toolchain and no network.
 # Usage: tools/site/mochid/install_statements_test.sh
 set -eu
+MOCHI_TEST_REAL_INSTALL=$(command -v install)
+MOCHI_TEST_REAL_MV=$(command -v mv)
+export MOCHI_TEST_REAL_INSTALL MOCHI_TEST_REAL_MV
 D=$(cd "$(dirname "$0")" && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "FAIL: $1"; exit 1; }
@@ -94,7 +97,7 @@ cat > "$T/script/fake/install" <<'SH'
 for a in "$@"; do
   case $a in *mochi-statement-check.new) exit 0 ;; esac
 done
-exec /run/current-system/sw/bin/install "$@"
+exec "$MOCHI_TEST_REAL_INSTALL" "$@"
 SH
 chmod +x "$T/script/fake/install"
 cat > "$T/script/fake/mv" <<'SH'
@@ -102,7 +105,7 @@ cat > "$T/script/fake/mv" <<'SH'
 for a in "$@"; do
   case $a in *mochi-statement-check) exit 0 ;; esac
 done
-exec /run/current-system/sw/bin/mv "$@"
+exec "$MOCHI_TEST_REAL_MV" "$@"
 SH
 chmod +x "$T/script/fake/mv"
 run script

@@ -1,0 +1,15 @@
+[
+ {
+  "id": "C27-R-refresh-cap-1836",
+  "group": "C27",
+  "owner": "lead",
+  "state": "decide",
+  "ord": 27314,
+  "dep": [
+   "C27-R-resolve-refusal-outer"
+  ],
+  "title": "Production refresh of a small active Mochi patch hits the child memory cap",
+  "done_when": "Assign and profile the rejected refresh on a private production copy; preserve atomic refusal and keep the real-workflow patch publishable.",
+  "detail": "codex-s4p2 2026-12-17: checked refresh of p2-resolve-refusal-guard, base1824 to independently checked current head1836, failed with server memory cap after the full joined statement audit passed. Entire driver attempt368.071s; individual plan time/peak unknown (needs journal). Server says nothing written, local base remains1824. Prior multi-head wsView hit time cap1801.740s; no capped refresh/view blindly retried. Both A/B local proof/runtime gates green. DEFAULT no cap increase or production retry; use a fresh numbered current-head workspace, surgical changes and verify merged-main Spec bytes, then ordinary land. Repro/error log .worker/c27-resolve-refusal-guard-p2/integrate.log; captured checked1836 receipt. No runtime change for this risk in A/B. || Compare the actual daemon entry marker/configuration with P5 recorded1817 production-copy figures in coord/C27-R-mapped-refresh-p5-owners.md: tree private5.782GiB versus queries0.659GiB. Those are prior measurements, not a claimed peak or diagnosis for this failed request."
+ }
+]

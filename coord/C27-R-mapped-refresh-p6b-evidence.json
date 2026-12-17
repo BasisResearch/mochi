@@ -1,0 +1,213 @@
+{
+  "owner": "claude-s4p6b",
+  "item": "C27-R-mapped-refresh",
+  "state": "the view index, the item/undecided cuts and retreatTab are landed; a moved-main refresh now costs the same as a current one when the window is a dependency chain; the 1.2x gate is not met (about 1.4-1.5x)",
+  "source_base": 1758,
+  "box": {
+    "host": "vibux",
+    "cores": 12,
+    "load_average_during": "8 to 15 of 12 cores, other agents building and serving throughout",
+    "note": "Absolute seconds are NOT comparable with claude-s4p8's 2026-12-15 run: the SAME loaded refresh measured 21.1-25.2 s for them and 40.5-91.1 s here. Only paired, back-to-back runs on one box are comparable, and even those vary by 2x between rounds -- one pair came out at 0.78x and another at 2.65x. Medians over several pairs are the honest figure."
+  },
+  "store": {
+    "seed": "a private clone of https://mochi.kirancodes.me at head 1745 (mochi clone, 20 s, 157 MB)",
+    "main": 1745,
+    "live_files": 3833,
+    "line_texts": 1859642,
+    "flag_rows": 1745,
+    "items": 273,
+    "files": {
+      "objects": {
+        "bytes": 163928301,
+        "sha256": "8b39bca49d36bc6cd47799b4a8a11d548e6ab1c20c5c48989e83c6a68aca334d"
+      },
+      "log": {
+        "bytes": 95848,
+        "sha256": "2ff8c79b52c2fe25fcac35f42cedca99cc865e4dca42061c56d6c8c6af6d6776"
+      }
+    }
+  },
+  "candidate_binary": {
+    "path": "ws/p6b-mapped-refresh/spec/.lake/build/bin/mochid",
+    "sha256": "bdb65fd5a9e19e87e101a48025bdb1e6d7e19db3b414148954383f58e019b7cd",
+    "note": "one binary serves both planners; MOCHID_REFRESH_FLAT=0 selects EverydayIndexed.plan, anything else RefreshFlat.plan. RefreshFlat.plan_eq proves them equal, so the switch cannot change an answer."
+  },
+  "how_to_reproduce": {
+    "paired": "python3 tools/diag/c31-mapped-refresh/replay_modes.py spec/.lake/build/bin/mochid spec/.lake/build/bin/mochi SEED OUT --runs 1 --flags --extra '--land-mem-mb 40000' [--behind K]",
+    "behind": "--behind K is new here: the workspace is checked out K changes behind head (a numbered base), which is what an agent refreshing a moved main has. K=0 (the default) is the base=head case.",
+    "ab": "MOCHID_REFRESH_FLAT=0|1 on the same store copy, one mode at a time",
+    "phases": "MOCHID_REFRESH_PHASES=1 prints the per-term table from the daemon's own parent, against the planner's own reader (the text cache, the framed snapshot reader, refreshReadStore's memos) with the published table in hand. Each term is forced inside its own window (IO.mkRef), so the numbers are not shifted by a sunk `let` -- read claude-s4p8's MOCHID_PLAN_PHASES numbers with that shift in mind. The probe runs in the PARENT and in addition to the real plan, so its per-term numbers are upper bounds: the whole route measured 165.6 s there while the request itself took 76.6 s."
+  },
+  "client_ms_base_is_head": {
+    "note": "one refresh each, same store copy, same client, back to back; client_ms (server_ms is 1-2 s less)",
+    "loaded": [
+      40483,
+      46364,
+      48625,
+      48711,
+      75154,
+      84806,
+      91090
+    ],
+    "loaded_median": 48711,
+    "mapped_everyday_before_any_of_this": [
+      129513,
+      261284
+    ],
+    "mapped_refreshflat_only": [
+      199903
+    ],
+    "mapped_refreshflat_plus_own_items": [
+      76639,
+      67863,
+      79504
+    ],
+    "mapped_all_three_cuts": [
+      107308,
+      71482,
+      65989
+    ],
+    "mapped_all_three_median": 71482,
+    "mapped_everyday_plus_both_narrowings": [
+      112667
+    ],
+    "ratio_median_over_median": 1.47,
+    "ratio_per_pair": [
+      2.65,
+      0.78,
+      1.36
+    ],
+    "reply_identical_across_planners_and_modes": true
+  },
+  "client_ms_base_five_behind_head": {
+    "base": 1740,
+    "head": 1745,
+    "loaded": 44627,
+    "mapped": 85183,
+    "ratio": 1.91,
+    "note": "the extra time over the base=head case is one pass building the base view's table (buildFlatTab R 1740): the published table is the head's, so it serves the head side free and the base side pays. That pass is exactly what claude-s4p8's retreatTab removes, and it is now the only thing between this case and the base=head case. Both replies list the same five changed paths."
+  },
+  "where_the_time_went_before_the_item_cuts": {
+    "note": "MOCHID_REFRESH_PHASES=1, base=head, published table in hand, ms. Upper bounds (parent, after other probe terms).",
+    "base_table": 0,
+    "head_table": 0,
+    "snapshot_object_from_the_base_table": 0,
+    "encode_and_hash_that_object": 0,
+    "base_undecided_from_the_table": 5847,
+    "head_undecided_from_the_table": 4661,
+    "the_thin_report": 3058,
+    "new_view_bytes_viewFilesAnyB_A_none": 2043,
+    "the_same_bytes_from_the_head_table": 4561,
+    "base_cache_over_every_workspace_path": 6036,
+    "head_cache_over_every_workspace_path": 7277,
+    "conflict_files": 2878,
+    "lenient_conflict_files": 465,
+    "tree_conflicts": 788,
+    "drop_through_the_base_cache": 0,
+    "kept_edits": 0,
+    "sync_actions": 102,
+    "refresh_mark": 4689,
+    "based": 0,
+    "open_hints_openItems": 40477,
+    "the_whole_result": 89684,
+    "the_whole_singleClean": 115713,
+    "the_whole_flat_tryPlanTab": 165581
+  },
+  "inside_openItems_before_the_cut": {
+    "readStore": 2571,
+    "Repo_files_src": 454,
+    "Repo_files_src_from_the_published_table": 437,
+    "readDropped": 13364,
+    "conflictFilesFast": 1472,
+    "conflictFilesLenientFast": 1523,
+    "readItems": 47575,
+    "unaccounted_per_row_landing_work": "about 28 s over 1745 rows for 273 items"
+  },
+  "negative_results": {
+    "ConflictsStream_items": "770917 ms. It is proved equal to readItems (ConflictsStream.items_eq, no premise) and is what the conflicts command answers from, so swapping it into openItems looks free -- it is 19x SLOWER on a production store with 1745 rows. Do not.",
+    "Repo_files_from_the_table": "437 ms against 454 ms. The head view's files are not where readItems spends, so HeadDocs.doc does not help here.",
+    "the_undecided_fast_scan": "mapM_pair_isNone removes 3.7M pair allocations per scan and is proved for every reader, but it did not move the median out of the noise (73.7 s before, 71.5 s after, on a box whose pairs range over 2x). It is landed because it is strictly less work and proved, not because it is measurable here."
+  },
+  "proofs": {
+    "files": [
+      "spec/Mochi/Foot/RefreshFlatPlan.lean (new): 13 theorems",
+      "spec/Mochi/Foot/RefreshResult.lean (added to, nothing changed): ownRow, hint_landing, filter_own_filterMap, openItemsHint, openItemsOwn, openItemsOwn_eq, openItemsFast_eq_own",
+      "spec/Mochi/Foot/LandTable.lean (added to, nothing changed): mapM_pair_isNone, fileLinesNone, fileLinesNone_eq, undecidedTabFast, undecidedTabFast_eq, undecidedTab_eq_fast"
+    ],
+    "axioms": "every theorem on [propext, Classical.choice, Quot.sound]; no sorry, no new axiom, no native_decide",
+    "unchanged": "no existing definition or theorem statement was edited. Mochid.lean's read planner calls RefreshFlat.plan instead of EverydayIndexed.plan, Mochi.lean and Mochid.lean each gained one import, and replay_modes.py gained --behind."
+  },
+  "tests": {
+    "lake_build": "clean (878 modules, then mochi mochid mogi)",
+    "remote_test": "PASS loaded (DAEMON=1) and PASS mapped (MOCHID_FOOTPRINT=1 DAEMON=1)",
+    "refresh_keeps_test": "ok (mapped)",
+    "refresh_refusal_test": "ok (mapped)",
+    "refresh_sides_test": "ok (mapped)",
+    "agent_workflow_test": "ok",
+    "foot_table_conflict_test": "ok",
+    "resolve_race_test": "ok"
+  },
+  "where_the_time_goes_after_the_item_cuts": {
+    "note": "MOCHID_REFRESH_PHASES=1 on the landed binary, base=head, published table in hand, ms. In-parent upper bounds.",
+    "base_table": 0,
+    "head_table": 0,
+    "snapshot_object_from_the_base_table": 0,
+    "encode_and_hash_that_object": 0,
+    "base_undecided_from_the_table": 5887,
+    "head_undecided_from_the_table": 5274,
+    "the_thin_report": 3033,
+    "new_view_bytes_viewFilesAnyB_A_none": 1949,
+    "the_same_bytes_from_the_head_table": 4030,
+    "base_cache_over_every_workspace_path": 5704,
+    "head_cache_over_every_workspace_path": 6426,
+    "conflict_files": 2897,
+    "lenient_conflict_files": 495,
+    "tree_conflicts": 819,
+    "drop_through_the_base_cache": 0,
+    "kept_edits": 0,
+    "sync_actions": 99,
+    "refresh_mark": 4793,
+    "based": 0,
+    "open_hints_openItems": 2623,
+    "readStore": 2519,
+    "Repo_files_src": 307,
+    "readDropped": 31645,
+    "readItems": 40670,
+    "the_whole_result": 21786,
+    "the_whole_singleClean": 34212,
+    "the_whole_flat_tryPlanTab": 45080,
+    "readings": [
+      "openItems is 2623 ms, down from 40477; readItems and readDropped are still slow but a refresh no longer reaches them, because its own rows are empty.",
+      "The two undecided scans are 11.2 s of the 45.1 s and undecidedTabFast did not move them (5.9+5.3 against 5.8+4.7), so their cost is the TREE walk -- (baseGetRd R on treePath).treeOps plus liveFiles over 12,545 tree ops -- which the snapshot, viewFilesAnyB, conflictFiles and refreshMark each repeat. A live-file list per view is the next index.",
+      "The request itself is 64.1 s against 45.1 s for the same route warm in the parent, all of it 'planned by planSharedLand (child=true)'. The 19 s difference is the planning child's cold mapped reads, above all materialising the view's 1.86M line texts (LandTextCache.make, built per request in the child). The published line-id table is already warm in the parent and inherited by fork, which is why the tables cost 0 ms; the texts are not. See coord/tasks/C31-G7-mapped-parent-texts.json (state decide)."
+    ]
+  },
+  "retreat": {
+    "what": "retreatTab moves the daemon's published line-id table back to the workspace's base instead of building one: every entry kept, and only the files whose key a change in between wrote read at the base.",
+    "frame": "snapshot_parent_no_write_mid generalises snapshot_parent_no_write from main's LAST change to any position (frozenStep writes only at its own change, so the changes after this one leave both entries as they were); retreat_chain chains it; retreat is the reader's certificate for the chain, read through the key cache the framed planner already uses; retreatTab_ok is the table's own contract moved to the base.",
+    "client_ms": {
+      "base_1741_four_behind_a_dependency_chain": {
+        "loaded": 49626,
+        "mapped": 74340,
+        "ratio": 1.5
+      },
+      "base_head_same_period": {
+        "loaded": 54756,
+        "mapped": 79778,
+        "ratio": 1.46
+      },
+      "base_1740_five_behind_NOT_a_chain": {
+        "loaded": 69324,
+        "mapped": 142118,
+        "ratio": 2.05
+      },
+      "base_1740_five_behind_before_retreat": {
+        "loaded": 44627,
+        "mapped": 85183,
+        "ratio": 1.91
+      }
+    },
+    "reading": "With the chain the moved-main case (1.50x) matches the base=head case (1.46x) -- the base table costs nothing. Without it the refresh falls back to building the base view's table and stays at about 1.9-2.05x.",
+    "limit": "The chain check needs EVERY change in the window to have exactly the one before it as its dependency. On this store 1742..1745 chain but 1741 does not (its deps are [1739], so it landed on a base that main had already moved past), which is why base 1740 falls back and base 1741 does not. A merge is the same problem with two dependencies. THE FIX IS LOCATED: a change that wrote nothing at the key takes FRC.join of its dependencies' snapshots, and FL.join E a a = FL.apply E a.ops a, which Impl/Fast/SharedJoin.apply_present and Foot/MergedReader.apply_present already prove is a when every op is present. So the frame extends from 'one dependency' to 'every dependency agrees at this key', and the induction becomes one over main's order rather than a chain -- which covers merges and out-of-order landings both."
+  }
+}

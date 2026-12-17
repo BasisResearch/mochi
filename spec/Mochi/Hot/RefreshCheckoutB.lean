@@ -89,7 +89,7 @@ def refreshOnCheckoutB (rows : List (ChangeId × List Flag)) (rep : FState → C
     let hs := shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))
     let opn := openOfRows rows st (wsId ws)
     RefreshRd.syncActsB dir files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),

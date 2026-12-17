@@ -15,12 +15,35 @@ if [ "$#" != 0 ]; then
 fi
 
 # Validate the allowlist before building. Missing/renamed scripts and duplicate
-# rows must not silently turn a known regression into a skipped one.
+# rows must not silently turn a known regression into a skipped one. Each refusal says
+# WHICH rule the row broke: an entry written as a path (tools/fuzz/regress/x.sh rather
+# than x.sh) made this exit before it ran anything, and "invalid/duplicate" did not say
+# why, so the whole suite was red on head while the row sat there (C27-R-refresh-drops-modes).
 if ! awk '
   /^[[:space:]]*#/ || NF == 0 { next }
-  NF != 2 || $1 !~ /^[A-Za-z0-9_][A-Za-z0-9_.-]*[.]sh$/ ||
-    $2 !~ /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/ || $1 == "run_all.sh" || seen[$1]++ {
-      print "invalid/duplicate known-failing entry at line " NR > "/dev/stderr"; bad=1; next
+  NF != 2 {
+      print "known-failing line " NR ": want exactly two tab-separated fields, script<TAB>item" > "/dev/stderr"
+      bad=1; next
+    }
+  $1 !~ /^[A-Za-z0-9_][A-Za-z0-9_.-]*[.]sh$/ {
+      n = split($1, part, "/")
+      if (n > 1)
+        print "known-failing line " NR ": unknown script name \"" $1 "\"; name it \"" part[n] \
+          "\", its bare file name beside this list, not a path" > "/dev/stderr"
+      else
+        print "known-failing line " NR ": unknown script name \"" $1 \
+          "\"; a regression is named by a file ending in .sh" > "/dev/stderr"
+      bad=1; next
+    }
+  $2 !~ /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/ {
+      print "known-failing line " NR ": unknown board item \"" $2 "\"" > "/dev/stderr"; bad=1; next
+    }
+  $1 == "run_all.sh" {
+      print "known-failing line " NR ": run_all.sh is the runner, not a regression" > "/dev/stderr"
+      bad=1; next
+    }
+  seen[$1]++ {
+      print "known-failing line " NR ": duplicate entry for " $1 > "/dev/stderr"; bad=1; next
     }
   { print $1, $2 }
   END { exit bad }

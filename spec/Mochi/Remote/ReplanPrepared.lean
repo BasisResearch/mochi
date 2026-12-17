@@ -33,8 +33,17 @@ def landChecked (prep : Readers) (m : Memo) (tab : Option TabI) (inp : Input) (f
   if x.isEmpty && y.isEmpty then res else
   match st.extend (readLog x) (readLog y) with
   | .ok st2 =>
-    if priorLandingWB st2 (preHint st st2 cid) ag it b files = some cid then res
-    else (failA json "internal error: a retry would not recognise this landing; nothing was changed", res.2)
+    let mode := modeStep st acts inp ag it
+    if mode.isEmpty then
+      (if priorLandingWB st2 (preHint st st2 cid) ag it b files = some cid then res
+       else (failA json "internal error: a retry would not recognise this landing; nothing was changed", res.2))
+    else
+      match st.extend (readLog (appendedTo objFile (acts ++ mode)))
+          (readLog (appendedTo logFile (acts ++ mode))) with
+      | .ok st3 =>
+        if priorLandingWB st3 (preHint2 st st3 cid) ag it b files = some cid then (res.1 ++ mode, res.2)
+        else (failA json "internal error: a retry would not recognise this landing; nothing was changed", res.2)
+      | .error e => (failA json s!"internal error: the landing does not load ({e}); nothing was changed", res.2)
   | .error e => (failA json s!"internal error: the landing does not load ({e}); nothing was changed", res.2)
 
 theorem landChecked_eq (prep : Readers) (hp : Good prep) {m : Memo} (h : Sound m) (tab : Option TabI) (inp : Input) (files : WorkspaceB)

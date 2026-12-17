@@ -97,6 +97,13 @@ def wsNewRdCached (cache : KeyCache) (now : Nat) (rt : Http.Route) (req : Req) (
           wsNewBytesRd b now json n R f)
       | _ => none
     else none
+  | .proto b _, .agent (.wsView n json) inp =>
+    if validWsName n && inp.files.isEmpty && inp.base.isEmpty then
+      match cachedFrontier cache R with
+      | [f] => some ([event now "workspace_new" [("workspace", .str n), ("base", (viewMarker [f]).toJ)]],
+          wsNewBytesRdMark b now json n R f (viewMarker [f]))
+      | _ => none
+    else none
   | _, _ => none
 
 theorem wsNewRdCached_eq (cache : KeyCache) (now rt req R) (h : cache.Valid R) :

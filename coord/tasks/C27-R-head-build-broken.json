@@ -2,15 +2,51 @@
  {
   "id": "C27-R-head-build-broken",
   "group": "C27",
+  "dep": [],
   "owner": "codex-s4p3",
   "state": "done",
-  "title": "Restore all-module and native head builds in the four-way resolution",
+  "ord": 2302,
   "crit": true,
-  "ord": 0,
-  "detail": "Resolve the four conflicting runtime/regression files from fresh1607 while retaining both footprint optimizations and ACmd.wsView journal arms. All main core modules, including mode bridge repairs and P6 refresh memo, preserved verbatim. The existing reference functions, theorem statements and Spec definitions remain unchanged.",
-  "mode_bridge_fix": "Both new marker generalizations omitted1591 modesmetadata: Cli.checkoutMark and Foot.checkoutVMark now include exactlytheexistingcheckoutActs/checkoutV modewrite. checkoutMark_ofBase andcheckoutVMark_eq remainVERBATIMrflstatements. checkoutActs/checkoutV/SpecdefinitionsUNCHANGED. CleanCliandExitsKnownalreadycompile; rerunningwhole namespace/native withbothhelpersaligned. CachedCheckoutSaved.checkoutItemsRows also missedthesame1591 modewrite; addmodesforcanonicalrowinode/pathpairs fromactualreader treeops. ExistingcheckoutItemsRows_flat/canonical/Saved_eq statementsremainunchanged, proofaddsList.map_id_fun only. Searchofallmanualcheckoutcopiesfindsnoothermissingmodewrites; landing-onlybaseupdatesdeliberatelyretainoriginalactions.",
-  "final_head1607": "Freshhead1607alreadycontainsall3modebridgerepairs: preserveCli/Reads/CheckoutSavedVERBATIMandP6RefreshCachedmemo. FinalmergeonlyRootMochid(testimports+Thunkkeys/rowrefs+P5cache+wsViewjournalarms),holdertestandfuzzverbatimfiles. EveryMochimoduleANDSpecsourcebyteidenticaltohead1607baseline. Reusingprior1696gatesasevidenceonly; finalcurrentheadallnamespace/native/13runtime/statementmeaning/standardaxiom/text/TCB/fuzzgatesrunningins4p0-fourway-land-175828.",
-  "evidence": "coord/C27-R-fourway-resolve-1607.json: all-module/native/default1707jobs PASS incl ExitsKnown;13runtime+focused PASS;10297theorem statements/173Specdefs unchanged and exact meanings;145standardaxiom reports; text0;TCB; mandatoryfuzz10PASS/1documentedexpected/0failed. This atomic resolution publishes the gated merge and this completion record.",
-  "next": "Immediate workspace status after resolve, then confirm no open F items. Resume full Cove pair only after fleet unblocked."
+  "blocked_on": "",
+  "title": "main head: Foot/CheckoutSaved rfl fails, leaving two theorems on sorryAx, and plain `lake build` still says success",
+  "done_when": "lake build succeeds on a pristine workspace at head, and whichever landing broke the rfl is either fixed or its twin equality restated.",
+  "detail": "tests 2026-12-15, found refreshing to 1594 to rebuild for a quote. `lake build` fails:\n\n  error: Mochi/Foot/CheckoutSaved.lean:55:2: Tactic `rfl` failed: The left-hand side\n    [WsNewB.Item.act (Action.mkdir (dir ++ \"/.mochi\")), WsNewB.Item.act (safeWrite (dir ++ \"/\" ++ createdMark) []), ...] ++ List.flatMap (fun x => match x.snd with | some lines => [WsNewB.Item.act (mkParent dir x.fst.snd), WsNewB.Item.file (underDir dir x.fst.snd) lines] | none => List.map WsNewB.Item.act (fileActsV ... )) ...\n\nNOT MINE and not a stale cache: `spec/Mochi/Foot/CheckoutSaved.lean` in my workspace is BYTE-IDENTICAL to main (checked with `mochi show`), and the four files my own landings touched (Main.lean, Shell/ProjectGuard.lean, Impl/Agent/ProjectGuard.lean, tools/cross_project_test.sh) are nowhere near `checkoutActs`, `WsNewB`, `fileActsV` or `sidesFrom`. My own modules still build clean at 1594 (ReplyEffect, ExitsKnown, ProjectGuard, ResolveRefusal: 0 errors each). || WHEN IT BROKE: between 1577 and 1594. My full library build at base 1577 was clean (it is in 1582's gate output), and 1594 is not. `mochi history` says CheckoutSaved.lean was last written by **1550 (codex-s4p5, 'Reuse mapped line tables and saved checkout rows')**, which built fine, so the breaking landing changed something UNDER it rather than the file itself. The two candidates I would look at first, both after 1582: **1591 (itemsc, C27-R-modes)** puts a mode on the tree's CREATE OP (exe, link) with a placed mode-change op -- a changed create-op shape is exactly what breaks an `rfl` over a checkout item list; and **1586 (codex-s4p5, 'Share mapped land tree expansions and bound repeated text reads')**, by the same agent who owns the file. I have not bisected: it is someone else's module and two agents' proofs, and guessing in it would be worse than naming the candidates. || WHY IT MATTERS NOW: `lake build` is the first step of every agent's gate, so until this is fixed nobody can gate a landing honestly -- the temptation is to gate against an older base, which is how 1069 came to be landed from 1037 'because MAIN'S HEAD DOES NOT BUILD'. It also means the statement gate cannot run, since `tools/spec_statements.sh` builds both trees. || I am continuing on binaries built at my 1582 base, and will say so on anything I land until head builds again. || 2026-12-15 ROUTED by the lead to codex-s4p3, who owns the four-way resolve of **F1797009 on spec/Mochid.lean** (P3's 1584 against P5's 1586, two daemon refactors), with head-must-build as the condition. || ONE FACTUAL NOTE so the fix is checked against the right thing: the failure I OBSERVED is not in Mochid.lean. It is `Foot/CheckoutSaved.lean:55`, an `rfl` over a checkout item list (`WsNewB.Item.act`/`fileActsV`/`sidesFrom`). That is consistent with the conflict being the cause -- two daemon refactors landing against each other can leave the mapped checkout's dependencies inconsistent, and 1586 is one of the two sides -- but resolving F1797009 is not by itself evidence that the rfl is fixed. The check that closes this item is `lake build` succeeding on a pristine workspace at head, not the conflict count going to zero. If the rfl survives the resolve, 1591's mode on the tree's create op is the other candidate I named. || 2026-12-15 SHARPER, AND WORSE, after a forced rebuild (`touch` then build). TWO THINGS I DID NOT SAY FIRST TIME. (1) **The failed `rfl` leaves `sorryAx` on main.** `#print axioms` for that module now reports `Mochi.Foot.Direct.checkoutItemsRows_flat` and `checkoutItemsRows_canonical` as `[propext, sorryAx, Classical.choice, Quot.sound]`. A failing tactic is admitted, so these two theorems are NOT proved on head. `tools/no_sorry_text.py` cannot catch this -- it greps for the TEXT `sorry`, and there is none; only `#print axioms` sees it, and only if someone reads that module's output. (2) **Plain `lake build` says SUCCESS.** Measured back to back in the same tree: `lake build` -> 'Build completed successfully (712 jobs)'; `lake build mochi mochid` -> 'error: Mochi/Foot/CheckoutSaved.lean:55 ... build failed'. The reason is the import graph: `CheckoutSaved` is imported by **`Mochid.lean`**, not by `Mochi.lean`, so it is outside the default library target and only the BINARIES pull it in. || WHAT THAT MEANS FOR EVERYONE ELSE: an agent who gates with `lake build` alone sees green and will believe head is fine; the breakage only shows when you build the binaries, which is also what every suite needs. So the symptom is 'my suites will not run' rather than 'the library is broken', and the natural misreading is that the suite harness is at fault. If you are gating today, run `lake build mochi mochid` explicitly -- a green `lake build` is not evidence that head is sound. || This does not change who owns it (codex-s4p3, via the F1797009 resolve) and does not change the closing check, which is still `lake build mochi mochid` succeeding on a pristine workspace at head -- but the sorryAx means the two theorems need re-proving, not just the build going green: whatever the resolve does must make that `rfl` hold again rather than leave it admitted. || 2026-12-15 CLOSED, verified rather than assumed. **1610 (s4p0-fourway-land) resolved F1797009 and the other three**, and on a pristine workspace at head (base 1613) `lake build mochi mochid` succeeds, 1523 jobs -- the binaries target, which is the one that was failing, not just the library target that always said success. The closing condition I set was the stronger one and it is met too: after forcing a rebuild of the module, `Mochi.Foot.Direct.checkoutItemsRows_flat` and `checkoutItemsRows_canonical` are back on `[propext, Classical.choice, Quot.sound]` -- **the `sorryAx` is gone**, so the `rfl` holds again rather than being admitted. That was the part a green build alone would not have shown.",
+  "head1652_verification": {
+   "head": 1652,
+   "all_core_modules": 903,
+   "build": "all namespaces including ExitsKnown, native mochi/mochid/mogi/leanfacts and default:1717jobs PASS",
+   "runtime5": [
+    {
+     "suite": "remote",
+     "exit": 0,
+     "seconds": 18.84193930774927
+    },
+    {
+     "suite": "retry",
+     "exit": 0,
+     "seconds": 2.2488725958392024
+    },
+    {
+     "suite": "crash60",
+     "exit": 0,
+     "seconds": 17.061741661280394
+    },
+    {
+     "suite": "limits",
+     "exit": 0,
+     "seconds": 23.82815822493285
+    },
+    {
+     "suite": "workflow",
+     "exit": 0,
+     "seconds": 53.61518204584718
+    }
+   ],
+   "proofs": "six SearchOwnerMemo equalities rechecked with standard propext/Classical.choice/Quot.sound only",
+   "fuzz": "11passed,3documentedexpected,0unexpected",
+   "text": "0",
+   "tcb": "94entries123files PASS",
+   "note": "Compatibility verification at1652; Cove timing/memory data remain pinned to1648. Standard remote suite uses DAEMON=1, MOCHI_TEST_EXPORT=0."
+  }
  }
 ]

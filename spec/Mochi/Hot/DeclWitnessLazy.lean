@@ -80,7 +80,7 @@ theorem witnesses_eq (S : List (Change R)) (inM : ChangeId → Bool) (c : Change
       [("changed", chgJ), ("sides", sdsJ)] ++
       [("decl_stale", dwJ), ("p4_dropped", p4J), ("gate", .obj gvF), ("dropped", lostJ),
         ("tree_conflicts", .arr ((if treeBad then (treeConflicts src.tree).eraseDups else []).map fun f => .str s!"F{f}"))] ++ xj ++
-      [("exit", .num code)]))]
+      replyTail code))]
      else reportLines src S r ++ (lostText ++ treeText).map (fun t => say (t ++ "\n")) ++
       chg.map (fun (p, d) => say s!"--- {pathStr p}: changed on main since you read it (your file -> main)\n{d}\n") ++
       sds.map (fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabel S i}'s side\n{d}\n") ++

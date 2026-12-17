@@ -88,8 +88,12 @@ def phasesMode (dir : String) : IO Unit := do
   let _ ← phase "  tree" (fun _ => (st.head.get treePath).treeOps.toList) List.length
   let _ ← phase "  docs (flatten every head key)"
     (fun _ => tab st.head.keys fun p => FL.flatten st.env (st.head.get p).asLines) List.length
-  let _ ← phase "  texts (tabulate the text table)"
+  let _ ← phase "  texts, whole table (pre-B1 shape)"
     (fun _ => tab st.texts.keys fun x => st.texts[x]?) List.length
+  let _ ← phase "  ckptTextIds (B1: main's line ids, flatten + dedup)"
+    (fun _ => ckptTextIds st) List.length
+  let _ ← phase "  texts, main's only (B1: what a checkpoint now ships)"
+    (fun _ => CkptClone.textsOf st) List.length
   let _ ← phase "  hashes, as landed: objHash (cobjC.enc o) per change"
     (fun _ => tab st.changes.keys fun i => (st.changes[i]?).map fun o => objHash (cobjC.enc o))
     List.length

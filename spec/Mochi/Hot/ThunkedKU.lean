@@ -72,8 +72,17 @@ def landCheckedOnKU (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes
   if x.isEmpty && y.isEmpty then acts else
   match st.extend (readLog x) (readLog y) with
   | .ok st2 =>
-    if priorLandingWU st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
-    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+    let mode := modeStep st acts inp ag it
+    if mode.isEmpty then
+      (if priorLandingWU st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
+       else failA json "internal error: a retry would not recognise this landing; nothing was changed")
+    else
+      match st.extend (readLog (appendedTo objFile (acts ++ mode)))
+          (readLog (appendedTo logFile (acts ++ mode))) with
+      | .ok st3 =>
+        if priorLandingWU st3 (preHint2 st st3 cid) ag it b inp.files = some cid then acts ++ mode
+        else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+      | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
 theorem landCheckedOnKU_empty {P : SidePatch} (h : P.isEmpty = true) (inp : Input) (json : Bool)

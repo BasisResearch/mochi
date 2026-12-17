@@ -1,0 +1,122 @@
+{
+ "base": 1795,
+ "includes_p5": 1789,
+ "checks": [
+  {
+   "check": "seed-cache",
+   "exit": 0,
+   "wall_s": 21.216
+  },
+  {
+   "check": "cache-get",
+   "exit": 0,
+   "wall_s": 15.902
+  },
+  {
+   "check": "p5-boxbaseline",
+   "exit": 0,
+   "wall_s": 1.224
+  },
+  {
+   "check": "unit",
+   "exit": 0,
+   "wall_s": 8.64
+  },
+  {
+   "check": "install-test",
+   "exit": 0,
+   "wall_s": 0.1
+  },
+  {
+   "check": "deploy-test",
+   "exit": 0,
+   "wall_s": 2.151
+  },
+  {
+   "check": "native-build",
+   "exit": 0,
+   "wall_s": 95.507
+  },
+  {
+   "check": "default-build",
+   "exit": 0,
+   "wall_s": 2.616
+  },
+  {
+   "check": "leanfacts-build",
+   "exit": 0,
+   "wall_s": 1.641
+  },
+  {
+   "check": "no-sorry",
+   "exit": 0,
+   "wall_s": 3.096
+  },
+  {
+   "check": "tcb",
+   "exit": 0,
+   "wall_s": 0.055
+  },
+  {
+   "check": "board",
+   "exit": 0,
+   "wall_s": 0.367
+  },
+  {
+   "check": "statements",
+   "exit": 0,
+   "wall_s": 197.155
+  },
+  {
+   "check": "integration-final",
+   "exit": 0,
+   "wall_s": 23.041
+  },
+  {
+   "check": "regress",
+   "exit": 0,
+   "wall_s": 153.103
+  }
+ ],
+ "lean_source": {
+  "base": 1795,
+  "count": 1047,
+  "all_sources_identical": true
+ },
+ "statement_gate": {
+  "theorems_added": [],
+  "theorems": 11197,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": []
+ },
+ "private_fixture": {
+  "private_only": true,
+  "real_cli_daemon_leanfacts": true,
+  "initial": 1,
+  "concurrent": 3,
+  "red": 5,
+  "restored": 6,
+  "approved": 7,
+  "mismatches": 0
+ },
+ "regressions": "fuzz regressions: 23 passed, 1 still failing as expected, 0 failed",
+ "no_lean_changes": true,
+ "new_axioms": 0,
+ "production_writes_by_tests": 0,
+ "optional_multihead_replay": {
+  "completed": false,
+  "stopped_after_s": 2180.305,
+  "peak_rss_kib": 3187064,
+  "reason": "optional benchmark stopped with approved command/cwd/UID-checked SIGTERM; fleet locks released"
+ },
+ "production_view": {
+  "completed": false,
+  "cap_s": 1800,
+  "retried": false
+ }
+}

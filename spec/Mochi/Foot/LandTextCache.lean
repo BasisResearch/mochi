@@ -1,7 +1,7 @@
 import Mochi.Foot.LandTreeMemo
 
-/-! Positive text answers, local to one land child. At most 8M pointer slots
-and 64 MiB of payload are retained. Only flat-table IDs are prefetched;
+/-! Positive text answers, local to one planning child. At most 8M pointer slots
+and `textCap` of payload are retained. Only flat-table IDs are prefetched;
 unknown IDs, negative answers and entries beyond either bound keep the old
 reader. The table need not be valid for the equality below. -/
 namespace Mochi.Foot.LandTextCache
@@ -23,11 +23,19 @@ theorem set_ok (get : Nat → Option ByteArray) (a : Array (Option ByteArray))
     · cases hc
   · exact h j c hc
 
+/-- How much line text one request may prefetch. It was 64 MiB, which is less
+than one view of a production checkout (78 MB of live files on main 1668), so a
+refresh prefetched part of the view and read the rest one line id at a time
+through the mapped tables -- the whole of the mapped refresh's time (C31-G7).
+The bound still exists, and nothing below depends on its value: the reader
+answers `R.text` either way (`read_eq`). -/
+def textCap : Nat := 512*1024*1024
+
 def add (get : Nat → Option ByteArray) (s : Array (Option ByteArray) × Nat) (i : Nat) :
     Array (Option ByteArray) × Nat :=
   if i < s.1.size && !((s.1[i]?.getD none).isSome) then
     match get i with
-    | some b => if s.2 + b.size ≤ 64*1024*1024 then
+    | some b => if s.2 + b.size ≤ textCap then
         (s.1.setIfInBounds i (some b), s.2 + b.size) else s
     | none => s
   else s
@@ -70,6 +78,32 @@ theorem fill_ok (get : Nat → Option ByteArray) (ids : List Nat) (n : Nat) : OK
       | some t => t.m.toList.flatMap fun (_,v) => v
     fill R.text ids (min R.nextId (8*1024*1024))
 
+/-- Consume one file's existing line-id list at a time. The old producer first
+copies every list into a complete view-sized `flatMap` spine. -/
+def fillRows (get : Nat → Option ByteArray) (rows : List (Nat × List Nat)) (n : Nat) :
+    Array (Option ByteArray) :=
+  (rows.foldl (fun s row => row.2.foldl (add get) s) (Array.replicate n none,0)).1
+
+theorem fillRows_eq (get : Nat → Option ByteArray) (rows : List (Nat × List Nat)) (n : Nat) :
+    fillRows get rows n = fill get (rows.flatMap fun row => row.2) n := by
+  simp only [fillRows,fill,List.foldl_flatMap]
+
+@[noinline] def makeRows (tab : Option TabI) (R : Rd) : Thunk (Array (Option ByteArray)) :=
+  Thunk.mk fun _ =>
+    let rows := match tab with | none => [] | some t => t.m.toList
+    fillRows R.text rows (min R.nextId (8*1024*1024))
+
+theorem makeRows_eq (tab : Option TabI) (R : Rd) : makeRows tab R = make tab R := by
+  unfold makeRows make
+  congr 1
+  funext u
+  rw [fillRows_eq]
+  cases tab <;> rfl
+
+@[csimp] theorem make_eq_rows : @make = @makeRows := by
+  funext tab R
+  exact (makeRows_eq tab R).symm
+
 def read (get : Nat → Option ByteArray) (memo : Thunk (Array (Option ByteArray)))
     (x : Nat) : Option ByteArray :=
   match memo.get[x]?.getD none with
@@ -108,11 +142,17 @@ theorem snapshot_eq (tab : Option TabI) (S : RdMachine.SnapF) : snapshot tab S =
   cases S with
   | mk o ot l rd => cases rd <;> rfl
 
+/-- A refresh reads every live file's lines to snapshot the workspace for its
+report, exactly as a land does (`snapshotObjRd` through `fileLinesARd`), so it
+wants the same prefetched texts: on a production copy the base view's line texts
+are the whole mapped refresh (C31-G7). The reader answers the same either way
+(`reader_eq`), so the plan is unchanged (`plan_eq`). -/
 @[noinline] def plan (tab : Option TabI) (cache : KeyCache) (prov : Bool)
     (rows : Option (List (ChangeId × List Flag))) (now : Nat) (req : ReqB)
     (S : RdMachine.SnapF) : Plan :=
   match req with
   | .agent (.land ..) _ => LandTreeMemo.plan tab cache prov rows now req (snapshot tab S)
+  | .agent (.refresh ..) _ => LandTreeMemo.plan tab cache prov rows now req (snapshot tab S)
   | _ => LandTreeMemo.plan tab cache prov rows now req S
 
 theorem plan_eq (tab cache prov rows now req S) :
@@ -131,6 +171,9 @@ theorem plan_sound (tab cache prov rows now req S T)
 #print axioms set_ok
 #print axioms add_ok
 #print axioms fill_ok
+#print axioms fillRows_eq
+#print axioms makeRows_eq
+#print axioms make_eq_rows
 #print axioms read_eq
 #print axioms reader_eq
 #print axioms snapshot_eq

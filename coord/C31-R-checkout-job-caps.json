@@ -1,0 +1,1559 @@
+{
+  "source_change": 1829,
+  "published_binary": false,
+  "build_info": 0,
+  "fixture": {
+    "production_prefix": 1831,
+    "heads": [
+      1829,
+      1830,
+      1831
+    ],
+    "sha256": {
+      "objects": "858f0f2fab46a04afb2856de9d1b2c710cc8cbb6f192a3f8240a082beaa28683",
+      "log": "365a7007ad8a446c6c1b282a998e59b99f6c9f355b48274e30fd06beafb18035"
+    },
+    "copy_method": "Authenticated read-only file transfer: append-only log first, objects second; no production planner benchmark"
+  },
+  "method": {
+    "threads": 6,
+    "pool": 1,
+    "default_caps": true,
+    "land_memory_private_bytes": 8589934592,
+    "land_ms": 600000,
+    "loaded_retry_ms": 10000,
+    "clock": "monotonic_ns waits for CLI completion; server request/planner clocks recorded separately",
+    "benchmark_scope": "3 alternating numbered pairs,3 historical pairs,1 complete multi-head view pair; both fleet locks held",
+    "instrumented_profile_excluded_from_wall_claims": true
+  },
+  "binaries_sha256": {
+    "mochi": "c96ebda1be3855f42ce94d049f38f2985262faaa5377e92371b37912402b9e15",
+    "mochid": "ffc8dbbc4933007f65e585be43c381bc75292574c4bba7fc43583da4e892d48e"
+  },
+  "baseline": {
+    "numbered": {
+      "loaded": {
+        "n": 3,
+        "exit": [
+          0,
+          0,
+          0
+        ],
+        "cli_median_s": 20.104346356,
+        "server_median_ms": 14689,
+        "plan_median_ms": 13073,
+        "child_HWM_GiB": 8.176544189453125
+      },
+      "mapped": {
+        "n": 3,
+        "exit": [
+          0,
+          0,
+          0
+        ],
+        "cli_median_s": 16.749329863,
+        "server_median_ms": 9910,
+        "plan_median_ms": 9611,
+        "child_HWM_GiB": 1.6072044372558594
+      }
+    },
+    "historical": {
+      "loaded": {
+        "n": 3,
+        "exit": [
+          0,
+          0,
+          0
+        ],
+        "cli_median_s": 21.81056074,
+        "server_median_ms": 14511,
+        "plan_median_ms": 13067,
+        "child_HWM_GiB": 8.254180908203125
+      },
+      "mapped": {
+        "n": 3,
+        "exit": [
+          0,
+          0,
+          0
+        ],
+        "cli_median_s": 21.559670673,
+        "server_median_ms": 11326,
+        "plan_median_ms": 11131,
+        "child_HWM_GiB": 1.6434097290039062
+      }
+    },
+    "view": {
+      "loaded": {
+        "n": 1,
+        "exit": [
+          1
+        ],
+        "cli_median_s": 600.185370243,
+        "server_median_ms": 600080,
+        "plan_median_ms": 600041,
+        "child_HWM_GiB": 7.1338348388671875
+      },
+      "mapped": {
+        "n": 1,
+        "exit": [
+          0
+        ],
+        "cli_median_s": 31.985602856,
+        "server_median_ms": 26815,
+        "plan_median_ms": 26789,
+        "child_HWM_GiB": 3.2334938049316406
+      }
+    }
+  },
+  "baseline_rows": [
+    {
+      "label": "numbered1",
+      "mode": "loaded",
+      "exit": 0,
+      "client_s": 19.054505083,
+      "memory_kB": {
+        "parent_VmRSS_kB": 8623296,
+        "parent_VmHWM_kB": 8623296,
+        "parent_Pss_kB": 8605646,
+        "parent_Private_kB": 8590428,
+        "aggregate_RSS_kB": 15821380,
+        "aggregate_PSS_kB": 9139089,
+        "child_VmRSS_kB": 8502484,
+        "child_VmHWM_kB": 8502484,
+        "child_Pss_kB": 5168896,
+        "child_Private_kB": 1837076
+      },
+      "request_lines": [
+        "mochid: request id=1 kind=agent:workspace-new ws=numbered1 ms=12695 rss_start_mb=7147 peak_mb=8421 grow_mb=1273 concurrent=1 path=merge queue_ms=11661 plan_ms=11546 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "label": "numbered1",
+      "mode": "mapped",
+      "exit": 0,
+      "client_s": 17.501150675,
+      "memory_kB": {
+        "child_VmRSS_kB": 1608400,
+        "child_VmHWM_kB": 1608400,
+        "child_Pss_kB": 1500894,
+        "child_Private_kB": 1396372,
+        "parent_VmRSS_kB": 686972,
+        "parent_VmHWM_kB": 3182316,
+        "parent_Pss_kB": 669250,
+        "parent_Private_kB": 654000,
+        "aggregate_RSS_kB": 2086532,
+        "aggregate_PSS_kB": 1857691
+      },
+      "request_lines": [
+        "mochid: request id=2 kind=agent:workspace-new ws=numbered1 ms=10963 rss_start_mb=466 peak_mb=670 grow_mb=204 concurrent=1 path=/api/v1 outcome=answered"
+      ]
+    },
+    {
+      "label": "numbered2",
+      "mode": "mapped",
+      "exit": 0,
+      "client_s": 13.041590733,
+      "memory_kB": {
+        "parent_VmRSS_kB": 731248,
+        "parent_VmHWM_kB": 3182316,
+        "parent_Pss_kB": 713526,
+        "parent_Private_kB": 698276,
+        "aggregate_RSS_kB": 2262244,
+        "aggregate_PSS_kB": 1947563,
+        "child_VmRSS_kB": 1680984,
+        "child_VmHWM_kB": 1680984,
+        "child_Pss_kB": 1530558,
+        "child_Private_kB": 1383116
+      },
+      "request_lines": [
+        "mochid: request id=7 kind=agent:workspace-new ws=numbered2 ms=7927 rss_start_mb=567 peak_mb=714 grow_mb=146 concurrent=1 path=/api/v1 outcome=answered"
+      ]
+    },
+    {
+      "label": "numbered2",
+      "mode": "loaded",
+      "exit": 0,
+      "client_s": 20.104346356,
+      "memory_kB": {
+        "parent_VmRSS_kB": 8678088,
+        "parent_VmHWM_kB": 8678088,
+        "parent_Pss_kB": 8660406,
+        "parent_Private_kB": 8645156,
+        "aggregate_RSS_kB": 15962980,
+        "aggregate_PSS_kB": 9225881,
+        "child_VmRSS_kB": 8573516,
+        "child_VmHWM_kB": 8573516,
+        "child_Pss_kB": 5209831,
+        "child_Private_kB": 1851576
+      },
+      "request_lines": [
+        "mochid: request id=6 kind=agent:workspace-new ws=numbered2 ms=14689 rss_start_mb=7216 peak_mb=8474 grow_mb=1258 concurrent=1 path=merge queue_ms=13247 plan_ms=13073 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "label": "numbered3",
+      "mode": "loaded",
+      "exit": 0,
+      "client_s": 22.762978153,
+      "memory_kB": {
+        "parent_VmRSS_kB": 8692364,
+        "parent_VmHWM_kB": 8693820,
+        "parent_Pss_kB": 8674679,
+        "parent_Private_kB": 8659408,
+        "aggregate_RSS_kB": 15963604,
+        "aggregate_PSS_kB": 9211597,
+        "child_VmRSS_kB": 8573728,
+        "child_VmHWM_kB": 8573728,
+        "child_Pss_kB": 5204968,
+        "child_Private_kB": 1838668
+      },
+      "request_lines": [
+        "mochid: request id=11 kind=agent:workspace-new ws=numbered3 ms=16313 rss_start_mb=7216 peak_mb=8492 grow_mb=1275 concurrent=1 path=merge queue_ms=14872 plan_ms=14738 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "label": "numbered3",
+      "mode": "mapped",
+      "exit": 0,
+      "client_s": 16.749329863,
+      "memory_kB": {
+        "child_VmRSS_kB": 1685276,
+        "child_VmHWM_kB": 1685276,
+        "child_Pss_kB": 1535887,
+        "child_Private_kB": 1389476,
+        "parent_VmRSS_kB": 729980,
+        "parent_VmHWM_kB": 3182316,
+        "parent_Pss_kB": 712263,
+        "parent_Private_kB": 696972,
+        "aggregate_RSS_kB": 2260596,
+        "aggregate_PSS_kB": 1947989
+      },
+      "request_lines": [
+        "mochid: request id=12 kind=agent:workspace-new ws=numbered3 ms=9910 rss_start_mb=561 peak_mb=712 grow_mb=150 concurrent=1 path=/api/v1 outcome=answered"
+      ]
+    },
+    {
+      "label": "historical1",
+      "mode": "loaded",
+      "exit": 0,
+      "client_s": 22.213959726,
+      "memory_kB": {
+        "parent_VmRSS_kB": 8696344,
+        "parent_VmHWM_kB": 8696344,
+        "parent_Pss_kB": 8678668,
+        "parent_Private_kB": 8663412,
+        "aggregate_RSS_kB": 15999860,
+        "aggregate_PSS_kB": 9235733,
+        "child_VmRSS_kB": 8590464,
+        "child_VmHWM_kB": 8590464,
+        "child_Pss_kB": 5218208,
+        "child_Private_kB": 1851056
+      },
+      "request_lines": [
+        "mochid: request id=16 kind=agent:workspace-new ws=historical1 ms=15061 rss_start_mb=7235 peak_mb=8492 grow_mb=1256 concurrent=1 path=merge queue_ms=13617 plan_ms=13484 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "label": "historical1",
+      "mode": "mapped",
+      "exit": 0,
+      "client_s": 27.772215199,
+      "memory_kB": {
+        "parent_VmRSS_kB": 726620,
+        "parent_VmHWM_kB": 3182316,
+        "parent_Pss_kB": 708903,
+        "parent_Private_kB": 693648,
+        "aggregate_RSS_kB": 2267788,
+        "aggregate_PSS_kB": 1964883,
+        "child_VmRSS_kB": 1687324,
+        "child_VmHWM_kB": 1695600,
+        "child_Pss_kB": 1543404,
+        "child_Private_kB": 1401204
+      },
+      "request_lines": [
+        "mochid: request id=17 kind=agent:workspace-new ws=historical1 ms=11326 rss_start_mb=566 peak_mb=709 grow_mb=142 concurrent=1 path=/api/v1 outcome=answered"
+      ]
+    },
+    {
+      "label": "historical2",
+      "mode": "mapped",
+      "exit": 0,
+      "client_s": 14.695245114,
+      "memory_kB": {
+        "parent_VmRSS_kB": 728044,
+        "parent_VmHWM_kB": 3182316,
+        "parent_Pss_kB": 710386,
+        "parent_Private_kB": 695200,
+        "aggregate_RSS_kB": 2306736,
+        "aggregate_PSS_kB": 1998593,
+        "child_VmRSS_kB": 1722844,
+        "child_VmHWM_kB": 1722844,
+        "child_Pss_kB": 1575623,
+        "child_Private_kB": 1431400
+      },
+      "request_lines": [
+        "mochid: request id=22 kind=agent:workspace-new ws=historical2 ms=9841 rss_start_mb=570 peak_mb=711 grow_mb=140 concurrent=1 path=/api/v1 outcome=answered"
+      ]
+    },
+    {
+      "label": "historical2",
+      "mode": "loaded",
+      "exit": 0,
+      "client_s": 21.81056074,
+      "memory_kB": {
+        "parent_VmRSS_kB": 8761876,
+        "parent_VmHWM_kB": 8761876,
+        "parent_Pss_kB": 8744258,
+        "parent_Private_kB": 8729072,
+        "aggregate_RSS_kB": 16130132,
+        "aggregate_PSS_kB": 9311681,
+        "child_VmRSS_kB": 8655132,
+        "child_VmHWM_kB": 8655132,
+        "child_Pss_kB": 5250685,
+        "child_Private_kB": 1851612
+      },
+      "request_lines": [
+        "mochid: request id=21 kind=agent:workspace-new ws=historical2 ms=13312 rss_start_mb=7299 peak_mb=8556 grow_mb=1256 concurrent=1 path=merge queue_ms=12144 plan_ms=12027 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "label": "historical3",
+      "mode": "loaded",
+      "exit": 0,
+      "client_s": 20.658504169,
+      "memory_kB": {
+        "parent_VmRSS_kB": 8761516,
+        "parent_VmHWM_kB": 8761516,
+        "parent_Pss_kB": 8743895,
+        "parent_Private_kB": 8728712,
+        "aggregate_RSS_kB": 16165820,
+        "aggregate_PSS_kB": 9332362,
+        "child_VmRSS_kB": 8655136,
+        "child_VmHWM_kB": 8655136,
+        "child_Pss_kB": 5245618,
+        "child_Private_kB": 1838568
+      },
+      "request_lines": [
+        "mochid: request id=26 kind=agent:workspace-new ws=historical3 ms=14511 rss_start_mb=7334 peak_mb=8556 grow_mb=1221 concurrent=1 path=merge queue_ms=13216 plan_ms=13067 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered"
+      ]
+    },
+    {
+      "label": "historical3",
+      "mode": "mapped",
+      "exit": 0,
+      "client_s": 21.559670673,
+      "memory_kB": {
+        "parent_VmRSS_kB": 729300,
+        "parent_VmHWM_kB": 3182316,
+        "parent_Pss_kB": 711642,
+        "parent_Private_kB": 696456,
+        "child_VmRSS_kB": 1723240,
+        "child_VmHWM_kB": 1723240,
+        "child_Pss_kB": 1575889,
+        "child_Private_kB": 1431564,
+        "aggregate_RSS_kB": 2307808,
+        "aggregate_PSS_kB": 1999405
+      },
+      "request_lines": [
+        "mochid: request id=27 kind=agent:workspace-new ws=historical3 ms=13559 rss_start_mb=570 peak_mb=712 grow_mb=141 concurrent=1 path=/api/v1 outcome=answered"
+      ]
+    },
+    {
+      "label": "view1",
+      "mode": "loaded",
+      "exit": 1,
+      "client_s": 600.185370243,
+      "memory_kB": {
+        "parent_VmRSS_kB": 7609368,
+        "parent_VmHWM_kB": 8760420,
+        "parent_Pss_kB": 7454534,
+        "parent_Private_kB": 7439348,
+        "aggregate_RSS_kB": 14989852,
+        "aggregate_PSS_kB": 8393681,
+        "child_VmRSS_kB": 7480368,
+        "child_VmHWM_kB": 7480368,
+        "child_Pss_kB": 4189453,
+        "child_Private_kB": 901056
+      },
+      "request_lines": [
+        "mochid: a request (agent:workspace-view) exceeded the time cap while being planned (in a child); refused, nothing of it was written",
+        "mochid: request id=31 kind=agent:workspace-view ws=view1 ms=600080 rss_start_mb=7297 peak_mb=7333 grow_mb=36 concurrent=1 path=- queue_ms=600079 plan_ms=600041 wait_ms=0 replan_ms=0 replanned=0 cand=capped-time outcome=answered"
+      ]
+    },
+    {
+      "label": "view1",
+      "mode": "mapped",
+      "exit": 0,
+      "client_s": 31.985602856,
+      "memory_kB": {
+        "child_VmRSS_kB": 3390564,
+        "child_VmHWM_kB": 3390564,
+        "child_Pss_kB": 3183443,
+        "child_Private_kB": 2979292,
+        "parent_VmRSS_kB": 649024,
+        "parent_VmHWM_kB": 3182316,
+        "parent_Pss_kB": 631363,
+        "parent_Private_kB": 616180,
+        "aggregate_RSS_kB": 3980952,
+        "aggregate_PSS_kB": 3553349
+      },
+      "request_lines": [
+        "mochid: request id=32 kind=agent:workspace-view ws=view1 ms=26815 rss_start_mb=560 peak_mb=633 grow_mb=72 concurrent=1 path=/api/v1 outcome=answered"
+      ]
+    }
+  ],
+  "baseline_equality": {
+    "checks": 23890,
+    "mismatches": 0,
+    "mismatch_paths": [],
+    "completed_equal_cases": 6,
+    "views_not_compared": "loaded view refused at600s; mapped success. Any next view explicitly cancelled after first complete pair.",
+    "seed_unchanged": true,
+    "stores_unchanged": {
+      "loaded": {
+        "objects": "858f0f2fab46a04afb2856de9d1b2c710cc8cbb6f192a3f8240a082beaa28683",
+        "log": "365a7007ad8a446c6c1b282a998e59b99f6c9f355b48274e30fd06beafb18035"
+      },
+      "mapped": {
+        "objects": "858f0f2fab46a04afb2856de9d1b2c710cc8cbb6f192a3f8240a082beaa28683",
+        "log": "365a7007ad8a446c6c1b282a998e59b99f6c9f355b48274e30fd06beafb18035"
+      }
+    }
+  },
+  "scope_note": {
+    "reason": "Limit expensive multi-head-view baseline to its first complete pair. All three numbered and historical pairs retained; all completed views retained; any next in-flight view explicitly cancelled and excluded from timing claims. This is a diagnostic scope reduction, not a selective speed sample.",
+    "pid": 929130,
+    "observed_rows": 14
+  },
+  "controlled_retry": {
+    "scenario": "Start one scratch land, then admit checkout while its planning child is alive; loaded pool1 pins the checkout before the land publishes, so verify replan in the journal.",
+    "rows": [
+      {
+        "label": "setup",
+        "mode": "loaded",
+        "exit": 0,
+        "client_s": 21.308385551
+      },
+      {
+        "label": "setup",
+        "mode": "mapped",
+        "exit": 0,
+        "client_s": 16.650135416
+      },
+      {
+        "label": "land1",
+        "mode": "loaded",
+        "exit": 0,
+        "client_s": 27.376785241
+      },
+      {
+        "label": "checkout1",
+        "mode": "loaded",
+        "exit": 1,
+        "client_s": 45.276991988
+      },
+      {
+        "label": "land1",
+        "mode": "mapped",
+        "exit": 0,
+        "client_s": 24.904852906
+      },
+      {
+        "label": "checkout1",
+        "mode": "mapped",
+        "exit": 0,
+        "client_s": 36.607119553
+      },
+      {
+        "label": "land2",
+        "mode": "mapped",
+        "exit": 0,
+        "client_s": 22.809150952
+      },
+      {
+        "label": "checkout2",
+        "mode": "mapped",
+        "exit": 0,
+        "client_s": 31.995905252
+      },
+      {
+        "label": "land2",
+        "mode": "loaded",
+        "exit": 0,
+        "client_s": 23.273647133
+      },
+      {
+        "label": "checkout2",
+        "mode": "loaded",
+        "exit": 1,
+        "client_s": 41.418378337
+      }
+    ],
+    "journals": [
+      {
+        "mode": "loaded",
+        "pair": 1,
+        "lines": [
+          "mochid: attempt kind=agent:land ws=edit gen=0 gate_ms=1 rows_ms=0 prep_ms=0 plan_ms=22639 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=6 kind=agent:land ws=edit ms=24417 rss_start_mb=7302 peak_mb=7650 grow_mb=348 concurrent=2 path=hot queue_ms=22739 plan_ms=22640 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered",
+          "mochid: attempt kind=agent:workspace-new ws=fill1 gen=0 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=11342 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 view_keys_in=0 view_keys_out=0 view_common_keys=0 where=child",
+          "mochid: retry kind=agent:workspace-new ws=fill1 gen=1 budget_ms=10000 where=child",
+          "mochid: a request (agent:workspace-new) exceeded the time cap while being planned (in a child); refused, nothing of it was written",
+          "mochid: request id=8 kind=agent:workspace-new ws=fill1 ms=45144 rss_start_mb=7311 peak_mb=8625 grow_mb=1314 concurrent=2 path=merge queue_ms=34138 plan_ms=11596 wait_ms=0 replan_ms=10001 replanned=1 cand=plan outcome=answered"
+        ],
+        "memory_kB": {
+          "parent_VmRSS_kB": 8832576,
+          "parent_VmHWM_kB": 8832576,
+          "parent_Pss_kB": 8815902,
+          "parent_Private_kB": 8801680,
+          "aggregate_RSS_kB": 18768352,
+          "aggregate_PSS_kB": 10695399,
+          "child_VmRSS_kB": 9935800,
+          "child_VmHWM_kB": 9935800,
+          "child_Pss_kB": 5920487,
+          "child_Private_kB": 2499464
+        }
+      },
+      {
+        "mode": "mapped",
+        "pair": 1,
+        "lines": [
+          "mochid: foot: plan inputs kind=agent:land rows=false prov=true",
+          "mochid: foot: agent:land planned by planSharedLand in 22149 ms (child=true)",
+          "mochid: foot: plan inputs kind=agent:workspace-new rows=false prov=true",
+          "mochid: request id=7 kind=agent:land ws=edit ms=22541 rss_start_mb=599 peak_mb=687 grow_mb=88 concurrent=2 path=/api/v1 outcome=answered",
+          "mochid: foot: agent:workspace-new planned by planSharedLand in 9895 ms (child=true)",
+          "mochid: request id=9 kind=agent:workspace-new ws=fill1 ms=32255 rss_start_mb=687 peak_mb=796 grow_mb=109 concurrent=2 path=/api/v1 outcome=answered"
+        ],
+        "memory_kB": {
+          "parent_VmRSS_kB": 816084,
+          "parent_VmHWM_kB": 3179332,
+          "parent_Pss_kB": 799699,
+          "parent_Private_kB": 785784,
+          "aggregate_RSS_kB": 4532812,
+          "aggregate_PSS_kB": 4006213,
+          "child_VmRSS_kB": 3828340,
+          "child_VmHWM_kB": 3828340,
+          "child_Pss_kB": 3570740,
+          "child_Private_kB": 3317204
+        }
+      },
+      {
+        "mode": "mapped",
+        "pair": 2,
+        "lines": [
+          "mochid: foot: plan inputs kind=agent:land rows=false prov=true",
+          "mochid: foot: agent:land planned by planSharedLand in 19880 ms (child=true)",
+          "mochid: foot: plan inputs kind=agent:workspace-new rows=false prov=true",
+          "mochid: request id=14 kind=agent:land ws=edit ms=20176 rss_start_mb=687 peak_mb=731 grow_mb=43 concurrent=2 path=/api/v1 outcome=answered",
+          "mochid: foot: agent:workspace-new planned by planSharedLand in 8040 ms (child=true)",
+          "mochid: request id=16 kind=agent:workspace-new ws=fill2 ms=28031 rss_start_mb=731 peak_mb=755 grow_mb=24 concurrent=2 path=/api/v1 outcome=answered"
+        ],
+        "memory_kB": {
+          "parent_VmRSS_kB": 783428,
+          "parent_VmHWM_kB": 3179332,
+          "parent_Pss_kB": 767111,
+          "parent_Private_kB": 753256,
+          "aggregate_RSS_kB": 4602272,
+          "aggregate_PSS_kB": 4054813,
+          "child_VmRSS_kB": 3853672,
+          "child_VmHWM_kB": 3853672,
+          "child_Pss_kB": 3586124,
+          "child_Private_kB": 3321552
+        }
+      },
+      {
+        "mode": "loaded",
+        "pair": 2,
+        "lines": [
+          "mochid: attempt kind=agent:land ws=edit gen=1 gate_ms=3 rows_ms=0 prep_ms=0 plan_ms=19852 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=2 tree_common_keys=0 view_keys_in=0 view_keys_out=2 view_common_keys=0 where=child",
+          "mochid: request id=10 kind=agent:land ws=edit ms=21082 rss_start_mb=7432 peak_mb=7748 grow_mb=315 concurrent=2 path=hot queue_ms=19956 plan_ms=19855 wait_ms=0 replan_ms=0 replanned=0 cand=plan outcome=answered",
+          "mochid: attempt kind=agent:workspace-new ws=fill2 gen=1 gate_ms=0 rows_ms=0 prep_ms=0 plan_ms=10006 branch=- memo_in=0 memo_out=0 memo_common_keys=0 tree_keys_in=0 tree_keys_out=0 tree_common_keys=0 view_keys_in=0 view_keys_out=0 view_common_keys=0 where=child",
+          "mochid: retry kind=agent:workspace-new ws=fill2 gen=2 budget_ms=10000 where=child",
+          "mochid: a request (agent:workspace-new) exceeded the time cap while being planned (in a child); refused, nothing of it was written",
+          "mochid: request id=12 kind=agent:workspace-new ws=fill2 ms=41278 rss_start_mb=7442 peak_mb=8636 grow_mb=1194 concurrent=2 path=merge queue_ms=30109 plan_ms=10320 wait_ms=0 replan_ms=10319 replanned=1 cand=plan outcome=answered"
+        ],
+        "memory_kB": {
+          "parent_VmRSS_kB": 8844096,
+          "parent_VmHWM_kB": 8844096,
+          "parent_Pss_kB": 8828000,
+          "parent_Private_kB": 8814316,
+          "aggregate_RSS_kB": 18791608,
+          "aggregate_PSS_kB": 10679969,
+          "child_VmRSS_kB": 9947512,
+          "child_VmHWM_kB": 9947512,
+          "child_Pss_kB": 5898316,
+          "child_Private_kB": 2636120
+        }
+      }
+    ],
+    "equality": {
+      "checks": 7950,
+      "mismatches": 0,
+      "paths": [],
+      "land_receipts": [
+        {
+          "mode": "loaded",
+          "pair": 1,
+          "ok": true,
+          "committed": true,
+          "change": 1832,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        {
+          "mode": "loaded",
+          "pair": 2,
+          "ok": true,
+          "committed": true,
+          "change": 1833,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        {
+          "mode": "mapped",
+          "pair": 1,
+          "ok": true,
+          "committed": true,
+          "change": 1832,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        },
+        {
+          "mode": "mapped",
+          "pair": 2,
+          "ok": true,
+          "committed": true,
+          "change": 1833,
+          "flags": [
+            "clean"
+          ],
+          "exit": 0
+        }
+      ],
+      "final_store": {
+        "loaded": {
+          "objects": "eace5aa912a2868dc90b4c968015b77ee51a2822e846237b7f52d2a3aa63fecc",
+          "log": "d1f46d3b293bbec8f547f2915d1705c3b1e4c3e01f568be72efd0d0a35e916c6"
+        },
+        "mapped": {
+          "objects": "eace5aa912a2868dc90b4c968015b77ee51a2822e846237b7f52d2a3aa63fecc",
+          "log": "d1f46d3b293bbec8f547f2915d1705c3b1e4c3e01f568be72efd0d0a35e916c6"
+        }
+      },
+      "seed_unchanged": true
+    },
+    "concurrent_cli_times_note": "Observed completion after waiting for each land; use server clocks for concurrent latency claims."
+  },
+  "native_profile": [
+    {
+      "label": "numbered",
+      "unmatched": 0,
+      "inclusive_nested": true,
+      "scopes": {
+        "lp_mochi_Mochi_Impl_Agent_modesText": {
+          "calls": 1,
+          "task_s": 0.693380658,
+          "max_task_s": 0.693380658,
+          "wait_s": 4.7088e-05
+        },
+        "lp_mochi_Mochi_Foot_CheckoutTree_actions": {
+          "calls": 1,
+          "task_s": 3.859227497,
+          "max_task_s": 3.859227497,
+          "wait_s": 0.000869861
+        },
+        "lp_mochi_Mochi_Foot_CheckoutNumbered_numbered": {
+          "calls": 1,
+          "task_s": 3.859483383,
+          "max_task_s": 3.859483383,
+          "wait_s": 0.000869861
+        },
+        "lp_mochi_planFoot___lam__0": {
+          "calls": 1,
+          "task_s": 3.929487803,
+          "max_task_s": 3.929487803,
+          "wait_s": 0.00101499
+        },
+        "lp_mochi_Mochi_Remote_ReplanPacketB_planEnc": {
+          "calls": 1,
+          "task_s": 0.276258372,
+          "max_task_s": 0.276258372,
+          "wait_s": 3.1699e-05
+        }
+      }
+    },
+    {
+      "label": "view",
+      "unmatched": 0,
+      "inclusive_nested": true,
+      "scopes": {
+        "lp_mochi_Mochi_Foot_TreeHeadMemo_ops": {
+          "calls": 2166,
+          "task_s": 1.5848066269999987,
+          "max_task_s": 1.555568435,
+          "wait_s": 0.000453354
+        },
+        "lp_mochi_Mochi_Impl_Agent_modesText": {
+          "calls": 1,
+          "task_s": 0.745435851,
+          "max_task_s": 0.745435851,
+          "wait_s": 0.000172636
+        },
+        "lp_mochi_Mochi_Foot_MergedWire_reply": {
+          "calls": 1,
+          "task_s": 12.817992705,
+          "max_task_s": 12.817992705,
+          "wait_s": 0.002968984
+        }
+      }
+    }
+  ],
+  "cause": {
+    "fill_caller": "mochi-build-cache-fill:fill-<epoch>",
+    "chk_caller": "old deployed mochi-statement-check:chk-<epoch>",
+    "shared_helper": "mochi-project-env.headws latest-numbered checkout over loopback",
+    "recurrence": "PathChanged on log; each script repeats if log moved during its run",
+    "attempt_id": "Daemon-global sequence, not a retry count",
+    "budget": "Loaded stale-generation retry uses ReplanDeadline.retryBudget=min(landHardMs,10000)",
+    "mapped": "workerFoot chooses the current snapshot at its turn and plans once; no speculative-generation retry",
+    "new_runtime_function": false,
+    "cap_changed": false,
+    "retry_entry_triggers": [
+      "stale generation",
+      "unplanned candidate, for example failed speculation"
+    ],
+    "production_specific_trigger": "Exact attempt408 trigger cannot be separated without its preceding journal. The10000ms budget identifies the loaded commit-lane retry in either case; workerFoot has neither speculative entry path."
+  },
+  "production_observations": {
+    "journal_directly_accessible": false,
+    "journal_access_reason": "Fleet SSH account lacks adm/systemd-journal membership; no privilege changes attempted",
+    "attempt408_individually_verified": false,
+    "deployed_script_bytes": {
+      "mochi-project-env": 4893,
+      "mochi-build-cache-fill": 3408,
+      "mochi-statement-check": 5877
+    },
+    "latest_verified_actual_build": 1797,
+    "latest_verified_utc": "2026-12-17 03:58:39",
+    "actual_process_argv_mapped": false,
+    "saved_systemd_configuration_mapped": true,
+    "rollout1829": "Not yet observed; recheck before publication",
+    "final": {
+      "utc": "2026-12-17T04:29:41.885822+00:00",
+      "main_pid": 727776,
+      "active_since": "Thu 2026-12-17 05:26:09 CET",
+      "published_client_build": 1832,
+      "actual_argv_mapped": true,
+      "actual_argv": [
+        "/srv/mochid/bin/mochid",
+        "serve",
+        "--port",
+        "7878",
+        "--token-file",
+        "/etc/mochid/token",
+        "--hot",
+        "--land-hard-ms",
+        "1800000",
+        "--footprint"
+      ],
+      "statement_helper_bytes": 13530
+    }
+  },
+  "proof_scope": "Checkout investigation reused existing CheckoutNumbered.plan_sound and MergedCached.ws_sound. Status follow-up adds only FullStatusBasis.plan_eq/attempt_eq and shell routing/client plumbing; no existing theorem statement or Spec definition changed. Existing load, invariant, reader/cache/table and canonical-basis agreement premises; standard axioms only, no trusted primitive.",
+  "private_artifacts": "/home/kirancodes/Documents/code/mochi-ws/.worker/p7-ws-timecap",
+  "private_driver_sha256": {
+    "probe.py": "0ff515d7e0794482fea3c228b3b609b95592ac13b2ead2228f2675058b9e2c36",
+    "retry_probe.py": "51718ced765454dc40c58c844a4a0ef9bff4574f71b4af2bf7733bfcc71d31e7",
+    "profile_probe.py": "9af923bcbb238f9f85eef5df6419f867d2f34933d5abd4c50a846890de0e9aff",
+    "stop-after-view-pair.py": "4117db6a7ca3cd105bfce1574b1eba2c1739e24251c5a42ee7b07f0daae75008"
+  },
+  "gates": {
+    "baseline1829": [
+      {
+        "test": "default-build",
+        "exit": 0,
+        "seconds": 1.869
+      },
+      {
+        "test": "native-build",
+        "exit": 0,
+        "seconds": 8.081
+      },
+      {
+        "test": "existing-axioms",
+        "exit": 0,
+        "seconds": 0.866
+      },
+      {
+        "test": "text",
+        "exit": 0,
+        "seconds": 3.421
+      },
+      {
+        "test": "tcb",
+        "exit": 0,
+        "seconds": 0.114
+      },
+      {
+        "test": "board",
+        "exit": 0,
+        "seconds": 0.114
+      },
+      {
+        "test": "fuzz",
+        "exit": 0,
+        "seconds": 190.873
+      },
+      {
+        "test": "remote-socket",
+        "exit": 0,
+        "seconds": 44.164
+      },
+      {
+        "test": "remote-loaded",
+        "exit": 0,
+        "seconds": 16.451
+      },
+      {
+        "test": "remote-mapped",
+        "exit": 0,
+        "seconds": 16.451
+      },
+      {
+        "test": "workflow",
+        "exit": 0,
+        "seconds": 46.301
+      },
+      {
+        "test": "limits",
+        "exit": 0,
+        "seconds": 20.318
+      }
+    ],
+    "initial1839": [
+      {
+        "base": "1839",
+        "test": "default-build",
+        "exit": 0,
+        "seconds": 42.013
+      },
+      {
+        "base": "1839",
+        "test": "native-build",
+        "exit": 0,
+        "seconds": 22.715
+      },
+      {
+        "base": "1839",
+        "test": "existing-axioms",
+        "exit": 0,
+        "seconds": 0.716
+      },
+      {
+        "base": "1839",
+        "test": "status-basis",
+        "exit": 0,
+        "seconds": 4.474
+      },
+      {
+        "base": "1839",
+        "test": "mapped-cli-conflicts",
+        "exit": 0,
+        "seconds": 10.085
+      },
+      {
+        "base": "1839",
+        "test": "text",
+        "exit": 0,
+        "seconds": 2.97
+      },
+      {
+        "base": "1839",
+        "test": "tcb",
+        "exit": 0,
+        "seconds": 0.114
+      },
+      {
+        "base": "1839",
+        "test": "board",
+        "exit": 0,
+        "seconds": 0.114
+      },
+      {
+        "base": "1839",
+        "test": "fuzz",
+        "exit": 0,
+        "seconds": 298.651
+      },
+      {
+        "base": "1839",
+        "test": "remote-socket",
+        "exit": 0,
+        "seconds": 41.502
+      },
+      {
+        "base": "1839",
+        "test": "remote-loaded",
+        "exit": 0,
+        "seconds": 16.096
+      },
+      {
+        "base": "1839",
+        "test": "remote-mapped",
+        "exit": 0,
+        "seconds": 16.697
+      },
+      {
+        "base": "1839",
+        "test": "workflow",
+        "exit": 0,
+        "seconds": 33.885
+      },
+      {
+        "base": "1839",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 14.694
+      }
+    ],
+    "final": [
+      {
+        "base": "1854",
+        "test": "default-build",
+        "exit": 0,
+        "seconds": 0.617
+      },
+      {
+        "base": "1854",
+        "test": "native-build",
+        "exit": 0,
+        "seconds": 0.768
+      },
+      {
+        "base": "1854",
+        "test": "existing-axioms",
+        "exit": 0,
+        "seconds": 0.766
+      },
+      {
+        "base": "1854",
+        "test": "read-cap",
+        "exit": 0,
+        "seconds": 2.52
+      },
+      {
+        "base": "1854",
+        "test": "status-basis",
+        "exit": 0,
+        "seconds": 4.623
+      },
+      {
+        "base": "1854",
+        "test": "mapped-cli-conflicts",
+        "exit": 0,
+        "seconds": 9.684
+      },
+      {
+        "base": "1854",
+        "test": "text",
+        "exit": 0,
+        "seconds": 3.019
+      },
+      {
+        "base": "1854",
+        "test": "tcb",
+        "exit": 0,
+        "seconds": 0.114
+      },
+      {
+        "base": "1854",
+        "test": "board",
+        "exit": 0,
+        "seconds": 0.114
+      },
+      {
+        "base": "1854",
+        "test": "fuzz",
+        "exit": 0,
+        "seconds": 317.016
+      },
+      {
+        "base": "1854",
+        "test": "remote-socket",
+        "exit": 0,
+        "seconds": 41.961
+      },
+      {
+        "base": "1854",
+        "test": "remote-loaded",
+        "exit": 0,
+        "seconds": 16.248
+      },
+      {
+        "base": "1854",
+        "test": "remote-mapped",
+        "exit": 0,
+        "seconds": 16.35
+      },
+      {
+        "base": "1854",
+        "test": "workflow",
+        "exit": 0,
+        "seconds": 33.483
+      },
+      {
+        "base": "1854",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 19.403
+      }
+    ],
+    "sandbox_attempt": {
+      "base": 1841,
+      "result": "28PASS1expected1failed; Cove systemd-run test could not connect user scope bus, confirmeddefaultshell No data available. NewreadcapregressionPASS. Cancelledqueued1846wrong-environmentgate+verifiedownbuilddescendants; full1846hostgatesrerun. No allowlist changes."
+    },
+    "integrated1846_host": [
+      {
+        "base": "1846",
+        "test": "default-build",
+        "exit": 0,
+        "seconds": 0.667
+      },
+      {
+        "base": "1846",
+        "test": "native-build",
+        "exit": 0,
+        "seconds": 5.427
+      },
+      {
+        "base": "1846",
+        "test": "existing-axioms",
+        "exit": 0,
+        "seconds": 0.916
+      },
+      {
+        "base": "1846",
+        "test": "read-cap",
+        "exit": 0,
+        "seconds": 2.469
+      },
+      {
+        "base": "1846",
+        "test": "status-basis",
+        "exit": 0,
+        "seconds": 4.273
+      },
+      {
+        "base": "1846",
+        "test": "mapped-cli-conflicts",
+        "exit": 0,
+        "seconds": 8.733
+      },
+      {
+        "base": "1846",
+        "test": "text",
+        "exit": 0,
+        "seconds": 3.22
+      },
+      {
+        "base": "1846",
+        "test": "tcb",
+        "exit": 0,
+        "seconds": 0.114
+      },
+      {
+        "base": "1846",
+        "test": "board",
+        "exit": 0,
+        "seconds": 0.114
+      },
+      {
+        "base": "1846",
+        "test": "fuzz",
+        "exit": 0,
+        "seconds": 309.383
+      },
+      {
+        "base": "1846",
+        "test": "remote-socket",
+        "exit": 0,
+        "seconds": 42.208
+      },
+      {
+        "base": "1846",
+        "test": "remote-loaded",
+        "exit": 0,
+        "seconds": 17.051
+      },
+      {
+        "base": "1846",
+        "test": "remote-mapped",
+        "exit": 0,
+        "seconds": 15.498
+      },
+      {
+        "base": "1846",
+        "test": "workflow",
+        "exit": 0,
+        "seconds": 34.34
+      },
+      {
+        "base": "1846",
+        "test": "limits",
+        "exit": 0,
+        "seconds": 20.657
+      }
+    ]
+  },
+  "integration": {
+    "baseline": 1828,
+    "heads": [
+      1829,
+      1830,
+      1831
+    ],
+    "checks": [
+      {
+        "at": 1828,
+        "ok": true,
+        "meaning_exact": true,
+        "statements_changed": [],
+        "spec_defs_changed": [],
+        "approved_changed": [],
+        "meaning_changed": []
+      },
+      {
+        "at": 1829,
+        "ok": true,
+        "meaning_exact": true,
+        "statements_changed": [],
+        "spec_defs_changed": [],
+        "approved_changed": [],
+        "meaning_changed": []
+      },
+      {
+        "at": 1830,
+        "ok": true,
+        "meaning_exact": true,
+        "statements_changed": [],
+        "spec_defs_changed": [],
+        "approved_changed": [],
+        "meaning_changed": []
+      },
+      {
+        "at": 1831,
+        "ok": true,
+        "meaning_exact": true,
+        "statements_changed": [],
+        "spec_defs_changed": [],
+        "approved_changed": [],
+        "meaning_changed": []
+      }
+    ],
+    "canonical_checker_unchanged": true,
+    "official_cache_only": true,
+    "private_join_change": 1832,
+    "private_join_never_pushed": true,
+    "workspace_base": 1854,
+    "publication": "Fresh-head1854 numbered-base source land with current-frontier preflight and normal server checks. No source copies or private commits pushed.",
+    "production_refresh_needed": "An ordinary refresh from1829 was attempted and memory-capped without writes; full backup/diff verified. No retry. Safe current-head checkout+Mochi--from used instead.",
+    "workspace": "p7-cap1841-054315",
+    "migration1841": {
+      "old": "p7-caphead-20261217-0445",
+      "new": "p7-cap1841-054315",
+      "reference": "p7-ref1841-054315",
+      "base": 1841,
+      "carried_paths": [
+        "docs/TCB.md",
+        "spec/Main.lean",
+        "spec/Mochid.lean",
+        "coord/C31-R-checkout-job-caps.json",
+        "coord/C31-R-checkout-job-caps.md",
+        "coord/tasks/C31-R-carry-status-refusal.json",
+        "coord/tasks/C31-R-checkout-job-caps.json",
+        "spec/Mochi/Foot/FullStatusBasis.lean",
+        "tools/remote/status_basis_test.py"
+      ],
+      "all9carried_exact": true,
+      "all3upstream_files_preserved_modulo_our_small_hunks": true,
+      "method": "Mochi --from; apply upstream1841 contextual hunks, no source-file copies between workspaces"
+    },
+    "current_workspace": "p7-cap1848-0618",
+    "current_base": 1848,
+    "current_carry": "RealMochi--from all11byteidentical; upstreamcontextpatchespreserve P2resolveeffect,itemscmodecheckdiagnosis,P5mirrorhold. EachreversepatchrecoverscarriedMain/Mochid/TCBbyteidentically; no sourcecopies.",
+    "final_frontier": [
+      1854
+    ]
+  },
+  "production_status_followup": {
+    "source": "lead journal observations (not independently readable by fleet fuzz SSH account)",
+    "deployed_mode": "mapped1832",
+    "requests": [
+      {
+        "workspace": "v67",
+        "request_id": 79,
+        "ms": 1800112,
+        "outcome": "answered",
+        "base": "not established from accessible records"
+      },
+      {
+        "workspace": "p7-ws-timecap-20261217",
+        "ms": 565140,
+        "caller": "our workspace new --from helper statusText",
+        "base": 1829
+      }
+    ],
+    "cause": "statusText bypasses postStatusRefs. POST /api/v1 is land-class: read-only full status enters planFoot under landHardMs=1800000 and reconstructs numbered-base files rather than using the exact canonical status basis already prepared by checkout. FullStatusBasis.attempt_eq covers its exact MappedRefreshQueries.plan; plan_eq also covers the separate mapped read router.",
+    "answered_semantics": "handleFoot calls endReq answered after both the protocol planning branch (including cap-refusal failure replies) and serveFootWire (including timeout/busy replies); it does not certify successful status.",
+    "scope": "Own request and same generic route reproduced on scratch; v67 exact base and inner phase not individually established.",
+    "lead_window_summary": {
+      "window_minutes": 45,
+      "answered_requests": 314,
+      "cap_refusals": 4,
+      "scope": "lead observation, not an independent journal count"
+    }
+  },
+  "status_measurement": {
+    "checks": 7,
+    "mismatches": 0,
+    "results": {
+      "generic/out": true,
+      "generic/err": true,
+      "compact/out": true,
+      "compact/err": true,
+      "request_body_exact": true,
+      "old_cap_failure": true,
+      "stores_unchanged": true
+    },
+    "request_bytes": 38914740,
+    "before": {
+      "source": "status-before1829",
+      "seed": {
+        "objects": "858f0f2fab46a04afb2856de9d1b2c710cc8cbb6f192a3f8240a082beaa28683",
+        "log": "365a7007ad8a446c6c1b282a998e59b99f6c9f355b48274e30fd06beafb18035"
+      },
+      "rows": [
+        {
+          "name": "generic",
+          "exit": 1,
+          "cli_s": 600.624583541,
+          "memory_kB": {
+            "parent_VmRSS_kB": 802056,
+            "parent_VmHWM_kB": 3339388,
+            "parent_Pss_kB": 712157,
+            "parent_Private_kB": 712128,
+            "aggregate_RSS_kB": 4305044,
+            "aggregate_PSS_kB": 3874448,
+            "child_VmRSS_kB": 3519908,
+            "child_VmHWM_kB": 3519908,
+            "child_Pss_kB": 3305191,
+            "child_Private_kB": 3091704
+          },
+          "journal": [
+            "mochid: request id=5 kind=project ws= ms=12 rss_start_mb=606 peak_mb=606 grow_mb=0 concurrent=1 path=/api/project outcome=answered",
+            "mochid: request id=6 kind=agent:status ws=status-case ms=600022 rss_start_mb=778 peak_mb=783 grow_mb=5 concurrent=1 path=/api/v1 outcome=answered"
+          ]
+        },
+        {
+          "name": "compact",
+          "exit": 0,
+          "cli_s": 0.145344573,
+          "memory_kB": {
+            "parent_VmRSS_kB": 569704,
+            "parent_VmHWM_kB": 3339388,
+            "parent_Pss_kB": 567239,
+            "parent_Private_kB": 567200,
+            "aggregate_RSS_kB": 569704,
+            "aggregate_PSS_kB": 567239
+          },
+          "journal": [
+            "mochid: request id=7 kind=project ws= ms=6 rss_start_mb=553 peak_mb=556 grow_mb=2 concurrent=1 path=/api/project outcome=answered",
+            "mochid: request id=8 kind=status ws= ms=29 rss_start_mb=556 peak_mb=556 grow_mb=0 concurrent=1 path=compact-status outcome=answered"
+          ]
+        }
+      ],
+      "boot_s": 44.292466,
+      "requests": [
+        [
+          "GET",
+          "/api/project",
+          0
+        ],
+        [
+          "GET",
+          "/api/cli/basis/1829",
+          0
+        ],
+        [
+          "POST",
+          "/api/v1",
+          38914740
+        ]
+      ],
+      "generic_compact_equal": false,
+      "store_unchanged": true
+    },
+    "after": {
+      "source": "status-after1839",
+      "seed": {
+        "objects": "858f0f2fab46a04afb2856de9d1b2c710cc8cbb6f192a3f8240a082beaa28683",
+        "log": "365a7007ad8a446c6c1b282a998e59b99f6c9f355b48274e30fd06beafb18035"
+      },
+      "rows": [
+        {
+          "name": "generic",
+          "exit": 0,
+          "cli_s": 0.565681402,
+          "memory_kB": {
+            "parent_VmRSS_kB": 753540,
+            "parent_VmHWM_kB": 3394524,
+            "parent_Pss_kB": 751051,
+            "parent_Private_kB": 751012,
+            "aggregate_RSS_kB": 753540,
+            "aggregate_PSS_kB": 751051
+          },
+          "journal": [
+            "mochid: request id=5 kind=project ws= ms=6 rss_start_mb=587 peak_mb=588 grow_mb=0 concurrent=1 path=/api/project outcome=answered",
+            "mochid: request id=6 kind=agent:status ws=status-case ms=57 rss_start_mb=735 peak_mb=735 grow_mb=0 concurrent=1 path=/api/v1 outcome=answered"
+          ]
+        },
+        {
+          "name": "compact",
+          "exit": 0,
+          "cli_s": 0.166208374,
+          "memory_kB": {
+            "parent_VmRSS_kB": 753540,
+            "parent_VmHWM_kB": 3394524,
+            "parent_Pss_kB": 751041,
+            "parent_Private_kB": 751012,
+            "aggregate_RSS_kB": 753540,
+            "aggregate_PSS_kB": 751041
+          },
+          "journal": [
+            "mochid: request id=7 kind=project ws= ms=7 rss_start_mb=735 peak_mb=736 grow_mb=0 concurrent=1 path=/api/project outcome=answered",
+            "mochid: request id=8 kind=status ws= ms=41 rss_start_mb=605 peak_mb=605 grow_mb=0 concurrent=1 path=compact-status outcome=answered"
+          ]
+        }
+      ],
+      "boot_s": 33.857911,
+      "requests": [
+        [
+          "GET",
+          "/api/project",
+          0
+        ],
+        [
+          "GET",
+          "/api/cli/basis/1829",
+          0
+        ],
+        [
+          "POST",
+          "/api/v1",
+          38914740
+        ]
+      ],
+      "generic_compact_equal": true,
+      "store_unchanged": true
+    },
+    "before_source": 1829,
+    "after_source": 1839,
+    "note": "Relevant old handleFoot/statusBasisInFoot/statusRefsReplyFoot/serveFootWire definitions are byte-identical1829->1839 before our edits; before ran during part of an initial source build, so report cap refusal versus successful response, not a precise speedup ratio."
+  },
+  "status_test": {
+    "before": "old1829 client/server fails: --from second full-status unavailable, zero edits carried; new regression detects missing edit",
+    "after": "Final32checks0mismatches loaded/mapped full/compact text+JSON, changed/added/deleted carry, upstream retention, original source intact, unknown-base refusal and conflicted-base fallback.",
+    "shared_cli_conflicts": "158checks0mismatches, no route refusals"
+  },
+  "full_status_proofs": {
+    "theorems": [
+      "Mochi.Foot.FullStatusBasis.plan_eq",
+      "Mochi.Foot.FullStatusBasis.attempt_eq"
+    ],
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "assumptions": "Existing RelF2, InvSnap, valid flat table and key cache, actual landed numbered base, exact canonical-basis agreement. No new runtime function; existing StatusBasis.plan reused from shell."
+  },
+  "final_source_paths": [
+    "docs/TCB.md",
+    "spec/Main.lean",
+    "spec/Mochid.lean",
+    "coord/C31-R-checkout-job-caps.json",
+    "coord/C31-R-checkout-job-caps.md",
+    "coord/tasks/C31-R-carry-status-refusal.json",
+    "coord/tasks/C31-R-checkout-job-caps.json",
+    "spec/Mochi/Foot/FullStatusBasis.lean",
+    "tools/remote/status_basis_test.py",
+    "tools/remote/read_cap_test.py",
+    "tools/fuzz/regress/mapped_read_cap.sh",
+    "coord/tasks/C27-R-refresh-distance-memory-kraken.json",
+    "coord/tasks/C27-T-K.json",
+    "spec/Mochi/Foot/ForkFlags.lean"
+  ],
+  "parent_read_exit": {
+    "production": "Lead observation mapped1832 pid727776 at06:51:47 box time exit75 anonymous read-hard;ready06:52:01. Exact request not independently observable: fleet account has no journal access.",
+    "scope": "Mapped reading map originally only compact/status/basis/diff-basis helper. Fullgenericstatus planFoot is separate planninglane, notreadingmap. Loadedparenttasks additionallyforge/CLI/status.",
+    "cause": "Basis child used landhard budget while parent reading watchdog used readhard. Failedchild retriedfullhistoryinparent. Saved-row cold bases and response rendering raninparent.",
+    "repair": "Boundedreadpool+oneabsolute deadline includingpooladmission, no child-failure parentfallback, response renderinginchild, originalid/kind/ws watchdogrecord andexitline. No caps changed.",
+    "before": {
+      "source": 1839,
+      "read_ms": 250,
+      "land_ms": 5000,
+      "action": "SIGSTOP own diff-basis child",
+      "exit": 75,
+      "diagnostic": "a read exceeded the hard time cap; exiting",
+      "fixture_source_bytes": 3146486
+    },
+    "after_initial": {
+      "http": 503,
+      "diagnostic": "time cap",
+      "parent_alive": true,
+      "next_project_request": 200,
+      "store_unchanged": true,
+      "parent_diagnostic_test": "intentional--plan-in-process blockedresponse exit75includesrealidkindws"
+    },
+    "proofs": [
+      "Mochi.Foot.FullStatusBasis.basis_packet_eq",
+      "Mochi.Foot.FullStatusBasis.diff_packet_eq"
+    ],
+    "gate": "PASS: read_cap_test.py oldbinaryexit75/new503daemonalive; parentexitidentity; mandatoryfuzzcasePASS"
+  },
+  "board_layout_repair": {
+    "path": "coord/tasks/C27-R-refresh-distance-memory-kraken.json",
+    "cause": "Inherited1854noncanonicalJSONlayout",
+    "values_unchanged": true,
+    "repair": "json.dumps(value,indent=1,ensure_ascii=False)+newline"
+  },
+  "additional_board_layout_repairs": [
+    {
+      "path": "coord/tasks/C27-T-K.json",
+      "values_unchanged": true,
+      "before_sha256": "d49fac544ab0fe9a359c42f44584d29eae3b5f0e9277d31a907e9a79a75ecc70"
+    }
+  ],
+  "fork_flags": {
+    "owner_coordination": "@Kraken @P5: fork entry only; ColdKeysTasks and cache/recovery policy untouched",
+    "before": "Required incremental-import fixture: landplan5ms, subsequent rawfork flagschild0CPU/futexwait for minutes. Cforkdoesnotrecreateparentworkerthreads; callbackusesregularTaskjobs>=6keys. Original1854callback retained otherwise.",
+    "after": "Sequentialreferencecollect atforkentry. Exactsame10-testmogi_incremental_test passes10.174s; no new FFI or existing statement/spec changes.",
+    "proof": "Mochi.Foot.ForkFlags.cold_eq; unconditional equality toColdKeysTasks.cold; standardaxioms",
+    "regression": "Existing tools/fuzz/regress/cove-incremental.sh / tools/mogi_incremental_test.py covers the observed multi-file/mode transition",
+    "scope": "new ownForkFlags file +onecallbackcall; parentparallelproducer remainsavailable"
+  },
+  "status_final_binary": {
+    "source": "status-forksafe1854",
+    "seed": {
+      "objects": "858f0f2fab46a04afb2856de9d1b2c710cc8cbb6f192a3f8240a082beaa28683",
+      "log": "365a7007ad8a446c6c1b282a998e59b99f6c9f355b48274e30fd06beafb18035"
+    },
+    "rows": [
+      {
+        "name": "generic",
+        "exit": 0,
+        "cli_s": 0.9432824,
+        "memory_kB": {
+          "parent_VmRSS_kB": 707692,
+          "parent_VmHWM_kB": 3183612,
+          "parent_Pss_kB": 705281,
+          "parent_Private_kB": 705272,
+          "aggregate_RSS_kB": 707692,
+          "aggregate_PSS_kB": 705281
+        },
+        "journal": [
+          "mochid: request id=4 kind=project ws= ms=7 rss_start_mb=577 peak_mb=577 grow_mb=0 concurrent=1 path=/api/project outcome=answered",
+          "mochid: request id=5 kind=agent:status ws=status-case ms=56 rss_start_mb=691 peak_mb=691 grow_mb=0 concurrent=1 path=/api/v1 outcome=answered"
+        ]
+      },
+      {
+        "name": "compact",
+        "exit": 0,
+        "cli_s": 0.308726652,
+        "memory_kB": {
+          "parent_VmRSS_kB": 708152,
+          "parent_VmHWM_kB": 3183612,
+          "parent_Pss_kB": 709615,
+          "parent_Private_kB": 709576,
+          "aggregate_RSS_kB": 1195968,
+          "aggregate_PSS_kB": 722773,
+          "child_VmRSS_kB": 487936,
+          "child_VmHWM_kB": 487936,
+          "child_Pss_kB": 252188,
+          "child_Private_kB": 17636
+        },
+        "journal": [
+          "mochid: request id=6 kind=project ws= ms=6 rss_start_mb=691 peak_mb=695 grow_mb=4 concurrent=1 path=/api/project outcome=answered",
+          "mochid: request id=7 kind=status ws=status-case ms=70 rss_start_mb=688 peak_mb=691 grow_mb=3 concurrent=1 path=/api/cli/status outcome=answered"
+        ]
+      }
+    ],
+    "boot_s": 49.481543,
+    "requests": [
+      [
+        "GET",
+        "/api/project",
+        0
+      ],
+      [
+        "GET",
+        "/api/cli/basis/1829",
+        0
+      ],
+      [
+        "POST",
+        "/api/v1",
+        38914740
+      ]
+    ],
+    "generic_compact_equal": true,
+    "store_unchanged": true,
+    "comparison": {
+      "checks": 7,
+      "mismatches": 0,
+      "results": {
+        "generic/out": true,
+        "generic/err": true,
+        "compact/out": true,
+        "compact/err": true,
+        "old_store_unchanged": true,
+        "final_store_unchanged": true,
+        "same_request": true
+      }
+    },
+    "cold_basis_ms": 6829,
+    "binary_sha256": {
+      "mochi": "5a9e835c2502f3d61e0e7e7588a1333cd8842b3fe1fcfcd8436bc12cae6a9ce4",
+      "mochid": "6230dbc48a1c954e60eda1b119487ea55f679f503c2704cd672589dc0e69249d"
+    }
+  },
+  "source_guard": {
+    "base": 1854,
+    "existing_source_files_checked": 4098,
+    "existing_lean_files_checked": 2630,
+    "existing_changed_paths": [
+      "docs/TCB.md",
+      "spec/Main.lean",
+      "spec/Mochid.lean",
+      "coord/tasks/C27-R-refresh-distance-memory-kraken.json",
+      "coord/tasks/C27-T-K.json"
+    ],
+    "existing_theorem_headers_equal": {
+      "spec/Main.lean": 0,
+      "spec/Mochid.lean": 27
+    },
+    "all_other_existing_Lean_files_byte_identical": true,
+    "upstream_board_layout_values_equal": [
+      "coord/tasks/C27-R-refresh-distance-memory-kraken.json",
+      "coord/tasks/C27-T-K.json"
+    ]
+  }
+}

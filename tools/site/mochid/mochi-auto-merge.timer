@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for green forked Mochi heads every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=1min
+AccuracySec=10s
+Unit=mochi-auto-merge.service
+
+[Install]
+WantedBy=timers.target

@@ -84,10 +84,17 @@ check() { # check LABEL
   done
 }
 
-# 3. no index at all (the tables get written by this first mapped run)
+# 3. no index at all: K8g -- the client BUILDS and persists a canonical index on
+# the first mapped run (absent only; see FootRead.buildTextIndex), so a fresh
+# store no daemon has served does not decode every line's owning change. The
+# answers still equal the loaded answers, and the index it left must be the
+# canonical one the daemon would write (verifyTextBytes accepts it on re-read,
+# which `check canonical` below exercises against the same file).
 rm -rf .mochi/footprint
 check none
-if [ -e .mochi/footprint/text-index ]; then fail "the client wrote a text index; that is the daemon's to write"; fi
+[ -s .mochi/footprint/text-index ] || fail "K8g: the client did not build the absent text index"
+# the client-built index is canonical: the daemon run below reuses it, and
+# `check canonical` then compares the mapped answers read through it to loaded.
 
 # the mapped daemon, once, to write the index
 (cd "$T/S" && exec $D serve --port $PORT --footprint) > "$T/daemon.log" 2>&1 &
@@ -96,7 +103,7 @@ i=0
 while [ $i -lt 900 ]; do grep -q "ready on" "$T/daemon.log" 2>/dev/null && break; sleep 0.1; i=$((i+1)); done
 grep -q "ready on" "$T/daemon.log" || fail "the mapped daemon did not come up (port $PORT)"
 kill $PID 2>/dev/null || true; wait $PID 2>/dev/null || true; PID=; rm -f .mochi/lock
-[ -s .mochi/footprint/text-index ] || fail "the daemon left no text index to read"
+[ -s .mochi/footprint/text-index ] || fail "no text index to read after the daemon run"
 texts=$(wc -c < .mochi/footprint/text-index)
 
 # 1. canonical

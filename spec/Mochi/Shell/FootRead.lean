@@ -3,11 +3,14 @@ import Mochi.Foot.ClientPlan
 import Mochi.Disk.BootVerifyText
 import Mochi.Foot.GroupedOps
 import Mochi.Disk.BootLocated
+import Mochi.Disk.LocatedDense
+import Mochi.Disk.LocatedTasks
 import Mochi.Disk.FootStamp
 import Mochi.Disk.RdFacts
 import Mochi.Disk.IxWrite
 import Mochi.Disk.HeadCompact
 import Mochi.Foot.FlatStore
+import Mochi.Foot.LocalTableMeta
 
 /-!
 # C27-R-client-ux item 1, second half: the client's mapped reader
@@ -125,6 +128,44 @@ def build (ob lb : ByteArray) (scanLocs : List (Cli.Hash × Nat × Nat))
     return some { ← openTables om small locs base 4096 ownersP monoSt.1 with index := xm }
   catch _ => return none
 
+/-- Share object metadata across the cold table scans, preserving the reference builder. -/
+def buildMeta (ob lb : ByteArray) (scanLocs : List (Cli.Hash × Nat × Nat))
+    (small : Mochi.Foot.Small) : IO (Option Mochi.Disk.RdTables) := do
+  try
+    IO.FS.createDirAll dir
+    let (locs, ix) := Mochi.Disk.locatedIndex ob lb scanLocs
+    unless ← Mochi.Disk.replaceTable s!"{dir}/index" (Mochi.Disk.encIx ix) do return none
+    let om ← Mochi.Disk.Mmap.open objFile
+    let xm ← Mochi.Disk.Mmap.open s!"{dir}/index"
+    let get := Mochi.Disk.changeAtMS om xm
+    let order := small.storeOrder.toList
+    let (W, ownersP, monoSt) := Mochi.Foot.LocalTableMeta.scan get order
+    let (kc, kb, wi, wc) := Mochi.Foot.writersTabsShared W 4096
+    for (name, bytes) in [("kc", Mochi.Disk.encTM Mochi.Disk.tabMagic kc),
+        ("kb", kb.toByteArray), ("wi", Mochi.Disk.encIx wi),
+        ("wc", Mochi.Disk.encTM Mochi.Disk.tabMagic wc)] do
+      unless ← Mochi.Disk.replaceTable s!"{dir}/{name}" bytes do return none
+    let base := small.storeOrder.size
+    let st : Mochi.Disk.FootStamp :=
+      { objLen := ob.size, objH := (tabHash ob).toNat
+        logLen := lb.size, logH := (tabHash lb).toNat
+        ixH := (tabHash (Mochi.Disk.encIx (ix.take base))).toNat
+        base := base, buckets := 4096
+        monoB := monoSt.1, monoPrev := monoSt.2, owners := ownersP.toList }
+    unless ← Mochi.Disk.replaceTable s!"{dir}/stamp" (Mochi.Disk.stampB.enc st ByteArray.empty) do
+      return none
+    return some { ← openTables om small locs base 4096 ownersP monoSt.1 with index := xm }
+  catch _ => return none
+
+theorem buildMeta_eq (ob lb : ByteArray) (scanLocs : List (Cli.Hash × Nat × Nat))
+    (small : Mochi.Foot.Small) : buildMeta ob lb scanLocs small = build ob lb scanLocs small := by
+  unfold buildMeta build
+  simp only [Mochi.Foot.LocalTableMeta.scan_eq]
+
+@[csimp] theorem build_eq_meta : @build = @buildMeta := by
+  funext ob lb scanLocs small
+  exact (buildMeta_eq ob lb scanLocs small).symm
+
 /-- The mapped tables for this store: the stamped ones when they still describe
 it, else written again -- but never written while another process holds the
 store lock (`busy`), because that process is a daemon reading them. -/
@@ -134,6 +175,25 @@ def tables (busy : Bool) (ob lb : ByteArray) : IO (Option Mochi.Disk.RdTables) :
   match ← reuse ob lb scanLocs small with
   | some D => return some D
   | none => if busy then return none else build ob lb scanLocs small
+
+
+/-- The one-shot client's table builder with independent frame hashes scheduled
+on the existing task pool. The reference builder and table bytes are preserved. -/
+def tablesTasks (busy : Bool) (ob lb : ByteArray) : IO (Option Mochi.Disk.RdTables) := do
+  let scanLocs := Mochi.Disk.LocatedTasks.frames ob
+  let some small := (Mochi.Disk.bootScanLocated ob lb scanLocs).toOption | return none
+  match ← reuse ob lb scanLocs small with
+  | some D => return some D
+  | none => if busy then return none else build ob lb scanLocs small
+
+theorem tablesTasks_eq (busy : Bool) (ob lb : ByteArray) :
+    tablesTasks busy ob lb = tables busy ob lb := by
+  unfold tablesTasks tables
+  rw [Mochi.Disk.LocatedTasks.frames_eq]
+
+@[csimp] theorem tables_eq_tasks : @tables = @tablesTasks := by
+  funext busy ob lb
+  exact (tablesTasks_eq busy ob lb).symm
 
 /-! ## The head's live files, kept beside the tables (C31-G7-mapped-indexes)
 
@@ -307,6 +367,27 @@ def textIndex (D : Mochi.Disk.RdTables) : IO (Option Mochi.Disk.Mmap) := do
     unless count < 256 ^ 8 && raw.size == 16 + 8 * count do return none
     return some (← Mochi.Disk.Mmap.open textIndexFile)
   catch _ => return none
+
+/-- K8g: build and persist the canonical mapped text index for these tables, the
+file `textIndex` reads back. The daemon writes it at boot (`prepareFootTexts`);
+a local one-shot on a store no daemon has served has none, and without it
+`Foot.clientStoreTexts` decodes each line's owning change -- on a store with
+large files that is the "forty minutes". `verifyTextBytes_sound` says the bytes
+`textIndex`/`verifyTextBytes` accept are exactly `encIx (storeOrder.flatMap
+checkedTextSpans) = encIx (textSpanRows D)`, so writing that is what a rebuild
+would leave; it is a speed cache only (`Foot.clientSnapTexts_eq`: the texts, and
+so every plan, are the same with it or without). Best effort: a write failure or
+a busy store just leaves the slower read path. -/
+def buildTextIndex (D : Mochi.Disk.RdTables) : IO Unit := do
+  try
+    -- Only when ABSENT: a present-but-corrupt index is the daemon's to repair
+    -- (C31-G7-mapped-indexes keeps the client off a cache it did not write), and
+    -- `textIndex` already refuses it, so the read falls back safely. This writes
+    -- only the fresh-store case the daemon has never served.
+    unless ← (textIndexFile : System.FilePath).pathExists do
+      IO.FS.createDirAll dir
+      discard <| Mochi.Disk.replaceTable textIndexFile (Mochi.Disk.encIx (Mochi.Disk.textSpanRows D))
+  catch _ => pure ()
 
 /-- The reads of this store through the mapped tables, with the objects file
 mapped and line texts out of the text index when there is one: what a one-shot

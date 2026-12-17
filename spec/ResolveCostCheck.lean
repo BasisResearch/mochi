@@ -40,8 +40,17 @@ def checked (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : 
   if x.isEmpty && y.isEmpty then acts else
   match st.extend (readLog x) (readLog y) with
   | .ok st2 =>
-    if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
-    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+    let mode := modeStep st acts inp ag it
+    if mode.isEmpty then
+      (if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
+       else failA json "internal error: a retry would not recognise this landing; nothing was changed")
+    else
+      match st.extend (readLog (appendedTo objFile (acts ++ mode)))
+          (readLog (appendedTo logFile (acts ++ mode))) with
+      | .ok st3 =>
+        if priorLandingW st3 (preHint2 st st3 cid) ag it b inp.files = some cid then acts ++ mode
+        else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+      | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
 theorem checked_eq (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState)
@@ -49,9 +58,77 @@ theorem checked_eq (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes)
     (cid : ChangeId) (extra : Extra) :
     checked inp json ws o l st dir ag it rd b on cid extra =
       landCheckedOnHK inp json ws o l st dir ag it rd b on cid extra := by
-  unfold checked landCheckedOnHK
-  simp only [withLand_eq]
-  rfl
+  let check : List Action → List Action := fun acts =>
+    let x := appendedTo objFile acts
+    let y := appendedTo logFile acts
+    if x.isEmpty && y.isEmpty then acts else
+    match st.extend (readLog x) (readLog y) with
+    | .ok st2 =>
+      let mode := modeStep st acts inp ag it
+      if mode.isEmpty then
+        (if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
+         else failA json "internal error: a retry would not recognise this landing; nothing was changed")
+      else
+        match st.extend (readLog (appendedTo objFile (acts ++ mode)))
+            (readLog (appendedTo logFile (acts ++ mode))) with
+        | .ok st3 =>
+          if priorLandingW st3 (preHint2 st st3 cid) ag it b inp.files = some cid then acts ++ mode
+          else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+        | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
+    | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
+  change check (withLand inp json ws o l st dir ag it rd on cid extra (p4FilesOn st inp.files on)) =
+    check (landWithOnHK inp json ws o l st dir ag it rd on cid extra (p4FilesOn st inp.files on))
+  exact congrArg check (withLand_eq inp json ws o l st dir ag it rd on cid extra _)
+
+theorem checked_fun_eq : @checked = @landCheckedOnHK := by
+  funext inp json ws o l st dir ag it rd b on cid extra
+  exact checked_eq inp json ws o l st dir ag it rd b on cid extra
+
+theorem items_fun_eq : @ResolveItems.items = @itemsC := by
+  funext rows st
+  exact ResolveItems.items_eq rows st
+
+theorem extra_fun_eq : @ResolveItems.extra = @resolveExtraT := by
+  funext rows m now ws ids
+  exact (ResolveItems.extra_eq rows m now ws ids).trans
+    (ResolveReach.resolveExtra_eq rows m now ws ids)
+
+private def runWith
+    (call : Input → Bool → String → Thunk Bytes → Thunk Bytes → FState →
+      String → String → String → List (List String) → Base → Option ChangeId →
+      ChangeId → Extra → List Action)
+    (items : List (ChangeId × List Flag) → FState → Except String (List Item))
+    (extra : List (ChangeId × List Flag) → Nat → Nat → String → List String → Extra)
+(hot : Bool) (rows : List (ChangeId × List Flag)) (ids : List String)
+    (ws it : String) (rd : List (List String)) (json : Bool) (inp : Input)
+    (o l : Thunk Bytes) (st : FState) : List Action :=
+  if !hot then runAOnGRR hot rows (.resolve ids ws it rd json) inp o l st else
+  let dir := wsDir ws
+  if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else
+  match Base.parse inp.base with
+  | none => failA json s!"{ws} is not a workspace (no {baseFile dir}; use mochi workspace new)"
+  | some b =>
+    let rit := (if it.isEmpty then "" else it ++ "; ") ++ "resolve " ++ " ".intercalate ids
+    match priorLanding st (wsId ws) rit b inp.files with
+    | some c => retryActs inp json (wsId ws) dir o.get l.get b c (resolveExtra inp.now (wsId ws) ids)
+    | none =>
+    match items rows st with
+    | .error e => failA json e
+    | .ok its =>
+    match ids.find? fun id => !its.any (·.id == id) with
+    | some id => failA json s!"unknown conflict {id} (see mochi conflicts)"
+    | none =>
+    if !(baseOn st b).2 then
+      failA json "main has moved since this workspace was checked out from the head; make a new workspace"
+    else
+      let rd := rd ++ parseReads inp.reads
+      let gr := buildReads inp st (baseOn st b).1 rd
+      let fs := fieldStatus st (baseOn st b).1 inp.files
+      let us := undecided st (baseOn st b).1 ids
+      if !us.isEmpty then failA json (undecidedMsg us) else
+      call inp json (wsId ws) o l st dir (wsId ws) rit (rd ++ gr) b (baseOn st b).1 st.nextChange
+        (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2
+          (extra rows (mainOf st).length inp.now (wsId ws) ids)))
 
 def run (hot : Bool) (rows : List (ChangeId × List Flag)) (ids : List String)
     (ws it : String) (rd : List (List String)) (json : Bool) (inp : Input)
@@ -84,18 +161,30 @@ def run (hot : Bool) (rows : List (ChangeId × List Flag)) (ids : List String)
         (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2
           (ResolveItems.extra rows (mainOf st).length inp.now (wsId ws) ids)))
 
+set_option maxHeartbeats 2000000 in
+private theorem runWith_core (hot : Bool) (rows : List (ChangeId × List Flag)) (ids : List String)
+    (ws it : String) (rd : List (List String)) (json : Bool) (inp : Input)
+    (o l : Thunk Bytes) (st : FState) :
+    runWith landCheckedOnHK itemsC resolveExtraT hot rows ids ws it rd json inp o l st =
+      runAOnGRR hot rows (.resolve ids ws it rd json) inp o l st := by
+  cases hot with
+  | false => rfl
+  | true =>
+    dsimp only [runWith, runAOnGRR, runAOnGRK, ACmd.json]
+    repeat' (split <;> simp_all only [])
+    all_goals rfl
+
 theorem run_eq (hot : Bool) (rows : List (ChangeId × List Flag)) (ids : List String)
     (ws it : String) (rd : List (List String)) (json : Bool) (inp : Input)
     (o l : Thunk Bytes) (st : FState) :
     run hot rows ids ws it rd json inp o l st =
       runAOnGRR hot rows (.resolve ids ws it rd json) inp o l st := by
-  cases hot with
-  | false => rfl
-  | true =>
-    unfold run runAOnGRR runAOnGRK
-    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, ACmd.json,
-      checked_eq, ResolveItems.items_eq, ResolveItems.extra_eq, ResolveReach.resolveExtra_eq]
-    rfl
+  calc
+    run hot rows ids ws it rd json inp o l st =
+      runWith checked ResolveItems.items ResolveItems.extra hot rows ids ws it rd json inp o l st := rfl
+    _ = runWith landCheckedOnHK itemsC resolveExtraT hot rows ids ws it rd json inp o l st := by
+      rw [checked_fun_eq, items_fun_eq, extra_fun_eq]
+    _ = _ := runWith_core hot rows ids ws it rd json inp o l st
 
 def agent (prov : Bool) (rows : List (ChangeId × List Flag)) (ids : List String)
     (ws it : String) (rd : List (List String)) (json : Bool) (inp : Input) (S : SnapB) : List Action :=

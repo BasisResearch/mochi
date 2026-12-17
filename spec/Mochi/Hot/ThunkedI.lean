@@ -38,7 +38,7 @@ def refreshOnFHK (rep : FState → ChangeId → Except String (FState × Change 
       failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
     else
       syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
       (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
           ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
        else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -90,7 +90,7 @@ def refreshOnFHK (rep : FState → ChangeId → Except String (FState × Change 
     let hs := shown.map fun p => (p, Report.hunks ((fileAt oldV p).getD []) ((fileAt newV p).getD []))
     let opn := openOf st (wsId ws)
     syncActs dir inp.files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -134,7 +134,7 @@ def refreshOnFHKM (rep : FState → ChangeId → Except String (FState × Change
       failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
     else
       syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
       (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
           ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
        else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -184,7 +184,7 @@ def refreshOnFHKM (rep : FState → ChangeId → Except String (FState × Change
     let hs := shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))
     let opn := openOf st (wsId ws)
     syncActs dir inp.files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -251,7 +251,7 @@ def refreshOnFHKV (rep : FState → ChangeId → Except String (FState × Change
       failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
     else
       syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
       (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
           ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
        else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -303,7 +303,7 @@ def refreshOnFHKV (rep : FState → ChangeId → Except String (FState × Change
     let hs := shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))
     let opn := openOf st (wsId ws)
     syncActs dir inp.files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -347,7 +347,7 @@ def refreshOnFHKShared (rep : FState → ChangeId → Except String (FState × C
       failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
     else
       syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
       (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
           ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
        else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -398,7 +398,7 @@ def refreshOnFHKShared (rep : FState → ChangeId → Except String (FState × C
     let hs := shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))
     let opn := openOf st (wsId ws)
     syncActs dir inp.files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -472,6 +472,10 @@ def runAOnGHK (hot : Bool) (cmd : ACmd) (inp : Input) (o l : Thunk Bytes) (st : 
     if !validWsName n then failA json s!"invalid workspace name {n}" else
     if !inp.files.isEmpty || !inp.base.isEmpty then failA json s!"workspace {n} already exists" else
     headWorkspaceOnK inp json n o l st
+  | .wsView n _ =>
+    if !validWsName n then failA json s!"invalid workspace name {n}" else
+    if !inp.files.isEmpty || !inp.base.isEmpty then failA json s!"workspace {n} already exists" else
+    headViewOnK inp json n o l st
   | .refresh ws _ => refreshActsOnHK (if hot then hotRep else reportDataOn) inp json ws o l st
   | .land .. => if hot then runAOnHK cmd inp o l st else runAOnFK cmd inp o l st
   | cmd => runAOnFK cmd inp o l st
@@ -499,7 +503,7 @@ def refreshOnFIK (its : FState → Except String (List Item)) (rep : FState → 
       failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
     else
       syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
       (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
           ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
        else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -551,7 +555,7 @@ def refreshOnFIK (its : FState → Except String (List Item)) (rep : FState → 
     let hs := shown.map fun p => (p, Report.hunks ((fileAt oldV p).getD []) ((fileAt newV p).getD []))
     let opn := openOfI its st (wsId ws)
     syncActs dir inp.files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -595,7 +599,7 @@ def refreshOnFIKM (its : FState → Except String (List Item)) (rep : FState →
       failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
     else
       syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
       (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
           ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
        else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -645,7 +649,7 @@ def refreshOnFIKM (its : FState → Except String (List Item)) (rep : FState →
     let hs := shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))
     let opn := openOfI its st (wsId ws)
     syncActs dir inp.files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -694,7 +698,7 @@ def refreshOnFIKV (its : FState → Except String (List Item)) (rep : FState →
       failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
     else
       syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
       (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
           ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
        else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -746,7 +750,7 @@ def refreshOnFIKV (its : FState → Except String (List Item)) (rep : FState →
     let hs := shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))
     let opn := openOfI its st (wsId ws)
     syncActs dir inp.files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -790,7 +794,7 @@ def refreshOnFIKShared (its : FState → Except String (List Item)) (rep : FStat
       failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
     else
       syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
       (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
           ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
        else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -841,7 +845,7 @@ def refreshOnFIKShared (its : FState → Except String (List Item)) (rep : FStat
     let hs := shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))
     let opn := openOfI its st (wsId ws)
     syncActs dir inp.files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -959,6 +963,7 @@ theorem runAOnGHK_eq (hot : Bool) (cmd : ACmd) (inp : Input) (o l : Bytes) (st :
   unfold runAOnGHK runAOnGH
   cases cmd with
   | wsNew n b j => cases b <;> simp only [headWorkspaceOnK_eq, runAOnFK_eq]
+  | wsView n j => simp only [headViewOnK_eq]
   | _ => simp only [refreshActsOnHK_eq, runAOnHK_eq, runAOnFK_eq]
 
 theorem refreshOnFIK_eq (its : FState → Except String (List Item)) (rep : FState → ChangeId → Except String (FState × Change R × Report))

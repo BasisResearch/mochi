@@ -19,6 +19,7 @@ install -m 644 $D/mochi-project-env /srv/mochid/bin/mochi-project-env
 # the registry, checked before anything uses it
 /srv/mochid/bin/mochid projects check $D/projects
 install -d -m 750 -g mochi /etc/mochid /etc/mochid/tokens
+install -d -m 755 "${MOCHI_MIRROR_HOLD_DIR:-/etc/mochid/mirror-hold}"
 install -m 644 $D/projects /etc/mochid/projects
 if [ ! -d /srv/mochi/.mochi ]; then
   install -d -o mochi -g mochi /srv/mochi
@@ -76,7 +77,15 @@ ln -sfn /srv/mochi-mirror /srv/mirrors/mochi
   fi
   [ "$n" = mochi ] || systemctl enable --now mochid-project@$n.service
   systemctl enable --now mochi-mirror@$n.path
-  [ "$repo" = - ] || systemctl enable --now mochi-github-sync@$n.timer
+  if [ "$repo" != - ]; then
+    hold=${MOCHI_MIRROR_HOLD_DIR:-/etc/mochid/mirror-hold}/$n
+    if [ -e "$hold" ] || [ -L "$hold" ]; then
+      systemctl disable --now mochi-github-sync@$n.timer
+      echo "project $n: GitHub mirror held by $hold; timer disabled"
+    else
+      systemctl enable --now mochi-github-sync@$n.timer
+    fi
+  fi
 done
 # Caddy: each project's routes, then the site (the routes are imported by the Caddyfile)
 /srv/mochid/bin/mochid projects caddy /etc/mochid/projects > /etc/caddy/mochi-projects.caddy.new

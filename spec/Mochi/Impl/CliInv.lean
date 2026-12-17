@@ -30,6 +30,11 @@ inductive Built : State → Prop
       Built st → st.store.land c = some s' → Built { st with store := s', log := st.log ++ [.land c] }
   | mergeHeads {st st' : State} {ag it : String} {acts : List Action} :
       Built st → doMergeHeads st ag it = .ok (st', acts) → Built st'
+  /-- C27-R-modes-land: a change whose only edits are mode changes, the command `mogi import`
+  and a landing with modes build. -/
+  | chmods {st st' : State} {ag it : String}
+      {ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)} {acts : List Action} :
+      Built st → doChmods st ops ag it = .ok (st', acts) → Built st'
 
 theorem run_trans {a b c : EStore} (h₁ : EStore.Run a b) (h₂ : EStore.Run b c) : EStore.Run a c := by
   induction h₁ with
@@ -78,6 +83,7 @@ theorem built_run {st : State} (h : Built st) : EStore.Run EStore.init st.store 
   | snapshot _ _ hs ih => exact run_trans ih (doSnapshot_run hs)
   | merge _ hl ih => exact run_trans ih (.step (.land _ hl) (.refl _))
   | mergeHeads _ hm ih => exact run_trans ih (BuiltMain.doMergeHeads_run hm)
+  | chmods _ hm ih => exact run_trans ih (BuiltMain.doChmods_run hm)
 
 theorem built_ok {st : State} (h : Built st) : st.headView.OK st.nextId := by
   have G : BuiltInv.Good st.store := by
@@ -86,6 +92,7 @@ theorem built_ok {st : State} (h : Built st) : st.headView.OK st.nextId := by
     | snapshot _ hW hs ih => exact BuiltMain.good_snapshot ih hW hs
     | merge _ hl ih => exact BuiltMain.good_merge ih hl
     | mergeHeads _ hm ih => exact BuiltMain.good_mergeHeads ih hm
+    | chmods _ hm ih => exact BuiltMain.good_chmods ih hm
   exact BuiltMain.ok_of_good G st.texts
 
 theorem built_change_ok {st : State} (h : Built st) {i : ChangeId} (hi : i ∈ st.store.repo.main) :
@@ -97,6 +104,7 @@ theorem built_change_ok {st : State} (h : Built st) {i : ChangeId} (hi : i ∈ s
     | snapshot _ hW hs ih => exact BuiltMain.good_snapshot ih hW hs
     | merge _ hl ih => exact BuiltMain.good_merge ih hl
     | mergeHeads _ hm ih => exact BuiltMain.good_mergeHeads ih hm
+    | chmods _ hm ih => exact BuiltMain.good_chmods ih hm
   exact BuiltMain.change_ok_of_good G hi st.texts
 
 /-- **`mochi snapshot`, end to end** : on any store built by

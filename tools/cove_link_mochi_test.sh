@@ -15,7 +15,9 @@ R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin
 M=$B/mochi; CL=${COVE_LINK_BIN:-$B/cove-link}
 LOSS=${LOSS:-10}
 PORT=${PORT:-$((20000 + $$ % 10000))}
-TPORT=$((PORT + 1)); LPORT=$((PORT + 2)); URL=http://127.0.0.1:$LPORT
+# C27-R-daemon-crash-flake: a derived port (PORT + N) is not free just because PORT
+# was; a helper server bound to one failed with EADDRINUSE about once in nine runs.
+TPORT=$(python3 "$R/tools/remote/free_port.py"); LPORT=$(python3 "$R/tools/remote/free_port.py"); URL=http://127.0.0.1:$LPORT
 H=m$$
 T=$(mktemp -d /tmp/cove-mochi-test.XXXXXX)
 export COVE_LINK_DIR=$T/holders COVE_LINK_TEST=1 COVE_LINK_TEST_LOSS=$LOSS

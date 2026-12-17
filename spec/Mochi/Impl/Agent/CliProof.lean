@@ -208,21 +208,67 @@ theorem landWith_runs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (d
   · exact ⟨cs, by rw [performAll_append, performAll_noOut, performAll_all _ (failA_all _ _), hcs]⟩
   · exact ⟨cs, by rw [performAll_append, performAll_noOut, performAll_all _ (landReply_all _ _ _ _ _ _ hx _ _ _ _), hcs]⟩
 
+/-- A mode change is a command of its own (`Cmd.chmods`), so the actions a landing adds for the
+workspace's modes are a command sequence like the rest of its batch (C27-R-modes-land). -/
+theorem modeChange_runs (d : Disk) (st2 : FState)
+    (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) (ag it : String)
+    (h : FState.load d.objs d.log = .ok st2) : RunsAs d (modeChange st2 ops ag it) := by
+  unfold modeChange
+  split
+  · exact ⟨[], rfl⟩
+  · refine ⟨[(.chmods ag s!"{it} (file modes)" ops, [])], ?_⟩
+    have ef : Fast.run (.chmods ag s!"{it} (file modes)" ops) d.objs d.log [] =
+        match st2.doChmods ops ag s!"{it} (file modes)" with
+        | .ok (_, acts) => acts
+        | .error e => [.err (e ++ "\n")] := by
+      simp only [Fast.run, h]; try rfl
+    show d.performAll _ = d.performAll (Fast.run (.chmods ag s!"{it} (file modes)" ops) d.objs d.log [])
+    rw [ef]
+    cases hch : st2.doChmods ops ag s!"{it} (file modes)" with
+    | error e => rfl
+    | ok r => obtain ⟨st3, macts⟩ := r; rfl
+
+theorem modeActs_runs (d : Disk) (st2 : FState) (inp : Input) (ag it : String)
+    (h : FState.load d.objs d.log = .ok st2) : RunsAs d (modeActs st2 inp ag it) := by
+  unfold modeActs
+  split
+  · exact ⟨[], rfl⟩
+  · exact modeChange_runs d st2 _ ag it h
+
+theorem modeStep_runs {o l : Bytes} {st : FState} (hload : FState.load o l = .ok st)
+    (acts : List Action) (inp : Input) (ag it : String) :
+    RunsAs ((⟨o, l⟩ : Disk).performAll acts) (modeStep st acts inp ag it) := by
+  unfold modeStep
+  split
+  · next st3 hafter => exact modeActs_runs _ st3 inp ag it (afterOnW_load hload hafter)
+  · exact ⟨[], rfl⟩
+
+theorem runsAs_append {d : Disk} {a b : List Action} (ha : RunsAs d a)
+    (hb : RunsAs (d.performAll a) b) : RunsAs d (a ++ b) := by
+  obtain ⟨cs, hcs⟩ := ha
+  obtain ⟨cs', hcs'⟩ := hb
+  refine ⟨cs ++ cs', ?_⟩
+  rw [performAll_append, runCmds_append, ← hcs, hcs']
+
+/-- **A landing's actions are a command sequence**, the mode change it may add included
+(C27-R-modes-land). `hload` is new and holds at every call site: the planner always has the
+state the store's bytes load to, and it is what says the mode change the batch adds is the
+command `Cmd.chmods` run on the disk the landing left. -/
 theorem landChecked_runs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
     (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
     (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Json.J) × Nat)
-    (hx : ∀ st S c r, (extra st S c r).1.all neutralB = true) :
+    (hx : ∀ st S c r, (extra st S c r).1.all neutralB = true) (hload : FState.load o l = .ok st) :
     RunsAs ⟨o, l⟩ (landChecked inp json ws o l st dir ag it rd b on cid extra) := by
   have hw := landWith_runs inp json ws o l dir ag it rd on cid extra hx
   unfold landChecked
   dsimp only
-  split
-  · exact hw
-  split
-  · split
-    · exact hw
-    · exact runsAs_neutral (failA_all _ _)
-  · exact runsAs_neutral (failA_all _ _)
+  repeat' split
+  all_goals
+    first
+      | exact hw
+      | exact runsAs_neutral (failA_all _ _)
+      | exact runsAs_append hw (modeStep_runs hload _ inp ag it)
+      | simpa using hw
 
 theorem retryActs_all (inp : Input) (json : Bool) (ws dir : String) (o l : Bytes) (b : Base) (c : ChangeId)
     (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Json.J) × Nat)
@@ -303,7 +349,7 @@ theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd
     split
     · exact q _ _
     · exact landChecked_runs _ _ _ _ _ _ _ _ _ _ _ _ _ _
-        (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ _ (fun _ _ _ _ => rfl)))
+        (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ _ (fun _ _ _ _ => rfl))) hl
   · dsimp only
     split
     · exact q _ _
@@ -320,7 +366,7 @@ theorem land_runs (cmd : ACmd) (hc : (∃ ws ag it rd j, cmd = .land ws ag it rd
     split
     · exact q _ _
     · exact landChecked_runs _ _ _ _ _ _ _ _ _ _ _ _ _ _
-        (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ _ (resolveExtra_all _ _ _)))
+        (withBuildReads_all _ _ _ (withFields_all _ _ _ _ _ _ (resolveExtra_all _ _ _))) hl
 
 
 /-- No hash collision is ever reported (the assumption `Twin` makes per step). -/
@@ -470,6 +516,31 @@ theorem wsNew_store (n : String) (b : Option ChangeId) (j : Bool) (inp : Input) 
 
 /-! ### `refresh` -/
 
+/-- **A refresh writes the modes a checkout of the same base writes** -- the seam with C3
+over modes (`CheckoutModes` is C4, `LandModes` is C2, and the refresh cell is tests's). Both
+`refreshMark` and `checkoutActs` write the SAME bytes to the SAME file for the same view, so
+the refresh's mode half needs no statement of its own about what `modesText` means: it is
+C4's, applied to the view the refresh moved to. Stated as the shared action rather than as an
+equality of the lists, because the two commands differ in everything else they write. -/
+theorem refresh_modes_is_checkout_modes (now : Nat) (json : Bool) (ws : String) (st : FState)
+    (v : FView) (dir : String) (m m' : Base) :
+    ∃ b, safeWrite (modesFile dir) b ∈ refreshMark dir ((v.get treePath).treeOps.toList) m ∧
+      safeWrite (modesFile dir) b ∈ checkoutActs now json ws st v dir m' := by
+  refine ⟨modesText ((v.get treePath).treeOps.toList)
+    (((liveFiles ((v.get treePath).treeOps.toList)
+        (lenientTree ((v.get treePath).treeOps.toList))).filter
+      fun x => !x.2.contains ".mochi")), ?_, ?_⟩
+  · simp [refreshMark]
+  · simp [checkoutActs]
+
+/-- The two files a refresh leaves beside the workspace -- its base marker and the modes of
+the base it moved to (`refreshMark`, C27-R-refresh-drops-modes) -- are workspace writes, not
+store ones. -/
+@[simp] theorem refreshMark_all (dir : String) (tops : List Tree.Op) (m : Base) :
+    (refreshMark dir tops m).all neutralB = true := by
+  unfold refreshMark
+  simp only [List.all_cons, List.all_nil, neutralB_safeWrite, Bool.and_true]
+
 theorem syncActs_all (dir : String) (h W : List (List String × Bytes)) : (syncActs dir h W).all neutralB = true := by
   unfold syncActs
   simp only [List.all_append, Bool.and_eq_true, List.all_eq_true, List.mem_flatMap, List.mem_filterMap]
@@ -520,7 +591,7 @@ theorem refreshOn_all (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st :
     split
     · exact failA_all _ _
     · simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, neutralB_event,
-        neutralB_safeWrite, syncActs_all, Bool.and_true, Bool.true_and]
+        neutralB_safeWrite, refreshMark_all, syncActs_all, Bool.and_true, Bool.true_and]
       split <;> simp [outJ, say, neutralB, List.all_map, Function.comp_def]
   split
   · exact failA_all _ _
@@ -532,7 +603,7 @@ theorem refreshOn_all (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st :
     · split
       · exact failA_all _ _
       · simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, neutralB_event,
-          neutralB_safeWrite, syncActs_all, Bool.and_true, Bool.true_and]
+          neutralB_safeWrite, refreshMark_all, syncActs_all, Bool.and_true, Bool.true_and]
         split <;> simp [List.all_map, Function.comp_def]
         all_goals first
           | (intro x _ _ _ hx; subst hx; rfl)
@@ -866,8 +937,9 @@ theorem refreshOn_removes_only_base (inp : Input) (json : Bool) (ws : String) (o
       c.all noRm = true → rmtreesOf (((A ++ a) ++ b) ++ c) = rmtreesOf A := by
     intro A a b c ha hb hc
     rw [rmtreesOf_right hc, rmtreesOf_right hb, rmtreesOf_right ha]
-  have pbase : ∀ (f : String) (b : Bytes), [safeWrite f b].all noRm = true := by
-    intro f b; simp [safeWrite_noRm]
+  have pbase : ∀ (dir : String) (tops : List Tree.Op) (m : Base),
+      (refreshMark dir tops m).all noRm = true := by
+    intro dir tops m; simp [refreshMark, safeWrite_noRm]
   have pev : ∀ (now : Nat) (k : String) (fs : List (String × Json.J)) (e : Nat),
       [event now k fs, Action.exit e].all noRm = true := by
     intro now k fs e; rfl
@@ -1087,9 +1159,22 @@ theorem refresh_keeps_edits (inp : Input) (j : Bool) (ws : String) (o l : Bytes)
                   (fun q => (fileAt (st.changeView n) q).map joinLines) p bytes _ hp hm hedit
                   ?_ hinj ?_
                 · rw [hgone st2]; rfl
-                · simp only [List.singleton_append, List.all_cons, Bool.and_eq_true]
+                · -- the refresh also writes the modes of the base it moved to
+                  -- (`refreshMark`, C27-R-refresh-drops-modes); an edited path is neither
+                  -- file, the modes one because `hinj` would make it `.mochi/modes` itself
+                  have hmodes : underDir (wsDir ws) p ≠ modesFile (wsDir ws) := by
+                    intro hq
+                    have h2 := hinj [".mochi", "modes"] (by
+                      show underDir (wsDir ws) [".mochi", "modes"] = underDir (wsDir ws) p
+                      rw [hq]; simp only [underDir, pathStr, modesFile, String.intercalate]
+                      rw [String.append_assoc]; rfl)
+                    rw [← h2] at hm
+                    simp at hm
+                  simp only [refreshMark, List.cons_append, List.all_cons, List.all_nil,
+                    Bool.and_eq_true, Bool.and_true]
                   refine ⟨⟨safeWrite_noRm _ _,
-                    notWriteAt_safeWrite (fun hq => hbase hq.symm) _⟩, ?_⟩
+                    notWriteAt_safeWrite (fun hq => hbase hq.symm) _⟩,
+                    ⟨safeWrite_noRm _ _, notWriteAt_safeWrite (fun hq => hmodes hq.symm) _⟩, ?_⟩
                   rw [all_and]
                   simp only [Bool.and_eq_true]
                   constructor

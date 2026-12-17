@@ -1,0 +1,375 @@
+{
+ "source_head": 1623,
+ "workspace": "s4p0-search-head-185502",
+ "problem": "Mapped forge-search re-evaluated OwnerSlim.build inside every hit owner callback; full1610 timed out at30s and contributed the only two remaining mismatches.",
+ "change": "One noinline standard Thunk per search, forced on the first matching-line owner lookup; two bounded daemon child reply callers use the new proved wrappers. Non-search replies delegate to old text.",
+ "proofs": [
+  "Mochi.Foot.SearchOwnerMemo.index_get",
+  "Mochi.Foot.SearchOwnerMemo.search_eq",
+  "Mochi.Foot.SearchOwnerMemo.answerFrom_eq",
+  "Mochi.Foot.SearchOwnerMemo.text_eq",
+  "Mochi.Foot.SearchOwnerMemo.reply_eq",
+  "Mochi.Foot.SearchOwnerMemo.protoReply_eq"
+ ],
+ "assumptions": "All six equalities are unconditional, for arbitrary Rd/doc/query/table. Standard propext, Classical.choice, Quot.sound only. Overall serving retains the existing reader/store/cache invariants and IO/fork/runtime contracts; no new trust boundary, primitive, extern or axiom.",
+ "unchanged": {
+  "theorems_added": [
+   "Mochi.Foot.SearchOwnerMemo.answerFrom_eq",
+   "Mochi.Foot.SearchOwnerMemo.reply_eq",
+   "Mochi.Foot.SearchOwnerMemo.text_eq",
+   "Mochi.Foot.SearchOwnerMemo.protoReply_eq",
+   "Mochi.Foot.SearchOwnerMemo.search_eq",
+   "Mochi.Foot.SearchOwnerMemo.index_get",
+   "Mochi.Foot.LocalRefreshResolve.bytePlan_policy_eq",
+   "Mochi.Foot.LocalRefreshResolve.rootReader_eq",
+   "Mochi.Foot.LocalRefreshResolve.loadedPlan_policy_eq",
+   "Mochi.Foot.LocalRefreshResolve.coldPreparedPlan_reference_eq",
+   "Mochi.Foot.LocalRefreshResolve.prepare_eq",
+   "Mochi.Foot.LocalRefreshResolve.coldRows_sound",
+   "Mochi.Foot.LocalRefreshResolve.refresh_table_irrelevant",
+   "Mochi.Foot.LocalRefreshResolve.fromPrepared_eq",
+   "Mochi.Foot.LocalRefreshResolve.resolve_table_irrelevant",
+   "Mochi.Foot.LocalRefreshResolve.preparedPlan_eq",
+   "Mochi.Foot.LocalRefreshResolve.thunkPlan_policy_eq",
+   "Mochi.Foot.LocalRefreshResolve.coldRows_eq",
+   "Mochi.Foot.LocalRefreshResolve.preparedPlan_reference_eq"
+  ],
+  "theorems": 10305,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": []
+ },
+ "modules": 897,
+ "build": "All898coremodules(includingExitsKnown),Mochi,mochi,mochid,mogi,leanfacts anddefaultbuild PASS1712jobs;6Leanthreads",
+ "runtime13": [
+  {
+   "mode": "default",
+   "suite": "remote",
+   "exit": 0,
+   "seconds": 13.187
+  },
+  {
+   "mode": "default",
+   "suite": "retry",
+   "exit": 0,
+   "seconds": 1.579
+  },
+  {
+   "mode": "default",
+   "suite": "crash60",
+   "exit": 0,
+   "seconds": 12.038
+  },
+  {
+   "mode": "default",
+   "suite": "limits",
+   "exit": 0,
+   "seconds": 20.416
+  },
+  {
+   "mode": "default",
+   "suite": "workflow",
+   "exit": 0,
+   "seconds": 34.17
+  },
+  {
+   "mode": "loaded-hot",
+   "suite": "remote",
+   "exit": 0,
+   "seconds": 16.039
+  },
+  {
+   "mode": "loaded-hot",
+   "suite": "retry",
+   "exit": 0,
+   "seconds": 1.563
+  },
+  {
+   "mode": "loaded-hot",
+   "suite": "crash60",
+   "exit": 0,
+   "seconds": 12.793
+  },
+  {
+   "mode": "loaded-hot",
+   "suite": "limits",
+   "exit": 0,
+   "seconds": 14.788
+  },
+  {
+   "mode": "footprint-hot",
+   "suite": "remote",
+   "exit": 0,
+   "seconds": 18.982
+  },
+  {
+   "mode": "footprint-hot",
+   "suite": "retry",
+   "exit": 0,
+   "seconds": 1.829
+  },
+  {
+   "mode": "footprint-hot",
+   "suite": "crash60",
+   "exit": 0,
+   "seconds": 12.165
+  },
+  {
+   "mode": "footprint-hot",
+   "suite": "limits",
+   "exit": 0,
+   "seconds": 29.312
+  }
+ ],
+ "search_regression": [
+  {
+   "mode": "loaded",
+   "rows": [
+    {
+     "needle": "marker",
+     "lines": 4,
+     "paths": 1,
+     "bytes": 430
+    },
+    {
+     "needle": "pathonly",
+     "lines": 0,
+     "paths": 1,
+     "bytes": 86
+    },
+    {
+     "needle": "no-such-search-hit",
+     "lines": 0,
+     "paths": 0,
+     "bytes": 54
+    }
+   ],
+   "passed": true
+  },
+  {
+   "mode": "footprint",
+   "rows": [
+    {
+     "needle": "marker",
+     "lines": 4,
+     "paths": 1,
+     "bytes": 430
+    },
+    {
+     "needle": "pathonly",
+     "lines": 0,
+     "paths": 1,
+     "bytes": 86
+    },
+    {
+     "needle": "no-such-search-hit",
+     "lines": 0,
+     "paths": 0,
+     "bytes": 54
+    }
+   ],
+   "passed": true
+  }
+ ],
+ "focused_gates": "P7 routes, table/snapshotU, nativeU, flat-parent, reuse, pull24, cross-project4, refresh-keeps, flat-negative, head-view all exit0",
+ "text": "no_sorry_text:0found",
+ "tcb": "PASS; no TCB change",
+ "fuzz": "PASS on combinedhead1638:11passed,3documentedexpected(2modebug reproductions and textscope),0unexpected; real privateCove fixture; production --hot.",
+ "point_cove": {
+  "loaded": {
+   "source": "1615+SearchOwnerMemo",
+   "original_read_soft_ms": 30000,
+   "rows": [
+    {
+     "name": "search",
+     "status": 200,
+     "seconds": 6.388735519722104,
+     "memory": {
+      "parent_VmRSS_kB": 4628956,
+      "parent_VmHWM_kB": 4747788,
+      "parent_Pss_kB": 4626910,
+      "aggregate_RSS_kB": 4628956,
+      "aggregate_PSS_kB": 4626910
+     }
+    },
+    {
+     "name": "zero",
+     "status": 200,
+     "seconds": 0.7802836550399661,
+     "memory": {
+      "parent_VmRSS_kB": 4627712,
+      "parent_VmHWM_kB": 4747788,
+      "parent_Pss_kB": 4625539,
+      "aggregate_RSS_kB": 4627712,
+      "aggregate_PSS_kB": 4625539
+     }
+    },
+    {
+     "name": "proto",
+     "status": 200,
+     "seconds": 0.8539008721709251,
+     "memory": {
+      "parent_VmRSS_kB": 4630400,
+      "parent_VmHWM_kB": 4747788,
+      "parent_Pss_kB": 4628203,
+      "aggregate_RSS_kB": 4630400,
+      "aggregate_PSS_kB": 4628203
+     }
+    }
+   ],
+   "boot_s": 107.26232043653727,
+   "checks": "HTTP three hits exact loaded bytes,zero-hitempty,protocolstdout exact HTTP bytes",
+   "peak_memory": {
+    "parent_VmRSS_kB": 4677612,
+    "parent_VmHWM_kB": 4747788,
+    "parent_Pss_kB": 4675566,
+    "aggregate_RSS_kB": 4677612,
+    "aggregate_PSS_kB": 4675566
+   },
+   "mismatches": 0
+  },
+  "footprint": {
+   "source": "1615+SearchOwnerMemo",
+   "original_read_soft_ms": 30000,
+   "rows": [
+    {
+     "name": "search",
+     "status": 200,
+     "seconds": 12.125142482109368,
+     "memory": {
+      "child_VmRSS_kB": 1201776,
+      "child_VmHWM_kB": 1237336,
+      "child_Pss_kB": 1006168,
+      "parent_VmRSS_kB": 479768,
+      "parent_VmHWM_kB": 745088,
+      "parent_Pss_kB": 461114,
+      "aggregate_RSS_kB": 1666104,
+      "aggregate_PSS_kB": 1274055
+     }
+    },
+    {
+     "name": "zero",
+     "status": 200,
+     "seconds": 3.1462151538580656,
+     "memory": {
+      "child_VmRSS_kB": 423088,
+      "child_VmHWM_kB": 423088,
+      "child_Pss_kB": 321860,
+      "parent_VmRSS_kB": 463580,
+      "parent_VmHWM_kB": 745088,
+      "parent_Pss_kB": 459826,
+      "aggregate_RSS_kB": 885264,
+      "aggregate_PSS_kB": 681752
+     }
+    },
+    {
+     "name": "proto",
+     "status": 200,
+     "seconds": 14.76912822201848,
+     "memory": {
+      "child_VmRSS_kB": 1219520,
+      "child_VmHWM_kB": 1253608,
+      "child_Pss_kB": 1024942,
+      "parent_VmRSS_kB": 462704,
+      "parent_VmHWM_kB": 745088,
+      "parent_Pss_kB": 460158,
+      "aggregate_RSS_kB": 1681648,
+      "aggregate_PSS_kB": 1291596
+     }
+    }
+   ],
+   "boot_s": 61.19089886918664,
+   "checks": "HTTP three hits exact loaded bytes,zero-hitempty,protocolstdout exact HTTP bytes",
+   "peak_memory": {
+    "parent_VmRSS_kB": 742572,
+    "parent_VmHWM_kB": 745088,
+    "parent_Pss_kB": 740612,
+    "aggregate_RSS_kB": 1681648,
+    "aggregate_PSS_kB": 1291596,
+    "child_VmRSS_kB": 1219520,
+    "child_VmHWM_kB": 1253608,
+    "child_Pss_kB": 1024942
+   },
+   "mismatches": 0
+  }
+ },
+ "full_cove": "coord/C27-S4-P0-full1648.json:9170checks,mismatches0,all51expectedbothmodes,parent932128kB,U28.848/25.419s; full646.929/428.696s,defaultloadedheld.",
+ "sha256": {
+  "spec/Mochi/Foot/SearchOwnerMemo.lean": "eeca409706a6554036915c6952c87583cf61de7540c099ce601cc66b88edf68d",
+  "spec/Mochid.lean": "df211b6f1135ced3068e750767bdba519d3b1cd9384ab74c83be2a7c630f0d04",
+  "tools/remote/search_owner_memo_test.py": "149b87b8b9c492b4efa95b43eca58b8503cc81e5c31a19fc35fc0591aff984df",
+  "tools/remote/full_footprint_bench.py": "6968827943db452ca416df6b55edc88e125f68d5c279802ccc1fa76e82032b2a",
+  "tools/cross_project_test.sh": "6aab0e59892ceaf4ccd5524841725aa71609a137753e9c74f07767e66ecf1449"
+ },
+ "refresh_head": 1628,
+ "refresh_source_changes": [
+  "tools/fuzz/regress/known-failing.tsv",
+  "tools/fuzz/regress/land_rename_drops_mode.sh",
+  "tools/site/mochid/deploy_test.py"
+ ],
+ "refresh_validation": "All Lean code and candidate edits preserved; source hashes match gated build. Only peer fuzz/deploy tests changed; latest fuzz runner repeated.",
+ "initial_sha256": {
+  "spec/Mochi/Foot/SearchOwnerMemo.lean": "eeca409706a6554036915c6952c87583cf61de7540c099ce601cc66b88edf68d",
+  "spec/Mochid.lean": "1b1b00ec764a0ae0fa3a21e25a371488a57f6f94f88e3c39e43f9d328cb4ca02",
+  "tools/remote/search_owner_memo_test.py": "149b87b8b9c492b4efa95b43eca58b8503cc81e5c31a19fc35fc0591aff984df",
+  "tools/remote/full_footprint_bench.py": "6968827943db452ca416df6b55edc88e125f68d5c279802ccc1fa76e82032b2a"
+ },
+ "combined_build_head": 1638,
+ "source_landing": 1637,
+ "resolve": "L1637 afterrefresh1638 retains tests1630 project identity and P6localRefreshResolve; no F conflict.",
+ "fixture_repair": "Cross-project gate initially returned404 with PID-derivedports; all8 checks passed on identical binaries with privateports. Original logs had been discarded, so collision is inferred. Fixture now chooses two ephemeralports together, verifies own daemon PIDs/ready logs, and reaps both. All8 unchanged refusal/override/identity assertions PASS; no serving-policy change.",
+ "binary_sha256": {
+  "mochi": "a1d554f24202e270e1384e3932bcc9049d8f60d9050207c8d9db242737878384",
+  "mochid": "9cf68f0889600bceb4ae5deb815399d9205a417dc95316332d2eaf14ae6d59e7",
+  "mogi": "f8ae7f3701bb0f68215e31807a37ef12730a47418e7652eafcb83e4c2ce0d424",
+  "leanfacts": "2f83a4f53ac7f47931c4600a9871eb75ff37a686bfb05f185ecf6d529701f89f"
+ },
+ "clean_resolution": 1648,
+ "landed_module": {
+  "exit": 0,
+  "exact": true,
+  "sha256": "eeca409706a6554036915c6952c87583cf61de7540c099ce601cc66b88edf68d"
+ },
+ "head_view_forced_mapped": "tools/head_view_test.sh with MOCHID_FOOTPRINT=1 PASS",
+ "final_head_compatibility": {
+  "head": 1652,
+  "all_core_modules": 903,
+  "build": "all namespaces including ExitsKnown, native mochi/mochid/mogi/leanfacts and default:1717jobs PASS",
+  "runtime5": [
+   {
+    "suite": "remote",
+    "exit": 0,
+    "seconds": 18.84193930774927
+   },
+   {
+    "suite": "retry",
+    "exit": 0,
+    "seconds": 2.2488725958392024
+   },
+   {
+    "suite": "crash60",
+    "exit": 0,
+    "seconds": 17.061741661280394
+   },
+   {
+    "suite": "limits",
+    "exit": 0,
+    "seconds": 23.82815822493285
+   },
+   {
+    "suite": "workflow",
+    "exit": 0,
+    "seconds": 53.61518204584718
+   }
+  ],
+  "proofs": "six SearchOwnerMemo equalities rechecked with standard propext/Classical.choice/Quot.sound only",
+  "fuzz": "11passed,3documentedexpected,0unexpected",
+  "text": "0",
+  "tcb": "94entries123files PASS",
+  "note": "Compatibility verification at1652; Cove timing/memory data remain pinned to1648. Standard remote suite uses DAEMON=1, MOCHI_TEST_EXPORT=0."
+ }
+}

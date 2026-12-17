@@ -1,3 +1,5 @@
+import Mochi.Remote.ResolveRefusalPacked
+import Mochi.Remote.ResolveReplyEffectPacked
 import Mochi.Remote.ResolveSidesRd
 import Mochi.Remote.WorkspaceDiff
 import Mochi.Disk.BootLocated
@@ -6,6 +8,9 @@ import Mochi.Foot.ReaderIxFuse
 import Mochi.Disk.BootVerifyText
 import Mochi.Disk.BootTexts
 import Mochi.Remote.ReplanViews
+import Mochi.Remote.ReplanDeadline
+import Mochi.Remote.CheckedMerge
+import Mochi.Foot.RequiredMergeQuery
 import Mochi.Remote.ReplanViewsLoaded
 import Mochi.Remote.ReplanViewsU
 import Mochi.Remote.LandGuardPost
@@ -57,14 +62,28 @@ import Mochi.Foot.UntouchedKeys
 import Mochi.Foot.ResolveSnapshots
 import Mochi.Foot.ResolveAdmission
 import Mochi.Foot.BoundedReadPlan
+import Mochi.Foot.SearchOwnerMemo
 import Mochi.Foot.AttemptMemo
 import Mochi.Foot.PatchFlatLand
 import Mochi.Foot.UFlatRetry
 import Mochi.Foot.ReplyTabPlan
 import Mochi.Foot.LandTreeMemo
 import Mochi.Foot.LandTextCache
+import Mochi.Foot.EverydayIndexed
+import Mochi.Foot.RefreshFlatPlan
+import Mochi.Foot.RefreshRetreatPlan
+import Mochi.Foot.MappedRefreshTree
+import Mochi.Foot.ConflictsDrops
+import Mochi.Foot.PrepareResolve
+import Mochi.Foot.PlainCheckout
+import Mochi.Foot.MergedCached
+import Mochi.Foot.PrefixMemo
+import Mochi.Foot.EverydayBasis
+import Mochi.Foot.FullStatusBasis
+import Mochi.Foot.ForkFlags
 import Mochi.Foot.CheckoutPrefix
 import Mochi.Foot.CheckoutSaved
+import Mochi.Impl.Agent.ProjectGuard
 import Mochi.Foot.NoTreeReply
 import Mochi.Foot.QueueBytes
 import Mochi.Foot.ReadPlan
@@ -88,6 +107,7 @@ import Mochi.Hot.BootRowsFast
 import Mochi.Hot.BootShared
 import Mochi.Hot.BootTreeCache
 import Mochi.Remote.BootRowsOnce
+import Mochi.Remote.LoadedFlags
 import Mochi.Remote.PlanX
 import Mochi.Remote.PlanXH
 import Mochi.Remote.PlanXK
@@ -224,6 +244,24 @@ def oneShot : IO UInt32 := do
         return ← interp (CliGet.plan target) (.forge .files) pInit CliGet.render
       finally
         if let some l := lock then unlockStore l
+    if h.method == "GET" && h.target == "/api/checked-merge" then
+      send (Http.render (Http.text 200 "mochi checked merge 2\n") (.fail "")); return 0
+    -- C27-R-project-id: the project's own identity, so a client can tell one project
+    -- from another BEFORE it writes (C27-R-cross-project-land). It is the hash of change
+    -- 1's object, read from the log's first `submit` record: store-derived, so nobody
+    -- types it and nobody can mistype it, and `projectId_stable` proves it does not change
+    -- as the project grows. No lock and no recovery: the first frame is long since
+    -- durable, and a torn tail cannot affect the first record.
+    if h.method = "GET" ∧ (h.target.splitOn "?").headD "" = "/api/project" then
+      unless ← (mochiDir : System.FilePath).isDir do
+        send (Http.render (Http.text 503 "the server has no store\n") (.fail "")); return 1
+      let lb ← try IO.FS.readBinFile logFile catch _ => pure ByteArray.empty
+      match Mochi.Impl.Agent.ProjectGuard.projectId lb.toList with
+      | some pid => send (Http.render (Http.text 200 (pid ++ "\n")) (.fail "")); return 0
+      | none =>
+        send (Http.render (Http.text 404 "this store has no landed change to identify it by\n")
+          (.fail ""))
+        return 1
     if let some n := WorkspaceDiff.target h.method h.target then
       unless ← (mochiDir : System.FilePath).isDir do
         send (WorkspaceDiff.basisResponse (.fail "the server has no store\n")); return 1
@@ -261,9 +299,20 @@ def oneShot : IO UInt32 := do
       let code ← interp (fun co cl =>
         let state := Thunk.mk fun _ => Mochi.Impl.Fast.FState.load co cl
         let r := flagged state
-        Mochi.Remote.ResolveSides.forReq r state
+        let p := Mochi.Remote.ResolveSides.forReq r state
           (Mochi.Remote.RepairGate.guardLazy (Mochi.Remote.TreeGate.checkedReq r)
-            (Mochi.Remote.RepairGate.baseReq r) state (planR now ck r co cl))) rt pInit
+            (Mochi.Remote.RepairGate.baseReq r) state (planR now ck r co cl))
+        let p := Mochi.Remote.ResolveRefusalGuard.guardReq r p
+        let p := Mochi.Remote.ResolveReplyEffect.forReq r p
+        match r with
+        | .agent cmd inp =>
+          if Mochi.Foot.RequiredMerge.mayPublish cmd then
+            match state.get with
+            | .ok st => Mochi.Foot.RequiredMerge.admitted
+                (Mochi.Foot.RequiredMerge.stateRefusal st cmd inp.base inp.wsFacts.toByteArray) p
+            | .error _ => p
+          else p
+        | _ => p) rt pInit
       if let some l := lock then unlockStore l
       return code
 
@@ -375,6 +424,10 @@ structure Job where
   memo : IO.Ref Mochi.Remote.ReplanViews.Memo
   /-- Explicit adoption intent; never inferred from a caller's empty checkout. -/
   adoptWorkspace : Bool := false
+  /-- A watchdog refusal is terminal, even if parent computation finishes before exit. -/
+  refused : IO.Ref (Option String)
+  /-- The exact heads of a joined tree checked before this request was sent. -/
+  checkedHead : Option (List Nat) := none
 
 /-- A request in flight, for its journal line (C27): its kind, when it started
 (monotonic ms), resident memory then and the most seen since (bytes, sampled
@@ -416,7 +469,7 @@ structure Daemon where
   This replaces the single `planning` slot, which could only describe one attempt
   (C27-R-concurrency: "per-attempt accounting"). An attempt in a child has its own
   caps (`planChild`), so the watchdog does not stop the daemon for it. -/
-  attempts : IO.Ref (Std.HashMap Nat (Nat × Option Nat × Job × Bool))
+  attempts : IO.Ref (Std.HashMap Nat (Nat × Option Nat × Job × Bool × Nat × Option String))
   /-- plan in a child (default; `--plan-in-process` turns it off) -/
   child : Bool
   /-- C27-R-writelane: let a ready batchless candidate commit ahead of requests
@@ -461,8 +514,9 @@ structure Daemon where
       fun _ _ _ _ _ _ _ _ => rfl⟩
   /-- Diagnostic control: keep the same planner, but discard analysis after each attempt. -/
   keepMemo : Bool
-  /-- reads being computed: id ↦ when they started (monotonic ms) -/
-  reading : IO.Ref (Std.HashMap Nat Nat)
+  /-- Unbounded in-process reads: real request id ↦ original journal record.
+  Bounded mapped children cannot trigger a daemon-wide hard-cap exit. -/
+  reading : IO.Ref (Std.HashMap Nat ReqRec)
   nextId : IO.Ref Nat
   /-- every request in flight (C27 journal): id ↦ its record -/
   active : IO.Ref (Std.HashMap Nat ReqRec)
@@ -503,6 +557,18 @@ def residentBytes : IO (Option Nat) := do
   try
     let s ← IO.FS.readFile "/proc/self/statm"
     return ((s.splitOn " ")[1]?.bind String.toNat?).map (· * 4096)
+  catch _ => return none
+
+/-- Peak resident memory in bytes (Linux `/proc`'s VmHWM); none elsewhere. -/
+def peakBytes : IO (Option Nat) := do
+  try
+    let s ← IO.FS.readFile "/proc/self/status"
+    for l in (s.splitOn "\n") do
+      if l.startsWith "VmHWM:" then
+        let t : String := (l.splitOn ":")[1]!
+        let ws := ((t.splitOn " ").flatMap (fun x => x.splitOn "\t")).filter (fun x => x != "")
+        return (ws[0]?.bind String.toNat?).map (fun n => n * 1024)
+    return none
   catch _ => return none
 
 def logD (m : String) : IO Unit := do
@@ -699,8 +765,8 @@ def loadKept (l : ByteArray) : IO (Option FlagsKept) := do
 /-- The table of snapshot `S`, if the hot gate holds on it (otherwise no plan
 reads it): the kept one, or the one in `.mochi-flags`, brought up to date by the
 new landing's row. When that is not enough (no table, or more than one new
-landing) it is made while loading the snapshot's store again if `replay`
-(`loadRows_eq`), otherwise there is none. -/
+landing), derive the rows from the already loaded state if `replay`, with the
+old compatibility producer on unsupported input; otherwise there is none. -/
 def rowsFor (d : Daemon) (S : SnapT) (replay : Bool) : IO (Option (List (ChangeId × List Flag))) := do
   if !gateOn d.prov S.hollow then return none
   let .ok st := S.st | return none
@@ -721,16 +787,16 @@ def rowsFor (d : Daemon) (S : SnapT) (replay : Bool) : IO (Option (List (ChangeI
   if !ext && !replay then return none
   let t0 ← IO.monoMsNow
   let rss0 := (← residentBytes).getD 0
-  -- The cheap loader: it reads each landing's flag rows from the ancestors the
-  -- replay has already built instead of folding the store order once per
-  -- landing (C27-R-loadedboot-998, where that fold is about 52 ms a landing on
-  -- a 16,894-change store). `loadRowsAncB_eq_hash` gives `loadRowsHashB`'s rows
-  -- from a certified state, and this is past `gateOn`, whose `hotGate` is
-  -- `ordOK st && ...`; the remaining facts come from the state's invariant the
-  -- same way `basisTab`'s premises do.
-  let load := fun (_ : Unit) => match Mochi.Impl.Agent.loadRowsAncB S.bytes S.l with
-    | .ok (_, rows) => (rows, "loaded")
-    | .error _ => (bootRows (Mochi.Impl.Agent.storeOf st) M, "replayed")
+  -- The direct producer returns the reference bootRows under the original
+  -- load/invariant premises (LoadedFlags.fromState_eq_bootRows), without
+  -- materializing another FState. Clean-boot warmup finishes before listen.
+  -- The compatibility path retains the old behavior when no table is certified.
+  let load := fun (_ : Unit) =>
+    match Mochi.Remote.LoadedFlags.fromState st with
+    | some rows => (rows, "derived from loaded snapshot")
+    | none => match Mochi.Impl.Agent.loadRowsAncB S.bytes S.l with
+      | .ok (_, rows) => (rows, "loaded compatibility")
+      | .error _ => (bootRows (Mochi.Impl.Agent.storeOf st) M, "replayed compatibility")
   let (rows, how) := match kept with
     | some k => if ext then (Mochi.Impl.Agent.ResolveThin.extendRows st k.m k.rows, "extended") else load ()
     | none => load ()
@@ -1119,21 +1185,231 @@ def setPath (d : Daemon) (P : Pub) (job : Job) : IO Unit := do
     | .wsNew .. => job.path.set "merge"
     | _ => pure ()
 
+def planInWith (d : Daemon) (f : Unit → Plan) (onChildEnd : IO Unit := pure ()) : IO (Option (Except String Plan)) := do
+  let (st, out) ← planChildRaw (fun _ => ⟨(encodePlan (f ())).toArray⟩)
+    d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+  onChildEnd
+  match st with
+  | 0 =>
+    match decodePlan out.toList with
+    | some p => return some (.ok p)
+    | none =>
+      -- C27-R-childcap: say what happened. This is not the memory cap.
+      logD "the planning child exited cleanly but its bytes did not decode; refused (not the memory cap)"
+      return some (.error "memory")
+  | 1 => return some (.error "time")
+  | 3 => return none
+  -- past the memory cap, measured as private resident memory (C27-R-childcap)
+  | 5 => return some (.error "memory")
+  | _ =>
+    -- The old code reported this as the memory cap, which sent two production
+    -- incidents (05:59 and 07:53 on 2026-12-13) looking for 40 GB that was never
+    -- used. `mochid_fork.c` returns it for a crash, a non-zero exit (the plan
+    -- throwing is `_exit 4`) or a short write.
+    logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
+    return some (.error "memory")
+
+theorem planInWith_eq (d : Daemon) (f : Unit → Plan) :
+    planInWith d f (pure ()) = planIn d f := rfl
+
+#print axioms planInWith_eq
+
+def planReplyInWith (d : Daemon) (f : Unit → Plan) (onChildEnd : IO Unit := pure ()) : IO (Option (Except String Mochi.Remote.PlanReplyB.Packed)) := do
+  let (st, out) ← planChildRaw (fun _ => Mochi.Remote.ReplanPacketB.planEnc (f ()) ByteArray.empty)
+    d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+  onChildEnd
+  match st with
+  | 0 =>
+    match Mochi.Remote.PlanReplyB.decode out with
+    | some p => return some (.ok p)
+    | none =>
+      -- C27-R-childcap: say what happened. This is not the memory cap.
+      logD "the planning child exited cleanly but its bytes did not decode; refused (not the memory cap)"
+      return some (.error "memory")
+  | 1 => return some (.error "time")
+  | 3 => return none
+  -- past the memory cap, measured as private resident memory (C27-R-childcap)
+  | 5 => return some (.error "memory")
+  | _ =>
+    -- The old code reported this as the memory cap, which sent two production
+    -- incidents (05:59 and 07:53 on 2026-12-13) looking for 40 GB that was never
+    -- used. `mochid_fork.c` returns it for a crash, a non-zero exit (the plan
+    -- throwing is `_exit 4`) or a short write.
+    logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
+    return some (.error "memory")
+
+theorem planReplyInWith_eq (d : Daemon) (f : Unit → Plan) :
+    planReplyInWith d f (pure ()) = planReplyIn d f := rfl
+
+#print axioms planReplyInWith_eq
+
+def planInMemoBytesWith (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo) (ctx : List (Array Mochi.Tree.Op)) (encoded : Unit → ByteArray) (onChildEnd : IO Unit := pure ()) :
+    IO (Option (Except String (Plan × Mochi.Remote.ReplanViews.Memo))) := do
+  let (st, out) ← planChildRaw encoded
+    d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+  onChildEnd
+  match st with
+  | 0 =>
+    match Mochi.Remote.ReplanViews.decode old ctx out.toList with
+    | some p => return some (.ok p)
+    | none =>
+      logD "the planning child exited cleanly but its analysis packet did not decode; refused (not the memory cap)"
+      return some (.error "memory")
+  | 1 => return some (.error "time")
+  | 3 => return none
+  | 5 => return some (.error "memory")
+  | _ =>
+    logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
+    return some (.error "memory")
+
+theorem planInMemoBytesWith_eq (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo) (ctx : List (Array Mochi.Tree.Op)) (encoded : Unit → ByteArray) :
+    planInMemoBytesWith d old ctx encoded (pure ()) = planInMemoBytes d old ctx encoded := rfl
+
+#print axioms planInMemoBytesWith_eq
+
+/-- Atomically retire an attempt. A watchdog may claim a live attempt for
+refusal, but cannot refuse a retired plan or race it into the WAL. -/
+def finishAttempt (d : Daemon) (aid : Nat) (job : Job) : IO Unit := do
+  let why ← d.attempts.modifyGet fun m =>
+    (m[aid]?.bind (fun (_,_,_,_,_,why) => why), m.erase aid)
+  if let some why := why then job.refused.set (some why)
+
+/-- The native child has ended; decoding is parent work under the same deadline. -/
+def planningParent (d : Daemon) (aid : Nat) : IO Unit :=
+  d.attempts.modify fun m => match m[aid]? with
+    | some (t,r,j,_,deadline,why) => m.insert aid (t,r,j,false,deadline,why)
+    | none => m
+
+/-- Only the actual bounded child is exempt from the parent watchdog. Preparation,
+packet decoding and fallback are not child work. The absolute deadline is retained. -/
+def inPlanningChild (d : Daemon) (aid : Nat) (f : IO α) : IO α := do
+  let mark := fun (child : Bool) => d.attempts.modify fun m =>
+    match m[aid]? with
+    | some (t,r,j,_,deadline,why) => m.insert aid (t,r,j,child,deadline,why)
+    | none => m
+  mark true
+  try f finally mark false
+
+/-- The old single-head checkout shortcut, forced inside the existing bounded
+transport. A fork failure is a refusal, never an in-process reload. -/
+def wsAttemptBounded (d : Daemon) (aid : Nat) (P : Pub) (job : Job) :
+    IO (Except String (Option (List Action × ByteArray))) := do
+  let (code,bytes) ← inPlanningChild d aid <| planChildRaw
+    (fun _ => Mochi.Foot.wsEncode (wsNewOnBT job.now job.rt job.reqB.toReq P.S))
+    d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+  match code with
+  | 0 => match Mochi.Foot.wsDecode bytes with
+    | some result => return .ok result
+    | none => return .error "memory"
+  | 1 => return .error "time"
+  | 3 => return .error "worker unavailable"
+  | _ => return .error "memory"
+
+/-- The old recheck planner, with resolve preparation delayed into its child. -/
+def retryValue (d : Daemon) (P : Pub) (job : Job) (memo : Mochi.Remote.ReplanViews.Memo)
+    (rows : Option (List (ChangeId × List Flag))) : Plan :=
+  (d.planMemo memo rows P.kept P.tab job.now (prepReq P.S job.reqB) P.S).1
+
+theorem retryValue_eq (d : Daemon) (P : Pub) (job : Job)
+    (memo : Mochi.Remote.ReplanViews.Memo) (rows : Option (List (ChangeId × List Flag))) :
+    retryValue d P job memo rows =
+      (d.planMemo memo rows P.kept P.tab job.now (prepReq P.S job.reqB) P.S).1 := rfl
+
+theorem retryValue_step_eq (d : Daemon) (P : Pub) (job : Job)
+    (memo : Mochi.Remote.ReplanViews.Memo) (rows : Option (List (ChangeId × List Flag)))
+    {s : DStateT} (hs : planSnapT s = some P.S) :
+    stepWith s job.now job.reqB (retryValue d P job memo rows) =
+      waitStep (dNextT (fun now req S => (d.planMemo memo rows P.kept P.tab now req S).1) s)
+        (job.now, prepReq P.S job.reqB) := by
+  unfold stepWith
+  rw [Mochi.Remote.ReplanDeadline.constant_request_eq hs job.now job.reqB (prepReq P.S job.reqB)]
+  simpa only [retryValue] using
+    (waitStep_const (mk := fun now req S => (d.planMemo memo rows P.kept P.tab now req S).1)
+      hs job.now (prepReq P.S job.reqB))
+
+#print axioms retryValue_eq
+#print axioms retryValue_step_eq
+
+/-- Preserve the existing packed encoder. The new retry needs no output memo,
+so an empty parent graph context is sufficient; resolve preparation stays in the child. -/
+def retryEncoded (d : Daemon) (P : Pub) (job : Job) (memo : Mochi.Remote.ReplanViews.Memo)
+    (rows : Option (List (ChangeId × List Flag))) : ByteArray :=
+  d.planMemoBytes.val memo rows P.kept P.tab job.now (prepReq P.S job.reqB) P.S []
+
+theorem retryEncoded_eq (d : Daemon) (P : Pub) (job : Job)
+    (memo : Mochi.Remote.ReplanViews.Memo) (rows : Option (List (ChangeId × List Flag))) :
+    retryEncoded d P job memo rows = Mochi.Remote.ReplanPacketB.encode memo []
+      (d.planMemo memo rows P.kept P.tab job.now (prepReq P.S job.reqB) P.S) :=
+  d.planMemoBytes.property memo rows P.kept P.tab job.now (prepReq P.S job.reqB) P.S []
+
+theorem retryEncoded_roundtrip (d : Daemon) (P : Pub) (job : Job)
+    (memo : Mochi.Remote.ReplanViews.Memo) (rows : Option (List (ChangeId × List Flag))) :
+    (Mochi.Remote.ReplanViews.decode memo [] (retryEncoded d P job memo rows).toList).map (·.1) =
+      some (retryValue d P job memo rows) := by
+  rw [retryEncoded_eq,Mochi.Remote.ReplanPacketB.encode_toList,
+    Mochi.Remote.ReplanViews.packet_roundtrip]
+  rfl
+
+#print axioms retryEncoded_eq
+#print axioms retryEncoded_roundtrip
+
+/-- A retry never replays the flags table in the commit lane. Its entire pure
+preparation, including a possible loaded-store fallback, stays inside the child.
+Only the already sound input memo is retained; no parent-side tree context is built. -/
+def retryBounded (d : Daemon) (P : Pub) (job : Job) (aid start : Nat) : IO Cand := do
+  let budget := Mochi.Remote.ReplanDeadline.retryBudget d.L.landHardMs
+  logD s!"retry kind={reqKind job.req} ws={reqWs job.req} gen={P.gen} budget_ms={budget} where=child"
+  let bounded := fun (left : Nat) => { d with L := { d.L with landHardMs := left } }
+  if (match job.req with | .agent (.wsNew ..) _ | .agent (.wsView ..) _ => true | _ => false) then
+    let left := Mochi.Remote.ReplanDeadline.remaining start budget (← IO.monoMsNow)
+    if left == 0 then return .capped "time"
+    match ← wsAttemptBounded (bounded left) aid P job with
+    | .error e => return .capped e
+    | .ok (some (srv,bytes)) => job.path.set "bytes"; return .ws P.gen srv bytes
+    | .ok none => pure ()
+  let rows ← if !usesRows job.req then pure none else match P.rows with
+    | some rows => pure (some rows)
+    | none => do
+      match ← d.rowsAt.get with
+      | some (g,rows) => pure (if g == P.gen then rows else none)
+      | none => pure none
+  if d.prov && usesRows job.req && rows.isNone then
+    logD s!"retry kind={reqKind job.req} ws={reqWs job.req} flags not ready; refused without replay"
+    return .capped "preparation (flags not ready; retry)"
+  let memo ← job.memo.get
+  let left := Mochi.Remote.ReplanDeadline.remaining start budget (← IO.monoMsNow)
+  if left == 0 then return .capped "time"
+  let result ← inPlanningChild d aid <| planInMemoBytesWith (bounded left) memo []
+    (fun _ => retryEncoded d P job memo rows) (planningParent d aid)
+  match result with
+  | some (.ok (p,_)) => return .plan P.gen job.reqB p
+  | some (.error e) => return .capped e
+  | none => return .capped "worker unavailable"
+
 /-- One planning attempt for `job` on bundle `P`: exactly the value the serial
 worker computed, from the same planner family (`d.plan`) and the same three inputs
 (`rows`, `kept`, `tab`) it read from the refs — here read out of the pinned bundle
 instead. It performs **no** server action, append, event write or reply: planning
 only, so running it before its turn cannot be observed. -/
-def attemptOn (d : Daemon) (P : Pub) (job : Job) : IO Cand := do
+def attemptOn (d : Daemon) (P : Pub) (job : Job) (aid start : Nat) : IO Cand := do
   -- `workspace new` on a single head: its reply as bytes from the head texts
   -- (`wsNewOnB_eq`: no batch, and the server messages and bytes of `planOn`'s plan
   -- on the snapshot it stands for). With no batch the machine would deliver that
   -- plan on the same snapshot and wait again (`dNextB`, batch `none`), so the lane
   -- answers it without the machine.
-  if let .agent (.wsNew ..) _ := job.req then
-    if let some (srv, bytes) := wsNewOnBT job.now job.rt job.reqB.toReq P.S then
-      job.path.set "bytes"
-      return .ws P.gen srv bytes
+  if (match job.req with | .agent (.wsNew ..) _ | .agent (.wsView ..) _ => true | _ => false) then
+    if d.child then
+      let left := Mochi.Remote.ReplanDeadline.remaining start d.L.landHardMs (← IO.monoMsNow)
+      if left == 0 then return .capped "time"
+      let short := { d with L := { d.L with landHardMs := left } }
+      match ← wsAttemptBounded short aid P job with
+      | .error e => return .capped e
+      | .ok (some (srv,bytes)) => job.path.set "bytes"; return .ws P.gen srv bytes
+      | .ok none => pure ()
+    else
+      if let some (srv,bytes) := wsNewOnBT job.now job.rt job.reqB.toReq P.S then
+        job.path.set "bytes"
+        return .ws P.gen srv bytes
   -- Each step before the child is forked is timed on its own, because every one of
   -- them used to run on the commit lane and none of them was in the journal: this is
   -- what the planner child's start waits for (C27-R-concurrency: the child starting
@@ -1150,15 +1426,18 @@ def attemptOn (d : Daemon) (P : Pub) (job : Job) : IO Cand := do
   let a3 ← IO.monoMsNow
   let ctx := Mochi.Remote.ReplanViews.context memo req P.S
   let f := fun (_ : Unit) => planner job.now req P.S
+  let left := Mochi.Remote.ReplanDeadline.remaining start d.L.landHardMs (← IO.monoMsNow)
+  if left == 0 then return .capped "time"
+  let short := { d with L := { d.L with landHardMs := left } }
   let r ← if d.child then
       -- C27-D-overcap: planned in a child, so a plan past a cap ends the child alone
-      match ← planInMemoBytes d memo ctx (fun _ =>
-          d.planMemoBytes.val memo rows P.kept P.tab job.now req P.S ctx) with
+      match ← inPlanningChild d aid <| planInMemoBytesWith short memo ctx (fun _ =>
+          d.planMemoBytes.val memo rows P.kept P.tab job.now req P.S ctx) (planningParent d aid) with
       | some (.ok (p, m)) =>
         job.memo.set (if d.keepMemo then m else Mochi.Remote.ReplanViews.empty)
         pure (Cand.plan P.gen req p)
       | some (.error what) => pure (Cand.capped what)
-      | none => pure Cand.unplanned
+      | none => pure (Cand.capped "worker unavailable")
     else
       let (p, m) := f ()
       job.memo.set (if d.keepMemo then m else Mochi.Remote.ReplanViews.empty)
@@ -1183,13 +1462,17 @@ def attemptIn (d : Daemon) (P : Pub) (job : Job) (usePool : Bool) : IO (Cand × 
   if usePool then poolTake d
   let aid ← d.nextAttempt.modifyGet fun n => (n, n + 1)
   let t0 ← IO.monoMsNow
-  d.attempts.modify (·.insert aid (t0, ← residentBytes, job, d.child))
+  let budget := if usePool then d.L.landHardMs else Mochi.Remote.ReplanDeadline.retryBudget d.L.landHardMs
+  d.attempts.modify (·.insert aid (t0, ← residentBytes, job, false, t0 + budget, none))
   let c ← try
-      attemptOn d P job
+      if d.child && !usePool then retryBounded d P job aid t0
+      else attemptOn d P job aid t0
     finally
-      d.attempts.modify (·.erase aid)
+      finishAttempt d aid job
       if usePool then poolDrop d
-  return (c, (← IO.monoMsNow) - t0)
+  let ms := (← IO.monoMsNow) - t0
+  let c := match ← job.refused.get with | some why => Cand.capped why | none => c
+  return (if ms >= budget then Cand.capped "time" else c, ms)
 
 /-- Install the bundle every plan is computed on (C27-R-planlane), after the machine
 has published snapshot `S` and the lane has brought `tab` and the flags table to it.
@@ -1220,16 +1503,23 @@ def planHere (d : Daemon) (s : DStateT) (k : Nat × ReqB → DStateT) (job : Job
     IO Laned := do
   let aid ← d.nextAttempt.modifyGet fun n => (n, n + 1)
   let t0 ← IO.monoMsNow
-  d.attempts.modify (·.insert aid (t0, ← residentBytes, job, false))
+  d.attempts.modify (·.insert aid (t0, ← residentBytes, job, false, t0 + d.L.landHardMs, none))
   -- `workspace new` on a single head is still answered from the head texts without
   -- the machine (`wsNewOnB_eq`), as it was before the lane
-  if let .agent (.wsNew ..) _ := job.req then
+  if (match job.req with | .agent (.wsNew ..) _ | .agent (.wsView ..) _ => true | _ => false) then
     if let some S ← d.snap.get then
       if let some (srv, bytes) := wsNewOnBT job.now job.rt job.reqB.toReq S then
-        job.path.set "bytes"
-        discard <| performAll srv
-        job.answer.resolve bytes
-        d.attempts.modify (·.erase aid)
+        -- Retire before effects: the watchdog may already have refused this
+        -- parent computation. A late checkout must not emit its audit event.
+        finishAttempt d aid job
+        match Mochi.Remote.ReplanDeadline.completion (← job.refused.get)
+            ((← IO.monoMsNow) - t0) d.L.landHardMs (srv, bytes) with
+        | .error why =>
+          job.answer.resolve (renderB job.rt (.fail (capRefusal job.req why)))
+        | .ok (srv, bytes) =>
+          job.path.set "bytes"
+          discard <| performAll srv
+          job.answer.resolve bytes
         return .answered
   -- `conflicts`, `resolve` and refresh read the snapshot's flags table (`planOnGI_itemsC`)
   let rows ← if usesRows job.req then
@@ -1237,7 +1527,8 @@ def planHere (d : Daemon) (s : DStateT) (k : Nat × ReqB → DStateT) (job : Job
       | some S => rowsFor d S true
       | none => pure none
     else pure none
-  let planner := d.plan rows (← d.kept.get) (← d.tab.get)
+  let original := d.plan rows (← d.kept.get) (← d.tab.get)
+  let planner := fun now req S => Mochi.Remote.ResolveReplyEffect.forB req (original now req S)
   -- the continuation of the machine under *this* planner, not the rows-free one the
   -- loop matched on
   let k := match dNextT planner s with
@@ -1247,13 +1538,13 @@ def planHere (d : Daemon) (s : DStateT) (k : Nat × ReqB → DStateT) (job : Job
     | some S => prepReq S job.reqB
     | none => job.reqB
   let s' ← IO.wait (Task.spawn (prio := .dedicated) fun _ => k (job.now, req))
-  d.attempts.modify (·.erase aid)
-  if (← IO.monoMsNow) - t0 > d.L.landHardMs then
-    -- planned past the cap (the watchdog stops a plan still running; this one
-    -- ended): refuse it, as if it never arrived; nothing was written
-    job.answer.resolve (renderB job.rt (.fail (capRefusal job.req "time")))
+  finishAttempt d aid job
+  match Mochi.Remote.ReplanDeadline.completion (← job.refused.get)
+      ((← IO.monoMsNow) - t0) d.L.landHardMs s' with
+  | .error why =>
+    job.answer.resolve (renderB job.rt (.fail (capRefusal job.req why)))
     return .answered
-  return .step s'
+  | .ok s' => return .step s'
 
 /-- C27-R-writelane: a candidate that appends no change. `.ws` is batchless by
 construction (`workspace new` emits its audit event and its bytes, no batch); a
@@ -1366,8 +1657,9 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
   if let some (k, rows) := fast then
     installBootRows d rows
     return ← worker d k cur pend
-  let (act, rows) := if d.prov then Mochi.Remote.dNextRows (d.plan none none none) s
-    else (dNextT (d.plan none none none) s, none)
+  let planner := fun now req S => Mochi.Remote.ResolveReplyEffect.forB req (d.plan none none none now req S)
+  let (act, rows) := if d.prov then Mochi.Remote.dNextRows planner s
+    else (dNextT planner s, none)
   installBootRows d rows
   match act with
   | .call x k => worker d (k (← sys x)) cur pend
@@ -1377,6 +1669,24 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     -- C27-R-writelane: FIFO, unless the head is still planning and a later
     -- candidate appends nothing (`nextJob`).
     let some (job, pend) ← nextJob d pend | return
+    -- Mandatory for every client, including an older/raw protocol sender.
+    -- A head header alone cannot replace the joined-tree checker receipt.
+    if let .agent cmd inp := job.reqB then
+      if Mochi.Foot.RequiredMerge.mayPublish cmd then
+        if let some S := planSnapT s then
+          if let .ok st := S.st then
+            if let some r := Mochi.Foot.RequiredMerge.stateRefusal st cmd inp.base.toList inp.wsFacts then
+              job.answer.resolve (renderB job.rt r)
+              return ← worker d s none pend
+    -- Read at the commit boundary, before effects or any replan. A new head
+    -- invalidates a checked merge rather than silently changing its checked tree.
+    if job.checkedHead.isSome then
+      let actual := (planSnapT s).bind fun S => match S.st with
+        | .ok st => some st.frontier
+        | .error _ => none
+      if let some r := Mochi.Remote.CheckedMerge.refusal job.checkedHead actual then
+        job.answer.resolve (renderB job.rt r)
+        return ← worker d s none pend
     -- Check at commit, even when speculation planned two creations on the same
     -- generation. The earlier checkout's audit event reserves its name.
     if let .agent cmd _ := job.req then
@@ -1448,24 +1758,34 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
       job.answer.resolve bytes
       worker d s none pend
     | .plan _ req p =>
+      let p := Mochi.Remote.ResolveRefusalGuard.guardB req p
+      let p := Mochi.Remote.ResolveReplyEffect.forB req p
       if tookMs > d.L.landHardMs then
         -- planned past the cap (the watchdog stops a plan still running; this one
         -- ended): refuse it, as if it never arrived; nothing was written
         job.answer.resolve (renderB job.rt (.fail (capRefusal job.req "time")))
         worker d s none pend
-      else match stepWith s job.now req p with
+      else match Mochi.Remote.ReplanDeadline.enter 0 d.L.landHardMs tookMs s job.now req (some p) with
         | some s' => worker d s' (some job) pend
         | none =>
           -- the machine was not waiting for this plan after all (`waitStep_const`
           -- says it is, given the snapshot test above, so this is a guard): plan it
           -- on the lane instead, exactly as before this change
-          match ← planHere d s k job with
-          | .step s' => worker d s' (some job) pend
-          | .answered => worker d s none pend
+          if d.child then
+            job.answer.resolve (renderB job.rt (.fail "the plan could not be validated; refused, nothing written; retry\n"))
+            worker d s none pend
+          else
+            match ← planHere d s k job with
+            | .step s' => worker d s' (some job) pend
+            | .answered => worker d s none pend
     | .unplanned =>
-      match ← planHere d s k job with
-      | .step s' => worker d s' (some job) pend
-      | .answered => worker d s none pend
+      if d.child then
+        job.answer.resolve (renderB job.rt (.fail "no bounded planning candidate; refused, nothing written; retry\n"))
+        worker d s none pend
+      else
+        match ← planHere d s k job with
+        | .step s' => worker d s' (some job) pend
+        | .answered => worker d s none pend
   | .publish S0 k =>
     let S ← mapObjs S0
     let k := withSnapD S k
@@ -1660,17 +1980,20 @@ then each frame built, sent and dropped. Neither the daemon nor the client holds
 reply -- `streamOn` folds it into one array and cost the daemon about a gigabyte a request.
 The bytes are `streamOn`'s (`CkptClone.streamOn_toList`, `payloadsOn_texts`,
 `responseB_split`, `streamOn_size`, `frame_size`); the header is built without the text
-table (`CkptClone.hdrFast_eq`). -/
+table (`CkptClone.hdrCount_eq`). -/
 def sendCkptStream (c : TCP.Socket.Client) (st : Mochi.Impl.Fast.FState)
     (p : CkptClone.Parts) : IO Unit := do
   let e := ByteArray.emptyWithCapacity 0
   let n := CkptClone.textChunk
   let hs := CkptClone.toOpt p.hashes
   let frame (b : ByteArray) : ByteArray := Mochi.Impl.BCodec.barr.enc b e
-  let head := frame (CkptClone.hdrB.enc (CkptClone.hdrFast st hs n) e)
+  -- B1: the texts are main's only (`CkptClone.ckptTextIds`), built ONCE here -- it is a
+  -- flatten of every head key -- and read both for the header's frame count and for the
+  -- frames themselves (`CkptClone.hdrCount_eq`)
+  let keys := CkptClone.chunk n (CkptClone.ckptTextIds st)
+  let head := frame (CkptClone.hdrB.enc (CkptClone.hdrCount st hs keys.length) e)
   let tree := frame (CkptClone.treeB.enc (st.head.get Mochi.Impl.treePath).treeOps.toList e)
   let docs := frame (CkptClone.docsB.enc p.docs e)
-  let keys := CkptClone.chunk n st.texts.keys
   -- the live files' paths, last, so the client writes files without decoding the tree
   -- (`CkptClone.filesFromPaths_eq`); the tree frame is still sent, and kept on disk
   let files := frame (CkptClone.filesB.enc (CkptClone.filesOf st) e)
@@ -1743,11 +2066,11 @@ partial def readBodyBy (c : TCP.Socket.Client) (len deadline : Nat) (acc : ByteA
 
 /-- Compute a read's reply on its own task; answer `503` at the soft deadline
 (the slot is held until the computation ends). -/
-def serveRead (d : Daemon) (c : TCP.Socket.Client) (rt : Http.Route) (req : Req) : IO Unit := do
+def serveRead (d : Daemon) (rid : Nat) (c : TCP.Socket.Client) (rt : Http.Route) (req : Req) : IO Unit := do
   let some S ← d.snap.get | sendClose c (busy "the store is not loaded yet\n"); return
   let now ← wallMs
-  let id ← d.nextId.modifyGet fun n => (n, n + 1)
-  d.reading.modify (·.insert id (← IO.monoMsNow))
+  if let some r := (← d.active.get)[rid]? then
+    d.reading.modify (·.insert rid r)
   let rT ← IO.asTask (prio := .dedicated) (readReply d now rt req S)
   let t := rT.map (prio := .dedicated) fun r => match r with
     | .ok b => b
@@ -1761,7 +2084,7 @@ def serveRead (d : Daemon) (c : TCP.Socket.Client) (rt : Http.Route) (req : Req)
   | some b => sendCloseB c b
   | none => sendClose c (busy "the read took too long\n")
   -- the slot and the hard cap last until the computation ends
-  discard <| IO.mapTask (fun _ => d.reading.modify (·.erase id)) t
+  discard <| IO.mapTask (fun _ => d.reading.modify (·.erase rid)) t
   discard <| IO.wait t
 
 /-- The additive CLI replies use the same read slots, deadlines and snapshot
@@ -1779,11 +2102,11 @@ def cliLogTarget (h : Http.Head) : Option (Bool × Nat) :=
 /-- Socket activation recognizes exactly the same complete-log routes. -/
 theorem cliLogTarget_eq : @cliLogTarget = @CliGet.logTarget := rfl
 
-def serveCliRead (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) (target : CliRead.Target)
+def serveCliRead (d : Daemon) (rid : Nat) (paths : CliPaths) (c : TCP.Socket.Client) (target : CliRead.Target)
     (logJson : Bool := false) : IO Unit := do
   let some P ← d.pub.get | sendClose c (busy "the store is not loaded yet\n"); return
-  let id ← d.nextId.modifyGet fun n => (n, n + 1)
-  d.reading.modify (·.insert id (← IO.monoMsNow))
+  if let some r := (← d.active.get)[rid]? then
+    d.reading.modify (·.insert rid r)
   let rT ← IO.asTask (prio := .dedicated) do
     if let .log n := target then return Mochi.Foot.LogAll.reply logJson n P.S.st
     match P.S.st with
@@ -1812,7 +2135,7 @@ def serveCliRead (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) (target
   match r with
   | some b => sendCloseB c b
   | none => sendClose c (busy "the read took too long\n")
-  discard <| IO.mapTask (fun _ => d.reading.modify (·.erase id)) t
+  discard <| IO.mapTask (fun _ => d.reading.modify (·.erase rid)) t
   discard <| IO.wait t
 
 /-- Only values computed from this pinned generation enter the bounded cache.
@@ -1852,11 +2175,11 @@ def statusRefsReply (P : Pub) (body : ByteArray) : IO ByteArray := do
 
 /-- Uses the existing read admission, memory watchdog and both deadlines. A
 soft refusal holds its slot until computation finishes, as other CLI reads do. -/
-def serveStatusRefs (d : Daemon) (c : TCP.Socket.Client) (body : ByteArray)
+def serveStatusRefs (d : Daemon) (rid : Nat) (c : TCP.Socket.Client) (body : ByteArray)
     (basis : Option Nat := none) (diffBasis : Bool := false) : IO Unit := do
   let some P ← d.pub.get | sendClose c (busy "the store is not loaded yet\n"); return
-  let id ← d.nextId.modifyGet fun n => (n, n + 1)
-  d.reading.modify (·.insert id (← IO.monoMsNow))
+  if let some r := (← d.active.get)[rid]? then
+    d.reading.modify (·.insert rid r)
   let rT ← IO.asTask (prio := .dedicated) do
     match basis with
     | none => statusRefsReply P body
@@ -1879,7 +2202,7 @@ def serveStatusRefs (d : Daemon) (c : TCP.Socket.Client) (body : ByteArray)
   match ← IO.waitAny [t.map some (sync := true), Task.map (x := tmo) (sync := true) (fun _ => none)] with
   | some b => sendCloseB c b
   | none => sendClose c (busy "the read took too long\n")
-  discard <| IO.mapTask (fun _ => d.reading.modify (·.erase id)) t
+  discard <| IO.mapTask (fun _ => d.reading.modify (·.erase rid)) t
   discard <| IO.wait t
 
 def withSlot (d : Daemon) (cls : Class) (act : IO Unit) : IO Bool := do
@@ -1960,22 +2283,42 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           (acc.extract n acc.size) t0
         | pure ()                       -- readBodyOr has answered and journalled it
       let receivedAt ← IO.monoMsNow
+      if h.method == "GET" && h.target == "/api/checked-merge" then
+        sendClose c (Http.render (Http.text 200 "mochi checked merge 2\n") (.fail ""))
+        return
       let basis := if h.method == "GET" then
           match Mochi.Impl.Cli.splitPath h.target with
           | ["api", "cli", "basis", n] => n.toNat?
           | ["api", "cli", "diff-basis", n] => n.toNat?
           | _ => none
         else none
+      -- C27-R-project-id: the project's own identity, answered on the `serve` paths too.
+      -- The inetd path has the same hook; `serve` dispatches here instead of through
+      -- `Http.route`, which is why the first version answered 404 under `serve` and only
+      -- worked under socket activation. Both serve paths need it (loaded and footprint).
+      if h.method == "GET" && (h.target.splitOn "?").headD "" == "/api/project" then
+        let rid ← beginReq d "project" true
+        let lb ← try IO.FS.readBinFile logFile catch _ => pure ByteArray.empty
+        match Mochi.Impl.Agent.ProjectGuard.projectId lb.toList with
+        | some pid => sendClose c (Http.render (Http.text 200 (pid ++ "\n")) (.fail ""))
+        | none =>
+          sendClose c (Http.render
+            (Http.text 404 "this store has no landed change to identify it by\n") (.fail ""))
+        endReq d rid "/api/project" "answered"
+        return
       if compact || basis.isSome then
-        let rid ← beginReq d "status" true
-        serveStatusRefs d c body basis (WorkspaceDiff.target h.method h.target).isSome
-        endReq d rid "compact-status" "answered"
+        -- Attribution reads only the name prefix, not the complete file payload.
+        let ws := (Mochi.Impl.BCodec.string.dec (body.extract 0 (min body.size 4096)) 0).map (·.1) |>.getD ""
+        let kind := if compact then "status" else if (WorkspaceDiff.target h.method h.target).isSome then "diff-basis" else "status-basis"
+        let rid ← beginReq d kind true ws
+        serveStatusRefs d rid c body basis (WorkspaceDiff.target h.method h.target).isSome
+        endReq d rid h.target "answered"
         return
       let logRequest := cliLogTarget h
       let logJson := (logRequest.map (·.1)).getD false
       if let some target := (logRequest.map (fun p => CliRead.Target.log p.2)).or (CliRead.parse h) then
         let rid ← beginReq d "cli" true
-        serveCliRead d paths c target logJson
+        serveCliRead d rid paths c target logJson
         endReq d rid "cli-read" "answered"
         return
       if HeadCk.isCkStream h then
@@ -2063,6 +2406,9 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
         sendClose c (Http.render rt (.fail ""))
       | some (.error m) => sendClose c (Http.render rt (.fail m))
       | some (.ok reqB) =>
+        let checkedHead ← match Mochi.Remote.CheckedMerge.parseTarget h.target with
+          | .ok h => pure h
+          | .error msg => sendClose c (Http.render rt (.fail msg)); return
         let decodedAt ← IO.monoMsNow
         if let .agent (.status ..) inp := reqB then
           logD s!"status ingress bytes={body.size} files={inp.files.length} body_ms={receivedAt-t1} decode_ms={decodedAt-receivedAt}"
@@ -2082,7 +2428,7 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           let phase ← IO.mkRef ""
           let memo ← IO.mkRef Mochi.Remote.ReplanViews.empty
           let job : Job := ⟨← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase, memo,
-            Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target⟩
+            Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target, ← IO.mkRef none, checkedHead⟩
           -- C27-R-readlane: a request that writes nothing commutes with the commit
           -- order (`ReadLane.readOnly_outside_commit`), so it is answered from the
           -- bundle it pinned and never takes a ticket. This is what stops a
@@ -2111,31 +2457,35 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           endReq d rid (← pathRef.get) "answered" (← phase.get)
         | _, _ =>
           let rid ← beginReq d (reqKind req) true (reqWs req)
-          serveRead d c rt reqB.toReq
+          serveRead d rid c rt reqB.toReq
           endReq d rid (reqPath req) "answered"
     if !ran then
       refuseBusy d c "http" h.target (if cls == .land then "land-queue-full" else "read-slots-full")
         (if cls == .land then "too many landings queued; retry\n" else "busy; retry\n")
         (since := t0)
 
-/-- Enforce the caps the shell alone can: a landing planned too long or
-growing memory too far, or a read running past its hard cap, stops the daemon. -/
+/-- Refuse expired parent plans without stopping the daemon. Retirement gates
+all late results before effects. The separate raw-read watchdog remains unchanged. -/
 partial def watchdog (d : Daemon) : IO Unit := do
   IO.sleep 100
   let now ← IO.monoMsNow
   -- C27-R-planlane: every planning attempt running now, not just one. An attempt in
-  -- a child has its own caps (`planIn`): the daemon is not stopped for it.
-  for (_, (t0, rss0, job, inChild)) in ← d.attempts.get do
-    unless inChild do
+  -- a child has its own caps (`planIn`); parent refusal is request-local too.
+  for (aid, (start, rss0, job, inChild, deadline, why)) in ← d.attempts.get do
+    unless inChild || why.isSome do
       let rss ← residentBytes
       let over := match rss0, rss with
         | some a, some b => b > a + d.L.landMemBytes
         | _, _ => false
-      if now - t0 > d.L.landHardMs || over then
-        job.answer.resolve (renderB job.rt (.fail (capRefusal job.req (if over then "memory" else "time"))))
-        logD s!"a request ({reqKind job.req}) exceeded the {if over then "memory" else "time"} cap while being planned; exiting (nothing of it was written)"
-        IO.sleep 500
-        IO.Process.exit 75
+      if now >= deadline || over then
+        let reason := if over then "memory" else "time"
+        let claimed ← d.attempts.modifyGet fun m => match m[aid]? with
+          | some (t,r,j,false,deadline,none) =>
+            (true,m.insert aid (t,r,j,false,deadline,some reason))
+          | _ => (false,m)
+        if claimed then
+          job.answer.resolve (renderB job.rt (.fail (capRefusal job.req reason)))
+          logD s!"a request ({reqKind job.req}) exceeded the {reason} cap while being planned; refused (nothing of it was written); attempt={aid} ws={reqWs job.req} elapsed_ms={now-start} budget_ms={deadline-start}"
   -- C27: each request's peak, and the memory cap over a whole read
   if let some rss ← residentBytes then
     d.active.modify fun m => m.fold (fun acc k r => acc.insert k { r with peak := max r.peak rss }) m
@@ -2143,12 +2493,12 @@ partial def watchdog (d : Daemon) : IO Unit := do
     let writing := (← d.attempts.get).isEmpty && (← d.active.get).fold (fun b _ r => b || !r.capped) false
     for (id, r) in ← d.active.get do
       if r.capped && !writing && rss > r.rss0 + d.L.landMemBytes then
-        logD s!"request id={id} kind={r.kind} grew resident memory by {mb (rss - r.rss0)} MB, past the {mb d.L.landMemBytes} MB cap; exiting (a read writes nothing)"
+        logD s!"request id={id} kind={r.kind} ws={r.ws} grew resident memory by {mb (rss - r.rss0)} MB, past the {mb d.L.landMemBytes} MB cap; exiting (a read writes nothing)"
         IO.sleep 300
         IO.Process.exit 75
-  for (_, t0) in ← d.reading.get do
-    if now - t0 > d.L.readHardMs then
-      logD "a read exceeded the hard time cap; exiting"
+  for (id, r) in ← d.reading.get do
+    if now - r.t0 > d.L.readHardMs then
+      logD s!"a read exceeded the hard time cap; exiting request id={id} kind={r.kind} ws={r.ws} elapsed_ms={now-r.t0} budget_ms={d.L.readHardMs}"
       IO.Process.exit 75
   watchdog d
 
@@ -2249,8 +2599,8 @@ def bootArraysFromFiles : IO (Option DStateT) := do
     return none
 
 /-- How many landings a boot will certify flag rows for. Above this the boot
-takes the plain loader and the flags table is built on first use, as it was
-before the rows were shared. The two loaders reach the SAME state --
+takes the plain loader and derives its flags from that loaded state before
+listening. Requests therefore do not pay a second full replay on a cold cache. The two loaders reach the SAME state --
 `fastBootArraysRows_eq` -- so this chooses only whether the seed is produced,
 never what is loaded. Certifying costs about 8 ms a landing at a thousand
 landings and about 52 ms at seventeen thousand (C27-R-loadedboot-998), so an
@@ -2273,7 +2623,7 @@ def bootRowsFromFiles (hot : Bool) (maxLandings : Nat) : IO (Option DStateT × O
     if n > maxLandings then
       let t0 ← IO.monoMsNow
       let initial ← bootArraysFromFiles
-      logD s!"boot rows: not certified at boot: {n} landings above --boot-rows-max {maxLandings}; the flags table is built on first use; wall_ms={(← IO.monoMsNow)-t0}"
+      logD s!"boot rows: not certified at boot: {n} landings above --boot-rows-max {maxLandings}; flags are warmed before serving; wall_ms={(← IO.monoMsNow)-t0}"
       return (initial, none)
     let dirty ← sys (.read Mochi.Crash.dirtyF)
     let t0 ← IO.monoMsNow
@@ -2299,14 +2649,14 @@ def serve (args : List String) : IO UInt32 := do
   let load ← Std.Mutex.new ({} : Load)
   let snap ← IO.mkRef (none : Option SnapT)
   let jobs ← Std.CloseableChannel.new (α := Job)
-  let attempts ← IO.mkRef ({} : Std.HashMap Nat (Nat × Option Nat × Job × Bool))
+  let attempts ← IO.mkRef ({} : Std.HashMap Nat (Nat × Option Nat × Job × Bool × Nat × Option String))
   let pub ← IO.mkRef (none : Option Pub)
   let nextGen ← IO.mkRef 0
   let rowsAt ← IO.mkRef (none : Option (Nat × Option (List (ChangeId × List Flag))))
   let rowsM ← Std.Mutex.new ()
   let nextAttempt ← IO.mkRef 0
   let running ← Std.Mutex.new 0
-  let reading ← IO.mkRef ({} : Std.HashMap Nat Nat)
+  let reading ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
   let nextId ← IO.mkRef 0
   let active ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
   let rix ← IO.mkRef (none : Option Rix.Rix)
@@ -2333,6 +2683,7 @@ def serve (args : List String) : IO UInt32 := do
   let fixedPool := flagNat args "--plan-pool"
   let pool ← IO.mkRef (max 1 (fixedPool.getD 1))
   let plan := fun rows kept tab now req S =>
+    Mochi.Remote.ResolveRefusalGuard.guardB req <|
     Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
       (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
         (Mochi.Remote.ResolveAtomic.guardB req (Mochi.Remote.RepairGate.guardB req S (Mochi.Foot.QueueBytes.plan prov rows kept tab now req S))))
@@ -2345,6 +2696,18 @@ def serve (args : List String) : IO UInt32 := do
   let _ ← IO.asTask (prio := .dedicated) do
     let (initial, rows) ← bootRowsFromFiles d.prov (bootRowsMax args)
     installBootRows d rows
+    -- Finish a clean boot's flags before admitting any request. The plain
+    -- loader remains available above bootRowsMax; derive its rows from the
+    -- snapshot it already loaded instead of replaying a second loaded store
+    -- inside the first request (LoadedFlags.fromState_eq_bootRows).
+    if d.prov then
+      match initial with
+      | some (.pub S _) =>
+        let start ← IO.monoMsNow
+        let rss0 := (← residentBytes).getD 0
+        let ready ← rowsFor d S true
+        logD s!"boot flags: complete={ready.isSome} wall_ms={(← IO.monoMsNow)-start} rss_start_kB={rss0 / 1024} rss_kB={(← residentBytes).getD 0 / 1024}"
+      | _ => pure ()
     worker d (initial.getD dInitT) none
   -- boot (recovery) runs on the worker; serve once the first snapshot is published
   -- *and* its bundle is installed. `d.snap` is set a little earlier in the same
@@ -2802,9 +3165,9 @@ def publishFlatIn (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (R : Mochi.F
   let old ← f.saved.get
   if (old.map (·.1)) == R.main.back? then return Mochi.Shell.FlatBoot.table old
   let t0 ← IO.monoMsNow
-  let compute := fun (_ : Unit) => Mochi.Foot.FlatBootReuse.advance f.keys.get R old
+  let compute := fun (_ : Unit) => Mochi.Foot.PrefixMemo.advance f.keys.get R old
   let result ← if d.child then do
-      let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.FlatPacketRefs.produce f.keys.get R old ())
+      let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.PrefixMemo.produce f.keys.get R old ())
         d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
       pure (if code == 0 then Mochi.Foot.FlatPacketRefs.decode old bytes else none)
     else pure none
@@ -2825,43 +3188,109 @@ def prepareFootReq (S : FootSnapshot) (req : ReqB) : ReqB :=
   | .ok D, .agent cmd inp => .agent (Mochi.Foot.withFlagReadsRd D.reads inp.meta cmd) inp
   | _, _ => req
 
-/-- A kept exact-prefix table, or its one new report row. Cold/historical
-compatibility remains behind the existing planner caps. -/
-def rowsFoot (d : Daemon) (S : FootSnapshot) : IO (Option (List (Mochi.ChangeId × List Mochi.Flag))) := do
+/-- The same request transform, skipping its tree read when the named
+landings have no read keys. No publication cache is forced here. -/
+def prepareFootReqCompact (S : FootSnapshot) (req : ReqB) : ReqB :=
+  match S.rd,req with
+  | .ok D,.agent cmd inp => .agent (Mochi.Foot.PrepareResolve.command D.reads inp.meta cmd) inp
+  | _,_ => req
+
+theorem prepareFootReqCompact_eq (S : FootSnapshot) (T : SnapT)
+    (h : Mochi.Remote.RdMachine.RelF2 S T) (I : InvSnap T) (req : ReqB) :
+    prepareFootReqCompact S req = prepareFootReq S req := by
+  cases hr : S.rd with
+  | error e => cases req <;> simp only [prepareFootReqCompact,prepareFootReq,hr]
+  | ok D =>
+    have hd := h.2.2.2.1
+    cases hs : T.st with
+    | error e => rw [hr,hs] at hd; exact hd.elim
+    | ok st =>
+      rw [hr,hs] at hd
+      cases req with
+      | other q => simp only [prepareFootReqCompact,prepareFootReq,hr]
+      | agent cmd inp =>
+        simp only [prepareFootReqCompact,prepareFootReq,hr,
+          Mochi.Foot.PrepareResolve.command_eq (h.2.2.2.2 st hs) (I st hs) hd.reads]
+
+#print axioms prepareFootReqCompact_eq
+
+/-- Recover flags through the existing compact checker inside the planning caps.
+Only the small serialized flags table crosses back into the parent. -/
+def rebuildRowsFoot (d : Daemon) (cache : Thunk Mochi.Foot.KeyCache) (S : FootSnapshot) :
+    IO (Option FlagsKept) := do
+  let .ok D := S.rd | return none
+  let count := D.reads.main.size
+  let compute := fun (_ : Unit) =>
+    match Mochi.Foot.ForkFlags.cold cache.get D.reads with
+    | none => ByteArray.empty
+    | some rows => (renderKept ⟨S.l.size,logHash S.l,count,rows⟩).toUTF8
+  let raw ← if d.child then do
+      poolTake d
+      try
+        let (code,bytes) ← planChildRaw compute d.L.landMemBytes.toUInt64
+          (min d.L.landHardMs 4000000000).toUInt32
+        if code == 0 then pure (some bytes)
+        else
+          logD s!"flags table: compact recovery ended with status={code}"
+          pure none
+      finally poolDrop d
+    else do
+      pure (some (← IO.wait (Task.spawn (prio := .dedicated) compute)))
+  let some bytes := raw | return none
+  let some text := String.fromUTF8? bytes | return none
+  let some kept := parseKept text | return none
+  unless kept.ll == S.l.size && kept.lh == logHash S.l && kept.m == count do return none
+  return some kept
+
+/-- Extend a kept one-row table directly and recover any other cache miss with
+compact reads. Every successful recovery carries the existing TabOK contract. -/
+def rowsFoot (d : Daemon) (S : FootSnapshot) (cache : Thunk Mochi.Foot.KeyCache := Thunk.mk fun _ => ⟨{}⟩) :
+    IO (Option (List (Mochi.ChangeId × List Mochi.Flag))) := do
   unless d.prov do return none
   let .ok D := S.rd | return none
   let kept ← match ← d.flags.get with
     | some k => pure (some k)
     | none => loadKept S.l
-  let some k := kept | return none
   let count := D.reads.main.size
-  if k.m == count then
-    d.flags.set (some k)
-    return some k.rows
-  if count == k.m + 1 then
-    if let some cid := D.reads.main.back? then
-      if let .ok report := Mochi.Foot.ReportFlagsThin.report D.reads cid then
-        let rows := k.rows ++ Mochi.Impl.Agent.rowOf cid report.flags
-        let next : FlagsKept := ⟨S.l.size,logHash S.l,count,rows⟩
-        d.flags.set (some next)
-        saveKept next
-        return some rows
-  return none
+  if let some k := kept then
+    if k.m == count then
+      d.flags.set (some k)
+      return some k.rows
+    if count == k.m + 1 then
+      if let some cid := D.reads.main.back? then
+        if let .ok report := Mochi.Foot.ReportFlagsThin.report D.reads cid then
+          let rows := k.rows ++ Mochi.Impl.Agent.rowOf cid report.flags
+          let next : FlagsKept := ⟨S.l.size,logHash S.l,count,rows⟩
+          d.flags.set (some next)
+          saveKept next
+          return some rows
+  let t0 ← IO.monoMsNow
+  let some next ← rebuildRowsFoot d cache S | return none
+  d.flags.set (some next)
+  saveKept next
+  logD s!"flags table: recovered {next.m} landings ({next.rows.length} flagged) from compact reads in {(← IO.monoMsNow)-t0} ms"
+  return some next.rows
 
 inductive FootCandidate where
   | ws (server : List Action) (bytes : ByteArray)
   | plan (req : ReqB) (p : Mochi.Remote.PlanReplyB.Packed)
 
 /-- The existing bounded transport, with a proved native checkout envelope. -/
-def wsFootAttempt (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (job : Job) :
+def wsFootAttempt (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (job : Job) (onChildEnd : IO Unit := pure ()) :
     IO (Except String (Option (List Action × ByteArray))) := do
   let saved ← f.saved.get
   let compute := fun (_ : Unit) => match S.rd with
-    | .ok D => Mochi.Foot.Direct.wsNewSaved saved f.flat f.keys.get job.now job.rt job.reqB.toReq D.reads
+    | .ok D =>
+      -- `MergedCached.ws_sound`: the same no-batch loaded plan, from per-key
+      -- reads. Keep it inside this existing bounded attempt and retirement.
+      match Mochi.Foot.MergedCached.ws f.keys.get job.now job.rt job.reqB.toReq D.reads with
+      | some answer => some answer
+      | none => Mochi.Foot.PlainCheckout.ws saved f.flat f.keys.get job.now job.rt job.reqB.toReq D.reads
     | .error _ => none
   if d.child then
     let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.wsEncode (compute ()))
       d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+    onChildEnd
     match code with
     | 0 => match Mochi.Foot.wsDecode bytes with
       | some result => return .ok result
@@ -2871,59 +3300,325 @@ def wsFootAttempt (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (job : Job) 
     | _ => return .error "memory"
   return .ok (compute ())
 
+-- C27-R-mapped-refresh: where a mapped refresh's time goes, against the
+-- planner's own reader -- the one `RefreshRetreat.plan` hands to `tryPlanTab`, with
+-- the text cache, the framed snapshot reader and `refreshReadStore`'s memos on
+-- it, and the daemon's published table in hand. Each term is forced inside its
+-- own window (`IO.mkRef`, as footcheck's `timed` does), so the numbers are not
+-- shifted by a sunk `let`. Behind `MOCHID_REFRESH_PHASES`; not on any path.
+-- C31-G7-mapped-child-peak: WHICH STRUCTURES the planning child holds. Each term
+-- is forced on the planner's own reader and its value dropped; what stays is what
+-- the reader's memos retained, which is the child's peak. Behind
+-- MOCHID_REFRESH_MEM; not on any request's path.
+def memN (label : String) (f : Unit → Nat) : IO Unit := do
+  let b0 := ((← residentBytes).getD 0) / 1048576
+  let t0 ← IO.monoMsNow
+  let r ← IO.mkRef (f ())
+  let v ← r.get
+  let b1 := ((← residentBytes).getD 0) / 1048576
+  let pk := ((← peakBytes).getD 0) / 1048576
+  logD s!"refresh mem: {label} {t0 - t0 + ((← IO.monoMsNow) - t0)} ms ({v}) rss {b0} -> {b1} MB (+{b1 - b0}) peak {pk} MB"
+
+open Mochi Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Foot in
+def refreshMem (keys : Mochi.Foot.KeyCache) (tab : Option Mochi.Impl.Fast.TabI)
+    (rows : Option (List (Mochi.ChangeId × List Mochi.Flag))) (now : Nat)
+    (S : FootSnapshot) (req : ReqB) : IO Unit := do
+  let .ok D := S.rd | logD "refresh mem: the reads are an error"
+  let .agent (.refresh ws j) inp := req | logD "refresh mem: not a refresh"
+  let some rs := rows | logD "refresh mem: no flag rows"
+  let some (.change n) := Base.parse inp.base.toList | logD "refresh mem: base is not numbered"
+  let [h] := frontierRd D.reads | logD "refresh mem: main has more than one head"
+  -- the same wrapper RefreshTree.plan installs, so this measures the planner's reader
+  let R0 := if n == h then D.reads else
+    match retreat keys D.reads n with
+    | some fr => if fr.last == h then treeAdvanceRd D.reads n fr.chain h else D.reads
+    | none => D.reads
+  memN "WRAPPER: the base record through R0.snap n" fun _ =>
+    (R0.snap n Mochi.Impl.treePath).treeOps.size
+  memN "WRAPPER: the head record through R0.snap h (advanced)" fun _ =>
+    (R0.snap h Mochi.Impl.treePath).treeOps.size
+  memN "WRAPPER: unwrapped D.reads.snap h for contrast" fun _ =>
+    (D.reads.snap h Mochi.Impl.treePath).treeOps.size
+  let R := (refreshReadStore
+    {D with reads := framedSnapshotReader keys (memoHeads (LandTextCache.reader tab R0))}
+    inp).reads
+  logD s!"refresh mem: start n={n} h={h} tab={repr (tab.map (·.c))} rss {((← residentBytes).getD 0) / 1048576} MB peak {((← peakBytes).getD 0) / 1048576} MB"
+  memN "the base view's TREE record, first read" fun _ =>
+    (baseGetRd R (some n) Mochi.Impl.treePath).treeOps.size
+  memN "the base view's TREE record, second read (cached now)" fun _ =>
+    (baseGetRd R (some n) Mochi.Impl.treePath).treeOps.size
+  memN "the HEAD view's TREE record, first read" fun _ =>
+    (baseGetRd R (some h) Mochi.Impl.treePath).treeOps.size
+  memN "the HEAD view's TREE record, second read" fun _ =>
+    (baseGetRd R (some h) Mochi.Impl.treePath).treeOps.size
+  memN "R.head's TREE record (the framed reader's)" fun _ => (R.head Mochi.Impl.treePath).treeOps.size
+  memN "that tree record's total tids (the quadratic part)" fun _ =>
+    ((baseGetRd R (some n) Mochi.Impl.treePath).treeOps.toList.map (fun o => o.past.length)).foldl (· + ·) 0
+  memN "the texts memo forced" fun _ => (LandTextCache.make tab R).get.size
+  memN s!"the base table" fun _ => (RefreshRetreat.baseTabOf tab keys R n).m.size
+  let tn := RefreshRetreat.baseTabOf tab keys R n
+  memN "undecided from the table" fun _ => (undecidedTab (some tn) R (some n) []).length
+  memN "the view's bytes FROM THE TABLE (UFlatRetry.view)" fun _ =>
+    (UFlatRetry.view (some tn) R (some n)).length
+  memN "the view's bytes PER FILE (viewFilesAnyB)" fun _ =>
+    (RefreshRd.viewFilesAnyB R (some n)).length
+  memN "the whole decoded store (readStore)" fun _ => (readStore R).length
+  memN "the head view's files (Repo.files)" fun _ =>
+    (Mochi.Forge.Repo.files (readSource R (readStore R))).elim 0 List.length
+  memN "conflict files" fun _ => (RefreshRd.conflictFilesRead R).length
+  memN "the snapshot object from the base table" fun _ =>
+    (SnapshotArrays.snapshot (some tn) R {} (mkWorkspaceB inp.files) (some n) (wsId ws) "refresh" []).edits.length
+  memN "the whole flat tryPlanTab" fun _ =>
+    if (RefreshRetreat.tryPlanTab tab keys R rs now ws j inp).isSome then 1 else 0
+
+def timedN (label : String) (f : Unit → Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let r ← IO.mkRef (f ())
+  let v ← r.get
+  logD s!"refresh phase: {label} {(← IO.monoMsNow) - t0} ms ({v}) rss_mb={(((← residentBytes).getD 0) / 1048576)}"
+
+open Mochi Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Foot in
+def refreshPhases (keys : Mochi.Foot.KeyCache) (tab : Option Mochi.Impl.Fast.TabI)
+    (rows : Option (List (Mochi.ChangeId × List Mochi.Flag))) (now : Nat)
+    (S : FootSnapshot) (req : ReqB) : IO Unit := do
+  let .ok D := S.rd | logD "refresh phase: the reads are an error"
+  let .agent (.refresh ws j) inp := req | logD "refresh phase: not a refresh"
+  let some rs := rows | logD "refresh phase: no flag rows, the request reloads the store"
+  -- exactly the reader the planner plans on
+  let R := (refreshReadStore
+    {D with reads := framedSnapshotReader keys (memoHeads (LandTextCache.reader tab D.reads))}
+    inp).reads
+  let some (.change n) := Base.parse inp.base.toList
+    | logD "refresh phase: the base is not a numbered change"
+  let [h] := frontierRd R | logD "refresh phase: main has more than one head"
+  logD s!"refresh phase: base n={n} head h={h} published tab={repr (tab.map (·.c))}"
+  timedN s!"base table for {n}" fun _ => (RefreshRetreat.baseTabOf tab keys R n).m.size
+  let tn := RefreshRetreat.baseTabOf tab keys R n
+  let th := RefreshRetreat.baseTabOf tab keys R h
+  timedN s!"head table for {h}" fun _ => th.m.size
+  timedN "base undecided from the table" fun _ => (undecidedTab (some tn) R (some n) []).length
+  timedN "head undecided from the table" fun _ => (undecidedTab (some th) R (some h) []).length
+  let W := mkWorkspaceB inp.files
+  let o := SnapshotArrays.snapshot (some tn) R {} W (some n) (wsId ws) "refresh" []
+  timedN "snapshot object from the base table" fun _ => o.edits.length
+  timedN "encode and hash that object" fun _ => (cobjC.enc o).length
+  let A := PreviewRd.result R o
+  timedN "the thin report" fun _ => (ReportFlagsThin.report A o.id).toOption.elim 0 (fun r => r.conflicts.length + 1)
+  timedN "the new view's bytes (viewFilesAnyB A none)" fun _ => (RefreshRd.viewFilesAnyB A none).length
+  timedN "the same bytes from the head table" fun _ => (UFlatRetry.view (some th) A (some h)).length
+  let nc := RefreshByteViews.cache (Thunk.mk fun _ => LocalRefreshViews.view tn R n)
+  let hc := RefreshByteViews.cache (Thunk.mk fun _ => LocalRefreshViews.view th R h)
+  timedN "the base cache over every workspace path" fun _ =>
+    (inp.files.filterMap fun x => RefreshByteViews.lookupList nc x.1).length
+  timedN "the head cache over every workspace path" fun _ =>
+    (inp.files.filterMap fun x => RefreshByteViews.lookupList hc x.1).length
+  timedN "conflict files" fun _ => (RefreshRd.conflictFilesRead A).length
+  timedN "lenient conflict files" fun _ => (RefreshRd.conflictFilesLenientRead A).length
+  timedN "tree conflicts" fun _ => (treeConflicts (ReplyRd.src A []).tree).length
+  let lost := recreated (baseGetRd R (some n) Mochi.Impl.treePath).treeOps.toList
+    (baseGetRd A none Mochi.Impl.treePath).treeOps.toList
+  let W1 := RefreshRd.dropViewB (RefreshRd.viewFilesAnyB A none) W
+    (fun q => (RefreshByteViews.lookupList nc q).map joinLines) lost
+  timedN "drop through the base cache" fun _ => W1.length
+  let kept := RefreshRd.keptEditsB W (fun q => (RefreshByteViews.lookupList nc q).map joinLines) W1
+  timedN "kept edits" fun _ => kept.length
+  timedN "sync actions" fun _ => (RefreshRd.syncActsB (wsDir ws) W (W1 ++ kept)).length
+  timedN "refresh mark" fun _ =>
+    (refreshMark (wsDir ws) (baseGetRd R (some h) Mochi.Impl.treePath).treeOps.toList (Base.change h)).length
+  timedN "based" fun _ => (RefreshRd.based R n ws).length
+  timedN "open hints (openItems, through readItems)" fun _ => (RefreshRd.openItems R rs ws).length
+  timedN "the whole store read (readStore)" fun _ => (readStore R).length
+  let St := readStore R
+  let src := readSource R St
+  timedN "the head view's files (Repo.files src)" fun _ =>
+    (Mochi.Forge.Repo.files src).elim 0 List.length
+  -- the same files from the published table, for contrast: `Repo.files` is not
+  -- where `readItems` spends, so serving the head doc from the table buys nothing
+  timedN "the head view's files from the published table" fun _ =>
+    (Mochi.Forge.Repo.files {src with doc := HeadDocs.doc tab R}).elim 0 List.length
+  timedN "readDropped" fun _ => (readDropped src).length
+  timedN "conflictFilesFast" fun _ => (RefreshRd.conflictFilesFast src).length
+  timedN "conflictFilesLenientFast" fun _ => (RefreshRd.conflictFilesLenientFast src).length
+  timedN "readItems" fun _ => (readItems R rs).toOption.elim 0 List.length
+  timedN "the whole result (report and readResult)" fun _ =>
+    (LocalRefreshViews.result tn th rs {PreviewRd.replyInput inp with now} inp.files j ws R A n h o.id o).length
+  timedN "the whole singleClean" fun _ =>
+    ((LocalRefreshViews.singleClean tn th R rs {PreviewRd.replyInput inp with now}
+      inp.files j ws n h).map List.length).getD 0
+  timedN "the whole flat tryPlanTab" fun _ =>
+    if (RefreshRetreat.tryPlanTab tab keys R rs now ws j inp).isSome then 1 else 0
+
 /-- A single bounded attempt, using the existing child process transport.
 No request is committed here. -/
 def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (List (Mochi.ChangeId × List Mochi.Flag)))
     (job : Job) : IO (Except String FootCandidate) := do
   let aid ← d.nextAttempt.modifyGet fun n => (n,n+1)
   let t0 ← IO.monoMsNow
-  d.attempts.modify (·.insert aid (t0, ← residentBytes, job, d.child))
+  d.attempts.modify (·.insert aid (t0, ← residentBytes, job, false, t0 + d.L.landHardMs, none))
   try
-    if let .agent (.wsNew _ none _) _ := job.reqB then
-      match ← wsFootAttempt d f S job with
+    if (match job.reqB with | .agent (.wsNew _ none _) _ | .agent (.wsView ..) _ => true | _ => false) then
+      let left := Mochi.Remote.ReplanDeadline.remaining t0 d.L.landHardMs (← IO.monoMsNow)
+      if left == 0 then return .error "time"
+      let short := { d with L := { d.L with landHardMs := left } }
+      let checkout ← if d.child then inPlanningChild d aid (wsFootAttempt short f S job (planningParent d aid))
+        else wsFootAttempt short f S job
+      match checkout with
       | .error e => return .error e
       | .ok (some (server,bytes)) =>
         job.planMs.set ((← IO.monoMsNow)-t0)
         -- C27-S4-P0-reads: the mapped request line carries no phases, so a slow read
         -- cannot be attributed from the journal. Say which path answered and how long.
         logD s!"foot: {reqKind job.req} answered by wsFootAttempt in {(← IO.monoMsNow)-t0} ms"
-        if (← IO.monoMsNow)-t0 > d.L.landHardMs then return .error "time"
+        if (← IO.monoMsNow)-t0 >= d.L.landHardMs then return .error "time"
         return .ok (.ws server bytes)
       | .ok none => pure ()
-    let req := prepareFootReq S job.reqB
+    let req := prepareFootReqCompact S job.reqB
+    -- C31-G7: which inputs the read planner has. Without the flags rows the
+    -- refresh and resolve planners decline (`rrPlan`, `rrActions` both match
+    -- `some rs`) and the request falls back to `reloadPlan`, which loads the
+    -- whole store inside the request; that is worth one line in the journal.
+    logD s!"foot: plan inputs kind={reqKind job.req} rows={rows.isSome} prov={d.prov}"
+    -- C31-G7-mapped-child-peak: did the tree advance apply, and if not, why?
+    match S.rd, job.reqB with
+    | .ok D, .agent (.refresh _ _) inp =>
+      let R := D.reads
+      match Mochi.Impl.Agent.Base.parse inp.base.toList with
+      | some (Mochi.Impl.Agent.Base.change n) =>
+        match Mochi.Foot.frontierRd R with
+        | [h] =>
+          if n == h then logD s!"foot: tree advance: base is the head ({n}), one record"
+          else
+            match Mochi.Foot.retreat f.keys.get R n with
+            | some fr =>
+              logD s!"foot: tree advance: n={n} h={h} chain={fr.chain.length} last={fr.last} headIs={repr R.headIs} applies={fr.last == h}"
+            | none => logD s!"foot: tree advance: no chain from {n} to {h} (a merge or an out-of-order landing in the window)"
+        | fs => logD s!"foot: tree advance: frontier has {fs.length} heads"
+      | _ => logD "foot: tree advance: base is not a numbered change"
+    | _, _ => pure ()
     -- The publication's valid flat prefix serves land's line reads. Other
     -- commands keep the framed planner. Resolve shares the compact historical
     -- key reader through tree admission; planResolveSharedAdmission_sound identifies the result
     -- with the same guarded machine under the existing cache invariants.
-    let plan := fun (_ : Unit) => Mochi.Foot.AttemptMemo.refresh req S fun U =>
-      Mochi.Remote.ResolveSidesRd.addB req U.rd
-        (Mochi.Remote.ResolveSeen.reads req U.rd
-          (Mochi.Remote.ResolveAtomic.guardB req
-            (Mochi.Foot.LandTextCache.plan f.flat f.keys.get d.prov rows job.now req U)))
-    let found ← if d.child then planReplyIn d plan else pure none
+    -- C27-R-mapped-refresh: `RefreshRetreat.plan_eq` proves the two planners equal for
+    -- every argument, so this switch cannot change an answer; it is how the two are
+    -- measured against each other on one box and one store.
+    let flatRefresh := (← IO.getEnv "MOCHID_REFRESH_FLAT") != some "0"
+    let compactRefresh := (← IO.getEnv "MOCHID_REFRESH_SNAPSHOTS") != some "0"
+    let strategy := if flatRefresh && compactRefresh then "queries"
+      else if flatRefresh then "tree" else "indexed"
+    match req with
+    | .agent (.refresh ..) _ => logD s!"foot: refresh planner={strategy}"
+    | _ => pure ()
+    -- Install the observational reader before AttemptMemo forces the canonical
+    -- head. MappedRefreshQueries.plan_eq preserves the entire guarded plan.
+    let plan := fun (_ : Unit) =>
+      if flatRefresh && compactRefresh then
+        Mochi.Foot.MappedRefreshQueries.plan f.flat f.keys.get d.prov rows job.now req S
+      else
+        Mochi.Foot.AttemptMemo.refresh req S fun U =>
+          Mochi.Remote.ResolveSidesRd.addB req U.rd
+            (Mochi.Remote.ResolveSeen.reads req U.rd
+              (Mochi.Remote.ResolveAtomic.guardB req
+                (if flatRefresh then
+                  Mochi.Foot.RefreshTree.plan f.flat f.keys.get d.prov rows job.now req U
+                 else
+                  Mochi.Foot.EverydayIndexed.plan f.flat f.keys.get d.prov rows job.now req U)))
+    if (← IO.getEnv "MOCHID_REFRESH_PHASES").isSome then
+      refreshPhases f.keys.get f.flat rows job.now (Mochi.Foot.AttemptMemo.snapshot S) req
+    if (← IO.getEnv "MOCHID_REFRESH_MEM").isSome then
+      refreshMem f.keys.get f.flat rows job.now (Mochi.Foot.AttemptMemo.snapshot S) req
+    -- C31-G7: a mapped request's planning is one number in the journal, so a slow
+    -- one cannot be attributed. With MOCHID_PLAN_PHASES set, walk the same request
+    -- through the read planner's gates against the same request-local reader and
+    -- say which one answers, and what the two halves of a refresh's workspace
+    -- snapshot cost: `planRRF` tries `early`, then `rrPlan`, then `rrActions`, and
+    -- falls back to `reloadPlan`, which loads the whole store inside the request.
+    if (← IO.getEnv "MOCHID_PLAN_PHASES").isSome then
+      let U := Mochi.Foot.AttemptMemo.snapshot S
+      match U.rd with
+      | .error e => logD s!"foot plan phase: the reads are an error: {e}"
+      | .ok D =>
+        let R := D.reads
+        let t0 ← IO.monoMsNow
+        let g := Mochi.Foot.readGate R
+        let t1 ← IO.monoMsNow
+        logD s!"foot plan phase: readGate={g} {t1-t0} ms rss_mb={mb ((← residentBytes).getD 0)}"
+        let early := match req with
+          | .agent cmd inp => (Mochi.Foot.RefreshRd.early R cmd inp.base.toList).isSome
+          | _ => false
+        let t2 ← IO.monoMsNow
+        logD s!"foot plan phase: early={early} {t2-t1} ms"
+        -- the two halves of the workspace snapshot a refresh builds: the base
+        -- view's tree (one key, every landing writes it) and its live files
+        let Rp := Mochi.Foot.LandTextCache.reader f.flat R
+        let n := Rp.main.back!
+        let tops := (Mochi.Foot.landSnapRd Rp n Mochi.Impl.treePath).treeOps.size
+        let t5 ← IO.monoMsNow
+        logD s!"foot plan phase: base tree {t5-t2} ms ({tops} tree ops) rss_mb={mb ((← residentBytes).getD 0)}"
+        let view := (Mochi.Foot.RefreshRd.viewFilesAnyB Rp (some n)).length
+        let t6 ← IO.monoMsNow
+        logD s!"foot plan phase: base view {t6-t5} ms ({view} files) rss_mb={mb ((← residentBytes).getD 0)}"
+        -- one pass over the base view's line ids: the index a refresh would
+        -- build once, against the per-file graph reads its snapshot does now
+        let bt := (Mochi.Foot.buildFlatTab Rp n).m.size
+        let t6b ← IO.monoMsNow
+        logD s!"foot plan phase: base flat tab {t6b-t6} ms ({bt} files) rss_mb={mb ((← residentBytes).getD 0)}"
+        let snapObj := (Mochi.Foot.snapshotObjRd Rp [] (some n) "phase" "probe" []).edits.length
+        let t6c ← IO.monoMsNow
+        logD s!"foot plan phase: snapshot object {t6c-t6b} ms ({snapObj} edits) rss_mb={mb ((← residentBytes).getD 0)}"
+        let snapTab := (Mochi.Foot.snapshotTab (some (Mochi.Foot.buildFlatTab Rp n)) Rp [] (some n) "phase" "probe" []).edits.length
+        logD s!"foot plan phase: snapshot object from a base tab {(← IO.monoMsNow)-t6c} ms ({snapTab} edits) rss_mb={mb ((← residentBytes).getD 0)}"
+        if (← IO.getEnv "MOCHID_PLAN_PHASES_DEEP").isSome then
+          let hasPlan := (Mochi.Foot.rrPlan d.prov rows job.now R req).isSome
+          let t7 ← IO.monoMsNow
+          logD s!"foot plan phase: rrPlan={hasPlan} {t7-t6} ms rss_mb={mb ((← residentBytes).getD 0)}"
+          let hasActs := (Mochi.Foot.rrActions d.prov rows job.now R req).isSome
+          logD s!"foot plan phase: rrActions={hasActs} {(← IO.monoMsNow)-t7} ms"
+    let left := Mochi.Remote.ReplanDeadline.remaining t0 d.L.landHardMs (← IO.monoMsNow)
+    if left == 0 then return .error "time"
+    let short := { d with L := { d.L with landHardMs := left } }
+    let found ← if d.child then
+        inPlanningChild d aid (planReplyInWith short plan (planningParent d aid))
+      else pure none
     let result ← match found with
       | some r => pure r
       | none => do
-        d.attempts.modify (·.insert aid (t0, ← residentBytes, job, false))
+        if d.child then return .error "worker unavailable"
+        planningParent d aid
         pure (.ok (Mochi.Remote.PlanReplyB.ofPlan (← IO.wait (Task.spawn (prio := .dedicated) plan))))
     job.planMs.set ((← IO.monoMsNow)-t0)
     -- C27-S4-P0-reads: as above. `planSharedLand` is the land-shaped planner that a
     -- read goes through too, so this says what a status actually spends.
     logD s!"foot: {reqKind job.req} planned by planSharedLand in {(← IO.monoMsNow)-t0} ms (child={d.child})"
-    if (← IO.monoMsNow)-t0 > d.L.landHardMs then return .error "time"
+    if (← IO.monoMsNow)-t0 >= d.L.landHardMs then return .error "time"
     return result.map (FootCandidate.plan req ·)
-  finally d.attempts.modify (·.erase aid)
+  finally finishAttempt d aid job
 
 /-- The new snapshot machine uses exactly the old WAL calls and durability
 boundaries. A child plan enters via the proved constant-planner step. -/
 partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     (s : FootState) (cur : Option Job) : IO Unit := do
-  match Mochi.Remote.DaemonReplyB.next F (fun n r S => Mochi.Remote.PlanReplyB.ofPlan (F.plan n r S)) s with
+  match Mochi.Remote.DaemonReplyB.next F (fun n r S => Mochi.Remote.ResolveReplyEffect.packedB r (Mochi.Remote.ResolveRefusalGuard.packedB r (Mochi.Remote.PlanReplyB.ofPlan (F.plan n r S)))) s with
   | .call x k => workerFoot d f F (k (← sys x)) cur
   | .emit _ k => workerFoot d f F k cur
   | .recv _ k => workerFoot d f F k cur
   | .wait _ =>
     let some job ← IO.wait (← d.jobs.recv) | return
+    if let .agent cmd inp := job.reqB then
+      if Mochi.Foot.RequiredMerge.mayPublish cmd then
+        if let some S := Mochi.Remote.DaemonReplyB.planSnap s then
+          if let .ok D := S.rd then
+            let fr := Mochi.Foot.cachedFrontier f.keys.get D.reads
+            if let some r := Mochi.Foot.RequiredMerge.queryRefusal f.keys.get D.reads cmd inp.base.toList fr inp.wsFacts then
+              job.answer.resolve (renderB job.rt r)
+              return ← workerFoot d f F s none
+    if job.checkedHead.isSome then
+      let actual := (Mochi.Remote.DaemonReplyB.planSnap s).bind fun S => match S.rd with
+        | .ok D => some (Mochi.Foot.frontierRd D.reads)
+        | .error _ => none
+      if let some r := Mochi.Remote.CheckedMerge.refusal job.checkedHead actual then
+        job.answer.resolve (renderB job.rt r)
+        return ← workerFoot d f F s none
     if let .agent cmd _ := job.req then
       if let some acts ← Mochi.Shell.WsNewGuard.check job.adoptWorkspace cmd then
         job.answer.resolve (renderB job.rt (.acts acts))
@@ -2932,7 +3627,9 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let pub ← f.pub.get
     let rows := if usesRows job.req then pub.bind (·.rows) else none
     let current := {f with flat := (pub.map (·.flat)).getD f.flat}
-    match ← planFoot d current S rows job with
+    let result ← planFoot d current S rows job
+    let result : Except String FootCandidate := match ← job.refused.get with | some why => .error why | none => result
+    match result with
     | .error what =>
       logD s!"a request ({reqKind job.req}) exceeded the {what} cap while being planned (in a child); refused, nothing of it was written"
       job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
@@ -2942,11 +3639,13 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
       job.answer.resolve bytes
       workerFoot d f F s none
     | .ok (.plan req p) =>
+      let p := Mochi.Remote.ResolveRefusalGuard.packedB req p
+      let p := Mochi.Remote.ResolveReplyEffect.packedB req p
       match Mochi.Remote.DaemonReplyB.next F (fun _ _ _ => p) s with
       | .wait k => workerFoot d f F (k (job.now,req)) (some job)
       | _ => throw (IO.userError "footprint machine stopped waiting before its plan")
   | .publish S k =>
-    let rows ← rowsFoot d S
+    let rows ← rowsFoot d S f.keys
     let previous := ((← f.pub.get).map (·.flat)).getD f.flat
     let flat ← match S.rd with
       | .ok D => publishFlatIn d f S D.reads
@@ -2956,7 +3655,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     workerFoot d f F k cur
   | .deliver p S k =>
     discard <| performAll (p.server.map Mochi.Remote.ActionB.toAction)
-    let rows ← rowsFoot d S
+    let rows ← rowsFoot d S f.keys
     let previous := ((← f.pub.get).map (·.flat)).getD f.flat
     let flat ← match S.rd with
       | .ok D => publishFlatIn d f S D.reads
@@ -3038,25 +3737,40 @@ def specialFoot (h : Http.Head) : Bool :=
   HeadCk.isCkStream h || HistoriesPR.isGet h || (FileAtR.parse h).isSome || HeadCk.isCkGet h
 
 /-- The existing fork's byte transport also bounds pure read replies. -/
-def wireFoot (d : Daemon) (f : Unit → ByteArray) : IO (Except String ByteArray) := do
-  poolTake d
+def wireFoot (d : Daemon) (f : Unit → ByteArray) (deadline : Option Nat := none) : IO (Except String ByteArray) := do
+  let deadline := deadline.getD ((← IO.monoMsNow) + min d.L.readHardMs d.L.landHardMs)
+  -- Waiting behind a landing consumes this read's budget too. Do not leave
+  -- an uncancellable poolTake task holding a read slot after its refusal.
+  let mut got := false
+  while !got do
+    if (← IO.monoMsNow) ≥ deadline then return .error "time"
+    let cap ← d.pool.get
+    got ← d.running.atomically (m := IO) (β := Bool) do
+      let n ← get
+      if n < cap then set (n + 1); pure true else pure false
+    unless got do IO.sleep 5
   try
+    let remaining := deadline - (← IO.monoMsNow)
+    if remaining == 0 then return .error "time"
     if d.child then
       let (code,bytes) ← planChildRaw f d.L.landMemBytes.toUInt64
-        (min (min d.L.readHardMs d.L.landHardMs) 4000000000).toUInt32
+        (min (min remaining d.L.landHardMs) 4000000000).toUInt32
       match code with
       | 0 => return .ok bytes
       | 1 => return .error "time"
-      | 3 => pure ()
+      | 3 => return .error "worker availability"
       | _ => return .error "memory"
     return .ok (← IO.wait (Task.spawn (prio := .dedicated) f))
   finally poolDrop d
 
 /-- The soft deadline answers early; its admission slot lasts until the
 bounded computation ends, as in the existing serveRead. -/
-def serveFootWire (d : Daemon) (c : TCP.Socket.Client) (f : Unit → ByteArray) : IO Unit := do
+def serveFootWire (d : Daemon) (rid : Nat) (c : TCP.Socket.Client) (f : Unit → ByteArray)
+    (deadline : Option Nat := none) : IO Unit := do
+  unless d.child do
+    if let some r := (← d.active.get)[rid]? then d.reading.modify (·.insert rid r)
   let task ← IO.asTask (prio := .dedicated) do
-    match ← wireFoot d f with
+    match ← wireFoot d f deadline with
     | .ok bytes => pure bytes
     | .error what => pure (busy s!"the read exceeded its {what} cap\n").toByteArray
   let timer ← (Std.Async.sleep (.ofNat d.L.readSoftMs.toUInt32.toNat)).toIO
@@ -3066,6 +3780,7 @@ def serveFootWire (d : Daemon) (c : TCP.Socket.Client) (f : Unit → ByteArray) 
   | some (.error e) => sendClose c (busy s!"{e}\n")
   | none => sendClose c (busy "the read took too long\n")
   discard <| IO.wait task
+  d.reading.modify (·.erase rid)
 
 
 /-- PullRanges.reply_eq proves the concatenated sends are the unchanged pull
@@ -3091,9 +3806,9 @@ def sendPullRanges (c : TCP.Socket.Client) (b : Bytes) (m : Mochi.Disk.Mmap)
 /-- Only the exact prefix decision crosses the bounded fork; large successful
 pulls are sent from the already-open mapping in fixed-size pieces. The same
 pool, soft/hard deadlines, version and prefix refusal are retained. -/
-def servePullRangesFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot)
+def servePullRangesFoot (d : Daemon) (rid : Nat) (f : FootRuntime) (S : FootSnapshot)
     (c : TCP.Socket.Client) (rt : Http.Route) (n : Nat) (hash log : Bytes) : IO Unit := do
-  let .proto b _ := rt | return ← (serveFootWire d c
+  let .proto b _ := rt | return ← (serveFootWire d rid c
     (fun _ => PullB.render rt (PullB.answer n hash log S.bytes S.l)))
   let task ← IO.asTask (prio := .dedicated) do
     match ← wireFoot d (Mochi.Remote.PullRanges.check n hash log (Thunk.mk fun _ => S.bytes) S.l) with
@@ -3112,13 +3827,14 @@ def servePullRangesFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot)
   discard <| IO.wait task
 
 
-def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false) : IO Job := do
+def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false)
+    (checkedHead : Option (List Nat) := none) : IO Job := do
   let answer ← IO.Promise.new
   let cand ← IO.Promise.new
   cand.resolve .unplanned
   return ⟨← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
     ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty,
-    adoptWorkspace⟩
+    adoptWorkspace, ← IO.mkRef none, checkedHead⟩
 
 /-- The compact status route's canonical basis in mapped mode. The loaded
 route takes it from the pinned state; this reads exactly the same workspace
@@ -3139,85 +3855,98 @@ def statusBasisForFoot (f : FootRuntime) (S : FootSnapshot) (n : Nat) : IO (Opti
   return some fs
 
 
-/-- The original cache policy, with only a cold historical producer moved
-into the existing bounded fork. BasisPacket.produce_eq preserves its result. -/
-def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat) : IO (Option Mochi.Impl.Fast.WorkspaceB) := do
-  if let some (_, fs) := (← f.bases.get).find? (·.1 == n) then return some fs
-  let .ok D := S.rd | return none
-  unless D.reads.main.contains n do return none
+/-- A cold basis always stays in the bounded read child. A failed fork or
+cap is a refusal, never a second, uncapped history walk in the parent.
+EverydayBasis.produce_eq and BasisPacket.decodeRefs_encodeRefs preserve the
+successful canonical value; the parent keeps the unchanged bounded cache. -/
+def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat)
+    (deadline : Option Nat := none) : IO (Except String (Option Mochi.Impl.Fast.WorkspaceB)) := do
+  if let some (_, fs) := (← f.bases.get).find? (·.1 == n) then return .ok (some fs)
+  let .ok D := S.rd | return .ok none
+  unless D.reads.main.contains n do return .ok none
   let base := ((← f.bases.get).head?.map Prod.snd).getD []
   let t0 ← IO.monoMsNow
-  let direct := match f.paths with
-    | some (c,rows) => c == n && !rows.isEmpty
-    | none => false
-  let packet ← if d.child && !direct then do
-      let (code,bytes) ← planChildRaw
-        (fun _ => Mochi.Foot.BasisPacket.produceRefs base f.paths f.flat
-          (Mochi.Foot.BasisPacket.basisReaderAt f.bootHead f.keys.get D.reads n) n ())
-        d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
-      pure (if code == 0 then Mochi.Foot.BasisPacket.decodeRefs base bytes else none)
-    else pure none
-  let result := match packet with
-    | some fs => fs
-    | none => Mochi.Foot.SavedBasis.basis f.paths f.flat D.reads n
-  let some fs := result | return none
-  unless direct do logD s!"historical status basis: base={n} child={packet.isSome} wall_ms={(← IO.monoMsNow)-t0}"
+  let result ← if d.child then do
+      match ← wireFoot d
+          (fun _ => Mochi.Foot.EverydayBasis.produce base f.paths f.flat f.bootHead f.keys.get D.reads n ()) deadline with
+      | .error why => return .error why
+      | .ok bytes =>
+        let some fs := Mochi.Foot.BasisPacket.decodeRefs base bytes
+          | return .error "basis packet"
+        pure fs
+    else pure (Mochi.Foot.SavedBasis.basis f.paths f.flat D.reads n)
+  let some fs := result | return .ok none
+  logD s!"status basis: base={n} child={d.child} wall_ms={(← IO.monoMsNow)-t0}"
   let size (w : Mochi.Impl.Fast.WorkspaceB) : Nat := w.foldl (fun z (p,b) =>
     z + b.size + p.foldl (fun z s => z + s.utf8ByteSize + 32) 64) 0
-  -- Keep the current basis and one predecessor, sharing unchanged bytes.
-  -- BasisSharing.keep_eq proves this is the old bounded cache value.
   let cap := 96 * 1024 * 1024
-  if size fs > cap then return none
+  if size fs > cap then return .ok none
   f.bases.modify (Mochi.Foot.BasisSharing.keep size cap n fs)
-  return some fs
+  return .ok (some fs)
 
 /-- `statusRefsReply` over mapped reads: the same envelope, the same
 `StatusBasis.plan`, the same persistent dictionary. -/
-def statusRefsReplyFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (body : ByteArray) : IO ByteArray := do
+def statusRefsReplyFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (body : ByteArray)
+    (deadline : Nat) : IO ByteArray := do
   let some (ws, j, n, k, rs) := StatusRefs.requestB.decode body
     | return responseB 400 "text/plain" "invalid compact status\n".toUTF8
-  let some canonical ← statusBasisInFoot d f S n
+  let canonical ← statusBasisInFoot d f S n (some deadline)
+  let canonical ← match canonical with
+    | .ok fs => pure fs
+    | .error why => return (busy s!"the read exceeded its {why} cap\n").toByteArray
+  let some canonical := canonical
     | return responseB 409 "text/plain" "status needs the original planner\n".toUTF8
-  let old ← if rs.any (·.2.isNone) then statusBasisInFoot d f S k else pure (some [])
-  let some old := old | return responseB 409 "text/plain" "reference base unavailable\n".toUTF8
-  let some files := StatusRefs.unpack old rs
-    | return responseB 409 "text/plain" "reference path unavailable\n".toUTF8
-  let p := StatusBasis.plan n canonical j ws files
-  let hint := (n, StatusRefs.pack files canonical)
-  let hint := if (StatusRefs.encode StatusRefs.hintB hint).size ≤ 1048576 then some hint else none
-  return responseB 200 "application/octet-stream"
-    (StatusRefs.encode StatusRefs.envelopeB (respForB version p.reply, hint))
+  let old ← if rs.any (·.2.isNone) then statusBasisInFoot d f S k (some deadline) else pure (.ok (some []))
+  match old with
+  | .error why => return (busy s!"the read exceeded its {why} cap\n").toByteArray
+  | .ok old =>
+    let some old := old | return responseB 409 "text/plain" "reference base unavailable\n".toUTF8
+    match ← wireFoot d (fun _ => Id.run do
+        let some files := StatusRefs.unpack old rs
+          | return responseB 409 "text/plain" "reference path unavailable\n".toUTF8
+        let p := StatusBasis.plan n canonical j ws files
+        let hint := (n, StatusRefs.pack files canonical)
+        let hint := if (StatusRefs.encode StatusRefs.hintB hint).size ≤ 1048576 then some hint else none
+        return responseB 200 "application/octet-stream"
+          (StatusRefs.encode StatusRefs.envelopeB (respForB version p.reply, hint))) (some deadline) with
+    | .ok bytes => return bytes
+    | .error why => return (busy s!"the read exceeded its {why} cap\n").toByteArray
 
-/-- The mapped twin of `serveStatusRefs`: the same slot accounting and the same
-soft deadline. -/
-def serveStatusRefsFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot)
+/-- Cold reconstruction and reply rendering share one read deadline and the
+bounded pool. Only explicitly in-process mode enters the parent watchdog. -/
+def serveStatusRefsFoot (d : Daemon) (rid : Nat) (f : FootRuntime) (S : FootSnapshot)
     (c : TCP.Socket.Client) (body : ByteArray) (basis : Option Nat := none)
     (diffBasis : Bool := false) : IO Unit := do
-  let id ← d.nextId.modifyGet fun n => (n, n + 1)
-  d.reading.modify (·.insert id (← IO.monoMsNow))
+  unless d.child do
+    if let some r := (← d.active.get)[rid]? then d.reading.modify (·.insert rid r)
+  let deadline := (← IO.monoMsNow) + min d.L.readHardMs d.L.landHardMs
   let rT ← IO.asTask (prio := .dedicated) do
     match basis with
-    | none => statusRefsReplyFoot d f S body
+    | none => statusRefsReplyFoot d f S body deadline
     | some n =>
-      let source : IO (Option Mochi.Impl.Fast.WorkspaceB) := do
-        if !diffBasis then return ← statusBasisInFoot d f S n
-        let .ok D := S.rd | return none
-        unless D.reads.main.contains n do return none
+      let source : IO (Except String (Option Mochi.Impl.Fast.WorkspaceB)) := do
+        if !diffBasis then return ← statusBasisInFoot d f S n (some deadline)
+        let .ok D := S.rd | return .ok none
+        unless D.reads.main.contains n do return .ok none
         let base := ((← f.bases.get).head?.map Prod.snd).getD []
-        let packet ← if d.child then do
-            let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.BasisPacket.produceAnyRefs base (Mochi.Foot.BasisPacket.basisReaderAt f.bootHead f.keys.get D.reads n) n ())
-              d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
-            pure (if code == 0 then Mochi.Foot.BasisPacket.decodeRefs base bytes else none)
-          else pure none
-        return match packet with
-          | some fs => fs
-          | none => some (Mochi.Foot.RefreshRd.viewFilesAnyB D.reads (some n))
+        if d.child then
+          match ← wireFoot d (fun _ => Mochi.Foot.BasisPacket.produceAnyRefs base
+              (Mochi.Foot.BasisPacket.basisReaderAt f.bootHead f.keys.get D.reads n) n ()) (some deadline) with
+          | .error why => return .error why
+          | .ok bytes =>
+            let some fs := Mochi.Foot.BasisPacket.decodeRefs base bytes | return .error "basis packet"
+            return .ok fs
+        return .ok (some (Mochi.Foot.RefreshRd.viewFilesAnyB D.reads (some n)))
       match ← source with
-      | none => return responseB 409 "text/plain" "canonical status base unavailable\n".toUTF8
-      | some fs =>
-        if diffBasis && fs.foldl (fun z x => z + x.2.size) 0 > 128 * 1024 * 1024 then
-          return responseB 413 "text/plain" "diff base exceeds the read limit\n".toUTF8
-        return responseB 200 "application/octet-stream" (StatusRefs.encode StatusRefs.basisB (n, fs))
+      | .error why => return (busy s!"the read exceeded its {why} cap\n").toByteArray
+      | .ok none => return responseB 409 "text/plain" "canonical status base unavailable\n".toUTF8
+      | .ok (some fs) =>
+        match ← wireFoot d (fun _ =>
+            if diffBasis && fs.foldl (fun z x => z + x.2.size) 0 > 128 * 1024 * 1024 then
+              responseB 413 "text/plain" "diff base exceeds the read limit\n".toUTF8
+            else responseB 200 "application/octet-stream" (StatusRefs.encode StatusRefs.basisB (n, fs))) (some deadline) with
+        | .ok bytes => return bytes
+        | .error why => return (busy s!"the read exceeded its {why} cap\n").toByteArray
   let t := rT.map (prio := .dedicated) fun r => match r with
     | .ok b => b
     | .error e => responseB 500 "text/plain" s!"{e}\n".toUTF8
@@ -3225,7 +3954,7 @@ def serveStatusRefsFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot)
   match ← IO.waitAny [t.map some (sync := true), Task.map (x := tmo) (sync := true) (fun _ => none)] with
   | some b => sendCloseB c b
   | none => sendClose c (busy "the read took too long\n")
-  discard <| IO.mapTask (fun _ => d.reading.modify (·.erase id)) t
+  discard <| IO.mapTask (fun _ => d.reading.modify (·.erase rid)) t
   discard <| IO.wait t
 
 /-- HTTP parsing, authorization, admission and text rejection reuse the
@@ -3250,16 +3979,36 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
           (acc.extract n acc.size) t0
         | pure ()                       -- readBodyOr has answered and journalled it
       let some P ← f.pub.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
+      if h.method == "GET" && h.target == "/api/checked-merge" then
+        sendClose c (Http.render (Http.text 200 "mochi checked merge 2\n") (.fail ""))
+        return
       let basis := if h.method == "GET" then
           match Mochi.Impl.Cli.splitPath h.target with
           | ["api", "cli", "basis", n] => n.toNat?
           | ["api", "cli", "diff-basis", n] => n.toNat?
           | _ => none
         else none
+      -- C27-R-project-id: the project's own identity, answered on the `serve` paths too.
+      -- The inetd path has the same hook; `serve` dispatches here instead of through
+      -- `Http.route`, which is why the first version answered 404 under `serve` and only
+      -- worked under socket activation. Both serve paths need it (loaded and footprint).
+      if h.method == "GET" && (h.target.splitOn "?").headD "" == "/api/project" then
+        let rid ← beginReq d "project" true
+        let lb ← try IO.FS.readBinFile logFile catch _ => pure ByteArray.empty
+        match Mochi.Impl.Agent.ProjectGuard.projectId lb.toList with
+        | some pid => sendClose c (Http.render (Http.text 200 (pid ++ "\n")) (.fail ""))
+        | none =>
+          sendClose c (Http.render
+            (Http.text 404 "this store has no landed change to identify it by\n") (.fail ""))
+        endReq d rid "/api/project" "answered"
+        return
       if compact || basis.isSome then
-        let rid ← beginReq d "status" true
-        serveStatusRefsFoot d {f with flat := P.flat,paths := P.saved} P.snapshot c body basis (WorkspaceDiff.target h.method h.target).isSome
-        endReq d rid "compact-status" "answered"
+        -- Attribution reads only the name prefix, not the complete file payload.
+        let ws := (Mochi.Impl.BCodec.string.dec (body.extract 0 (min body.size 4096)) 0).map (·.1) |>.getD ""
+        let kind := if compact then "status" else if (WorkspaceDiff.target h.method h.target).isSome then "diff-basis" else "status-basis"
+        let rid ← beginReq d kind true ws
+        serveStatusRefsFoot d rid {f with flat := P.flat,paths := P.saved} P.snapshot c body basis (WorkspaceDiff.target h.method h.target).isSome
+        endReq d rid h.target "answered"
         return
       let logRequest := cliLogTarget h
       let logJson := (logRequest.map (·.1)).getD false
@@ -3270,7 +4019,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
           let supported := match target with | .change _ => false | _ => true
           if supported then
             let rid ← beginReq d "cli-read" true
-            serveFootWire d c (fun _ =>
+            serveFootWire d rid c (fun _ =>
               match target with
               | .log n => Mochi.Foot.LogAll.replyRd logJson n D.reads
               | _ => (Mochi.Foot.CliReadRd.reply D.reads target).getD
@@ -3279,7 +4028,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
             return
       if specialFoot h then
         let rid ← beginReq d "footprint-special" true
-        serveFootWire d c (fun _ => specialFootReplyBounded h P.snapshot)
+        serveFootWire d rid c (fun _ => specialFootReplyBounded h P.snapshot)
         endReq d rid h.target "answered"
         return
       let rt := routeB h body
@@ -3292,27 +4041,54 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
         sendClose c (Http.render rt (.fail ""))
       | some (.error msg) => sendClose c (Http.render rt (.fail msg))
       | some (.ok reqB) =>
+        let checkedHead ← match Mochi.Remote.CheckedMerge.parseTarget h.target with
+          | .ok h => pure h
+          | .error msg => sendClose c (Http.render rt (.fail msg)); return
         if let some reply := Mochi.Remote.TextGate.refusalB reqB then
           sendClose c (Http.render rt reply)
           return
         let rid ← beginReq d (reqKind reqB.light) (cls != .land) (reqWs reqB.light)
         if let (.proto b _,.other (.forge q),.ok D) := (rt,reqB,P.snapshot.rd) then
-          serveFootWire d c (fun _ =>
-            Mochi.Remote.RdMachine.boundedForgeProtoReply P.flat D.reads q (replyVersion b))
+          serveFootWire d rid c (fun _ =>
+            Mochi.Foot.SearchOwnerMemo.protoReply P.flat D.reads q (replyVersion b))
           endReq d rid h.target "answered"
           return
+        -- Full/older clients need the same exact basis as compact status.
+        -- FullStatusBasis.plan_eq identifies the complete old mapped plan;
+        -- unavailable/conflicted bases retain the original router below.
+        if let (.agent (.status ws j) inp, .ok D) := (reqB, P.snapshot.rd) then
+          if let some (.change n) := Mochi.Impl.Agent.Base.parse inp.base.toList then
+            if D.reads.main.contains n then
+              let deadline := (← IO.monoMsNow) + min d.L.readHardMs d.L.landHardMs
+              unless d.child do
+                if let some r := (← d.active.get)[rid]? then d.reading.modify (·.insert rid r)
+              let canonical ← statusBasisInFoot d
+                  {f with flat := P.flat, paths := P.saved} P.snapshot n (some deadline)
+              match canonical with
+              | .error why =>
+                sendClose c (busy s!"the read exceeded its {why} cap\n")
+                d.reading.modify (·.erase rid)
+                endReq d rid h.target "refused"
+                return
+              | .ok (some canonical) =>
+                logD s!"foot: full status basis base={n}"
+                serveFootWire d rid c (fun _ => renderB rt
+                  (StatusBasis.plan n canonical j ws inp.files).reply) (some deadline)
+                endReq d rid h.target "answered"
+                return
+              | .ok none => d.reading.modify (·.erase rid)
         if let .agent (.conflicts json) _ := reqB then
           if let (some rows, .ok D) := (P.rows, P.snapshot.rd) then
-            serveFootWire d c (fun _ => renderB rt
-              (Mochi.Foot.ConflictsStream.plan D.reads rows json).reply)
+            serveFootWire d rid c (fun _ => renderB rt
+              (Mochi.Foot.ConflictsDrops.plan f.keys.get D.reads rows json).reply)
             endReq d rid h.target "answered"
             return
         match reqB with
         | .other (.pull n hash log) =>
-          servePullRangesFoot d f P.snapshot c rt n hash log
+          servePullRangesFoot d rid f P.snapshot c rt n hash log
         | _ =>
           if cls == .land then
-            let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target)
+            let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) checkedHead
             let mut answered := false
             if readOnlyCmd reqB.light then
               poolTake d
@@ -3331,7 +4107,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
               sendCloseB c (← IO.wait job.answer.result!)
           else
             let requestTime ← wallMs
-            serveFootWire d c (fun _ =>
+            serveFootWire d rid c (fun _ =>
               let noTree := match P.snapshot.rd with
                 | .ok D => Mochi.Foot.noTreeReplyRd rt reqB.light D.reads
                 | .error _ => none
@@ -3340,7 +4116,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
               | none =>
                 match rt,reqB,P.snapshot.rd with
                 | .forge _,.other (.forge q),.ok D =>
-                  Mochi.Remote.RdMachine.boundedForgeReply P.flat D.reads q
+                  Mochi.Foot.SearchOwnerMemo.reply P.flat D.reads q
                 | _,_,_ => renderB rt
                   (Mochi.Remote.RdMachine.planBoundedForge P.flat d.prov P.rows requestTime reqB P.snapshot).reply)
         endReq d rid h.target "answered"
@@ -3372,14 +4148,14 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let load ← Std.Mutex.new ({} : Load)
   let snap ← IO.mkRef (none : Option SnapT)
   let jobs ← Std.CloseableChannel.new (α := Job)
-  let attempts ← IO.mkRef ({} : Std.HashMap Nat (Nat × Option Nat × Job × Bool))
+  let attempts ← IO.mkRef ({} : Std.HashMap Nat (Nat × Option Nat × Job × Bool × Nat × Option String))
   let pub ← IO.mkRef (none : Option Pub)
   let nextGen ← IO.mkRef 0
   let rowsAt ← IO.mkRef (none : Option (Nat × Option (List (ChangeId × List Flag))))
   let rowsM ← Std.Mutex.new ()
   let nextAttempt ← IO.mkRef 0
   let running ← Std.Mutex.new 0
-  let reading ← IO.mkRef ({} : Std.HashMap Nat Nat)
+  let reading ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
   let nextId ← IO.mkRef 0
   let active ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
   let rix ← IO.mkRef (none : Option Rix.Rix)
@@ -3406,6 +4182,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let fixedPool := flagNat args "--plan-pool"
   let pool ← IO.mkRef (max 1 (fixedPool.getD 1))
   let plan := fun rows kept tab now req S =>
+    Mochi.Remote.ResolveRefusalGuard.guardB req <|
     Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
       (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
         (Mochi.Remote.ResolveAtomic.guardB req (Mochi.Remote.RepairGate.guardB req S (Mochi.Foot.QueueBytes.plan prov rows kept tab now req S))))

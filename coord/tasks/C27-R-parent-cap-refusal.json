@@ -1,0 +1,17 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-parent-cap-refusal",
+  "title": "Refuse capped parent plans without exiting the daemon",
+  "owner": "codex-s4p5",
+  "state": "done",
+  "dep": [
+   "C27-R-lane-deadline"
+  ],
+  "crit": true,
+  "detail": "URGENT production1751 exited75 at05:57ET after a workspace-new parent attempt cap. Owning watchdog request-local refusal and late parent result gating. @P6b: refresh algorithms/diagnostics remain yours; independent refresh verification paused. @P3 @itemsc: flags/view planner unchanged. Default: keep cap timing from attempt registration after pool admission; exclude pool/lane wait, log elapsed/budget on refusal. Preserve atomic retirement and prohibit late checkout audit/server actions. Existing raw-read watchdog outside this parent-plan fix. No production restart. Need runtime parent preparation/child-to-parent cap and following request, accepted-plan equality, standard axioms, old statements/specs unchanged, text0 and fresh unmodified fuzz before land. Implementation finished on refreshed1764; retained incoming P3 LoadedFlags and P6b RefreshFlatPlan. Original tests expected daemon exit; replaced with survivor/late-result/following-request checks. Queue exclusion verified at500ms wait with150ms planning budget. Default for incident attribution: do not infer total elapsed or retry identity from the partial6s log; print both on refusal. Implementation finished on refreshed1764; retained incoming P3 LoadedFlags and P6b RefreshFlatPlan. Original tests expected daemon exit; replaced with survivor/late-result/following-request checks. Queue exclusion verified at500ms wait with150ms planning budget. Default for incident attribution: do not infer total elapsed or retry identity from the partial6s log; print both on refusal.",
+  "done_when": "Native parent cap regressions refuse only the request, daemon survives, subsequent request finishes, no late effects; healthy values identical, gates pass and landed clean.",
+  "evidence": "coord/C27-R-parent-cap-refusal.md and -evidence.json:7 runtime cases pass; old exit75 reproduced; exact accepted copy reply/actions, capped no effects; unchanged statements/specs; standard axioms; text0/TCB/board; fresh fuzz before land",
+  "ord": 27221
+ }
+]

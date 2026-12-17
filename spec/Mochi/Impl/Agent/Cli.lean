@@ -94,6 +94,11 @@ structure Input where
   /-- `.mochi/pinned`: the proof gate's policy (C17; empty if absent, and
   then the gate is off). -/
   pinned : Bytes := []
+  /-- The modes of the workspace's files that are NOT plain files, as the walk reported them
+  (C27-R-modes-land): `none` when the walk did not report modes at all -- an older client, or a
+  command that does not read them -- which is NOT the same as "every file is plain", because a
+  landing that took absence for plainness would drop every executable bit on main. -/
+  modes : Option (List (List String × Tree.Kind)) := none
   /-- `.mochi/facts`: the elaborated facts of `main`, written by `leanfacts`
   (empty if absent). -/
   facts : Bytes := []
@@ -490,6 +495,19 @@ def snapAppends : List Action → Bool
   | [.append f _, .append g _, .out _] => f == objFile && g == logFile
   | _ => false
 
+/-- **The tail of every land reply's JSON object**: what the reply claims about itself,
+then its exit. EIGHTEEN reply builders end with this and are proved equal to one another,
+so a new field here used to cost eighteen identical edits -- and getting one of them wrong
+does not fail where the edit was, it breaks an `rfl` between two builders somewhere else
+(C27-R-reply-committed-field). One definition, so the next reply field costs one edit.
+
+`committed` is the one B needs: whether anything reached the store. Reaching a land reply
+at all means the batch succeeded, and `land_commits_on_success` proves the command's own
+action list really did append -- so this is a claim the planner cannot make without having
+earned it, which is what C27-R-bug-audit asked for. -/
+def replyTail (code : Nat) : List (String × J) :=
+  [("committed", .bool true), ("exit", .num code)]
+
 /-- Drop stdout messages (with `--json`, stdout carries only the JSON object). -/
 def noOut (json : Bool) (acts : List Action) : List Action :=
   if json then acts.filter fun a => match a with | .out _ => false | _ => true else acts
@@ -596,6 +614,20 @@ def modesText (ops : List Tree.Op) (files : List (Tree.Inode × List String)) : 
     | some .exe => s!"exe {pathStr p}\n".toUTF8.toList
     | some .link => s!"link {pathStr p}\n".toUTF8.toList
     | _ => []
+
+/-- **What a refresh writes beside the workspace's files** (C27-R-refresh-drops-modes): the
+new base marker and the modes of the base it moved to. A checkout writes both
+(`checkoutActs`), and the shell runs `applyModes` after a refresh exactly as after a
+checkout, so a refresh that writes only the marker leaves the OLD base's modes file in
+place: every executable the new base carries is then on disk as a plain file, the walk
+reports it as plain, and the next landing -- of anything, even an unrelated byte edit --
+emits a mode op DROPPING the bit, with a clean reply. Every refresh branch of every twin
+writes this one list, so the refresh has one answer to what it leaves behind, as the
+land reply now has one tail. -/
+def refreshMark (dir : String) (tops : List Tree.Op) (m : Base) : List Action :=
+  let files := (liveFiles tops (lenientTree tops)).filter fun (_, p) => !p.contains ".mochi"
+  [safeWrite (baseFile dir) m.render.toUTF8.toList,
+   safeWrite (modesFile dir) (modesText tops files)]
 
 /-- Write view `v` into `dir` as a workspace on base `marker`. -/
 def checkoutActs (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView) (dir : String)
@@ -1253,7 +1285,7 @@ def landReplyOf (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : 
       [("changed", chgJ), ("sides", sdsJ)] ++
       [("decl_stale", dwJ), ("p4_dropped", p4J), ("gate", .obj gvF), ("dropped", lostJ),
         ("tree_conflicts", .arr ((if treeBad then (treeConflicts src.tree).eraseDups else []).map fun f => .str s!"F{f}"))] ++ xj ++
-      [("exit", .num code)]))]
+      replyTail code))]
      else reportLines src S r ++ (lostText ++ treeText).map (fun t => say (t ++ "\n")) ++
       chg.map (fun (p, d) => say s!"--- {pathStr p}: changed on main since you read it (your file -> main)\n{d}\n") ++
       sds.map (fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabel S i}'s side\n{d}\n") ++
@@ -1461,6 +1493,17 @@ def preHint (st st2 : FState) (cid : ChangeId) : ChangeId → Option FState := f
        | _ => false) then some st
   else preSt st2 i
 
+/-- `preHint` for a batch that adds a mode change after the landing
+(C27-R-modes-land): the landing's two records are still the first two the batch
+appends, so the hint for `cid` is the same state, and every other change is read
+from the batch's final state. -/
+def preHint2 (st st3 : FState) (cid : ChangeId) : ChangeId → Option FState := fun i =>
+  if i == cid && !(st.log.any (isLandOf cid)) &&
+      (match st3.log.drop st.log.length with
+       | x :: y :: _ => isLandOf cid y && !isLandOf cid x
+       | _ => false) then some st
+  else preSt st3 i
+
 /-- The bytes a command appends to store file `f` (as `Crash.batchOf` collects them). -/
 def appendedTo (f : String) (acts : List Action) : Bytes :=
   (acts.filterMap fun a => match a with
@@ -1477,69 +1520,82 @@ def storePrefix (o l : Bytes) (cid : ChangeId) : Bytes × Bytes :=
   | none => (o, l)
   | some i => (o, frames (recs.take (i + 1)))
 
-/-- `landWith`, made only if a retry of it would find it: otherwise refused
-(no batch). Checked for every landing, P4's included (D17: `priorLanding` finds a
-landing P4 rewrote by the rewrite on the state before it; the check gives that
-state, `preHint`). -/
-def landChecked (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
-    (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
-    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
-  let acts := landWith inp json ws o l dir ag it rd on cid extra
-  let x := appendedTo objFile acts
-  let y := appendedTo logFile acts
-  if x.isEmpty && y.isEmpty then acts else
-  -- the store after the landing, without replaying the store before it (`load_append`)
-  match st.extend (readLog x) (readLog y) with
-  | .ok st2 =>
-    if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
-    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
-  | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
+/-- **The mode ops a landing owes** (C27-R-modes-land): for each file the landing leaves on
+main, the mode the workspace reported, where it differs from the mode the new state gives it.
+A file the walk did not name is a plain file -- the walk reports the ones that are not -- and a
+path with no place is skipped.
 
-/-- `landWith` with P4's result `pr` (`p4Files`) given. -/
-def landWithP (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
-    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
-    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat)
-    (pr : List (List String × Bytes) × List (List String × String)) : List Action :=
-  let sa := landStore o l pr.1 dir ag it rd on cid
-  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
-  let d2 := (⟨o, l⟩ : Disk).performAll sa
-  noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
+This is also what covers a RENAME (`C27-R-land-drops-modes`, fuzz on 1613): a renamed
+executable lands as a new key whose creation kind is a plain file, so the mode the workspace
+reports differs from the mode the new state gives it, and the mode op follows. -/
+def modeOpsFor (tops : List Tree.Op) (t : List (Tree.Inode × Tree.Loc))
+    (files : List (Tree.Inode × List String)) (ms : List (List String × Tree.Kind)) :
+    List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind) :=
+  files.filterMap fun (f, p) =>
+    let want := (ms.lookup p).getD .file
+    let cur := (Mochi.Impl.TreeK.modeOf tops f).getD .file
+    if want == cur then none else (t.lookup f).map fun loc => (f, loc.1, loc.2, want)
 
-/-- `landChecked` with P4 computed once (it parses every Lean file of the
-workspace, its base and `main`); `landChecked` computes it in `landWith` and
-again for its check. -/
-def landCheckedF (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
-    (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
-    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
-  let pr := p4Files o l inp.files on
-  let acts := landWithP inp json ws o l dir ag it rd on cid extra pr
-  let x := appendedTo objFile acts
-  let y := appendedTo logFile acts
-  if x.isEmpty && y.isEmpty then acts else
-  match st.extend (readLog x) (readLog y) with
-  | .ok st2 =>
-    if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
-    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
-  | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
+/-- **The mode change a landing adds** (C27-R-modes-land). `st2` is the state the landing
+produced; when the walk reported modes and any of them differs from what `st2` gives the file,
+this is one more change IN THE SAME BATCH whose only edits are mode changes (`Cmd.chmods`,
+which `mogi import` already uses), so `chmod +x` in a workspace lands as a mode op, `chmod -x`
+lands as a drop, and a rename keeps the bit.
 
-@[csimp] theorem landChecked_eq_landCheckedF : @landChecked = @landCheckedF := rfl
+`modeActs_of_none` is the mode-free half: with no modes reported -- an older client, or any
+command that does not read them -- this is the empty list, so the landing is exactly the
+landing Mochi always made. -/
+def modeChange (st2 : FState) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
+    (ag it : String) : List Action :=
+  if ops.isEmpty then [] else
+  match st2.doChmods ops ag s!"{it} (file modes)" with
+  | .error _ => []
+  | .ok (_, macts) => macts
 
-/-! ## C27: a landing planned on the loaded state
+def modeActs (st2 : FState) (inp : Input) (ag it : String) : List Action :=
+  match inp.modes with
+  | none => []
+  | some ms =>
+    let tops := (st2.headView.get treePath).treeOps.toList
+    let t := lenientTree tops
+    modeChange st2 (modeOpsFor tops t
+      ((liveFiles tops t).filter fun (_, p) => !p.contains ".mochi") ms) ag it
 
-`landChecked` reloads the store from its bytes for the snapshot, again for the
-merge (`Fast.run`), for P4 (`p4Files`) and for the report (`reportData`),
-and copies the object bytes between them (`Disk.performAll`). On Cove's
-store (290 MB) each reload is 15-19 GB. The caller already holds the loaded
-state `st` (`FState.load o l = .ok st`), and every step appends a batch, so
-the state after it is `st.extend` of that batch (`load_append`).
+/-- **The mode-free half, unchanged.** -/
+theorem modeActs_of_none (st2 : FState) (inp : Input) (ag it : String) (h : inp.modes = none) :
+    modeActs st2 inp ag it = [] := by unfold modeActs; rw [h]
 
-* `afterOn st acts`: the state after `acts`, by `extend`, when `acts` only
-  append and what they append is whole frames (checked; `none` otherwise, and
-  the caller falls back to the reload). `afterOn_load`: it is the reload.
-* `snapOn`, `mergeOn`, `p4FilesOn`, `reportDataOn`: the steps on `st`
-  (`run_snapshot_on`, `run_merge_on`, `p4Files_on`, `reportData_on`).
-* `landCheckedOn`: `landChecked` with no reload. `landCheckedOn_eq`: equal
-  to `landChecked` whenever `FState.load o l = .ok st`. -/
+/-- The mode change's actions: the object, the records, and a line saying so. -/
+theorem doChmods_acts {st s : FState} {ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
+    {ag it : String} {acts : List Action} (h : st.doChmods ms ag it = .ok (s, acts)) :
+    ∃ a b m, acts = [.append objFile a, .append logFile b, say m] := by
+  unfold FState.doChmods at h
+  dsimp only at h
+  split at h
+  · split at h
+    · split at h
+      · cases h; exact ⟨_, _, _, rfl⟩
+      · cases h
+    · cases h
+  · cases h
+
+/-- The mode change sets no exit: it appends to the store and says so, and the
+landing's own reply keeps the exit it reported (`exitSet_landChecked`). -/
+theorem exitOf_modeActs (st2 : FState) (inp : Input) (ag it : String) :
+    exitOf (modeActs st2 inp ag it) = none := by
+  unfold modeActs
+  dsimp only
+  split
+  · rfl
+  · unfold modeChange
+    split
+    · rfl
+    · split
+      · rfl
+      · next st3 macts hr =>
+        obtain ⟨a, b, m, hm⟩ := doChmods_acts hr
+        rw [hm]
+        rfl
 
 /-- No action replaces a whole file: the store files only grow by appends. -/
 def appendsOnly (acts : List Action) : Bool :=
@@ -1600,6 +1656,169 @@ theorem afterOn_load {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) 
       rw [← unframeExact_some hx, ← unframeExact_some hy, load_append h]
     · cases ha
   · cases ha
+
+/-- No action replaces a STORE file. Weaker than `appendsOnly`, and what a landing
+satisfies: its reply writes the workspace's base marker and read set, which the store's
+two files do not see (`safeWrite` refuses to name them, so a write to one is a refusal). -/
+def noStoreWrite (acts : List Action) : Bool :=
+  acts.all fun a => match a with
+    | .write f _ => !(f == objFile || f == logFile)
+    | _ => true
+
+theorem performAll_noStoreWrite : ∀ (d : Disk) (acts : List Action), noStoreWrite acts = true →
+    d.performAll acts = ⟨d.objs ++ appendedTo objFile acts, d.log ++ appendedTo logFile acts⟩
+  | ⟨o, l⟩, [], _ => by simp [Disk.performAll, appendedTo]
+  | d, a :: as, h => by
+    simp only [noStoreWrite, List.all_cons, Bool.and_eq_true] at h
+    have ih := performAll_noStoreWrite (d.perform a) as (by simpa [noStoreWrite] using h.2)
+    show (as.foldl Disk.perform (d.perform a)) = _
+    rw [show as.foldl Disk.perform (d.perform a) = (d.perform a).performAll as from rfl, ih]
+    cases a with
+    | append f b =>
+      by_cases ho : f = objFile
+      · subst ho
+        have : (objFile = logFile) = False := by simp [objFile, logFile]
+        simp [Disk.perform, appendedTo, List.filterMap_cons, this, List.append_assoc]
+      · by_cases hl : f = logFile
+        · subst hl
+          have : (logFile = objFile) = False := objFile_ne_logFile
+          simp [Disk.perform, appendedTo, List.filterMap_cons, this, List.append_assoc]
+        · simp [Disk.perform, appendedTo, List.filterMap_cons, ho, hl]
+    | write f b =>
+      have h1 := h.1
+      simp only [Bool.not_eq_true', Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq] at h1
+      simp [Disk.perform, appendedTo, List.filterMap_cons, h1.1, h1.2]
+    | _ => simp [Disk.perform, appendedTo, List.filterMap_cons]
+
+/-- `afterOn` for a batch that also writes workspace files, which a landing does. -/
+def afterOnW (st : FState) (acts : List Action) : Option (Except String FState) :=
+  if noStoreWrite acts then
+    match unframeExact (appendedTo objFile acts), unframeExact (appendedTo logFile acts) with
+    | some xs, some ys => some (st.extend xs ys)
+    | _, _ => none
+  else none
+
+theorem afterOnW_load {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) {acts : List Action}
+    {r : Except String FState} (ha : afterOnW st acts = some r) :
+    FState.load ((⟨o, l⟩ : Disk).performAll acts).objs ((⟨o, l⟩ : Disk).performAll acts).log = r := by
+  unfold afterOnW at ha
+  split at ha
+  · next hap =>
+    split at ha
+    · next xs ys hx hy =>
+      cases ha
+      rw [performAll_noStoreWrite _ _ hap]
+      dsimp only
+      rw [← unframeExact_some hx, ← unframeExact_some hy, load_append h]
+    · cases ha
+  · cases ha
+
+/-- **The mode step of a landing** (C27-R-modes-land): the mode change read off
+the state the landing's own batch leaves, and nothing when that state is not
+there (it is, at every landing: `afterOnW_load`). -/
+def modeStep (st : FState) (acts : List Action) (inp : Input) (ag it : String) : List Action :=
+  match afterOnW st acts with
+  | some (.ok st2) => modeActs st2 inp ag it
+  | _ => []
+
+/-- The mode step sets no exit, whichever way it went. -/
+theorem exitOf_modeStep (st : FState) (acts : List Action) (inp : Input) (ag it : String) :
+    exitOf (modeStep st acts inp ag it) = none := by
+  unfold modeStep
+  split
+  · exact exitOf_modeActs _ _ _ _
+  · rfl
+
+/-- **The mode-free half, unchanged**: with no modes reported the step is empty,
+so the landing is exactly the landing Mochi always made. -/
+theorem modeStep_of_none (st : FState) (acts : List Action) (inp : Input) (ag it : String)
+    (h : inp.modes = none) : modeStep st acts inp ag it = [] := by
+  unfold modeStep
+  split
+  · exact modeActs_of_none _ _ _ _ h
+  · rfl
+
+/-- `landWith`, made only if a retry of it would find it: otherwise refused
+(no batch). Checked for every landing, P4's included (D17: `priorLanding` finds a
+landing P4 rewrote by the rewrite on the state before it; the check gives that
+state, `preHint`). -/
+def landChecked (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
+    (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
+  let acts := landWith inp json ws o l dir ag it rd on cid extra
+  let x := appendedTo objFile acts
+  let y := appendedTo logFile acts
+  if x.isEmpty && y.isEmpty then acts else
+  -- the store after the landing, without replaying the store before it (`load_append`)
+  match st.extend (readLog x) (readLog y) with
+  | .ok st2 =>
+    let mode := modeStep st acts inp ag it
+    if mode.isEmpty then
+      (if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
+       else failA json "internal error: a retry would not recognise this landing; nothing was changed")
+    else
+      match st.extend (readLog (appendedTo objFile (acts ++ mode)))
+          (readLog (appendedTo logFile (acts ++ mode))) with
+      | .ok st3 =>
+        if priorLandingW st3 (preHint2 st st3 cid) ag it b inp.files = some cid then acts ++ mode
+        else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+      | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
+  | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
+
+/-- `landWith` with P4's result `pr` (`p4Files`) given. -/
+def landWithP (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat)
+    (pr : List (List String × Bytes) × List (List String × String)) : List Action :=
+  let sa := landStore o l pr.1 dir ag it rd on cid
+  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
+  let d2 := (⟨o, l⟩ : Disk).performAll sa
+  noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
+
+/-- `landChecked` with P4 computed once (it parses every Lean file of the
+workspace, its base and `main`); `landChecked` computes it in `landWith` and
+again for its check. -/
+def landCheckedF (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
+    (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) : List Action :=
+  let pr := p4Files o l inp.files on
+  let acts := landWithP inp json ws o l dir ag it rd on cid extra pr
+  let x := appendedTo objFile acts
+  let y := appendedTo logFile acts
+  if x.isEmpty && y.isEmpty then acts else
+  match st.extend (readLog x) (readLog y) with
+  | .ok st2 =>
+    let mode := modeStep st acts inp ag it
+    if mode.isEmpty then
+      (if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
+       else failA json "internal error: a retry would not recognise this landing; nothing was changed")
+    else
+      match st.extend (readLog (appendedTo objFile (acts ++ mode)))
+          (readLog (appendedTo logFile (acts ++ mode))) with
+      | .ok st3 =>
+        if priorLandingW st3 (preHint2 st st3 cid) ag it b inp.files = some cid then acts ++ mode
+        else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+      | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
+  | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
+
+@[csimp] theorem landChecked_eq_landCheckedF : @landChecked = @landCheckedF := rfl
+
+/-! ## C27: a landing planned on the loaded state
+
+`landChecked` reloads the store from its bytes for the snapshot, again for the
+merge (`Fast.run`), for P4 (`p4Files`) and for the report (`reportData`),
+and copies the object bytes between them (`Disk.performAll`). On Cove's
+store (290 MB) each reload is 15-19 GB. The caller already holds the loaded
+state `st` (`FState.load o l = .ok st`), and every step appends a batch, so
+the state after it is `st.extend` of that batch (`load_append`).
+
+* `afterOn st acts`: the state after `acts`, by `extend`, when `acts` only
+  append and what they append is whole frames (checked; `none` otherwise, and
+  the caller falls back to the reload). `afterOn_load`: it is the reload.
+* `snapOn`, `mergeOn`, `p4FilesOn`, `reportDataOn`: the steps on `st`
+  (`run_snapshot_on`, `run_merge_on`, `p4Files_on`, `reportData_on`).
+* `landCheckedOn`: `landChecked` with no reload. `landCheckedOn_eq`: equal
+  to `landChecked` whenever `FState.load o l = .ok st`. -/
 
 /-- `Fast.run (.snapshot ..)` on the loaded state. -/
 def snapOn (st : FState) (files : List (List String × Bytes)) (on : Option ChangeId) (ag it : String)
@@ -1716,8 +1935,17 @@ def landCheckedOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : 
   if x.isEmpty && y.isEmpty then acts else
   match st.extend (readLog x) (readLog y) with
   | .ok st2 =>
-    if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
-    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+    let mode := modeStep st acts inp ag it
+    if mode.isEmpty then
+      (if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
+       else failA json "internal error: a retry would not recognise this landing; nothing was changed")
+    else
+      match st.extend (readLog (appendedTo objFile (acts ++ mode)))
+          (readLog (appendedTo logFile (acts ++ mode))) with
+      | .ok st3 =>
+        if priorLandingW st3 (preHint2 st st3 cid) ag it b inp.files = some cid then acts ++ mode
+        else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+      | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
 theorem landCheckedOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) (inp : Input) (json : Bool)
@@ -2570,7 +2798,7 @@ def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSta
       failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
     else
       syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
       (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
           ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
        else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -2624,7 +2852,7 @@ def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSta
     let hs := shown.map fun p => (p, Report.hunks ((fileAt oldV p).getD []) ((fileAt newV p).getD []))
     let opn := openOf st (wsId ws)
     syncActs dir inp.files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -2667,7 +2895,7 @@ def refreshOnM (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSt
       failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
     else
       syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
       (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
           ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
        else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -2718,7 +2946,7 @@ def refreshOnM (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSt
     let hs := shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))
     let opn := openOf st (wsId ws)
     syncActs dir inp.files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),

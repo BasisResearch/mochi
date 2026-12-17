@@ -1,0 +1,400 @@
+{
+ "status": "final gates passed; ready to land after A",
+ "base": 1841,
+ "approval": {
+  "by": "Kiran",
+  "date": "2026-12-17",
+  "decision": "C27-D-resolve-reply-effect-retry"
+ },
+ "final_gates": {
+  "base": 1841,
+  "checks": [
+   {
+    "check": "default-build",
+    "exit": 0,
+    "wall_s": 9.237
+   },
+   {
+    "check": "native-build",
+    "exit": 0,
+    "wall_s": 22.777
+   },
+   {
+    "check": "resolve-counterexamples",
+    "exit": 0,
+    "wall_s": 1.66
+   },
+   {
+    "check": "resolve-refusal-pure",
+    "exit": 0,
+    "wall_s": 1.307
+   },
+   {
+    "check": "resolve-reply-pure",
+    "exit": 0,
+    "wall_s": 1.439
+   },
+   {
+    "check": "no-sorry",
+    "exit": 0,
+    "wall_s": 4.03
+   },
+   {
+    "check": "tcb",
+    "exit": 0,
+    "wall_s": 0.162
+   },
+   {
+    "check": "board",
+    "exit": 0,
+    "wall_s": 0.365
+   },
+   {
+    "check": "statements",
+    "exit": 0,
+    "wall_s": 215.169
+   },
+   {
+    "check": "axioms",
+    "exit": 0,
+    "wall_s": 14.782
+   },
+   {
+    "check": "regress",
+    "exit": 0,
+    "wall_s": 418.888
+   }
+  ],
+  "statements": {
+   "theorems_added": [
+    "Mochi.Remote.ResolveReplyEffect.erase_claim",
+    "Mochi.Remote.ResolveReplyEffect.claim_body",
+    "Mochi.Remote.ResolveReplyEffect.actionB_eq",
+    "Mochi.Remote.ResolveReplyEffect.packed_eq",
+    "Mochi.Remote.ResolveReplyEffect.eraseB_eq",
+    "Mochi.Remote.ResolveReplyEffect.erase_writes",
+    "Mochi.Remote.ResolveReplyEffect.shadow_claim",
+    "Mochi.Remote.ResolveReplyEffect.erase_removed",
+    "Mochi.Remote.ResolveReplyEffect.replyB_eq",
+    "Mochi.Remote.ResolveReplyEffect.erase_appends",
+    "Mochi.Remote.ResolveReplyEffect.packedB_eq",
+    "Mochi.Remote.ResolveReplyEffect.report_agrees",
+    "Mochi.Remote.ResolveReplyEffect.acts_effectOnly",
+    "Mochi.Remote.ResolveReplyEffect.annotate_reply_noEffect",
+    "Mochi.Remote.ResolveReplyEffect.claim_eq",
+    "Mochi.Remote.ResolveReplyEffect.annotate_success",
+    "Mochi.Remote.ResolveReplyEffect.annotate_non_success",
+    "Mochi.Remote.ResolveReplyEffect.prior_landedU",
+    "Mochi.Remote.ResolveReplyEffect.reply_agrees_on_effect",
+    "Mochi.Remote.ResolveReplyEffect.acts_congr",
+    "Mochi.Remote.ResolveReplyEffect.annotate_other",
+    "Mochi.Remote.ResolveReplyEffect.annotate_human",
+    "Mochi.Remote.ResolveReplyEffect.acts_appends",
+    "Mochi.Remote.ResolveReplyEffect.acts_writes",
+    "Mochi.Remote.ResolveReplyEffect.replay_historical",
+    "Mochi.Remote.ResolveReplyEffect.acts_claim",
+    "Mochi.Remote.ResolveReplyEffect.report_claim",
+    "Mochi.Remote.ResolveReplyEffect.printed_report",
+    "Mochi.Remote.ResolveReplyEffect.acts_removed",
+    "Mochi.Remote.ResolveReplyEffect.acts_agrees",
+    "Mochi.Remote.ResolveReplyEffect.annotate_batch",
+    "Mochi.Remote.ResolveReplyEffect.landed_enc",
+    "Mochi.Remote.ResolveReplyEffect.annotate_idempotent",
+    "Mochi.Remote.ResolveReplyEffect.replay_no_commit",
+    "Mochi.Remote.ResolveReplyEffect.out_idempotent",
+    "Mochi.Remote.ResolveReplyEffect.retained_report",
+    "Mochi.Remote.ResolveReplyEffect.readOut_outJ",
+    "Mochi.Remote.ResolveReplyEffect.resolve_refusal_no_effect",
+    "Mochi.Remote.ResolveReplyEffect.annotate_effectOnly",
+    "Mochi.Remote.ResolveReplyEffect.annotate_server",
+    "Mochi.Remote.ResolveReplyEffect.acts_events",
+    "Mochi.Remote.ResolveReplyEffect.prior_landed",
+    "Mochi.Remote.ResolveReplyEffect.resolve_reply_agrees",
+    "Mochi.Remote.ResolveReplyEffect.out_agrees",
+    "Mochi.Remote.ResolveReplyEffect.replay_report",
+    "Mochi.Remote.ResolveReplyEffect.acts_idempotent",
+    "Mochi.Remote.ResolveReplyEffect.acts_exit",
+    "Mochi.Remote.ResolveReplyEffect.agrees_congr",
+    "Mochi.Remote.ResolveReplyEffect.oldNumber_report_replay",
+    "Mochi.Remote.ResolveReplyEffect.report_idempotent",
+    "Mochi.Remote.ResolveReplyEffect.annotate_claim",
+    "Mochi.Remote.ResolveReplyEffect.out_congr",
+    "Mochi.Remote.ResolveReplyEffect.action_outJ",
+    "Mochi.Remote.ResolveReplyEffect.oldNumber_report_change"
+   ],
+   "theorems": 11343,
+   "statements_changed": [],
+   "spec_defs_changed": [],
+   "spec_defs": 173,
+   "ok": true,
+   "meaning_exact": true,
+   "meaning_changed": [],
+   "approved_changed": []
+  },
+  "axioms": {
+   "Mochi.Remote.ResolveReplyEffect.erase_claim": [
+    "propext",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.claim_body": [
+    "propext"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.actionB_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.packed_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.eraseB_eq": [
+    "propext"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.erase_writes": [
+    "propext",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.shadow_claim": [
+    "propext",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.erase_removed": [
+    "propext",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.replyB_eq": [
+    "propext"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.erase_appends": [
+    "propext",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.packedB_eq": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.report_agrees": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.acts_effectOnly": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.annotate_reply_noEffect": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.claim_eq": [
+    "propext",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.annotate_success": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.annotate_non_success": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.prior_landedU": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.reply_agrees_on_effect": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.acts_congr": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.annotate_other": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.annotate_human": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.acts_appends": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.acts_writes": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.replay_historical": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.acts_claim": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.report_claim": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.printed_report": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.acts_removed": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.acts_agrees": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.annotate_batch": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.landed_enc": [
+    "propext",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.annotate_idempotent": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.replay_no_commit": [
+    "propext",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.out_idempotent": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.retained_report": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.readOut_outJ": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.resolve_refusal_no_effect": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.annotate_effectOnly": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.annotate_server": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.acts_events": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.prior_landed": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.resolve_reply_agrees": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.out_agrees": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.replay_report": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.acts_idempotent": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.acts_exit": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.agrees_congr": [
+    "propext",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.oldNumber_report_replay": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.report_idempotent": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.annotate_claim": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.out_congr": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.action_outJ": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ],
+   "Mochi.Remote.ResolveReplyEffect.oldNumber_report_change": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+   ]
+  },
+  "regressions": "fuzz regressions: 29 passed, 1 still failing as expected, 0 failed",
+  "owned_proofs_exact_to_private_draft": true
+ },
+ "pure_checks": 39,
+ "compiled_routes": 12,
+ "mismatches": 0,
+ "owned_proofs_exact": true,
+ "previous_A": 1841,
+ "policy": "Successful JSON resolve fields committed/change/wrote/removed describe actual Plan; historical replay ID is replayed_change; all other effect traces, non-success replies and non-JSON paths unchanged"
+}

@@ -28,9 +28,18 @@ def checked (prep : ReplanPrepared.Readers) (m : Memo) (tab : Option TabI) (inp 
     let r := ReplyShapePlan.reply stored.2 inp json ws dir cid
       extra pr.2 false (Agent.ResolveThin.report st2 cid)
     if LandCheckedShared.appendEmpty objFile r.1 && LandCheckedShared.appendEmpty logFile r.1 then
-      if priorLandingWB st2 (preHint st st2 cid) ag it b files = some cid then
-        (noOut json (p.actions ++ tail) ++ r.1,r.2)
-      else (failA json "internal error: a retry would not recognise this landing; nothing was changed",r.2)
+      let acts := noOut json (p.actions ++ tail) ++ r.1
+      let mode := modeStep st acts inp ag it
+      if mode.isEmpty then
+        (if priorLandingWB st2 (preHint st st2 cid) ag it b files = some cid then (acts,r.2)
+         else (failA json "internal error: a retry would not recognise this landing; nothing was changed",r.2))
+      else
+        match st.extend (readLog (appendedTo objFile (acts ++ mode)))
+            (readLog (appendedTo logFile (acts ++ mode))) with
+        | .ok st3 =>
+          if priorLandingWB st3 (preHint2 st st3 cid) ag it b files = some cid then (acts ++ mode,r.2)
+          else (failA json "internal error: a retry would not recognise this landing; nothing was changed",r.2)
+        | .error e => (failA json s!"internal error: the landing does not load ({e}); nothing was changed",r.2)
     else LandCheckedShared.checked prep m tab inp files json ws o l st dir ag it rd b on cid extra
 
 theorem checked_eq (prep : ReplanPrepared.Readers) (m : Memo) (tab : Option TabI) (inp : Input)
@@ -56,6 +65,7 @@ theorem checked_eq (prep : ReplanPrepared.Readers) (m : Memo) (tab : Option TabI
       simp only [LandCheckedShared.checked,LandCheckedShared.withPost,hp,
         SnapshotPayloadDeferred.first_three,Bool.not_true,Bool.false_eq_true,↓reduceIte,he,
         append_nonempty,Bool.false_and]
+      rfl
     · rfl
 
 @[csimp] theorem checked_compiler : @LandCheckedShared.checked = @checked := by

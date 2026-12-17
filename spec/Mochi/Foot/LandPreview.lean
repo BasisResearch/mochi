@@ -80,6 +80,61 @@ theorem landWith_sound {R : Rd} {st : FState} {ob lb : ByteArray}
 
 
 
+/-- The mode ops a landing would add, read from the reader of the store the
+landing leaves (C27-R-modes-land). The preview predicts a landing only when
+there are none; with a mode op to make, it refuses and the landing is planned on
+the loaded state, which lands the mode change with it. -/
+def modeOpsRd (A : Rd) (inp : Input) : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind) :=
+  match inp.modes with
+  | none => []
+  | some ms =>
+    let tops := (A.head treePath).treeOps.toList
+    let t := lenientTree tops
+    modeOpsFor tops t ((liveFiles tops t).filter fun x => !x.2.contains ".mochi") ms
+
+/-- The state after a batch whose appended bytes are known frames. -/
+theorem afterOn_eq_of_frames {st u : FState} {acts : List Action} {xs ys : List Bytes}
+    {r : Except String FState} (hx : appendedTo objFile acts = frames xs)
+    (hy : appendedTo logFile acts = frames ys) (he : st.extend xs ys = .ok u)
+    (h : afterOnW st acts = some r) : r = .ok u := by
+  unfold afterOnW at h
+  split at h
+  · rw [hx, hy, unframe_frames, unframe_frames] at h
+    rw [← Option.some.inj h, he]
+  · cases h
+
+/-- **No mode op in the reader is no mode change in the landing**: the reader
+answers the head key the mode step reads (`Rd.Agrees.head`). -/
+theorem modeActs_of_rd {A : Rd} {u : FState} (hA : A.Agrees u) (inp : Input) (ag it : String)
+    (h : (modeOpsRd A inp).isEmpty = true) : modeActs u inp ag it = [] := by
+  unfold modeOpsRd at h
+  unfold modeActs
+  dsimp only
+  split
+  · rfl
+  · next ms hms =>
+    rw [hms] at h
+    dsimp only at h
+    rw [hA.head treePath] at h
+    unfold modeChange
+    rw [if_pos (by exact h)]
+
+/-- **The landing's mode step is empty** when the reader shows no mode op: the
+batch's appended bytes are the landing's own frames, so the step reads the state
+the reader agrees with. -/
+theorem modeStep_of_rd {A : Rd} {st u : FState} {acts : List Action} {xs ys : List Bytes}
+    (hx : appendedTo objFile acts = frames xs) (hy : appendedTo logFile acts = frames ys)
+    (he : st.extend xs ys = .ok u) (hA : A.Agrees u) (inp : Input) (ag it : String)
+    (h : (modeOpsRd A inp).isEmpty = true) : modeStep st acts inp ag it = [] := by
+  unfold modeStep
+  split
+  · next stM hafter =>
+    have hu : (Except.ok stM : Except String FState) = .ok u :=
+      afterOn_eq_of_frames hx hy he hafter
+    cases hu
+    exact modeActs_of_rd hA inp ag it h
+  · rfl
+
 /-- A prepared landing is accepted only when its exact append payloads and
 its immediate retry recognition agree with the virtual new reads. -/
 def checked (R : Rd) (inp : Input) (json : Bool) (ws dir : String) (files : WorkspaceB)
@@ -96,6 +151,7 @@ def checked (R : Rd) (inp : Input) (json : Bool) (ws dir : String) (files : Work
   let xr := frames [cobjC.enc o]
   let yr := frames ([Record.submit (objHash (cobjC.enc o)), Record.land o.id].map (Record.codec Codec.bytes).enc)
   if xs == xr && ys == yr then
+    if !(modeOpsRd (result R o) inp).isEmpty then none else
     if RetryRd.find (result R o) ag it b files == some (some o.id) then some acts else none
   else none
 
@@ -142,6 +198,9 @@ theorem checked_sound {R : Rd} {st : FState} {ob lb : ByteArray}
                 frames ([Record.submit (objHash (cobjC.enc obj)), Record.land obj.id].map (Record.codec Codec.bytes).enc) := by
             simpa only [Bool.and_eq_true, beq_iff_eq] using hb
           split at hr
+          · cases hr
+          · next hmode =>
+          split at hr
           · next hretry =>
             have hretry' : RetryRd.find (result R obj) ag it b files = some (some obj.id) := beq_iff_eq.1 hretry
             have hs := Option.some.inj hr
@@ -157,7 +216,9 @@ theorem checked_sound {R : Rd} {st : FState} {ob lb : ByteArray}
             rw [hacts, hb'.1, hb'.2]
             change st.extend [cobjC.enc obj]
               ([Record.submit (objHash (cobjC.enc obj)), Record.land obj.id].map (Record.codec Codec.bytes).enc) = .ok u at he
-            simp only [readLog_frames, he, hprior, ite_true, ite_self]
+            have hmode0 := modeStep_of_rd hb'.1 hb'.2 he hA inp ag it (by simpa using hmode)
+            simp only [hmode0, List.append_nil, List.isEmpty_nil, ite_true, readLog_frames, he,
+              hprior, ite_self]
             exact hs
           · cases hr
         · cases hr

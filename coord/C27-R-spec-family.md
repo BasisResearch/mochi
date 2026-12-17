@@ -452,16 +452,16 @@ Quot.sound]` with no `sorryAx`.
 
 | command | S0 | A (refusal has no effect) | B (reply agrees with effect) | C1 | C2 | C3 | C4 | C5 | C6 | exits_known |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `wsNew` | ✔ | ✔ `refusal_has_no_effect` (1462) | schema only | n/a | n/a | n/a | ✔ `--base N` only | n/a | n/a | ✔ |
+| `wsNew` | ✔ | ✔ `refusal_has_no_effect` (1462) | schema only | n/a | n/a | n/a | ✔ every form, and modes | n/a | n/a | ✔ |
 | `wsRm` | ✔ | ✔ `refusal_has_no_effect` | schema only | n/a | n/a | n/a | n/a | n/a | n/a | ✔ |
-| `land` | ✔ | **excluded** `refusalUnproved` | ✔ effect half `land_commits_on_success` | n/a | ✔ `land_lands_edits_core` | n/a | n/a | n/a | n/a | ✔ |
-| `resolve` | ✔ | ✔ at the guard `ResolveRefusal.resolve_refusal_has_no_effect`; **excluded** for the reference planner | ✔ refusal half `ResolveRefusal.resolve_refusal_claims_nothing`; success half blocked on the field | ✔ `resolve_keeps_decided_core` | n/a | n/a | n/a | n/a | n/a | ✔ |
+| `land` | ✔ | **excluded** `refusalUnproved` | ✔ both halves `land_reply_agrees_on_committed` | n/a | ✔ `land_lands_edits_core`, and modes | n/a | n/a | n/a | n/a | ✔ |
+| `resolve` | ✔ | ✔ new-batch guard `ResolveRefusal.resolve_refusal_has_no_effect`; unrestricted retry A has executable counterexample | ✔ new-batch refusal half; per-attempt success B has executable retry counterexample | ✔ `resolve_keeps_decided_core` | n/a | n/a | n/a | n/a | n/a | ✔ |
 | `conflicts` | ✔ | ✔ via `reads_have_no_effect` | schema only | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ |
 | `obligations` | ✔ | ✔ via `reads_have_no_effect` | schema only | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ |
 | `status` | ✔ | ✔ via `reads_have_no_effect` | schema only | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ |
 | `claim` | ✔ | ✔ `refusal_has_no_effect` (1468) | schema only | n/a | n/a | n/a | n/a | n/a | n/a | ✔ |
 | `release` | ✔ | ✔ `refusal_has_no_effect` (1468) | schema only | n/a | n/a | n/a | n/a | n/a | n/a | ✔ |
-| `refresh` | ✔ | ✔ `refusal_has_no_effect` (itemsc, 1482) | schema only | n/a | n/a | ✔ `refresh_keeps_edit_or_side` (itemsc) | n/a | n/a | n/a | **excluded** `exitUnproved` |
+| `refresh` | ✔ | ✔ `refusal_has_no_effect` (itemsc, 1482) | schema only | n/a | n/a | ✔ `refresh_keeps_edit_or_side` (itemsc) | n/a | n/a | n/a | ✔ |
 
 ### What each cell means, exactly
 
@@ -477,10 +477,21 @@ Quot.sound]` with no `sorryAx`.
   1176 added. The `runAOn` exclusion stays and is now documented rather than bare: the
   REFERENCE planner, the thing every twin is proved equal to, still commits on a refusal,
   and fixing that would have to change every twin in one landing. `land` is excluded under
-  `refusalUnproved` -- believed
+  `refusalUnproved` (its STORE half is now closed -- `land_main_push`, `land_main_last`,
+  `replay_land_main`, `replay_last_land` in `Impl/Fast/LandMainLast.lean` -- so what is left is
+  the command-level assembly over `landChecked`/`landWith`/`retryActs`) -- believed
   true, and the fact it was waiting for IS now proved (`landStore_refusal_no_appends`, 1472);
   what is left is the command-level assembly over `landChecked`/`landWith`/`retryActs`.
-* **B** is the thinnest column. The schema (`Claim`, `claimOf` derived from the effect) is
+  **Correction, codex-s4p2, 2026-12-16:** the frames bridge and conditional
+  composition now check, but the unrestricted land extension is false when
+  `runAOn`'s independently supplied state differs from its store bytes. The
+  executable one-file witness returns exitFailed while keeping both appends.
+  The exclusion is retained; see [C27-R-land-A](C27-R-land-A.md) for the exact
+  input, six proved helpers, and the proposed coherent-entry statement boundary.
+* **B**: every land reply now carries `committed`, through ONE shared tail. `land`'s cell is
+  both halves -- `land_reply_agrees_on_committed` -- and the field reaches every other
+  command's land reply by construction. What follows is how it used to be the thinnest column
+  and why the shape changed. The schema (`Claim`, `claimOf` derived from the effect) is
   landed and `land`'s effect half is proved, but **no SUCCESS reply carries a `committed`
   field**, and the field cannot go in through the `xj` hook (53 sites, 20 files, several
   inside existing theorem statements) -- the four reply builders must gain it in one landing.
@@ -493,18 +504,21 @@ Quot.sound]` with no `sorryAx`.
   precondition and pairs with `ResolveNoLoss.resolve_refuses_uncovered` (1377).
 * **C3** is at `refreshActs`, the whole command, with the disjunction that makes it true of
   the happy path (written at `p`, at a side path, or the refresh does not write `p`).
-* **C4** is `wsNew_actions` composed with `checkout_writes`. The ✔ is narrower than it looks:
-  `wsNew_actions` has `base = some i` as a hypothesis, so **`workspace new --base head` is
-  not covered** -- that is the multi-head `headWorkspace` path, and it has no C4 yet.
+* **C4** is `wsNew_actions` + `checkout_writes` for `--base N`, `wsNew_head_actions`/
+  `wsNew_head_writes` for `--base head` with one head, and `wsNew_heads_actions`/
+  `wsNew_heads_writes` for several heads -- **C4 now covers every form of `workspace new`**.
+  The multi-head one is the interesting case: it lands a `mergeHeads` change and checks out the
+  RESULT, so its statement is about the merge change's own view, and it carries the batch in
+  front of the checkout. That is the path C27-R-refuse-after-append lived on.
 * **C5** (pull/clone leave a prefix with no duplicate changes) is **n/a for every row**:
   `pull` and `clone` are not `ACmd` constructors at all, they are separate commands with
   their own entry point. The column is kept so the table matches the agreed family, and the
   work is still open (tests owns the model half, P6 the shell obligation).
-* **exits_known** is this landing: `∃ n, exitOf (runAOn cmd ..) = some n ∧ knownExit n`, so it
-  also says the command reports an exit at all. `refresh` is excluded by name -- every code
-  `refreshOn` can report is already a known constant (`refuseOpen` is `exitOpen`, five
-  refusals are `failA`, two success paths `exitOk`, the conflict reply `exitFlagged`); what
-  is missing is the branch walk through its moved-workspace path.
+* **exits_known** is `∃ n, exitOf (runAOn cmd ..) = some n ∧ knownExit n`, so it also says the
+  command reports an exit at all. **The column is complete: no command is excluded.** `refresh`
+  was the last, via `exitSet_refreshOn`/`exitSet_refreshActs`; every code it reports was always
+  a known constant, the walk was simply not done. `ACmd.exitUnproved` is kept as an empty list
+  so the shape survives if a new command arrives unproved.
 
 ### The short answer to "what does verified mean per command"
 
@@ -513,3 +527,19 @@ The read-only three (`conflicts`, `obligations`, `status`) are the only commands
 intent proved and their refusal NOT proved -- which is exactly backwards from where the
 bugs were, and is the honest state. Everything else has its refusal proved and, apart from
 `wsNew --base N` and `refresh`, no intent theorem at all.
+
+
+### Resolve A/B retry audit, 2026-12-17 (codex-s4p2)
+
+The resolve cell is **not unconditionally closed**. The existing new-batch
+refusal statement retains its batch premise; `ResolveEffect.new_refusal_has_no_effect`
+composes it through the whole loaded request policy. `batchless_forReq`,
+`batchless_loaded` and `batchless_mapped` prove the policy retains every batchless
+retry plan, including its workspace writes and events. An exit5 retry therefore
+need not have NoEffect. A normal successful retry also says `committed:true` with
+no new batch, so the success cell is not merely waiting for a field. Both witnesses
+use a coherent valid store, real nonempty L3, and the current local/loaded entries.
+The fixture runs31 checks. No existing theorem, exclusion, reference definition or
+behavior is changed. Full reproduction and proposed fixes (including the explicit
+replay semantics decision for Kiran): [C27-R-resolve-effect](C27-R-resolve-effect.md),
+board C27-D-resolve-reply-effect-retry.

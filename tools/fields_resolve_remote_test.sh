@@ -19,7 +19,10 @@ T=$(mktemp -d)
 PID=; trap '[ -n "$PID" ] && kill $PID; rm -rf "$T"' EXIT
 fail() { echo "FAIL: $1"; exit 1; }
 has() { printf '%s\n' "$1" | grep -q -- "$2" || fail "expected '$2' in: $1"; }
-PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
+# C27-R-daemon-crash-flake: a port from `$$ % 20000` can already be in use, and a
+# daemon that fails to bind is not noticed -- the client then talks to whatever else
+# holds the port. Ask the kernel for a free one instead.
+PORT=$(python3 "$R/tools/remote/free_port.py"); URL=http://127.0.0.1:$PORT
 
 man() {
   printf '{"version": "1.1.0",\n "packagesDir": ".lake/packages",\n "packages":\n [{"url": "https://github.com/x/batteries",\n   "type": "git",\n   "subDir": null,\n   "rev": "%s",\n   "name": "batteries",\n   "inputRev": "main"},\n  {"url": "https://github.com/x/plausible",\n   "type": "git",\n   "subDir": null,\n   "rev": "%s",\n   "name": "plausible",\n   "inputRev": "main"}],\n "name": "spec",\n "lakeDir": ".lake"}\n' "$1" "$2"
@@ -28,7 +31,7 @@ man() {
 # one server store per scenario, served on its own port
 serve() {
   [ -n "$PID" ] && kill $PID && wait $PID 2>/dev/null || true
-  PORT=$((PORT + 1)); URL=http://127.0.0.1:$PORT
+  PORT=$(python3 "$R/tools/remote/free_port.py"); URL=http://127.0.0.1:$PORT
   rm -rf "$T/$1"; mkdir -p "$T/$1/S" "$T/$1/C" "$T/$1/src"; cd "$T/$1"
   man aaaa bbbb > src/lake-manifest.json
   echo 'leanprover/lean4:v4.34.1' > src/lean-toolchain

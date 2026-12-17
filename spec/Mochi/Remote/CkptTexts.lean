@@ -28,11 +28,11 @@ open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast
 /-- The text the store resolves for `x`: the last change submitted that carries it wins, and
 within one change the first entry wins -- which is how `submit` folds them in (`foldr`, so the
 head of `o.texts` is inserted last). -/
-def textsOf (st : FState) (x : Nat) : Option ByteArray :=
+def textAt (st : FState) (x : Nat) : Option ByteArray :=
   st.storeOrder.toList.reverse.findSome? fun i => (st.changes[i]?).bind fun o => o.texts.lookup x
 
 /-- **The store's texts are the texts of its changes.** -/
-def TextsOK (st : FState) : Prop := ∀ x, st.texts[x]? = textsOf st x
+def TextsOK (st : FState) : Prop := ∀ x, st.texts[x]? = textAt st x
 
 /-- Folding a list of texts in right-to-left, as `submit` does: the first entry wins, and
 anything the list does not name is left as it was. -/
@@ -75,7 +75,7 @@ theorem textsOK_submit {st st' : FState} {o : CObj} (h : st.submit o = some st')
   obtain ⟨ht, hc, ho, hfresh⟩ := submit_fields h
   intro x
   rw [ht, foldr_insert_lookup x, hok x]
-  unfold textsOf
+  unfold textAt
   rw [ho]
   simp only [Array.toList_push, List.reverse_append, List.reverse_cons, List.reverse_nil,
     List.nil_append, List.cons_append, List.findSome?_cons]
@@ -109,7 +109,7 @@ theorem textsOK_land {st st' : FState} {i : ChangeId} (h : FState.land i st = so
   obtain ⟨ht, hc, ho⟩ := land_fields h
   intro x
   rw [ht, hok x]
-  unfold textsOf
+  unfold textAt
   rw [hc, ho]
 
 /-- **`replay` preserves it**, so every record of a log does. -/
@@ -161,7 +161,7 @@ theorem textsOK_default (os : FObjs) : TextsOK { (default : FState) with objs :=
   have h2 : ((default : FState).storeOrder).toList = [] := rfl
   show (default : FState).texts[x]? = _
   rw [h1]
-  unfold textsOf
+  unfold textAt
   simp [h2]
 
 /-- **Every state `mochi` loads has it.** The empty store has it, and every record of the log

@@ -50,16 +50,25 @@ executable or a symlink, and `modeOfKind` says what git calls that. Without this
 left as `100644` and the mirror's keepmodes was the only thing putting a bit back, which is
 the gap the design was written for. A path whose mode two changes dispute has no decided mode
 and is exported as a plain file. -/
-def exportModes (objs log : Bytes) : List String → Bytes :=
+def modeTable (objs log : Bytes) : List (List String × Tree.Kind) :=
   match FState.load objs log with
-  | .error _ => fun _ => Mochi.Git.modeOfKind .file
+  | .error _ => []
   | .ok st =>
     let tops := (st.headView.get treePath).treeOps.toList
     let t := Mochi.Impl.Agent.lenientTree tops
-    let byPath : List (List String × Tree.Kind) :=
-      (Mochi.Impl.liveFiles tops t).filterMap fun (f, p) =>
-        (Mochi.Impl.TreeK.modeOf tops f).map fun k => (p, k)
-    fun q => Mochi.Git.modeOfKind ((byPath.lookup q).getD .file)
+    (Mochi.Impl.liveFiles tops t).filterMap fun (f, p) =>
+      (Mochi.Impl.TreeK.modeOf tops f).map fun k => (p, k)
+
+/-- The mode function `fastImport` asks per path. It takes the TABLE, rather than the
+store's bytes, because `fastImport` asks it once for every exported path and a table built
+inside the closure is rebuilt on every one of those calls: measured on the cove store
+(1,295 files, 124 changes), building the table costs 10.6 s and asking a bytes-taking
+closure for five paths cost 69 s -- 13.8 s each, the whole table again -- which put a
+1,295-path export at about five hours and is why cove's hourly mirror never finished
+inside its 30-minute timeout (`exportprof`, C27-R-mirror-export-cost). As a parameter the
+table is a value, computed once at the call site, and the export is seconds. -/
+def exportModes (tbl : List (List String × Tree.Kind)) : List String → Bytes :=
+  fun q => Mochi.Git.modeOfKind ((tbl.lookup q).getD .file)
 
 def bytesOf (s : String) : Bytes := s.toUTF8.toList
 

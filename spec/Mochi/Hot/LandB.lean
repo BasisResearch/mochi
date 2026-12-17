@@ -312,8 +312,17 @@ def landCheckedOnB (inp : Input) (files : WorkspaceB) (json : Bool) (ws : String
   if x.isEmpty && y.isEmpty then acts else
   match st.extend (readLog x) (readLog y) with
   | .ok st2 =>
-    if priorLandingWB st2 (preHint st st2 cid) ag it b files = some cid then acts
-    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+    let mode := modeStep st acts inp ag it
+    if mode.isEmpty then
+      (if priorLandingWB st2 (preHint st st2 cid) ag it b files = some cid then acts
+       else failA json "internal error: a retry would not recognise this landing; nothing was changed")
+    else
+      match st.extend (readLog (appendedTo objFile (acts ++ mode)))
+          (readLog (appendedTo logFile (acts ++ mode))) with
+      | .ok st3 =>
+        if priorLandingWB st3 (preHint2 st st3 cid) ag it b files = some cid then acts ++ mode
+        else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+      | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
 theorem p4FilesOn_eq_p4On (st : FState) (files : List (List String × Bytes)) (on : Option ChangeId) :

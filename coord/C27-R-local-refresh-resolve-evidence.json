@@ -1,0 +1,723 @@
+{
+  "publication_base": 1636,
+  "clock": "completed native processes; external GNU time",
+  "local_copies_never_served": true,
+  "fresh_footprint_each_arm": true,
+  "fixtures": {
+    "setup_daemon_stopped_reaped": true,
+    "setup_boot": {
+      "boot_s": 105.12277252180502,
+      "ready_rss_kib": 6717336,
+      "mapped": false,
+      "provenance_note": "Fixture generator passed --mapped, an unrecognized daemon flag, so boot was actually loaded mode (confirmed in setup-daemon.log). Corrected here explicitly. This was fixture setup only, not a benchmark. The harness now uses --footprint for mapped and --no-mapped for loaded."
+    },
+    "fixtures": {
+      "refresh": {
+        "hashes": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        },
+        "files": 3656
+      },
+      "resolve": {
+        "hashes": {
+          "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+          "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+        },
+        "files": 3657
+      }
+    }
+  },
+  "runs": {
+    "old_refresh_360": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-head1611/spec/.lake/build/bin/mochi",
+      "binary_sha256": "ecdad97ccd3aea96c46450f92571ae5d8c0df7036c0a3b55f999688a5d276927",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 360.0,
+      "local_rr_override": "0",
+      "loadavg_start": [
+        6.96728515625,
+        9.552734375,
+        13.30517578125
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 360.05035574082285,
+      "exit": 124,
+      "capped": true,
+      "sampled_peak_kib": 3141516,
+      "address_mib": 32768,
+      "rss_mib": 16384,
+      "gnu_time": [
+        "360.01",
+        "356.83",
+        "0.65",
+        "3140236",
+        "124"
+      ],
+      "backup_diff_exit": 0,
+      "loadavg_end": [
+        11.75390625,
+        11.6630859375,
+        12.91015625
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      }
+    },
+    "old_resolve_180": {
+      "command": [
+        "resolve",
+        "F1904527",
+        "L1614",
+        "--workspace",
+        "resolve-bob",
+        "--intent",
+        "private cold local resolve",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-head1611/spec/.lake/build/bin/mochi",
+      "binary_sha256": "ecdad97ccd3aea96c46450f92571ae5d8c0df7036c0a3b55f999688a5d276927",
+      "input_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 180.0,
+      "local_rr_override": "0",
+      "loadavg_start": [
+        30.56689453125,
+        20.7548828125,
+        14.255859375
+      ],
+      "elapsed_s": 180.01302102021873,
+      "exit": -15,
+      "capped": true,
+      "sampled_peak_kib": 3035768,
+      "address_mib": 32768,
+      "rss_mib": 16384,
+      "backup_diff_exit": 0,
+      "loadavg_end": [
+        43.3740234375,
+        30.5234375,
+        19.14111328125
+      ],
+      "output_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      }
+    },
+    "loaded_refresh": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-head1611/spec/.lake/build/bin/mochi",
+      "binary_sha256": "ecdad97ccd3aea96c46450f92571ae5d8c0df7036c0a3b55f999688a5d276927",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": false,
+      "daemon_running": true,
+      "timeout_s": 300.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        12.41748046875,
+        14.41015625,
+        15.8779296875
+      ],
+      "daemon": {
+        "boot_s": 92.7520452211611,
+        "ready_rss_kib": 6703076,
+        "mapped": false,
+        "pid": 7,
+        "argv": [
+          "serve",
+          "--hot",
+          "--plan-in-process",
+          "--port",
+          "33721",
+          "--no-mapped"
+        ],
+        "sampled_request_peak_kib": 7135768
+      },
+      "daemon_binary_sha256": "a7b45b5c7179576ac61bbcb1ba216d551e618ba07b01e5f556782594debd3cae",
+      "same_project_url_override": true,
+      "elapsed_s": 25.263779583387077,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 188112,
+      "address_mib": 32768,
+      "rss_mib": 16384,
+      "gnu_time": [
+        "25.20",
+        "0.71",
+        "0.15",
+        "187588",
+        "0"
+      ],
+      "daemon_stopped_reaped": true,
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        7.6572265625,
+        11.9423828125,
+        14.7978515625
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      }
+    },
+    "loaded_resolve": {
+      "command": [
+        "resolve",
+        "F1904527",
+        "L1614",
+        "--workspace",
+        "resolve-bob",
+        "--intent",
+        "private cold local resolve",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-head1611/spec/.lake/build/bin/mochi",
+      "binary_sha256": "ecdad97ccd3aea96c46450f92571ae5d8c0df7036c0a3b55f999688a5d276927",
+      "input_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      },
+      "fresh_footprint": true,
+      "local": false,
+      "daemon_running": true,
+      "timeout_s": 300.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        7.15869140625,
+        10.92431640625,
+        14.24853515625
+      ],
+      "daemon": {
+        "boot_s": 99.74356039706618,
+        "ready_rss_kib": 6703292,
+        "mapped": false,
+        "pid": 6,
+        "argv": [
+          "serve",
+          "--hot",
+          "--plan-in-process",
+          "--port",
+          "33207",
+          "--no-mapped"
+        ],
+        "sampled_request_peak_kib": 7414164
+      },
+      "daemon_binary_sha256": "a7b45b5c7179576ac61bbcb1ba216d551e618ba07b01e5f556782594debd3cae",
+      "same_project_url_override": true,
+      "elapsed_s": 31.08849553577602,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 188400,
+      "address_mib": 32768,
+      "rss_mib": 16384,
+      "gnu_time": [
+        "30.99",
+        "0.94",
+        "0.13",
+        "188152",
+        "0"
+      ],
+      "daemon_stopped_reaped": true,
+      "backup_diff_exit": 1,
+      "real_resolve_checked": true,
+      "loadavg_end": [
+        6.96728515625,
+        9.552734375,
+        13.30517578125
+      ],
+      "output_sha256": {
+        "objects": "6fd7c3dd65eb9d3aa6f5ba4c60d05995179765b4f3f0010f749a7462a05972de",
+        "log": "1f07b0668959c6157466785f919f66f164ee87edae013c42ddf6aff0f8a15a82"
+      }
+    },
+    "initial_prepared_refresh": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-head1611/spec/.lake/build/bin/mochi",
+      "binary_sha256": "ecdad97ccd3aea96c46450f92571ae5d8c0df7036c0a3b55f999688a5d276927",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 300.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        43.3740234375,
+        30.5234375,
+        19.14111328125
+      ],
+      "elapsed_s": 209.8749518431723,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 9253396,
+      "address_mib": 32768,
+      "rss_mib": 16384,
+      "gnu_time": [
+        "209.80",
+        "159.56",
+        "46.57",
+        "9251596",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        11.193359375,
+        22.74755859375,
+        18.55859375
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      }
+    },
+    "prepared_refresh": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-head1611/spec/.lake/build/bin/mochi",
+      "binary_sha256": "a11326385083281f97ed8aef5bd1e01aab36a0523014970a21ddf974c10a42ae",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 360.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        4.13330078125,
+        5.458984375,
+        5.89404296875
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 152.6672624628991,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 9086788,
+      "address_mib": 32768,
+      "rss_mib": 16384,
+      "gnu_time": [
+        "152.66",
+        "118.93",
+        "32.75",
+        "9084440",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        6.37841796875,
+        5.72314453125,
+        5.92236328125
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      }
+    },
+    "initial_prepared_resolve": {
+      "command": [
+        "resolve",
+        "F1904527",
+        "L1614",
+        "--workspace",
+        "resolve-bob",
+        "--intent",
+        "private cold local resolve",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-head1611/spec/.lake/build/bin/mochi",
+      "binary_sha256": "ecdad97ccd3aea96c46450f92571ae5d8c0df7036c0a3b55f999688a5d276927",
+      "input_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 300.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        11.193359375,
+        22.74755859375,
+        18.55859375
+      ],
+      "elapsed_s": 126.71446631615981,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 5354488,
+      "address_mib": 32768,
+      "rss_mib": 16384,
+      "gnu_time": [
+        "126.69",
+        "117.90",
+        "7.95",
+        "5352440",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "real_resolve_checked": true,
+      "loadavg_end": [
+        6.15771484375,
+        16.82373046875,
+        16.91845703125
+      ],
+      "output_sha256": {
+        "objects": "6fd7c3dd65eb9d3aa6f5ba4c60d05995179765b4f3f0010f749a7462a05972de",
+        "log": "1f07b0668959c6157466785f919f66f164ee87edae013c42ddf6aff0f8a15a82"
+      }
+    },
+    "prepared_resolve": {
+      "command": [
+        "resolve",
+        "F1904527",
+        "L1614",
+        "--workspace",
+        "resolve-bob",
+        "--intent",
+        "private cold local resolve",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-head1611/spec/.lake/build/bin/mochi",
+      "binary_sha256": "a11326385083281f97ed8aef5bd1e01aab36a0523014970a21ddf974c10a42ae",
+      "input_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 360.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        6.50830078125,
+        5.76123046875,
+        5.93359375
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 148.6667202617973,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 5433544,
+      "address_mib": 32768,
+      "rss_mib": 16384,
+      "gnu_time": [
+        "148.61",
+        "122.32",
+        "25.23",
+        "5430508",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "real_resolve_checked": true,
+      "loadavg_end": [
+        6.888671875,
+        6.0087890625,
+        5.99072265625
+      ],
+      "output_sha256": {
+        "objects": "6fd7c3dd65eb9d3aa6f5ba4c60d05995179765b4f3f0010f749a7462a05972de",
+        "log": "1f07b0668959c6157466785f919f66f164ee87edae013c42ddf6aff0f8a15a82"
+      }
+    },
+    "before_project_identity_refresh": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-head1611/spec/.lake/build/bin/mochi",
+      "binary_sha256": "ba5d535f2bc409886ac187f3d0e96f1a85508b2fa9c082d8fc77b1902e762b45",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 360.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        3.408203125,
+        8.150390625,
+        10.8515625
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 117.97798719909042,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 9122700,
+      "address_mib": 32768,
+      "rss_mib": 16384,
+      "gnu_time": [
+        "117.89",
+        "96.43",
+        "20.75",
+        "9120860",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        3.2041015625,
+        6.77783203125,
+        10.04736328125
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      }
+    },
+    "before_project_identity_resolve": {
+      "command": [
+        "resolve",
+        "F1904527",
+        "L1614",
+        "--workspace",
+        "resolve-bob",
+        "--intent",
+        "private cold local resolve",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-head1611/spec/.lake/build/bin/mochi",
+      "binary_sha256": "ba5d535f2bc409886ac187f3d0e96f1a85508b2fa9c082d8fc77b1902e762b45",
+      "input_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 360.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        3.02734375,
+        6.681640625,
+        9.99853515625
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 102.0788156427443,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 5426492,
+      "address_mib": 32768,
+      "rss_mib": 16384,
+      "gnu_time": [
+        "102.03",
+        "89.00",
+        "12.40",
+        "5425068",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "real_resolve_checked": true,
+      "loadavg_end": [
+        1.97021484375,
+        5.31884765625,
+        9.169921875
+      ],
+      "output_sha256": {
+        "objects": "6fd7c3dd65eb9d3aa6f5ba4c60d05995179765b4f3f0010f749a7462a05972de",
+        "log": "1f07b0668959c6157466785f919f66f164ee87edae013c42ddf6aff0f8a15a82"
+      }
+    }
+  },
+  "complete_differential": {
+    "refresh": 0,
+    "resolve": 0,
+    "observations": [
+      "exit",
+      "stdout",
+      "stderr",
+      "objects/log",
+      "all workspace file bytes and POSIX modes",
+      "events excluding ts"
+    ]
+  },
+  "new_theorems": [
+    "Mochi.Foot.LocalRefreshResolve.bytePlan_policy_eq",
+    "Mochi.Foot.LocalRefreshResolve.rootReader_eq",
+    "Mochi.Foot.LocalRefreshResolve.loadedPlan_policy_eq",
+    "Mochi.Foot.LocalRefreshResolve.coldPreparedPlan_reference_eq",
+    "Mochi.Foot.LocalRefreshResolve.prepare_eq",
+    "Mochi.Foot.LocalRefreshResolve.coldRows_sound",
+    "Mochi.Foot.LocalRefreshResolve.refresh_table_irrelevant",
+    "Mochi.Foot.LocalRefreshResolve.fromPrepared_eq",
+    "Mochi.Foot.LocalRefreshResolve.resolve_table_irrelevant",
+    "Mochi.Foot.LocalRefreshResolve.preparedPlan_eq",
+    "Mochi.Foot.LocalRefreshResolve.thunkPlan_policy_eq",
+    "Mochi.Foot.LocalRefreshResolve.coldRows_eq",
+    "Mochi.Foot.LocalRefreshResolve.preparedPlan_reference_eq"
+  ],
+  "standard_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "statement_audit": {
+    "theorems_added": [
+      "Mochi.Foot.LocalRefreshResolve.bytePlan_policy_eq",
+      "Mochi.Foot.LocalRefreshResolve.rootReader_eq",
+      "Mochi.Foot.LocalRefreshResolve.loadedPlan_policy_eq",
+      "Mochi.Foot.LocalRefreshResolve.coldPreparedPlan_reference_eq",
+      "Mochi.Foot.LocalRefreshResolve.prepare_eq",
+      "Mochi.Foot.LocalRefreshResolve.coldRows_sound",
+      "Mochi.Foot.LocalRefreshResolve.refresh_table_irrelevant",
+      "Mochi.Foot.LocalRefreshResolve.fromPrepared_eq",
+      "Mochi.Foot.LocalRefreshResolve.resolve_table_irrelevant",
+      "Mochi.Foot.LocalRefreshResolve.preparedPlan_eq",
+      "Mochi.Foot.LocalRefreshResolve.thunkPlan_policy_eq",
+      "Mochi.Foot.LocalRefreshResolve.coldRows_eq",
+      "Mochi.Foot.LocalRefreshResolve.preparedPlan_reference_eq"
+    ],
+    "theorems": 10305,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "no_sorry_text": 0,
+  "TCB": {
+    "entries": 94,
+    "files": 123
+  },
+  "publication_note": "Functional change1633 was stale only against concurrent Main project-identity wiring1630. Full backups/recursive diffs precede both refresh attempts; the first HTTP502 left the workspace byte-identical, retry integrated both changes at1636. All pure library sources/proofs are unchanged. The integrated client is remeasured on both full local fixtures and compares exactly with the frozen source1611 loaded oracle; the oracle hash is distinct from the new server identity-endpoint build. The accompanying resolve acknowledges L1633 from the fresh head.",
+  "source_heads": {
+    "controls_and_oracle": 1611,
+    "initial_candidate": 1611,
+    "final_candidate": 1636,
+    "publication_base": 1636,
+    "before_project_identity": 1620
+  },
+  "gates": {
+    "default_build": "PASS",
+    "native_mochi_mochid_mogi": "PASS",
+    "small_complete_differential": {
+      "cases": 17,
+      "mismatches": 0
+    },
+    "mandatory_fuzzer_at1620": {
+      "passed": 11,
+      "known_expected": 2,
+      "unexpected": 0
+    },
+    "remote": "PASS",
+    "retry": "PASS",
+    "limits": "PASS",
+    "socket_crash60": {
+      "edits": 60,
+      "attempts": 121,
+      "kills": 65,
+      "duplicate_or_missing": 0
+    },
+    "daemon_crash60": {
+      "edits": 60,
+      "attempts": 66,
+      "kills": 8,
+      "quiet_checks": 6,
+      "duplicate_or_missing": 0
+    },
+    "agent_workflow": "PASS",
+    "no_sorry_text": 0,
+    "mandatory_fuzzer": {
+      "source": 1636,
+      "passed": 11,
+      "known_expected": 3,
+      "unexpected": 0,
+      "exit": 0,
+      "known_items": [
+        "C27-R-textgate-scope",
+        "C27-R-land-drops-modes"
+      ]
+    },
+    "TCB": {
+      "entries": 94,
+      "files": 123
+    },
+    "pre_project_identity_client_sha256": "ba5d535f2bc409886ac187f3d0e96f1a85508b2fa9c082d8fc77b1902e762b45",
+    "pre_project_identity_daemon_sha256": "a7b45b5c7179576ac61bbcb1ba216d551e618ba07b01e5f556782594debd3cae",
+    "final_client_sha256": "a11326385083281f97ed8aef5bd1e01aab36a0523014970a21ddf974c10a42ae",
+    "final_daemon_sha256": "fe8fabd1828246c6e1f4fdc965455754bd7108e79da8a232e8dbbebcd16a4eaa",
+    "oracle_daemon_sha256": "a7b45b5c7179576ac61bbcb1ba216d551e618ba07b01e5f556782594debd3cae",
+    "integration_base": 1636,
+    "cross_project": "PASS",
+    "all_seven_integration_suites_at1636": "PASS; remote, retry, limits, socket crash60, daemon crash60, cross-project, agent workflow",
+    "daemon_crash60_at1636": {
+      "edits": 60,
+      "attempts": 69,
+      "kills": 12,
+      "quiet_checks": 6,
+      "missing_or_duplicate": 0
+    }
+  },
+  "initial_statement_audit": {
+    "theorems_added": [
+      "Mochi.Foot.LocalRefreshResolve.bytePlan_policy_eq",
+      "Mochi.Foot.LocalRefreshResolve.rootReader_eq",
+      "Mochi.Foot.LocalRefreshResolve.loadedPlan_policy_eq",
+      "Mochi.Foot.LocalRefreshResolve.coldPreparedPlan_reference_eq",
+      "Mochi.Foot.LocalRefreshResolve.prepare_eq",
+      "Mochi.Foot.LocalRefreshResolve.coldRows_sound",
+      "Mochi.Foot.LocalRefreshResolve.refresh_table_irrelevant",
+      "Mochi.Foot.LocalRefreshResolve.fromPrepared_eq",
+      "Mochi.Foot.LocalRefreshResolve.resolve_table_irrelevant",
+      "Mochi.Foot.LocalRefreshResolve.preparedPlan_eq",
+      "Mochi.Foot.LocalRefreshResolve.thunkPlan_policy_eq",
+      "Mochi.Foot.LocalRefreshResolve.coldRows_eq",
+      "Mochi.Foot.LocalRefreshResolve.preparedPlan_reference_eq"
+    ],
+    "theorems": 10297,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "old_Mochi_module_bodies_byte_identical_to_publication_base": 896,
+  "functional_change": 1633,
+  "integration": {
+    "stale_flag": "L1633",
+    "concurrent_change": 1630,
+    "path": "spec/Main.lean",
+    "refreshed_base": 1636,
+    "files_conflicted": 0,
+    "pure_library_sources_byte_identical": true,
+    "disposition": "Fresh-head code and both full fixtures validated; accompanying resolve clears L1633."
+  }
+}

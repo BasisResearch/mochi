@@ -1,0 +1,408 @@
+{
+ "base": 1812,
+ "new_functions": 4,
+ "equality_proofs": 7,
+ "reader_assumptions": [],
+ "standard_axioms_only": true,
+ "mismatches": 0,
+ "cases": {
+  "fx": [
+   {
+    "before": {
+     "wall_s": 34.712581903,
+     "foot_refresh": true,
+     "mode": "mapped",
+     "base": "1741",
+     "behind": 4,
+     "edit": true,
+     "land_mem_mib": null,
+     "compact_snapshots": "default-on",
+     "binary_sha256": "8552b157c603d65a62ade1915607586d6f3b647c3b71900cd0700a66e62bb587",
+     "reply_sha256": "e96b443a47b23fdcc5c438b1b94c2e9c9ebf6d27d816262ba891762772e3e431",
+     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "manifest_sha256": "aa0d38ba7ac65adb32a4521ba603622fd7752e640616347ad793c0e313b3bc6e",
+     "metadata_sha256": "d22121a1204f208d71ec06f0445adfc6ab797e253fee9e7f90e587c848f2d3ed",
+     "files": 3833,
+     "parent_kib": 3024256,
+     "parent_rss_kib": 662428,
+     "worker_kib": 1396604,
+     "worker_private_kib": 942328,
+     "worker_observed": true,
+     "daemon_plan_s": 20.98
+    },
+    "after": {
+     "wall_s": 50.188428043,
+     "foot_refresh": true,
+     "mode": "mapped",
+     "base": "1741",
+     "behind": 4,
+     "edit": true,
+     "land_mem_mib": null,
+     "compact_snapshots": "default-on",
+     "binary_sha256": "59e0d850cd84fd4f3da642c007125f1c3353545643e90d6873e268e379f0f612",
+     "reply_sha256": "e96b443a47b23fdcc5c438b1b94c2e9c9ebf6d27d816262ba891762772e3e431",
+     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "manifest_sha256": "aa0d38ba7ac65adb32a4521ba603622fd7752e640616347ad793c0e313b3bc6e",
+     "metadata_sha256": "d22121a1204f208d71ec06f0445adfc6ab797e253fee9e7f90e587c848f2d3ed",
+     "files": 3833,
+     "parent_kib": 3036076,
+     "parent_rss_kib": 705052,
+     "worker_kib": 990324,
+     "worker_private_kib": 780236,
+     "worker_observed": true,
+     "daemon_plan_s": 29.456
+    }
+   }
+  ],
+  "codex-s4p5": [
+   {
+    "before": {
+     "wall_s": 63.230884883,
+     "foot_refresh": true,
+     "mode": "mapped",
+     "base": "1741",
+     "behind": 4,
+     "edit": true,
+     "land_mem_mib": null,
+     "compact_snapshots": "default-on",
+     "binary_sha256": "8552b157c603d65a62ade1915607586d6f3b647c3b71900cd0700a66e62bb587",
+     "reply_sha256": "8ad3415f71d061ffd484902e07f8aa05a38525bfcf2887d5aa13e0a93986dc09",
+     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "manifest_sha256": "aa0d38ba7ac65adb32a4521ba603622fd7752e640616347ad793c0e313b3bc6e",
+     "metadata_sha256": "d22121a1204f208d71ec06f0445adfc6ab797e253fee9e7f90e587c848f2d3ed",
+     "files": 3833,
+     "parent_kib": 3060728,
+     "parent_rss_kib": 729964,
+     "worker_kib": 1493208,
+     "worker_private_kib": 999884,
+     "worker_observed": true,
+     "daemon_plan_s": 46.916
+    },
+    "after": {
+     "wall_s": 56.325037254,
+     "foot_refresh": true,
+     "mode": "mapped",
+     "base": "1741",
+     "behind": 4,
+     "edit": true,
+     "land_mem_mib": null,
+     "compact_snapshots": "default-on",
+     "binary_sha256": "59e0d850cd84fd4f3da642c007125f1c3353545643e90d6873e268e379f0f612",
+     "reply_sha256": "8ad3415f71d061ffd484902e07f8aa05a38525bfcf2887d5aa13e0a93986dc09",
+     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "manifest_sha256": "aa0d38ba7ac65adb32a4521ba603622fd7752e640616347ad793c0e313b3bc6e",
+     "metadata_sha256": "d22121a1204f208d71ec06f0445adfc6ab797e253fee9e7f90e587c848f2d3ed",
+     "files": 3833,
+     "parent_kib": 3045732,
+     "parent_rss_kib": 680396,
+     "worker_kib": 1526904,
+     "worker_private_kib": 1071052,
+     "worker_observed": true,
+     "daemon_plan_s": 39.924
+    }
+   }
+  ],
+  "fx-ba": [
+   {
+    "after": {
+     "wall_s": 28.121418857,
+     "foot_refresh": true,
+     "mode": "mapped",
+     "base": "1741",
+     "behind": 4,
+     "edit": true,
+     "land_mem_mib": null,
+     "compact_snapshots": "default-on",
+     "binary_sha256": "59e0d850cd84fd4f3da642c007125f1c3353545643e90d6873e268e379f0f612",
+     "reply_sha256": "e96b443a47b23fdcc5c438b1b94c2e9c9ebf6d27d816262ba891762772e3e431",
+     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "manifest_sha256": "aa0d38ba7ac65adb32a4521ba603622fd7752e640616347ad793c0e313b3bc6e",
+     "metadata_sha256": "d22121a1204f208d71ec06f0445adfc6ab797e253fee9e7f90e587c848f2d3ed",
+     "files": 3833,
+     "parent_kib": 2967436,
+     "parent_rss_kib": 640144,
+     "worker_kib": 1095800,
+     "worker_private_kib": 820680,
+     "worker_cpu_s": 25.67,
+     "worker_observed": true,
+     "daemon_plan_s": 19.177
+    },
+    "before": {
+     "wall_s": 25.88165441,
+     "foot_refresh": true,
+     "mode": "mapped",
+     "base": "1741",
+     "behind": 4,
+     "edit": true,
+     "land_mem_mib": null,
+     "compact_snapshots": "default-on",
+     "binary_sha256": "8552b157c603d65a62ade1915607586d6f3b647c3b71900cd0700a66e62bb587",
+     "reply_sha256": "e96b443a47b23fdcc5c438b1b94c2e9c9ebf6d27d816262ba891762772e3e431",
+     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "manifest_sha256": "aa0d38ba7ac65adb32a4521ba603622fd7752e640616347ad793c0e313b3bc6e",
+     "metadata_sha256": "d22121a1204f208d71ec06f0445adfc6ab797e253fee9e7f90e587c848f2d3ed",
+     "files": 3833,
+     "parent_kib": 3054056,
+     "parent_rss_kib": 807316,
+     "worker_kib": 1436868,
+     "worker_private_kib": 945344,
+     "worker_cpu_s": 23.92,
+     "worker_observed": true,
+     "daemon_plan_s": 17.539
+    }
+   }
+  ]
+ },
+ "title": "Refresh owner filtering from metadata",
+ "baseline_change": 1812,
+ "seed_change": 1745,
+ "workspace_base": 1741,
+ "workspace_edit": "README.md nonempty appended line, explicitly read",
+ "live_files": 3833,
+ "owned_flag_rows": {
+  "fx": 0,
+  "codex-s4p5": 24
+ },
+ "default_child_cap_mib": 8192,
+ "cap_or_deadline_override": false,
+ "sample_interval_ms": 20,
+ "reference": "P7 query wrapper and preview caches enabled in both binaries",
+ "proofs": [
+  "labels_eq",
+  "ownRow_eq",
+  "hints_eq",
+  "openItems_eq",
+  "openItemsOwn_eq_metadata",
+  "openItems_eq_metadata",
+  "openItemsFast_eq_metadata"
+ ],
+ "namespace": "Mochi.Foot.RefreshOwnRows",
+ "gates": {
+  "native_build": "PASS1758",
+  "default_build": "PASS897",
+  "statements": {
+   "theorems_added": [
+    "Mochi.Foot.RefreshOwnRows.labels_eq",
+    "Mochi.Foot.RefreshOwnRows.openItemsFast_eq_metadata",
+    "Mochi.Foot.RefreshOwnRows.openItemsOwn_eq_metadata",
+    "Mochi.Foot.RefreshOwnRows.hints_eq",
+    "Mochi.Foot.RefreshOwnRows.ownRow_eq",
+    "Mochi.Foot.RefreshOwnRows.openItems_eq",
+    "Mochi.Foot.RefreshOwnRows.openItems_eq_metadata"
+   ],
+   "theorems": 11299,
+   "statements_changed": [],
+   "spec_defs_changed": [],
+   "spec_defs": 173,
+   "ok": true,
+   "meaning_exact": true,
+   "meaning_changed": [],
+   "approved_changed": []
+  },
+  "no_sorry_text": 0,
+  "tcb_entries": 98,
+  "tcb_files": 129,
+  "board_items": 426,
+  "mandatory_host_fuzz": {
+   "exit": 0,
+   "passed": 24,
+   "known_expected": 1,
+   "unexpected_failed": 0
+  },
+  "binary_and_source_fingerprint_after_gates": "exactly matched the executed final-source binaries"
+ },
+ "binaries": {
+  "before": {
+   "mochi": "8c914c3bf97243c3bebb03f9db6a972879c89b5c6dab0a281bc88ee94bd49267",
+   "mochid": "8552b157c603d65a62ade1915607586d6f3b647c3b71900cd0700a66e62bb587",
+   "leanfacts": "128bcaadb6164c3af147d13e7980d42e1403c8982497e252aeb32245031146d6"
+  },
+  "after": {
+   "mochi": "b4541c5d8e1db19bc55284591bf501a4c908fd028d2485a04c55abbf453789dd",
+   "mochid": "59e0d850cd84fd4f3da642c007125f1c3353545643e90d6873e268e379f0f612",
+   "leanfacts": "128bcaadb6164c3af147d13e7980d42e1403c8982497e252aeb32245031146d6"
+  }
+ },
+ "seed_sha256": {
+  "objects": "8b39bca49d36bc6cd47799b4a8a11d548e6ab1c20c5c48989e83c6a68aca334d",
+  "log": "2ff8c79b52c2fe25fcac35f42cedca99cc865e4dca42061c56d6c8c6af6d6776"
+ },
+ "limits": "8192MiB default cap, default deadline, plan pool1, six Lean threads; no diagnostic canonical forcing",
+ "limitations": [
+  "No additional latency win claimed. Both no-owner pairs increased wall time; reverse-order CPU increased7.3%.",
+  "Owned-row memory is essentially unchanged, with sampled private peak increasing.",
+  "Parent cold-first-use setup HWM is retained separately from request live RSS; this is not a production boot measurement.",
+  "P6b owns the parent/multi-head continuation; this leaf does not close that gate."
+ ],
+ "additional_metadata_exact": {
+  "fx": {
+   "start": "9a41ded852425b8bf9c4aa99e70c18c63b32f255e82983ae034d42e28e73ab72",
+   "created": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "project": "7bce5bf6b18a64cd69e3e0b5bf1ae59f7c4cd2bd7adc0e3fae4237d5702d750b"
+  },
+  "fx-ba": {
+   "start": "9a41ded852425b8bf9c4aa99e70c18c63b32f255e82983ae034d42e28e73ab72",
+   "created": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "project": "7bce5bf6b18a64cd69e3e0b5bf1ae59f7c4cd2bd7adc0e3fae4237d5702d750b"
+  },
+  "codex-s4p5": {
+   "start": "9a41ded852425b8bf9c4aa99e70c18c63b32f255e82983ae034d42e28e73ab72",
+   "created": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "project": "7bce5bf6b18a64cd69e3e0b5bf1ae59f7c4cd2bd7adc0e3fae4237d5702d750b"
+  }
+ },
+ "integration": {
+  "metadata_land": 1815,
+  "closed_by": 1817,
+  "own_landing_flag_closed": true,
+  "closed_flags": [
+   "F1785410",
+   "L1815"
+  ],
+  "join_owner": "P7",
+  "actual_followup_base": 1817,
+  "protected_lean_and_pinned_byte_exact": true,
+  "policy_fixture_byte_exact": true,
+  "new_planner_functions": 0,
+  "retained_composition_proofs": [
+   "Mochi.Foot.MappedRefreshTree.reference_eq",
+   "Mochi.Foot.MappedRefreshTree.plan_eq"
+  ],
+  "composition_contracts": "Existing RelF2, InvSnap, KeyCache.Valid and TabIFor; no new premises or projected-reader agreement",
+  "followup_changes": [
+   "selected-entry log in existing daemon IO",
+   "entry markers required in existing parity regression",
+   "documentation and evidence"
+  ],
+  "final_native_and_gates": {
+   "native_build": "PASS1764",
+   "default_build": "PASS900",
+   "kernel": {
+    "theorems_added": [],
+    "theorems": 11318,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+   },
+   "no_sorry_text": 0,
+   "tcb_entries": 98,
+   "tcb_files": 129,
+   "board_items": 427,
+   "fresh_host_fuzz": {
+    "exit": 0,
+    "passed": 24,
+    "known_expected": 1,
+    "unexpected_failed": 0
+   },
+   "source_and_executed_binary_fingerprints": "exact after all gates"
+  },
+  "selected_entry_negative_control": "Old native completes ordinary parity but fails missing-entry assertion; final-source rerun pending",
+  "final_production_copy": {
+   "binary": {
+    "mochi": "b4541c5d8e1db19bc55284591bf501a4c908fd028d2485a04c55abbf453789dd",
+    "mochid": "390f9fb6c24f3f1c3ce45729545996d9898e82b1136dd95634ad708a42635687",
+    "leanfacts": "128bcaadb6164c3af147d13e7980d42e1403c8982497e252aeb32245031146d6"
+   },
+   "results": [
+    {
+     "before": {
+      "wall_s": 65.483433717,
+      "foot_refresh": true,
+      "mode": "mapped",
+      "base": "1741",
+      "behind": 4,
+      "edit": true,
+      "land_mem_mib": null,
+      "compact_snapshots": "0",
+      "binary_sha256": "390f9fb6c24f3f1c3ce45729545996d9898e82b1136dd95634ad708a42635687",
+      "reply_sha256": "e96b443a47b23fdcc5c438b1b94c2e9c9ebf6d27d816262ba891762772e3e431",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "manifest_sha256": "aa0d38ba7ac65adb32a4521ba603622fd7752e640616347ad793c0e313b3bc6e",
+      "metadata_sha256": "d22121a1204f208d71ec06f0445adfc6ab797e253fee9e7f90e587c848f2d3ed",
+      "files": 3833,
+      "parent_kib": 3042124,
+      "parent_rss_kib": 801856,
+      "worker_kib": 6533188,
+      "worker_private_kib": 6063180,
+      "worker_cpu_s": 57.24,
+      "worker_observed": true,
+      "entry": "tree",
+      "plan_s": 53.065
+     },
+     "after": {
+      "wall_s": 32.445794628,
+      "foot_refresh": true,
+      "mode": "mapped",
+      "base": "1741",
+      "behind": 4,
+      "edit": true,
+      "land_mem_mib": null,
+      "compact_snapshots": "1",
+      "binary_sha256": "390f9fb6c24f3f1c3ce45729545996d9898e82b1136dd95634ad708a42635687",
+      "reply_sha256": "e96b443a47b23fdcc5c438b1b94c2e9c9ebf6d27d816262ba891762772e3e431",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "manifest_sha256": "aa0d38ba7ac65adb32a4521ba603622fd7752e640616347ad793c0e313b3bc6e",
+      "metadata_sha256": "d22121a1204f208d71ec06f0445adfc6ab797e253fee9e7f90e587c848f2d3ed",
+      "files": 3833,
+      "parent_kib": 3044476,
+      "parent_rss_kib": 894380,
+      "worker_kib": 964680,
+      "worker_private_kib": 691016,
+      "worker_cpu_s": 27.26,
+      "worker_observed": true,
+      "entry": "queries",
+      "plan_s": 21.243
+     }
+    }
+   ],
+   "mismatches": 0,
+   "cap_mib": 8192,
+   "cap_or_deadline_overridden": false,
+   "additional_metadata_equal": [
+    "start",
+    "created",
+    "project"
+   ]
+  },
+  "selected_entry_tests": {
+   "final_native_positive": {
+    "exit": 0,
+    "both_entries_seen": true,
+    "all_output_parity": true
+   },
+   "old_native_negative": {
+    "exit": 1,
+    "exact_reason": "tree planner selection was not recorded",
+    "all_output_parity_succeeded": true
+   }
+  },
+  "actual1817_kernel_check": {
+   "theorems_added": [],
+   "theorems": 11318,
+   "statements_changed": [],
+   "spec_defs_changed": [],
+   "spec_defs": 173,
+   "ok": true,
+   "meaning_exact": true,
+   "meaning_changed": [],
+   "approved_changed": []
+  },
+  "static_gates": {
+   "build": "PASS1764 native/default recorded in logs",
+   "no_sorry_text": 0,
+   "tcb_entries": 98,
+   "tcb_files": 129,
+   "board_items": 427
+  },
+  "fresh_host_fuzz": "running on exact final source",
+  "cleanup": {
+   "exclusive_scratch_bytes_removed": 1704509440,
+   "completed_directories_removed": 40,
+   "evidence_retained": true
+  }
+ }
+}

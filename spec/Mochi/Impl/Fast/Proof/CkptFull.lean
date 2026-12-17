@@ -265,6 +265,83 @@ theorem doMH_ok {B B2 : FState} {ag it : String} {acts : List Action} (h : B.doM
       | some st2 => exact ⟨hh, objs, st1, st2, rfl, rfl, hl⟩
 
 /-- `mochi merge-heads` keeps `FGood`. -/
+theorem doCH_ok {B B2 : FState} {ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
+    {ag it : String} {acts : List Action} (h : B.doChmods ops ag it = .ok (B2, acts)) :
+    ∃ hh objs st1 st2, FObjs.putObj cobjC (fchObj B ops ag it) B.objs = some (hh, objs) ∧
+      B.submit (fchObj B ops ag it) = some st1 ∧ st1.land B.nextChange = some st2 := by
+  cases hp : FObjs.putObj cobjC (fchObj B ops ag it) B.objs with
+  | none => rw [fdoCH_col B ops ag it hp] at h; cases h
+  | some q =>
+    obtain ⟨hh, objs⟩ := q
+    unfold FState.doChmods at h
+    simp only [bind, Except.bind, pure, Except.pure] at h
+    rw [show (⟨B.nextChange, B.frontier, [], ⟨ag, it⟩,
+      ops.zipIdx.map (fun x => CEdit.tree (B.nextId + x.2)
+        (.chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2)), []⟩ : CObj) = fchObj B ops ag it from rfl, hp] at h
+    simp only [FState.submit_objs] at h
+    cases hs : B.submit (fchObj B ops ag it) with
+    | none => rw [hs] at h; cases h
+    | some st1 =>
+      rw [hs] at h
+      simp only [Option.map_some, FState.land_objs] at h
+      cases hl : st1.land B.nextChange with
+      | none => rw [hl] at h; cases h
+      | some st2 => exact ⟨hh, objs, st1, st2, rfl, rfl, hl⟩
+
+/-- **A mode change keeps the checkpoint's goodness** (C27-R-modes-land), `fgood_mergeHeads`'
+proof with the tree edits' freshness and distinctness given to `sim_submit_core`. -/
+theorem fgood_chmods {O L : Bytes} {B B2 : FState} (G : FGood O L B)
+    {ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)} {ag it : String}
+    {acts : List Action} (h : B.doChmods ops ag it = .ok (B2, acts)) :
+    ∃ p recs m, acts = [.append objFile (frame p), .append logFile (writeRecords Codec.bytes recs), say m] ∧
+      recs ≠ [] ∧ FGood (O ++ frame p) (L ++ writeRecords Codec.bytes recs) B2 := by
+  obtain ⟨s, hrun, hr⟩ := G.ghost
+  have I := G.inv
+  obtain ⟨hh, objs, st1, st2, hput, hsub, hland⟩ := doCH_ok h
+  rw [fdoCH B ops ag it hput hsub hland] at h
+  cases h
+  have hcont : B.changes.contains (fchObj B ops ag it).id = false := by
+    cases hc : B.changes.contains (fchObj B ops ag it).id with
+    | false => rfl
+    | true => exact absurd (I.chg_lt hc) (Nat.lt_irrefl _)
+  have hdeps : ∀ d ∈ (fchObj B ops ag it).deps, B.changes.contains d = true :=
+    fun d hd => I.mainReg d ((FState.mem_frontier B d).1 hd).1
+  have hfresh : ∀ e ∈ (fchObj B ops ag it).edits, B.nextId ≤ e.id := by
+    intro e he
+    obtain ⟨x, -, hx⟩ := List.mem_map.1 he
+    subst hx
+    exact Nat.le_add_right _ _
+  have hnd : ((fchObj B ops ag it).edits.map CEdit.id).Nodup := by
+    have he : (fchObj B ops ag it).edits.map CEdit.id
+        = (ops.zipIdx.map Prod.snd).map (B.nextId + ·) := by
+      simp only [fchObj, List.map_map, Function.comp_def, CEdit.id]
+    rw [he, List.zipIdx_map_snd]
+    unfold List.Nodup
+    rw [List.pairwise_map]
+    exact (List.nodup_range' (s := 0) (n := ops.length)).imp fun hh => by omega
+  have F := submit_facts hsub
+  obtain ⟨I1, s1, hs1, hr1⟩ := sim_submit_core (o := fchObj B ops ag it) I hr hfresh hnd hdeps hsub
+  have hrun1 : EStore.Run EStore.init s1 := run_snoc hrun (EStore.Step.submit _ hs1)
+  obtain ⟨I2, s2, hs2, hr2⟩ := FState.sim_land_core I1 hr1 hrun1 hland
+  have hrun2 : EStore.Run EStore.init s2 := run_snoc hrun1 (EStore.Step.land _ hs2)
+  have hrep : [Record.submit hh, Record.land B.nextChange].foldlM FState.replay
+      ({ B with objs := objs } : FState) =
+      .ok ({ ({ st2 with objs := objs } : FState) with
+        log := B.log ++ [Record.submit hh, Record.land B.nextChange] }) := by
+    simp only [List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
+      Except.bind, pure, Except.pure, FObjs.getObj_putObj cobjC hput, FState.submit_objs, hsub,
+      Option.map_some, FState.land_ol, hland, List.append_assoc, List.singleton_append]
+  have hc2 : ∀ c, st2.changes.contains c = st1.changes.contains c := by
+    obtain ⟨_, _, _, _, rfl⟩ := FState.land_facts hland; intro c; rfl
+  have hfr := fgood_frames (fgood_clean G) I G.nodup G.dec (fchObj B ops ag it) rfl
+    (fun c => st2.changes.contains c)
+    (fun c hc => by rw [hc2, F.changes, Std.HashMap.contains_insert, hc, Bool.or_true])
+    (by rw [hc2, F.changes, Std.HashMap.contains_insert]; simp)
+  refine ⟨_, _, _, rfl, by simp, FState.load_extend G.load hput hrep, I2.with_ol _ _,
+    ⟨s2, hrun2, hr2.with_ol _ _⟩, ((G.shape.submit hsub).land hland).with_ol _ _,
+    ((G.sub.submit I hsub).land hland).with_ol _ _, ((G.tkeys.submit hsub).land hland).with_ol _ _,
+    hfr.1, hfr.2⟩
+
 theorem fgood_mergeHeads {O L : Bytes} {B B2 : FState} (G : FGood O L B) {ag it : String} {acts : List Action}
     (h : B.doMergeHeads ag it = .ok (B2, acts)) :
     ∃ p recs m, acts = [.append objFile (frame p), .append logFile (writeRecords Codec.bytes recs), say m] ∧

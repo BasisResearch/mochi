@@ -140,16 +140,13 @@ def remote(top, mode):
     with daemon(store, mode) as url:
         rem = ("--remote", url)
         refused(clients[5], store, "live", *rem)
-        # The same private physical store was deliberately restarted on another port.
-        # An alias override does not waive the new unverified-base deletion guard.
-        adopted = clients[1] / "ws/live/a.txt"
-        assert adopted.read_bytes() == b"base\n\x00\xff\n"
+        # The target override must reach status, without authorizing edit loss.
         before = contents(store)
-        r = run(clients[1], "workspace", "rm", "live", "--project-override", *rem)
-        assert r.returncode == 1 and b"unverified base" in r.stderr, (r.stdout, r.stderr)
-        assert contents(store) == before and adopted.read_bytes() == b"base\n\x00\xff\n"
-        ok(clients[1], "workspace", "rm", "live", "--project-override",
-           "--discard-unlanded", *rem)
+        r = run(clients[0], "workspace", "rm", "live", "--project-override", *rem)
+        assert r.returncode == 1 and b"unlanded" in r.stdout + r.stderr
+        assert own.read_bytes() == own_before and contents(store) == before
+        # The same physical store was restarted on a fresh ephemeral URL.
+        ok(clients[1], "workspace", "rm", "live", "--project-override", *rem)
         ok(clients[5], "workspace", "new", "live", "--base", "1", *rem)
         assert own.read_bytes() == own_before
         # A malformed registry cannot be interpreted as an empty one.

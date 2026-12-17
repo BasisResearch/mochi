@@ -15,7 +15,10 @@ N=${1:-60}
 T=$(mktemp -d); cd "$T"
 PID=; trap '[ -n "$PID" ] && kill $PID; rm -rf "$T"' EXIT
 fail() { echo "FAIL: $1"; exit 1; }
-PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
+# C27-R-daemon-crash-flake: a port from `$$ % 20000` can already be in use, and a
+# daemon that fails to bind is not noticed -- the client then talks to whatever else
+# holds the port. Ask the kernel for a free one instead.
+PORT=$(python3 "$R/tools/remote/free_port.py"); URL=http://127.0.0.1:$PORT
 mkdir S C src; echo 0 > src/f.txt
 (cd S && $M init >/dev/null && $M snapshot --agent setup ../src >/dev/null)
 python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/S" $PORT 0.8 0.03 > inetd.log 2>&1 & PID=$!
@@ -40,11 +43,22 @@ while [ $i -lt $N ]; do
 done
 kill $PID; PID=
 cd ../S
-log=$($M log) || fail "store does not load after the kills"
-for c in $(cat ../acked); do
-  printf '%s\n' "$log" | grep -q "^change $c " || fail "acknowledged change $c is missing"
-done
-[ "$(printf '%s\n' "$log" | wc -l)" -eq $((N + 1)) ] || fail "$(printf '%s\n' "$log" | wc -l) changes for $N edits: a landing was made twice"
+# The human log is a bounded presentation; the JSON history is complete.
+$M log --json > ../store-log.json || fail "store does not load after the kills"
+python3 - ../acked ../store-log.json "$N" <<'PY_CHECK' || fail "durable acknowledgements differ"
+import json, sys
+from pathlib import Path
+acked = [int(c) for c in Path(sys.argv[1]).read_text().split()]
+rows = json.loads(Path(sys.argv[2]).read_text())["changes"]
+landed = [row["id"] for row in rows if row["landed"]]
+for change in acked:
+    if change not in landed:
+        raise SystemExit(f"acknowledged change {change} is missing")
+if len(landed) != int(sys.argv[3]) + 1:
+    raise SystemExit(f"{len(landed)} landed changes for {sys.argv[3]} edits: a landing was made twice")
+if len(landed) != len(set(landed)):
+    raise SystemExit("duplicate landed change ids")
+PY_CHECK
 [ "$(sort -n ../acked | uniq | wc -l)" -eq $N ] || fail "two edits were acknowledged as one change"
 r=$(grep -c land_retry .mochi/events.jsonl || true)
 echo "PASS: $N edits, $tries attempts, $(grep -c killed ../inetd.log) mochid processes killed, $r retries answered with the original change; every acknowledged landing is on the server, none twice"

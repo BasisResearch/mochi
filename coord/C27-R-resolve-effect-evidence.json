@@ -1,0 +1,195 @@
+{
+ "initial_base": 1819,
+ "integrated_base": 1821,
+ "old_theorems": 11318,
+ "spec_defs": 173,
+ "statements": {
+  "ok": true,
+  "meaning_exact": true,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "approved_changed": [],
+  "meaning_changed": [],
+  "theorems_added": [
+   "Mochi.Remote.ResolveEffect.batchless_mapped",
+   "Mochi.Remote.ResolveEffect.batchless_forReq",
+   "Mochi.Remote.ResolveEffect.batchless_write_not_noEffect",
+   "Mochi.Remote.ResolveEffect.new_refusal_has_no_effect",
+   "Mochi.Remote.ResolveEffect.batchless_loaded"
+  ]
+ },
+ "axioms": {
+  "Mochi.Remote.ResolveEffect.batchless_mapped": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Remote.ResolveEffect.batchless_forReq": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Remote.ResolveEffect.batchless_write_not_noEffect": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Remote.ResolveEffect.new_refusal_has_no_effect": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Remote.ResolveEffect.batchless_loaded": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ]
+ },
+ "no_sorry_text": 0,
+ "tcb": "ok: 98 entries, 129 files",
+ "counterexample": {
+  "file": "tools/resolve_effect_counterexample.lean",
+  "checks": 31,
+  "mismatches": 0,
+  "meaning": "Expected counterexamples and controls reproduced; not a proof that unrestricted A/B hold",
+  "refusal": {
+   "exit": 5,
+   "new_batch": false,
+   "reply_committed": true,
+   "reply_change": 5,
+   "metadata_writes": 2,
+   "events": 1
+  },
+  "success_retry": {
+   "exit": 0,
+   "new_batch": false,
+   "reply_committed": true,
+   "reply_change": 5,
+   "metadata_writes": 2,
+   "events": 1
+  }
+ },
+ "initial_gates": [
+  {
+   "check": "default-build",
+   "exit": 0,
+   "wall_s": 3.733
+  },
+  {
+   "check": "native-build",
+   "exit": 0,
+   "wall_s": 1.314
+  },
+  {
+   "check": "resolve-counterexamples",
+   "exit": 0,
+   "wall_s": 1.713
+  },
+  {
+   "check": "no-sorry",
+   "exit": 0,
+   "wall_s": 3.604
+  },
+  {
+   "check": "tcb",
+   "exit": 0,
+   "wall_s": 0.11
+  },
+  {
+   "check": "board",
+   "exit": 0,
+   "wall_s": 0.392
+  },
+  {
+   "check": "cache-put",
+   "exit": 0,
+   "wall_s": 25.626
+  },
+  {
+   "check": "baseline-cache",
+   "exit": 0,
+   "wall_s": 27.117
+  },
+  {
+   "check": "statements",
+   "exit": 0,
+   "wall_s": 207.992
+  },
+  {
+   "check": "axioms",
+   "exit": 0,
+   "wall_s": 1.576
+  },
+  {
+   "check": "regress",
+   "exit": 0,
+   "wall_s": 284.17
+  }
+ ],
+ "initial_regressions": "fuzz regressions: 24 passed, 1 still failing as expected, 0 failed",
+ "checked_refresh": {
+  "baseline": 1819,
+  "heads": [
+   1821
+  ],
+  "verdict": {
+   "theorems_added": [],
+   "theorems": 11318,
+   "statements_changed": [],
+   "spec_defs_changed": [],
+   "spec_defs": 173,
+   "ok": true,
+   "meaning_exact": true,
+   "meaning_changed": [],
+   "approved_changed": []
+  }
+ },
+ "post_refresh": {
+  "base": 1821,
+  "core_sources_byte_exact": true,
+  "pinned_byte_exact": true,
+  "source_changes": [
+   "Mochid.lean"
+  ],
+  "checked_heads": [
+   1821
+  ],
+  "checks": [
+   {
+    "check": "native-build",
+    "exit": 0,
+    "wall_s": 47.086
+   },
+   {
+    "check": "resolve-counterexamples",
+    "exit": 0,
+    "wall_s": 0.961
+   },
+   {
+    "check": "no-sorry",
+    "exit": 0,
+    "wall_s": 3.055
+   },
+   {
+    "check": "tcb",
+    "exit": 0,
+    "wall_s": 0.156
+   },
+   {
+    "check": "board",
+    "exit": 0,
+    "wall_s": 0.35
+   },
+   {
+    "check": "regress",
+    "exit": 0,
+    "wall_s": 227.769
+   }
+  ],
+  "regressions": "fuzz regressions: 24 passed, 1 still failing as expected, 0 failed"
+ },
+ "p5_inherited_conflict": "Already resolved at1819; integrated1821 workspace has base_conflicted:[], no old-base resolve issued",
+ "runtime_changes": false,
+ "existing_statements_changed": false,
+ "decision": "C27-D-resolve-reply-effect-retry"
+}

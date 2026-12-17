@@ -68,8 +68,17 @@ def landCheckedOnK (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes)
   if x.isEmpty && y.isEmpty then acts else
   match st.extend (readLog x) (readLog y) with
   | .ok st2 =>
-    if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
-    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+    let mode := modeStep st acts inp ag it
+    if mode.isEmpty then
+      (if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
+       else failA json "internal error: a retry would not recognise this landing; nothing was changed")
+    else
+      match st.extend (readLog (appendedTo objFile (acts ++ mode)))
+          (readLog (appendedTo logFile (acts ++ mode))) with
+      | .ok st3 =>
+        if priorLandingW st3 (preHint2 st st3 cid) ag it b inp.files = some cid then acts ++ mode
+        else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+      | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
 def landWithOnHK (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState) (dir ag it : String)
@@ -96,8 +105,17 @@ def landCheckedOnHK (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes
   if x.isEmpty && y.isEmpty then acts else
   match st.extend (readLog x) (readLog y) with
   | .ok st2 =>
-    if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
-    else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+    let mode := modeStep st acts inp ag it
+    if mode.isEmpty then
+      (if priorLandingW st2 (preHint st st2 cid) ag it b inp.files = some cid then acts
+       else failA json "internal error: a retry would not recognise this landing; nothing was changed")
+    else
+      match st.extend (readLog (appendedTo objFile (acts ++ mode)))
+          (readLog (appendedTo logFile (acts ++ mode))) with
+      | .ok st3 =>
+        if priorLandingW st3 (preHint2 st st3 cid) ag it b inp.files = some cid then acts ++ mode
+        else failA json "internal error: a retry would not recognise this landing; nothing was changed"
+      | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
 def runAOnFK (cmd : ACmd) (inp : Input) (o l : Thunk Bytes) (st : FState) : List Action :=
@@ -195,6 +213,24 @@ def headWorkspaceOnK (inp : Input) (json : Bool) (n : String) (o l : Thunk Bytes
       | .error e => failA json e
       | .ok st1 => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))
 
+/-- `headViewOn` with the store's bytes behind thunks (C27-R-view-plan-cost): the view's
+merge comes from the loaded state, so the bytes are forced only on the fallback. -/
+def headViewOnK (inp : Input) (json : Bool) (n : String) (o l : Thunk Bytes) (st : FState) : List Action :=
+  match st.frontier with
+  | [f] => checkoutMark inp.now json n st (st.changeView f) (wsDir n) (viewMarker [f])
+  | _ =>
+    let cid := st.nextChange
+    let a1 := mergeHeadsOn st n "merge heads"
+    if !snapAppends a1 then failA json (errText a1) else
+    match afterOn st a1 with
+    | some (.ok st1) => checkoutMark inp.now json n st1 (st1.changeView cid) (wsDir n) (viewMarker st.frontier)
+    | some (.error e) => failA json e
+    | none =>
+      let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
+      match FState.load d1.objs d1.log with
+      | .error e => failA json e
+      | .ok st1 => checkoutMark inp.now json n st1 (st1.changeView cid) (wsDir n) (viewMarker st.frontier)
+
 def reportAfterK (rep : FState → ChangeId → Except String (FState × Change R × Report))
     (o l : Thunk Bytes) (st : FState) (sa : List Action) (cid : ChangeId) : Except String (FState × Change R × Report) :=
   match afterOn st sa with
@@ -237,6 +273,10 @@ theorem runAOnHK_eq (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) :
 
 theorem headWorkspaceOnK_eq (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState) :
     headWorkspaceOnK inp json n (Thunk.pure o) (Thunk.pure l) st = headWorkspaceOn inp json n o l st := by
+  rfl
+
+theorem headViewOnK_eq (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState) :
+    headViewOnK inp json n (Thunk.pure o) (Thunk.pure l) st = headViewOn inp json n o l st := by
   rfl
 
 theorem reportAfterK_eq (rep : FState → ChangeId → Except String (FState × Change R × Report)) (o l : Bytes) (st : FState) (sa : List Action) (cid : ChangeId) :

@@ -312,6 +312,109 @@ theorem openItemsFast_eq (R : Rd) (rows : List (ChangeId × List Flag)) (w : Str
   exact (openItemsFast_eq R rows w).symm
 
 
+/-! ## Only this workspace's rows (C27-R-mapped-refresh)
+
+A refresh ends its reply with the open items of the workspace it refreshed, and
+`openItems` builds **every** item of **every** flagged row to keep the few that
+name that workspace. On a production clone (1,745 rows, 273 items) that is
+40-47 s, timed against the mapped daemon's own tables and its own reader -- the
+single largest term of a mapped refresh once the line-id tables serve the views,
+larger than every view term put together.
+
+It need not be. A flagged landing's item carries the workspace that landed it
+(`landingItemOnQ`'s `("workspace", .str c.info.agent)`), so a row whose change
+belongs to some other workspace cannot produce an item this refresh prints:
+`hint` already demands that field equal `w`. `ownRow` is that test, one lookup
+in the store list, and `filter_own_filterMap` says filtering the rows first
+changes nothing after `hint` -- for every row, every reader and every workspace.
+
+The three item kinds that are not landings (`fileItem`, `treeItem`,
+`droppedItem`) are unaffected: they are in both lists either way, and `hint`
+drops them in both (`hint_file`, `hint_tree`, `hint_dropped`). `openItems [] w`
+is already `[]` (`openItems_nil`), so a workspace with no flagged landing of its
+own -- the ordinary case -- now reads no items at all. -/
+
+/-- Can this row's landing name `w`? -/
+def ownRow (S : List (Change Mochi.Impl.R)) (w : String) (r : ChangeId × List Flag) : Bool :=
+  (S.find? (·.id == r.1)).any fun c => c.info.agent == w
+
+/-- A landing item of another workspace is never a hint of this one. -/
+theorem hint_landing (src : Repo.Src) (fo : Option (List (Nat × List String)))
+    (cf : List (Nat × List String)) (dr : List (Nat × List ChangeId))
+    (S : List (Change Mochi.Impl.R)) (M : List ChangeId) (reach : ChangeId → ChangeId → Bool)
+    (w : String) (i : ChangeId) (fs : List Flag) (it : Item)
+    (hf : landingItemOnQ src fo cf dr S M reach i fs = some it)
+    (hw : ownRow S w (i, fs) = false) : hint w it = false := by
+  unfold landingItemOnQ at hf
+  cases hc : S.find? (fun c => c.id == i) with
+  | none => rw [hc] at hf; cases hf
+  | some c =>
+    rw [hc] at hf
+    simp only [ownRow, hc, Option.any_some] at hw
+    simp only [bind, Option.bind, pure, Option.some.injEq] at hf
+    subst hf
+    simp [hint, List.lookup, hw]
+
+/-- **Filtering the rows first changes nothing after `hint`.** -/
+theorem filter_own_filterMap (S : List (Change Mochi.Impl.R)) (w : String)
+    (g : (ChangeId × List Flag) → Option Item)
+    (hg : ∀ r it, g r = some it → ownRow S w r = false → hint w it = false) :
+    ∀ rows : List (ChangeId × List Flag),
+    ((rows.filter (ownRow S w)).filterMap g).filter (hint w) = (rows.filterMap g).filter (hint w) := by
+  intro rows
+  induction rows with
+  | nil => rfl
+  | cons r rs ih =>
+    rw [List.filter_cons, List.filterMap_cons]
+    cases ho : ownRow S w r with
+    | true =>
+      simp only [ite_true, List.filterMap_cons]
+      cases hg' : g r with
+      | none => exact ih
+      | some it => rw [List.filter_cons, List.filter_cons, ih]
+    | false =>
+      simp only [Bool.false_eq_true, ite_false]
+      cases hg' : g r with
+      | none => exact ih
+      | some it =>
+        rw [List.filter_cons, hg r it hg' ho]
+        simpa using ih
+
+theorem openItemsHint (R : Rd) (rows : List (ChangeId × List Flag)) (w : String) :
+    openItems R rows w = (match readItems R rows with
+      | .ok its => (its.filter (hint w)).map (·.id)
+      | .error _ => []) := rfl
+
+/-- `openItemsFast`, reading the items of this workspace's rows only. -/
+def openItemsOwn (R : Rd) (rows : List (ChangeId × List Flag)) (w : String) : List String :=
+  if rows.isEmpty then [] else openItems R (rows.filter (ownRow (readStore R) w)) w
+
+/-- **The same hints, for any reader, any rows and any workspace.** -/
+theorem openItemsOwn_eq (R : Rd) (rows : List (ChangeId × List Flag)) (w : String) :
+    openItemsOwn R rows w = openItemsFast R rows w := by
+  unfold openItemsOwn openItemsFast
+  cases hr : rows.isEmpty with
+  | true => simp only [ite_true]
+  | false =>
+    simp only [Bool.false_eq_true, ite_false]
+    rw [openItemsHint, openItemsHint]
+    unfold readItems
+    dsimp only
+    simp only [List.filter_append]
+    rw [filter_own_filterMap (readStore R) w _
+      (fun r it h ho => by
+        obtain ⟨i, fs⟩ := r
+        exact hint_landing _ _ _ _ _ _ _ w i fs it h ho) rows]
+
+@[csimp] theorem openItemsFast_eq_own : @openItemsFast = @openItemsOwn := by
+  funext R rows w
+  exact (openItemsOwn_eq R rows w).symm
+
+#print axioms hint_landing
+#print axioms filter_own_filterMap
+#print axioms openItemsOwn_eq
+#print axioms openItemsFast_eq_own
+
 def agentC (R : Rd) (i : ChangeId) : String := ((R.obj i).map (·.info.agent)).getD ""
 
 theorem agentC_eq {R : Rd} {s : FState} (hR : R.Agrees s) (I : s.Inv) (i : ChangeId) :
@@ -389,7 +492,7 @@ def stateResult (rows : List (ChangeId × List Flag)) (inp : Input) (json : Bool
   let hs := shown.map fun p => (p, Report.hunks ((fileAt oldV p).getD []) ((fileAt newV p).getD []))
   let opn := openOfI (itemsC rows) st (wsId ws)
   syncActs dir inp.files W ++
-  [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+  refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
   (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
       ("base", .num h),
       ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -451,7 +554,7 @@ def stateResultM (rows : List (ChangeId × List Flag)) (inp : Input) (json : Boo
   let hs := shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))
   let opn := openOfI (itemsC rows) st (wsId ws)
   syncActs dir inp.files W ++
-  [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+  refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
   (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
       ("base", .num h),
       ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -520,7 +623,7 @@ def readResult (rows : List (ChangeId × List Flag)) (inp : Input) (files : Work
   let hs := shown.map fun p => (p, Report.hunks ((ReplyRd.fileAt oldV p).getD []) ((ReplyRd.fileAt newV p).getD []))
   let opn := openItems R rows (wsId ws)
   syncActsB dir files W ++
-  [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+  refreshMark dir ((baseGetRd R (some h)) treePath).treeOps.toList (Base.change h) ++
   (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
       ("base", .num h),
       ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -582,7 +685,7 @@ def readResultM (rows : List (ChangeId × List Flag)) (inp : Input) (files : Wor
   let hs := shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))
   let opn := openItems R rows (wsId ws)
   syncActsB dir files W ++
-  [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+  refreshMark dir ((baseGetRd R (some h)) treePath).treeOps.toList (Base.change h) ++
   (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
       ("base", .num h),
       ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),

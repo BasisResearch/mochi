@@ -1,0 +1,312 @@
+{
+  "task": "C27-R-view-mapped-merged",
+  "owner": "codex-loaded-reads",
+  "validated_source_base": 1764,
+  "provenance": {
+    "machine": "Vibux Framework, private loopback copies",
+    "before": "locally built source1745, reported build0/protocol4",
+    "after": "locally built source1751 plus P7, reported build0/protocol4",
+    "oracle": "source1756 plus P7, equivalent test-only writer-index memoization",
+    "deployed_binary": false,
+    "pairs": 1
+  },
+  "fixture": {
+    "original_landed_changes": 16894,
+    "appended_changes": 3,
+    "heads": 2,
+    "checkout_paths": 1276,
+    "opposite_head_and_frontier_order": true,
+    "source_sha256": {
+      "objects": "0f227d7a3e94678fbb65f64092b2173c85fe06fe2a1345591be9daadcd816fb5",
+      "log": "5f5a6580c547aec826ca5e8465cf887a0541463e8eea434f270f68031c3f7abf"
+    },
+    "source_unchanged_check": "original bytes equal the pre-fixture prefixes of the preserved initial copy",
+    "objects_log_unchanged": true,
+    "all_three_manifests_identical": true
+  },
+  "measurement": {
+    "clock": "monotonic completed CLI/RPC including client writes; boot excluded",
+    "rss": "10ms, all daemon-thread children, kernel child VmHWM; KiB",
+    "aggregate_rss_caveat": "fork-shared pages counted repeatedly; not physical memory",
+    "results": {
+      "mapped": {
+        "wall_s": 28.621745253913105,
+        "boot_s": 72.34589081304148,
+        "ready_kib": 596908,
+        "peaks": {
+          "parent_kib": 658440,
+          "child_kib": 1060804,
+          "child_hwm_kib": 1060804,
+          "aggregate_kib": 1688128
+        },
+        "mapped": true,
+        "reader_reply": true,
+        "store_unchanged": true,
+        "binaries": {
+          "mochi": "daa6568b415652e6100c16eabf265bc42de4d79e7639462cb2c48fda02d51106",
+          "mochid": "e7ccc06acce3759e9a74faca8b69128a3628ec9153fec36e92ddf3f7fd185731"
+        }
+      },
+      "before": {
+        "wall_s": 186.9917261051014,
+        "boot_s": 95.20201487094164,
+        "ready_kib": 557540,
+        "peaks": {
+          "parent_kib": 737752,
+          "child_kib": 6493756,
+          "child_hwm_kib": 6493756,
+          "aggregate_kib": 7093324
+        },
+        "mapped": true,
+        "reader_reply": false,
+        "store_unchanged": true,
+        "binaries": {
+          "mochi": "0b680e3f3f84218b2a9e0ddbb2ff1bcaf631dca445dbe1c011773bb968d2dafa",
+          "mochid": "5c3958cd7f12ba22e604646e414618a0ea8be6721d60fcf39ce5f69198326104"
+        }
+      },
+      "loaded": {
+        "wall_s": 135.74898433825,
+        "boot_s": 146.51206943998113,
+        "ready_kib": 4413480,
+        "peaks": {
+          "parent_kib": 5607596,
+          "child_kib": 5358976,
+          "child_hwm_kib": 5358976,
+          "aggregate_kib": 9797880
+        },
+        "mapped": false,
+        "reader_reply": false,
+        "store_unchanged": true,
+        "binaries": {
+          "mochi": "daa6568b415652e6100c16eabf265bc42de4d79e7639462cb2c48fda02d51106",
+          "mochid": "e7ccc06acce3759e9a74faca8b69128a3628ec9153fec36e92ddf3f7fd185731"
+        }
+      }
+    },
+    "before_after_speedup": 6.533204891813377,
+    "worker_peak_reduction": 6.121541773975212,
+    "sub_1GiB_worker_claim": false
+  },
+  "oracle": {
+    "exit": 0,
+    "wall_s": 547.9058978678659,
+    "binary_sha256": "08d3330433ba83096567c0e9847ad55f51e63995cf7815ff5ad4eaf6d9573524",
+    "adapter": "MergedViewCheck.oracleReader_eq: unchanged Rd.ofState, memoized writer index",
+    "old_adapter_interrupted": true,
+    "output": "ordered_head_differs true\njson=false, heads=2, reply_bytes=31389062\njson=true, heads=2, reply_bytes=31389112\nmismatches 0",
+    "scope": "complete batch, server messages and HTTP bytes, text/JSON; raw and cached reader; empty arrays cannot reload"
+  },
+  "small_regression": {
+    "actual_loaded_mapped_http_text_json_identical": true,
+    "nonempty_conflict_both_authors_preserved": true,
+    "executable_symlink_modes": true,
+    "invalid_occupied_empty_hash_fallback": true,
+    "old_binary_rejects_reader_route_assertion": true
+  },
+  "proofs": {
+    "existing_statements_unchanged": true,
+    "existing_spec_definitions_unchanged": true,
+    "assumptions": [
+      "successful original FState.loadB",
+      "FState.Inv",
+      "Rd.Agrees",
+      "existing KeyCache.Valid for compact historical reader",
+      "synthetic hash absence checked at runtime; old fallback retained"
+    ],
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "canonical_set_uniqueness": false,
+    "counterexample": "MergedReader.Counterexample.different",
+    "ordered_uniqueness": "MergedReader.canon_ordered_unique",
+    "new_theorems": [
+      "MergedViewCheck.oracleReader_eq",
+      "Mochi.Foot.MergedCached.ws_eq",
+      "Mochi.Foot.MergedCached.ws_sound",
+      "Mochi.Foot.MergedReader.Counterexample.a_canon",
+      "Mochi.Foot.MergedReader.Counterexample.a_ops",
+      "Mochi.Foot.MergedReader.Counterexample.b_canon",
+      "Mochi.Foot.MergedReader.Counterexample.b_ops",
+      "Mochi.Foot.MergedReader.Counterexample.different",
+      "Mochi.Foot.MergedReader.Counterexample.same_ids",
+      "Mochi.Foot.MergedReader.Counterexample.wf",
+      "Mochi.Foot.MergedReader.after_fresh",
+      "Mochi.Foot.MergedReader.applyOwnShared_eq",
+      "Mochi.Foot.MergedReader.apply_present",
+      "Mochi.Foot.MergedReader.canon_ordered_unique",
+      "Mochi.Foot.MergedReader.joinShared_eq",
+      "Mochi.Foot.MergedReader.landShared_eq",
+      "Mochi.Foot.MergedReader.landedShared_eq",
+      "Mochi.Foot.MergedReader.mergeShared_eq",
+      "Mochi.Foot.MergedReader.merge_facts",
+      "Mochi.Foot.MergedReader.readerShared_eq",
+      "Mochi.Foot.MergedReader.reader_eq_shared",
+      "Mochi.Foot.MergedReader.reader_sim",
+      "Mochi.Foot.MergedWire.bytes_agrees",
+      "Mochi.Foot.MergedWire.bytes_render",
+      "Mochi.Foot.MergedWire.fileItems_agrees",
+      "Mochi.Foot.MergedWire.fileTexts_agrees",
+      "Mochi.Foot.MergedWire.items_agrees",
+      "Mochi.Foot.MergedWire.reply_eq",
+      "Mochi.Foot.MergedWire.snap_main",
+      "Mochi.Foot.MergedWire.ws_sound",
+      "Mochi.Foot.readFlat_agrees",
+      "Mochi.Foot.readLines_agrees",
+      "Mochi.Foot.readMergedCheckout_eq",
+      "Mochi.Foot.readSides_agrees",
+      "Mochi.Foot.readView_agrees_main"
+    ]
+  },
+  "gates": {
+    "results": [
+      {
+        "name": "native",
+        "exit": 0,
+        "wall_s": 243.24309378303587
+      },
+      {
+        "name": "default",
+        "exit": 0,
+        "wall_s": 1.8726181383244693
+      },
+      {
+        "name": "view-merged",
+        "exit": 0,
+        "wall_s": 3.179011210333556
+      },
+      {
+        "name": "head-view",
+        "exit": 0,
+        "wall_s": 3.07413062825799
+      },
+      {
+        "name": "head-view-mapped",
+        "exit": 0,
+        "wall_s": 2.940722494851798
+      },
+      {
+        "name": "loaded-flags",
+        "exit": 0,
+        "wall_s": 0.8909138129092753
+      },
+      {
+        "name": "fuzz",
+        "exit": 0,
+        "wall_s": 95.98973783431575
+      },
+      {
+        "name": "cross",
+        "exit": 0,
+        "wall_s": 1.8090441110543907
+      },
+      {
+        "name": "remote-socket",
+        "exit": 0,
+        "wall_s": 59.79785441607237
+      },
+      {
+        "name": "remote-serve",
+        "exit": 0,
+        "wall_s": 27.37706731306389
+      },
+      {
+        "name": "retry",
+        "exit": 0,
+        "wall_s": 5.218092338182032
+      },
+      {
+        "name": "limits",
+        "exit": 0,
+        "wall_s": 31.624809356871992
+      },
+      {
+        "name": "crash",
+        "exit": 0,
+        "wall_s": 53.71922200685367
+      },
+      {
+        "name": "daemon-crash",
+        "exit": 0,
+        "wall_s": 18.18740599695593
+      },
+      {
+        "name": "workflow",
+        "exit": 0,
+        "wall_s": 61.5416155140847
+      },
+      {
+        "name": "deadline",
+        "exit": 0,
+        "wall_s": 75.29820648767054
+      },
+      {
+        "name": "no-sorry",
+        "exit": 0,
+        "wall_s": 4.524655393324792
+      },
+      {
+        "name": "tcb",
+        "exit": 0,
+        "wall_s": 0.0998721532523632
+      },
+      {
+        "name": "board",
+        "exit": 0,
+        "wall_s": 0.1350603741593659
+      },
+      {
+        "name": "statements",
+        "exit": 0,
+        "wall_s": 187.12044325424358
+      }
+    ],
+    "fuzzer_summary": "fuzz regressions: 20 passed, 1 still failing as expected, 0 failed",
+    "tcb": "ok: 94 entries, 124 files",
+    "no_sorry_text": 0,
+    "statement_audit": {
+      "theorems": 11022,
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "statements_changed": [],
+      "spec_defs_changed": []
+    },
+    "meaning_dependency_changes": 148
+  },
+  "coordination": {
+    "P5": "deadline/retirement/lanes retained; C27-R-view-first-plan-lane policy remains separate",
+    "P2": "reuse SnapshotJoinMemo/TreeQueryDenseLines without changing shared reader"
+  },
+  "prior_validation": {
+    "base": 1756,
+    "gates": 19,
+    "fuzzer_summary": "fuzz regressions: 18 passed, 2 still failing as expected, 0 failed"
+  },
+  "final_integration": {
+    "base": 1764,
+    "full_backup_and_diff": true,
+    "owned_preserved": "all owned files unchanged except incoming public TCB/daemon edits; P7 attempt body and paragraph identical",
+    "incoming_retained": [
+      "P3 LoadedFlags pre-listen flags",
+      "P6b RefreshFlatPlan and phase diagnostics",
+      "P2 refresh-mode policy and IO repair"
+    ],
+    "loaded_flags_regression": "pass"
+  },
+  "final_source_sha256": {
+    "spec/Mochi/Foot/MergedReader.lean": "b7f7a48f32661ab06c51702d0967d09f712d77847370db586b623634020c6e5f",
+    "spec/Mochi/Foot/MergedWire.lean": "13788b6fb8164dfc4e9b12799d5ee72c3ec65aa2480cc9673898f1530e3fdf88",
+    "spec/Mochi/Foot/MergedCached.lean": "a151cc757eb5ea1391d944fdb29e59b1db8caa1130e3478e4558ab6a16a6bba9",
+    "spec/Mochi/Foot/Reads.lean": "a3c5f11f234c9c08bdd1938b9ae3140e823adbda70a4544193414a7c6a06d59a",
+    "spec/Mochi/Foot/PlanLazy.lean": "70a61735696fdd6b8f588ce2283e819804897bcc197a11d325bf325f2d347644",
+    "spec/Mochi/Foot/KeyRead.lean": "300dc85d8c718eed91a448455ff9be972c82db07430225458e5a6e8fd3a49b97",
+    "spec/Mochi/Foot/Check/MergedView.lean": "ea5bc6b741c00ea4e8a5da9bb524f6bc10898f71f25cd442c0cec749477464da",
+    "spec/Mochid.lean": "9677f8387b89b339bccf7b36eb92cfcc165a2b5083267de9430572c679f1eff2",
+    "spec/lakefile.lean": "c995a89f3d9bbefb3c5bdef17e1793bc118e5b6633c6c4725cef967b9b6f07aa",
+    "tools/diag/c27-view-merged/run.py": "8797b5757648cbf7e7f430f378259b4ec6a8e8a1ea10b28c93753b5c6e045bc1",
+    "tools/view_merged_test.sh": "5ca60427d9589136f79c1b54b4faa0dc8b9242dd6efd10e3ca950056ad5c3f6c"
+  }
+}

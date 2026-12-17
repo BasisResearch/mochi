@@ -92,12 +92,15 @@ def checked (prep : ReplanPrepared.Readers) (m : Memo) (tab : Option TabI) (inp 
     let r := ReplyStoreScan.reply stored.2 inp json ws dir cid
       extra pr.2 false (Agent.ResolveThin.report st2 cid)
     if LandCheckedShared.appendEmpty objFile r.1 && LandCheckedShared.appendEmpty logFile r.1 then
-      if priorLandingWB st2 (preHint st st2 cid) ag it b files = some cid then
+      -- a mode change to land (C27-R-modes-land) goes the unpacked way, which lands it
+      if (modeStep st (noOut json p.actions ++ (noOut json tail ++ r.1)) inp ag it).isEmpty then
+      (if priorLandingWB st2 (preHint st st2 cid) ag it b files = some cid then
         ⟨Thunk.mk (fun _ => pack json p (noOut json tail ++ r.1)),
           Thunk.mk (fun _ => packStored json p (noOut json tail ++ r.1)),
           packStored_eq json p _,r.2,if (BatchShared.parse (p.records ++ appendedTo logFile tail)).isSome then some st2 else none⟩
       else plain (ReplanDelta.fromActs
-        (failA json "internal error: a retry would not recognise this landing; nothing was changed",r.2))
+        (failA json "internal error: a retry would not recognise this landing; nothing was changed",r.2)))
+      else fallback.get
     else fallback.get
 
 theorem noOut_append (json : Bool) (a b : List Action) :
@@ -132,9 +135,19 @@ theorem checked_eq (prep : ReplanPrepared.Readers) (m : Memo) (tab : Option TabI
         have hx : appendedTo objFile (noOut json tail ++ (ReplyShapePlan.reply (SnapshotPayloadDeferred.landResult m tab st (p4OnB st files on).1 ag it rd on cid).2 inp json ws dir cid extra (p4OnB st files on).2 false (Agent.ResolveThin.report st2 cid)).1) = [] := by
           rw [ResolvePost.appended_append,ResolvePost.appended_noOut,ht',ho.1];rfl
         split
-        · simp only [ReplanDelta.fromActs,plain,Result.value,Thunk.get,pack_eq json p _ hx,
-            noOut_append,List.append_assoc]
-        · rfl
+        · next hmode =>
+          split <;>
+            first
+              | (simp only [hmode,↓reduceIte,ReplanDelta.fromActs,plain,Result.value,Thunk.get,
+                  pack_eq json p _ hx,noOut_append,List.append_assoc]; done)
+              | (simp only [hmode,↓reduceIte,ReplanDelta.fromActs,plain,Result.value,Thunk.get,
+                  noOut_append,List.append_assoc]
+                 rfl)
+        · next hmode =>
+          simp only [Bool.not_eq_true] at hmode
+          simp only [hmode,Bool.false_eq_true,↓reduceIte,ReplanDelta.fromActs,plain,Result.value,
+            Thunk.get,noOut_append,List.append_assoc]
+          rfl
       · rfl
     · have hn : LandCheckedShared.appendEmpty objFile tail = false := Bool.eq_false_iff.2 ht
       simp only [hn,Bool.not_false,↓reduceIte,Thunk.get,plain,Result.value]
@@ -198,14 +211,26 @@ theorem checked_certified (prep : ReplanPrepared.Readers) (m : Memo) (tab : Opti
         simp only [Bool.and_eq_true,LandCheckedShared.appendEmpty_eq,List.isEmpty_iff] at he'
         have hx : appendedTo logFile (noOut json tail ++ (ReplyStoreScan.reply (SnapshotPayloadDeferred.landResult m tab st (p4OnB st files on).1 ag it rd on cid).2 inp json ws dir cid extra (p4OnB st files on).2 false (Agent.ResolveThin.report st2 cid)).1) = appendedTo logFile tail := by
           rw [ResolvePost.appended_append,ResolvePost.appended_noOut,he'.2,List.append_nil]
-        split
-        · cases hp : BatchShared.parse (p.records ++ appendedTo logFile tail) with
-          | none => intro s h; cases h
-          | some records =>
-            intro s h
-            cases h
-            exact ⟨⟨[p.body.toList],records⟩,by simp only [Result.value,Thunk.get,pack,hx,hp],packet_after hs ht' hp⟩
-        · exact plain_certified st _
+        split <;>
+          first
+            | exact plain_certified st _
+            | (cases hp : BatchShared.parse (p.records ++ appendedTo logFile tail) with
+               | none => intro s h; cases h
+               | some records =>
+                 intro s h
+                 cases h
+                 exact ⟨⟨[p.body.toList],records⟩,by simp only [Result.value,Thunk.get,pack,hx,hp],
+                   packet_after hs ht' hp⟩)
+            | (split <;>
+                first
+                  | exact plain_certified st _
+                  | (cases hp : BatchShared.parse (p.records ++ appendedTo logFile tail) with
+                     | none => intro s h; cases h
+                     | some records =>
+                       intro s h
+                       cases h
+                       exact ⟨⟨[p.body.toList],records⟩,by simp only [Result.value,Thunk.get,pack,hx,hp],
+                         packet_after hs ht' hp⟩))
       · exact plain_certified st _
     · have hn : LandCheckedShared.appendEmpty objFile tail = false := Bool.eq_false_iff.2 ht
       simp only [hn,Bool.not_false,↓reduceIte]

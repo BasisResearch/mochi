@@ -21,7 +21,9 @@ wait_up() { i=0; while [ $i -lt 200 ]; do curl -s -o /dev/null "$1/api" 2>/dev/n
 
 # ---- case 1: exit 1, a read file moved under the workspace
 mkdir -p "$T/one"; cd "$T/one" || exit 1
-PORT=$((20000 + $$ % 19000)); URL=http://127.0.0.1:$PORT
+# C27-R-daemon-crash-flake: a derived port (PORT + N) is not free just because PORT
+# was; a helper server bound to one failed with EADDRINUSE about once in nine runs.
+PORT=$(python3 "$B/../../../../tools/remote/free_port.py"); URL=http://127.0.0.1:$PORT
 mkdir -p S/src A Bu
 printf 'g1\ng2\n' > S/src/g.txt
 printf 'h\n' > S/src/d_h.txt
@@ -48,7 +50,7 @@ kill $SPID1 2>/dev/null; wait $SPID1 2>/dev/null
 
 # ---- case 2: exit 4, main carries an open conflict the workspace did not make
 mkdir -p "$T/two"; cd "$T/two" || exit 1
-PORT2=$((PORT + 1)); URL2=http://127.0.0.1:$PORT2
+PORT2=$(python3 "$B/../../../../tools/remote/free_port.py"); URL2=http://127.0.0.1:$PORT2
 mkdir -p S/src A Bu Cu
 printf 'f1\nf2\n' > S/src/f.txt
 printf 'g1\n' > S/src/g.txt

@@ -1,8 +1,16 @@
 # Local land on a production-sized clone
 
-Owner: codex-s4p2. Integration base: 1577. No production write or box change.
+Owner: codex-s4p2. Initial integration base:1577; final publication base:1613. No production write or box change.
 
-Final native local land: **47.29 s**, **4.43 GiB peak RSS**, fresh footprint,
+Current result: **49.07s, 4.36GiB peak RSS**, fresh footprint and no daemon;
+canonical bytes, reply and2423 files match the loaded oracle with0 mismatches.
+The implementation landed1588 and P0 closed its flags in1610. The final
+publication retains that repair and adds the remaining client wiring/tests.
+Current-head mandatory gate: **10 passed, 1 documented expected (text-gate
+scope), 0 unexpected**. Its production-hot Cove4GiB case actually passes.
+The earlier9/2/0 counts below are historical for the old cold fixture.
+
+Publication1588 native local land at1577: **47.29 s**, **4.43 GiB peak RSS**, fresh footprint,
 no daemon and no provenance override. The saved origin is the canonical clone
 origin. The local run completed cleanly as change 1176.
 
@@ -79,7 +87,7 @@ metadata, 10.13 s flat construction and 25.31 s complete planning (nested
 terms are not additive). The final head-1568 implementation additionally
 reuses P5's landed readers instead of this prototype's duplicated planner.
 
-The final native executable SHA256 is
+The measured1577 executable SHA256 is
 `124ff66b015f12faa9e5f8aee4b5c124f8340852e1f721626cd9313f07deff5c`.
 The earlier head1572 replay measured45.66s/4.35GiBRSS; the final executable
 was retimed after integrating head1577. GNU time reported zero swaps.
@@ -132,7 +140,104 @@ The latest-root-only cache experiment was measured at the same1577 head and
 still crossed a4096MiB RSS watchdog at34.43s. It was discarded, with the
 previous measured source restored byte-for-byte; its failed run is not a
 successful result. The remaining peak is recorded as a separate decision item,
-C27-R-local-land-memory. The final built executable exactly matches the binary
+C27-R-local-land-memory. The publication1588 executable exactly matched the binary
 used for the47.29s successful native replay.
 
 Final audit: 10224 existing theorem statements and 173 spec definitions unchanged; meaning_exact=true, no approved/changed meanings. All 885 pre-existing Mochi source files match the1577 reference byte-for-byte. Fifteen new equalities use only standard axioms. Final native12-case differential, four integration suites and forced-mapped hot retry pass; no_sorry_text0 and TCB check pass.
+
+Publication1588 overlapped the maintainer's same harness repairs and remote
+project-guard update. The follow-up is based on refreshed head1590, retaining
+the maintainer's known-list/holder versions (including `--footprint` for a
+mapped daemon) and Cove client-wait implementation, plus the seed override.
+The six local-land modules and local Main planning block are unchanged.
+The first targeted resolution left the inherited Mochid conflict alone; admission refused it because that conflict also had to be decided. The final resolution explicitly includes it, with the owner-preserving union described below.
+
+Recheck after refreshing1590 and rebuilding: **70.99s**, **4.26GiB RSS**,
+fresh footprint/no daemon/default canonical origin, native SHA256
+`0b09c9d42345a2523df016288e5affc308a6ffa6e7eb48c92e6070a1119bb679`.
+Objects, log and reply still match the independent oracle exactly. All12
+small cases and four integration suites plus forced-mapped hot retry pass.
+The current run used46.54s user/22.71s system and355 major faults/47,456KiB
+filesystem input, versus38.36s/8.67s and zero major faults/input in the1577
+run. Both used zero swaps. The cause of the difference is not attributed;
+these observations do not establish a new code regression or a host cause.
+Both measurements remain in the report. The remaining peak still exceeds4GiB.
+
+Resolution gate found a real1582 integration omission: workspace-rm forwarded
+its explicit project override to removal but not its status subprocess. Main
+now forwards that flag to the precheck too, while retaining status and the
+unchanged WsRemove.refusal/discard guard. The holder regression checks that
+unlanded bytes still refuse and survive, and clean same-store/new-port removal
+succeeds. All5 holder modes and the mandatory9/2/0 fuzzer gate pass. No pure
+core source changed during this harness/IO resolution (895 files byte-identical).
+The post-replay Main edit is confined to workspace-rm; land does not reach it.
+
+The inheritedMochid blocker has a three-line union: preserve P3's1584
+packed-parent implementation and use P5's1586 LandTextCache.plan, passing
+`f.keys.get`. Both owners' definitions are retained; existing P5 plan_sound
+proves the same guarded plan. Lean/native compilation passes. On a private
+1175 copy, coldboot27.26s (ready376036KiB, transient peak2261120KiB), keptboot
+15.24s (ready452792KiB), then land22.53s with parentpeak492800KiB and childpeak
+2738684KiB under its3222MiB cap. Parent stays below1GB through the request;
+objects/log/reply match the loaded oracle. Both daemons were stopped/reaped.
+This is integration of the existing equivalent planners, not a new acceptance
+gate. Full runtime/regression gates precede explicitF1797009 resolution.
+
+
+Final integration base1607 includes P7's independently landed1602 repairs for
+mode-aware checkoutMark, checkoutVMark and checkoutItemsRows. All895 existing
+Mochi source files, including the six LocalLand modules, remain byte-identical
+to that head. No theorem statement or Spec definition is edited in this
+resolution. The earlier1577 full statement audit belongs to publication1588;
+it is not a claim that other owners' later approved mode additions did not
+change their statements.
+
+The remaining mode wiring is in the shell: apply the already written mode
+descriptor for wsView on the loaded/remote routes, and after a successful
+mapped checkout. The private head_view_test covers executable bits, symlink
+targets, loaded and mapped local views, remote views, their refusal as landing
+bases, and canonical objects/log staying unchanged. It seeds modes using the
+existing doChmods primitive; snapshot and land capturing a user's filesystem
+mode changes remains the separate C27-R-modes-land item. No Git command is
+used by this fixture. The local-land branch itself is unchanged.
+
+
+Final1607 retime, with the exact resolution executable: **49.07s**, **4.36GiB
+peak RSS**, fresh footprint and no daemon. Complete reply, canonical objects/log
+and all2423 workspace files match the independent loaded oracle; mismatches0.
+The earlier47.29s and70.99s measurements remain above for comparison. This is
+still above4GiB and no equal-memory speed ratio against the older2700s run is
+claimed. Binary SHA256 ec99de20b6be7aa0674da0a6a7b7c13d857742c4a4f9bb490eb8c25babadaaeb.
+
+The final merged-daemon copy recheck measured coldboot21.64s (ready374MiB,
+transient peak2.18GiB), keptboot11.23s, then land20.07s. Parent request peak
+520640KiB=508.44MiB, child2744076KiB=2679.76MiB under3222MiB. Canonical store
+and complete reply match the same oracle, and both daemons were stopped/reaped.
+Full898-target Lean sweep/currentness check passes, including300 search-index
+seeds with zero mismatches. All23 selected dependency prints (our15 equalities,
+P5's four plan lemmas and four checkout lemmas) use only standard axioms.
+Final12-case differential, four integration suites, forced-mapped hot retry
+and mode/view integration tests pass. Mandatory fuzzer summary follows below.
+
+Final mandatory runner: **9 passed, 2 documented expected failures reproduced, 0 unexpected**, exit0. The owned Cove123 fixture actually ran under its original4GiB cgroup; no skipped reproduction is counted. Explicit resolution names F1797009, F1800883, F1824023, F1884462 and L1588.
+
+
+Publication update at1613: P0's1610 already resolved all four file IDs and
+L1588 while our gates ran. Our subsequent request was refused as an unknown
+closed conflict and created no change; its immediate status check preserved
+the workspace. The publish workspace was recreated from clean head1613.
+Its Mochid is byte-identical to our independently tested union, so no daemon
+source edit remains to land. All895 pure sources and the complete final
+Main/Mochid source pair are unchanged from the measured1607 executable.
+
+Keep1610's production-hot Cove fixture, bounded client waits, actual mapped
+route assertion and corrected known-failure list. Do not revert it to the
+older cold fixture or restore that allowlist entry. The earlier9/2/0 is a
+historical result for that cold fixture; the current-head mandatory result
+is recorded separately. Only the holder's dirty-refusal/clean-override test
+block changes, together with the corresponding Main forwarding fix. The
+other remaining shell change applies existing mode descriptors on every
+view/mapped checkout route. The final publication carries these fixes and
+this report; it does not re-resolve already closed IDs.
+
+Final1613 gate: **10 passed, 1 documented expected (C27-R-textgate-scope), 0 unexpected**, exit0. The real owned Cove4GiB production-hot case passes. Both final binaries exactly match the measured1607 binaries; current fixture and allowlist are retained unchanged.

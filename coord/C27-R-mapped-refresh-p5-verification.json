@@ -1,0 +1,151 @@
+{
+  "source": {
+    "source_base": 1748,
+    "coord_base": 1753,
+    "peer_module": "/home/kirancodes/Documents/code/mochi-ws/ws/p6b-mapped-refresh/spec/Mochi/Foot/RefreshFlatPlan.lean",
+    "peer_module_sha256": "176d6513eb06a34c79a861cca29d06de8876f9ea72c7aff9a65c87947be93e9b",
+    "own_runtime_file": "/home/kirancodes/Documents/code/mochi-ws/.worker/p5-refresh-validation/spec/Mochid.lean",
+    "delta": "new RefreshFlatPlan module, its import, environment flag and one mapped planner call; all1748 deadline changes retained",
+    "not_for_landing": true
+  },
+  "binaries": {
+    "mochi": "8f8ec76333bcff52da161c21414b92d72f47fdf05154ca8a0acb2571fd1f742f",
+    "mochid": "4f94db0cc31647861dcb14bdbfce6dc850b5032bedaaf9e093a2dfb57050aad9"
+  },
+  "seed": "/home/kirancodes/c27s4/ffb-fix1421",
+  "seed_hash": {
+    ".mochi/objects": "8ae78d3e24cbb8d50e1c76ed0d3325531bf0fd7d10aea2a061db7b54a7809fa9",
+    ".mochi/log": "87b9355dd5c3f1baae90384794603f1f590010a1e86c2b6a82e44c02f7b96647",
+    ".mochi-flags": "80381145de590b1a4b74481e7f620fdccb8992d4eebc9d3ec53f221ba5299f0f"
+  },
+  "rows": [
+    {
+      "mode": "loaded",
+      "case": "fx-clean",
+      "plan_ms": 28653,
+      "server_ms": 28712,
+      "wall_s": 30.8669,
+      "files_after": 3318
+    },
+    {
+      "mode": "loaded",
+      "case": "fx-local",
+      "plan_ms": 38402,
+      "server_ms": 38614,
+      "wall_s": 40.3213,
+      "files_after": 3318
+    },
+    {
+      "mode": "mapped-control",
+      "case": "fx-clean",
+      "plan_ms": 231124,
+      "server_ms": 231160,
+      "wall_s": 232.1264,
+      "files_after": 3318
+    },
+    {
+      "mode": "mapped-control",
+      "case": "fx-local",
+      "plan_ms": 223609,
+      "server_ms": 223640,
+      "wall_s": 224.7077,
+      "files_after": 3318
+    },
+    {
+      "mode": "mapped-flat",
+      "case": "fx-clean",
+      "plan_ms": 234715,
+      "server_ms": 234758,
+      "wall_s": 236.0469,
+      "files_after": 3318
+    },
+    {
+      "mode": "mapped-flat",
+      "case": "fx-local",
+      "plan_ms": 227588,
+      "server_ms": 227628,
+      "wall_s": 228.9744,
+      "files_after": 3318
+    }
+  ],
+  "memory_scope": "whole arm including boot and workspace setup; VmHWM sampled every250ms",
+  "peaks_kib": {
+    "loaded": {
+      "parent_rss_kb": 7195044,
+      "parent_hwm_kb": 7195044,
+      "child_rss_kb": 7082660,
+      "child_hwm_kb": 7083308,
+      "child_private_kb": 1552068
+    },
+    "mapped-control": {
+      "parent_rss_kb": 2579268,
+      "parent_hwm_kb": 2579268,
+      "child_rss_kb": 8426304,
+      "child_hwm_kb": 8426304,
+      "child_private_kb": 8158232
+    },
+    "mapped-flat": {
+      "parent_rss_kb": 2768564,
+      "parent_hwm_kb": 2768564,
+      "child_rss_kb": 8146544,
+      "child_hwm_kb": 8146544,
+      "child_private_kb": 7861256
+    }
+  },
+  "mismatches": 0,
+  "artifact_check": {
+    "mismatches": 0,
+    "audit_excludes_only": "ts",
+    "audit_rows": 4,
+    "normalized_audit": [
+      {
+        "event": "workspace_new",
+        "workspace": "fx-clean",
+        "base": 1420
+      },
+      {
+        "event": "refresh",
+        "workspace": "fx-clean",
+        "from": 1420,
+        "base": 1421
+      },
+      {
+        "event": "workspace_new",
+        "workspace": "fx-local",
+        "base": 1420
+      },
+      {
+        "event": "refresh",
+        "workspace": "fx-local",
+        "from": 1420,
+        "base": 1421
+      }
+    ],
+    "workspace_metadata_sha256": {
+      "fx-clean": {
+        "base": "5510127ed7c60d7d78b4a8094ef56f841b7ef9e1c0b08e1516f4754c25fcaa16",
+        "reads": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "modes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "start": "9a41ded852425b8bf9c4aa99e70c18c63b32f255e82983ae034d42e28e73ab72"
+      },
+      "fx-local": {
+        "base": "5510127ed7c60d7d78b4a8094ef56f841b7ef9e1c0b08e1516f4754c25fcaa16",
+        "reads": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "modes": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "start": "9a41ded852425b8bf9c4aa99e70c18c63b32f255e82983ae034d42e28e73ab72"
+      }
+    },
+    "mapped_inputs_rows_and_prov_true": true
+  },
+  "files": {
+    "replay.py": "9d27963ab92ab4d47df73cd88e6746c7d4bf296b3e9e6830bb615ba4e45a9d55",
+    "summary.json": "09121b5cbfa3c6f243850f8d3a9c74b5092013305dfe7f00ad381d8ebce3b63d",
+    "artifact-check.json": "20131529ed97d3b32a25778963af08922fa2e0357c97fc8219686c12136f0b91",
+    "source.json": "c43844e9b2f4f91733f52443d15b22ccbcb0adf78e6a71462c0ac3e62288e085",
+    "runtime.diff": "b4bc03a500b382511b9ce871e12ff39b868b47ea95dc96b831d92e527c2ed752",
+    "preflight.json": "7648f26fa45398c48d52313b1933c1f37cc2226e5db4636efaff969d55c5f65c",
+    "build.log": "66456f6ca4fa00ab8a75c38475363122b59dcfadd515ccd8f6f4b3f19d745da9"
+  },
+  "scope": "table-only frozen module; excludes P6b later RefreshResult hint-filter WIP",
+  "performance_gate_met": false
+}

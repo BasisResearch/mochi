@@ -33,6 +33,15 @@ def main():
             result = subprocess.run([str(mochi), *words], cwd=seed, env=env,
                                     capture_output=True, timeout=30)
             assert result.returncode == 0, result.stderr
+        # Preserve a genuine older-prefix flags table across two offline snapshots.
+        result = subprocess.run([str(mochid), 'flags-table'], cwd=seed, env=env,
+                                capture_output=True, timeout=30)
+        assert result.returncode == 0, result.stderr
+        for content in ('first seed change\n', 'second seed change\n'):
+            (source / 'seed-marker.txt').write_text(content)
+            result = subprocess.run([str(mochi), 'snapshot', '--agent', 'setup', str(source)],
+                                    cwd=seed, env=env, capture_output=True, timeout=30)
+            assert result.returncode == 0, result.stderr
         arms = []
         try:
             for mode, flags in (('loaded', []), ('mapped', ['--footprint'])):
@@ -88,8 +97,15 @@ def main():
             conflicts = pair(['conflicts', '--json'], (0, 4))
             items = json.loads(conflicts.stdout)['items']
             assert any(it.get('kind') == 'landing' and it.get('workspace') == 'b' and it.get('open') for it in items), items
-            assert not (arms[1][0] / '.mochi-flags').exists()
-            checks += 1
+            cached = (arms[1][0] / '.mochi-flags').read_text().splitlines()
+            history = json.loads(pair(['log', '--json']).stdout)['changes']
+            landed = [change for change in history if change['landed']]
+            assert int(cached[0].split()[4]) == len(landed), cached[0]
+            stale_ids = {it['id'][1:] for it in items
+                         if it.get('kind') == 'landing' and it.get('workspace') == 'b'
+                         and it.get('open')}
+            assert stale_ids & {row.split()[0] for row in cached[1:]}, cached
+            checks += 2
             pair(['refresh', 'fresh'])
             pair(['refresh', 'b'])
             pair(['workspace', 'status', 'b'])

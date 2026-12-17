@@ -1,0 +1,16 @@
+[
+ {
+  "id": "C27-R-resolve-effect",
+  "group": "C27",
+  "owner": "codex-s4p2",
+  "state": "done",
+  "ord": 27310,
+  "dep": [
+   "C27-R-spec-family"
+  ],
+  "title": "Resolve reply matches effect: whole-command refusal and success cells",
+  "done_when": "Existing statements preserved; whole-command resolve refusal and success claims proved, or executable counterexample and minimal statement proposal recorded for Kiran; standard proof/text/runtime gates; current-head inherited P5 board conflict checked and repaired if open.",
+  "detail": "Lead assignment 2026-12-17. Workspace p2-resolve-effect, numbered base1819; current frontier at checkout1818/1819. Reading tests handoff and ResolveAtomic/ResolveRefusal/ReplyEffect. Reference resolve still excluded from A because its callback can refuse after appends; actual wrappers guard the plan. Default: preserve existing statements and exclusions, trace the complete current command including retries and guards, and report any false statement with executable witness rather than adding a premise silently. P5 board conflict check in progress; resolution only after whole-current-head integration. || FOUND: whole unrestricted resolve A and per-attempt B are false on retries. Executable fixture tools/resolve_effect_counterexample.lean passes31 positive/negative checks: exit5 batchless retry still writes base/reads and event; exit0 retry has committed:true/change5 with no new batch. Coherent valid store and nonempty real L3; ordinary admitted land with user intent collision constructs the refusal history, not an incoherent state. Five kernel theorems expose the exact batchless policy boundary and compose existing new-batch A. No existing statement, definition or product behavior changed. P5 conflict already closed: fresh1819 workspace clean, no base_conflicted paths; its board file state done. See coord/C27-R-resolve-effect.md and decision C27-D-resolve-reply-effect-retry. Final gates running. || COMPLETE on checked integrated1821: five kernel boundary lemmas,31-check coherent counterexamples for unqualified A/B, all old statements/Spec/pinned unchanged; full audit11318/173 exact and no deltas; standard axioms only; no_sorry_text0; native builds green; final fuzz regressions: 24 passed, 1 still failing as expected, 0 failed. No runtime/acceptance/reply changes. C27-D-resolve-reply-effect-retry remains for Kiran; P5 inherited board conflict already repaired and absent at1819 and1821. Ready to land evidence/proofs only.",
+  "evidence": "coord/C27-R-resolve-effect.md; coord/C27-R-resolve-effect-evidence.json; tools/resolve_effect_counterexample.lean; spec/Mochi/Remote/ResolveEffect.lean"
+ }
+]

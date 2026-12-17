@@ -1,0 +1,1264 @@
+{
+  "source_base": 1780,
+  "behavior_authorized_by": "lead after 1764",
+  "existing_spec_and_theorem_statements_unchanged": true,
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Remote.ReplanDeadline.completion_accepted",
+      "Mochi.Remote.ReplanDeadline.completion_eq",
+      "Mochi.Remote.ReplanDeadline.completion_expired",
+      "Mochi.Remote.ReplanDeadline.completion_refused",
+      "Mochi.Remote.ReplanDeadline.remaining_queue_independent",
+      "Mochi.Impl.Agent.RefreshStructure.relative_safe",
+      "Mochi.Impl.Agent.RefreshStructure.erase_keeps_produced",
+      "Mochi.Impl.Agent.RefreshStructure.protect_produced",
+      "Mochi.Impl.Agent.RefreshStructure.mem_prefixes",
+      "Mochi.Impl.Agent.RefreshStructure.empty_index",
+      "Mochi.Impl.Agent.RefreshStructure.ordinary_removal",
+      "Mochi.Impl.Agent.RefreshStructure.erase_keeps_recovery",
+      "Mochi.Impl.Agent.RefreshStructure.prepare_compatible",
+      "Mochi.Impl.Agent.RefreshStructure.remember_eq",
+      "Mochi.Impl.Agent.RefreshStructure.fixture_directory_file",
+      "Mochi.Impl.Agent.RefreshStructure.displace_preserves",
+      "Mochi.Impl.Agent.RefreshStructure.replacement_keeps_subtree",
+      "Mochi.Impl.Agent.RefreshStructure.absent",
+      "Mochi.Impl.Agent.RefreshStructure.obsoleteRemoval_iff",
+      "Mochi.Impl.Agent.RefreshStructure.fixture_file_directory",
+      "Mochi.Impl.Agent.RefreshStructure.file_to_directory",
+      "Mochi.Impl.Agent.RefreshStructure.prepare_preserves",
+      "Mochi.Impl.Agent.RefreshStructure.compatible_directory",
+      "Mochi.Impl.Agent.RefreshStructure.displaced_subtree",
+      "Mochi.Impl.Agent.RefreshStructure.directory_to_file",
+      "Mochi.Impl.Agent.RefreshStructure.compatible_file",
+      "Mochi.Foot.MergedCached.ws_eq",
+      "Mochi.Foot.MergedCached.ws_sound",
+      "Mochi.Foot.MergedWire.bytes_agrees",
+      "Mochi.Foot.MergedWire.bytes_render",
+      "Mochi.Foot.MergedWire.fileTexts_agrees",
+      "Mochi.Foot.MergedWire.ws_sound",
+      "Mochi.Foot.MergedWire.fileItems_agrees",
+      "Mochi.Foot.MergedWire.items_agrees",
+      "Mochi.Foot.MergedWire.snap_main",
+      "Mochi.Foot.MergedWire.reply_eq",
+      "Mochi.Foot.MergedReader.Counterexample.wf",
+      "Mochi.Foot.MergedReader.canon_ordered_unique",
+      "Mochi.Foot.MergedReader.reader_sim",
+      "Mochi.Foot.MergedReader.applyOwnShared_eq",
+      "Mochi.Foot.MergedReader.apply_present",
+      "Mochi.Foot.MergedReader.Counterexample.different",
+      "Mochi.Foot.MergedReader.landShared_eq",
+      "Mochi.Foot.MergedReader.mergeShared_eq",
+      "Mochi.Foot.MergedReader.landedShared_eq",
+      "Mochi.Foot.MergedReader.Counterexample.a_canon",
+      "Mochi.Foot.MergedReader.Counterexample.same_ids",
+      "Mochi.Foot.MergedReader.joinShared_eq",
+      "Mochi.Foot.MergedReader.reader_eq_shared",
+      "Mochi.Foot.MergedReader.merge_facts",
+      "Mochi.Foot.MergedReader.Counterexample.a_ops",
+      "Mochi.Foot.MergedReader.Counterexample.b_canon",
+      "Mochi.Foot.MergedReader.after_fresh",
+      "Mochi.Foot.MergedReader.readerShared_eq",
+      "Mochi.Foot.MergedReader.Counterexample.b_ops",
+      "Mochi.Foot.readView_agrees_main",
+      "Mochi.Foot.readFlat_agrees",
+      "Mochi.Foot.readSides_agrees",
+      "Mochi.Foot.readLines_agrees",
+      "Mochi.Foot.readMergedCheckout_eq",
+      "Mochi.Foot.RefreshRd.openItemsFast_eq_own",
+      "Mochi.Foot.RefreshRd.hint_landing",
+      "Mochi.Foot.RefreshRd.openItemsOwn_eq",
+      "Mochi.Foot.RefreshRd.filter_own_filterMap",
+      "Mochi.Foot.RefreshRd.openItemsHint",
+      "MergedViewCheck.oracleReader_eq",
+      "Mochi.Foot.undecidedTabFast_eq",
+      "Mochi.Foot.fileLinesNone_eq",
+      "Mochi.Foot.mapM_pair_isNone",
+      "Mochi.Foot.undecidedTab_eq_fast"
+    ],
+    "theorems": 11085,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [
+      "Mochi.Remote.RdMachine.planRepaired_sound",
+      "Mochi.Remote.RdMachine.opsPreparedRepaired_sound",
+      "Mochi.Remote.RdMachine.opsRepaired_sound",
+      "Mochi.Remote.RdMachine.opsNativePrepared_sound",
+      "Mochi.Remote.RdMachine.opsNative_sound",
+      "Mochi.Remote.RdMachine.planNative_sound",
+      "Mochi.Foot.EverydayPlan.plan_eq",
+      "Mochi.Foot.EverydayPlan.plan_sound",
+      "Mochi.Foot.LocalLandQueries.plan_eq",
+      "Mochi.Remote.RdMachine.planReadsAllCached_eq",
+      "Mochi.Remote.RdMachine.planRefreshRowsCached_eq",
+      "Mochi.Remote.RdMachine.planRefreshCached_sound",
+      "Mochi.Remote.RdMachine.planRefreshCached_eq",
+      "Mochi.Remote.RdMachine.planRefreshRowsCached_sound",
+      "Mochi.Foot.EverydayIndexed.plan_eq",
+      "Mochi.Foot.EverydayIndexed.plan_sound",
+      "Mochi.Foot.opsCachedRepairedPrepared_sound",
+      "Mochi.Foot.opsCachedRepaired_sound",
+      "Mochi.Foot.LandTreeMemo.plan_eq",
+      "Mochi.Foot.LandTreeMemo.plan_sound",
+      "Mochi.Remote.RdMachine.planHashLand_eq",
+      "Mochi.Remote.RdMachine.planUncached_eq",
+      "Mochi.Remote.RdMachine.opsIndexedPrepared_sound",
+      "Mochi.Remote.RdMachine.planIndexed_eq",
+      "Mochi.Remote.RdMachine.planIndexed_sound",
+      "Mochi.Remote.RdMachine.opsIndexed_sound",
+      "Mochi.Remote.RdMachine.planForgeMapped_eq",
+      "Mochi.Remote.RdMachine.planMemoKeys_sound",
+      "Mochi.Remote.RdMachine.planTableLandU_nonland",
+      "Mochi.Remote.RdMachine.planTableLandU_sound",
+      "Mochi.Foot.opsPrepared_sound",
+      "Mochi.Remote.RdMachine.planRefreshRows_sound",
+      "Mochi.Remote.RdMachine.planRefreshRows_eq",
+      "Mochi.Foot.LocalQueryResolve.plan_eq",
+      "Mochi.Foot.LocalQueryResolve.resolve_eq",
+      "Mochi.Remote.RdMachine.planResolveSnapshots_sound",
+      "Mochi.Remote.RdMachine.planResolveSnapshots_admitted_eq",
+      "Mochi.Remote.RdMachine.planResolveSnapshots_eq",
+      "Mochi.Foot.LocalQueryRR.plan_eq",
+      "Mochi.Foot.LocalQueryRR.plan_prepare_eq",
+      "Mochi.Foot.LocalQueryRR.stream_loaded",
+      "Mochi.Foot.LocalQueryRR.entry_eq",
+      "Mochi.Foot.LocalRefreshResolveRows.fresh_entry_eq",
+      "Mochi.Foot.LocalRefreshResolveRows.plan_reference_eq",
+      "Mochi.Foot.LocalRefreshResolveRows.entry_eq",
+      "Mochi.Foot.LocalRefreshResolveRows.none_reference_eq",
+      "Mochi.Remote.RdMachine.planNativeKeys_sound",
+      "Mochi.Remote.RdMachine.planNativeKeys_eq",
+      "Mochi.Remote.RdMachine.planRd_sound",
+      "Mochi.Remote.RdMachine.opsRd_sound",
+      "Mochi.Foot.LocalRRPair.plan_cold_eq",
+      "Mochi.Foot.LocalRRPair.prepared_cold_eq",
+      "Mochi.Foot.LocalRRPair.inner_eq",
+      "Mochi.Foot.LocalRRPair.plan_eq",
+      "Mochi.Foot.LocalRefreshPair.refreshWith_eq",
+      "Mochi.Foot.LocalRRPair.entry_eq",
+      "Mochi.Remote.RdMachine.opsKey_sound",
+      "Mochi.Remote.RdMachine.planKey_sound",
+      "Mochi.Remote.RdMachine.planWsCached_sound",
+      "Mochi.Remote.RdMachine.planWsKey_eq",
+      "Mochi.Foot.ReplyTabPlan.plan_eq",
+      "Mochi.Foot.ReplyTabPlan.plan_sound",
+      "Mochi.Foot.CheckoutMerge.plan_sound",
+      "Mochi.Foot.CheckoutMerge.plan_eq",
+      "Mochi.Foot.LocalQueryRefresh.refresh_eq",
+      "Mochi.Remote.RdMachine.planBoundedForge_eq",
+      "Mochi.Remote.RdMachine.planBoundedReads_eq",
+      "Mochi.Foot.clientPlan_eq",
+      "Mochi.Foot.clientPlanTab_eq",
+      "Mochi.Foot.clientPlanTab_none",
+      "Mochi.Remote.RdMachine.planResolveSharedAdmission_eq",
+      "Mochi.Remote.RdMachine.planResolveSharedAdmission_sound",
+      "Mochi.Foot.ResolveEveryday.plan_sound",
+      "Mochi.Foot.ResolveEveryday.plan_eq",
+      "Mochi.Remote.RdMachine.planReadsMapped_eq",
+      "Mochi.Remote.RdMachine.planReadsCached_eq",
+      "Mochi.Foot.AfterLookup.ops_eq_native",
+      "Mochi.Remote.RdMachine.planResolveIndexed_sound",
+      "Mochi.Remote.RdMachine.planResolveIndexed_eq",
+      "Mochi.Remote.RdMachine.planRefreshSnapshots_eq",
+      "Mochi.Remote.RdMachine.planRefreshSnapshots_sound",
+      "Mochi.Foot.LocalRefreshResolveStream.inner_eq",
+      "Mochi.Foot.LocalRefreshResolveStream.coldPreparedPlan_reference_eq",
+      "Mochi.Foot.LocalRefreshResolveStream.attempt_eq",
+      "Mochi.Foot.LocalRefreshResolveStream.fromPrepared_eq",
+      "Mochi.Foot.ws_part",
+      "Mochi.Remote.RdMachine.planRefreshFramed_sound",
+      "Mochi.Remote.RdMachine.planRefreshFramed_eq",
+      "Mochi.Foot.MappedWritePlan.plan_eq",
+      "Mochi.Foot.MappedWritePlan.plan_sound",
+      "Mochi.Remote.RdMachine.planTableLandKeysU_eq",
+      "Mochi.Remote.RdMachine.planTableLandKeysU_sound",
+      "Mochi.Remote.RdMachine.planTableLandKeysU_nonland",
+      "Mochi.Remote.RdMachine.planGuarded_sound",
+      "Mochi.Remote.RdMachine.opsPreparedGuarded_sound",
+      "Mochi.Remote.RdMachine.opsGuarded_sound",
+      "Mochi.Foot.RefreshFlat.planRefreshFramedTab_eq",
+      "Mochi.Foot.RefreshFlat.plan_sound",
+      "Mochi.Foot.RefreshFlat.plan_eq",
+      "Mochi.Foot.RefreshFlat.everyday_refresh_route",
+      "Mochi.Foot.RefreshFlat.planRefreshTab_eq",
+      "Mochi.Foot.RefreshFlat.planRefreshRowsTab_eq",
+      "Mochi.Remote.RdMachine.planResolveAdmitted_sound",
+      "Mochi.Remote.RdMachine.planResolveAdmitted_eq",
+      "Mochi.Foot.LocalRRSelected.tryResolve_sound",
+      "Mochi.Foot.LocalRRSelected.finish_resolve",
+      "Mochi.Foot.LocalRRSelected.prepared_cold_eq",
+      "Mochi.Foot.LocalRRSelected.canonical_entry_ref",
+      "Mochi.Remote.RdMachine.planTableLandKeysU_false_land",
+      "Mochi.Foot.clientPlanTab_false_land",
+      "Mochi.Foot.opsCachedAfterPrepared_sound",
+      "Mochi.Foot.opsCachedAfter_sound",
+      "P7Check.freezeDispatchB_eq",
+      "Mochi.Foot.TreeQueryLand.plan_eq",
+      "Mochi.Foot.TreeQueryLand.nativePlan_eq",
+      "Mochi.Remote.RdMachine.planRd_eq_lazy",
+      "Mochi.Remote.RdMachine.planWsLazy_eq",
+      "Mochi.Foot.LandTextCache.plan_sound",
+      "Mochi.Foot.LandTextCache.plan_eq",
+      "Mochi.Foot.CheckoutNumbered.plan_sound",
+      "Mochi.Foot.CheckoutNumbered.nativePlan_eq",
+      "Mochi.Foot.CheckoutNumbered.old_numbered_eq_key",
+      "Mochi.Foot.CheckoutNumbered.plan_eq",
+      "Mochi.Foot.CheckoutNumbered.numbered_eq",
+      "Mochi.Foot.CheckoutNumbered.nativePlan_sound",
+      "Mochi.Foot.opsCachedTextPrepared_sound",
+      "Mochi.Foot.LocalLand.prepared_plan_eq",
+      "Mochi.Foot.LocalLand.prepared_tree_plan_eq",
+      "Mochi.Foot.LocalLand.plan_eq",
+      "Mochi.Foot.LocalLand.inner_eq",
+      "Mochi.Foot.PatchFlatLand.plan_sound",
+      "Mochi.Foot.PatchFlatLand.plan_eq",
+      "Mochi.Foot.planSnapRd_sound",
+      "Mochi.Foot.planSnapRd_eq",
+      "Mochi.Foot.integratedParts_planR",
+      "Mochi.Foot.planWsF_state",
+      "Mochi.Foot.planRd_eq",
+      "Mochi.Foot.UFlatRetry.plan_sound",
+      "Mochi.Foot.UFlatRetry.plan_eq",
+      "Mochi.Foot.LocalRefreshResolve.coldPreparedPlan_reference_eq",
+      "Mochi.Foot.LocalRefreshResolve.refresh_table_irrelevant",
+      "Mochi.Foot.LocalRefreshResolve.fromPrepared_eq",
+      "Mochi.Foot.LocalRefreshResolve.resolve_table_irrelevant",
+      "Mochi.Foot.LocalRefreshResolve.preparedPlan_eq",
+      "Mochi.Foot.LocalRefreshResolve.preparedPlan_reference_eq",
+      "Mochi.Remote.RdMachine.planTableLand_eq",
+      "Mochi.Remote.RdMachine.planNativeTabKeys_sound",
+      "Mochi.Remote.RdMachine.planNativeTabKeys_eq",
+      "Mochi.Remote.RdMachine.planTableLand_sound",
+      "Mochi.Foot.opsCachedPreparedGuarded_sound",
+      "Mochi.Remote.RdMachine.opsSharedLandPrepared_sound",
+      "Mochi.Remote.RdMachine.opsSharedLand_eq",
+      "Mochi.Remote.RdMachine.planSharedLand_eq",
+      "Mochi.Remote.RdMachine.planKey_land"
+    ],
+    "approved_changed": []
+  },
+  "standard_axioms": {
+    "relative_safe": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "file_to_directory": [],
+    "directory_to_file": [],
+    "compatible_directory": [],
+    "compatible_file": [],
+    "absent": [],
+    "obsoleteRemoval_iff": [
+      "propext",
+      "Quot.sound"
+    ],
+    "protect_produced": [
+      "propext",
+      "Quot.sound"
+    ],
+    "ordinary_removal": [
+      "propext",
+      "Quot.sound"
+    ],
+    "mem_prefixes": [
+      "propext",
+      "Quot.sound"
+    ],
+    "remember_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "empty_index": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "displaced_subtree": [
+      "propext",
+      "Quot.sound"
+    ],
+    "displace_preserves": [
+      "propext",
+      "Quot.sound"
+    ],
+    "replacement_keeps_subtree": [
+      "propext",
+      "Quot.sound"
+    ],
+    "erase_keeps_produced": [
+      "propext",
+      "Quot.sound"
+    ],
+    "erase_keeps_recovery": [
+      "propext",
+      "Quot.sound"
+    ],
+    "prepare_compatible": [
+      "propext",
+      "Quot.sound"
+    ],
+    "prepare_preserves": [
+      "propext",
+      "Quot.sound"
+    ],
+    "fixture_file_directory": [
+      "propext",
+      "Quot.sound"
+    ],
+    "fixture_directory_file": [
+      "propext",
+      "Quot.sound"
+    ]
+  },
+  "no_sorry_text": 0,
+  "tcb_files": "94 entries / 124 files; no new primitive or trusted file",
+  "gates": [
+    {
+      "check": "native-build",
+      "exit": 0,
+      "wall_s": 40.612
+    },
+    {
+      "check": "default-build",
+      "exit": 0,
+      "wall_s": 3.106
+    },
+    {
+      "check": "leanfacts-build",
+      "exit": 0,
+      "wall_s": 0.989
+    },
+    {
+      "check": "statements",
+      "exit": 0,
+      "wall_s": 300.466
+    },
+    {
+      "check": "no-sorry",
+      "exit": 0,
+      "wall_s": 5.144
+    },
+    {
+      "check": "tcb",
+      "exit": 0,
+      "wall_s": 0.219
+    },
+    {
+      "check": "board",
+      "exit": 0,
+      "wall_s": 0.437
+    },
+    {
+      "check": "axioms",
+      "exit": 0,
+      "wall_s": 1.645
+    }
+  ],
+  "mandatory": {
+    "exit": 0,
+    "wall_s": 96.956,
+    "summary": [
+      "fuzz regressions: building current mochi and mochid (6 Lean threads)",
+      "fuzz regressions: 21 passed, 1 still failing as expected, 0 failed"
+    ]
+  },
+  "runtime": {
+    "pass": true,
+    "cases": [
+      {
+        "arm": "local",
+        "direction": "file-dir",
+        "victim": "clean",
+        "preserved": {},
+        "recovery_count": 1,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/clean/.mochi/conflicts/workspace-structure-7091809247/structure\n"
+      },
+      {
+        "arm": "local",
+        "direction": "file-dir",
+        "victim": "own-bytes",
+        "preserved": {
+          "structure": [
+            ".mochi/conflicts/workspace-modes-7091809442/structure",
+            ".mochi/conflicts/workspace-structure-7091809442/structure"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-bytes/.mochi/conflicts/workspace-structure-7091809442/structure\nkept workspace mode edit: ws/own-bytes/.mochi/conflicts/workspace-modes-7091809442/structure (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "local",
+        "direction": "file-dir",
+        "victim": "own-mode",
+        "preserved": {
+          "structure": [
+            ".mochi/conflicts/workspace-modes-7091809630/structure",
+            ".mochi/conflicts/workspace-structure-7091809630/structure"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-mode/.mochi/conflicts/workspace-structure-7091809630/structure\nkept workspace mode edit: ws/own-mode/.mochi/conflicts/workspace-modes-7091809630/structure (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "local",
+        "direction": "file-dir",
+        "victim": "own-link",
+        "preserved": {
+          "structure": [
+            ".mochi/conflicts/workspace-structure-7091809941/structure",
+            ".mochi/conflicts/workspace-modes-7091809941/structure"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-link/.mochi/conflicts/workspace-structure-7091809941/structure\nkept workspace mode edit: ws/own-link/.mochi/conflicts/workspace-modes-7091809941/structure (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "local",
+        "direction": "file-dir",
+        "victim": "ignored",
+        "preserved": {
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 1,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/ignored/.mochi/conflicts/workspace-structure-7091810185/structure\n"
+      },
+      {
+        "arm": "local",
+        "direction": "dir-file",
+        "victim": "clean",
+        "preserved": {},
+        "recovery_count": 1,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/clean/.mochi/conflicts/workspace-structure-7091811302/structure\n"
+      },
+      {
+        "arm": "local",
+        "direction": "dir-file",
+        "victim": "own-bytes",
+        "preserved": {
+          "structure/child": [
+            ".mochi/conflicts/workspace-modes-7091811572/structure/child",
+            ".mochi/conflicts/workspace-structure-7091811572/structure/child"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-bytes/.mochi/conflicts/workspace-structure-7091811572/structure\nkept workspace mode edit: ws/own-bytes/.mochi/conflicts/workspace-modes-7091811572/structure/child (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "local",
+        "direction": "dir-file",
+        "victim": "own-mode",
+        "preserved": {
+          "structure/child": [
+            ".mochi/conflicts/workspace-modes-7091811773/structure/child",
+            ".mochi/conflicts/workspace-structure-7091811773/structure/child"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-mode/.mochi/conflicts/workspace-structure-7091811773/structure\nkept workspace mode edit: ws/own-mode/.mochi/conflicts/workspace-modes-7091811773/structure/child (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "local",
+        "direction": "dir-file",
+        "victim": "own-link",
+        "preserved": {
+          "structure/child": [
+            ".mochi/conflicts/workspace-modes-7091812126/structure/child",
+            ".mochi/conflicts/workspace-structure-7091812126/structure/child"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-link/.mochi/conflicts/workspace-structure-7091812126/structure\nkept workspace mode edit: ws/own-link/.mochi/conflicts/workspace-modes-7091812126/structure/child (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "local",
+        "direction": "dir-file",
+        "victim": "ignored",
+        "preserved": {
+          "structure/.lake/deep/ignored": [
+            ".mochi/conflicts/workspace-structure-7091812307/structure/.lake/deep/ignored"
+          ],
+          "structure/.lake/ignored-link": [
+            ".mochi/conflicts/workspace-structure-7091812307/structure/.lake/ignored-link"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 3,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/ignored/.mochi/conflicts/workspace-structure-7091812307/structure\n"
+      },
+      {
+        "arm": "local",
+        "direction": "dir-file",
+        "victim": "new-child-conflict",
+        "genuine_tree_conflict_refused": true,
+        "workspace_and_five_metadata_unchanged": true
+      },
+      {
+        "arm": "mapped",
+        "direction": "file-dir",
+        "victim": "clean",
+        "preserved": {},
+        "recovery_count": 1,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/clean/.mochi/conflicts/workspace-structure-7091813653/structure\n"
+      },
+      {
+        "arm": "mapped",
+        "direction": "file-dir",
+        "victim": "own-bytes",
+        "preserved": {
+          "structure": [
+            ".mochi/conflicts/workspace-modes-7091813878/structure",
+            ".mochi/conflicts/workspace-structure-7091813878/structure"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-bytes/.mochi/conflicts/workspace-structure-7091813878/structure\nkept workspace mode edit: ws/own-bytes/.mochi/conflicts/workspace-modes-7091813878/structure (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "mapped",
+        "direction": "file-dir",
+        "victim": "own-mode",
+        "preserved": {
+          "structure": [
+            ".mochi/conflicts/workspace-structure-7091814155/structure",
+            ".mochi/conflicts/workspace-modes-7091814155/structure"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-mode/.mochi/conflicts/workspace-structure-7091814155/structure\nkept workspace mode edit: ws/own-mode/.mochi/conflicts/workspace-modes-7091814155/structure (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "mapped",
+        "direction": "file-dir",
+        "victim": "own-link",
+        "preserved": {
+          "structure": [
+            ".mochi/conflicts/workspace-structure-7091814405/structure",
+            ".mochi/conflicts/workspace-modes-7091814405/structure"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-link/.mochi/conflicts/workspace-structure-7091814405/structure\nkept workspace mode edit: ws/own-link/.mochi/conflicts/workspace-modes-7091814405/structure (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "mapped",
+        "direction": "file-dir",
+        "victim": "ignored",
+        "preserved": {
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 1,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/ignored/.mochi/conflicts/workspace-structure-7091814779/structure\n"
+      },
+      {
+        "arm": "mapped",
+        "direction": "dir-file",
+        "victim": "clean",
+        "preserved": {},
+        "recovery_count": 1,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/clean/.mochi/conflicts/workspace-structure-7091815757/structure\n"
+      },
+      {
+        "arm": "mapped",
+        "direction": "dir-file",
+        "victim": "own-bytes",
+        "preserved": {
+          "structure/child": [
+            ".mochi/conflicts/workspace-modes-7091816036/structure/child",
+            ".mochi/conflicts/workspace-structure-7091816036/structure/child"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-bytes/.mochi/conflicts/workspace-structure-7091816036/structure\nkept workspace mode edit: ws/own-bytes/.mochi/conflicts/workspace-modes-7091816036/structure/child (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "mapped",
+        "direction": "dir-file",
+        "victim": "own-mode",
+        "preserved": {
+          "structure/child": [
+            ".mochi/conflicts/workspace-structure-7091816401/structure/child",
+            ".mochi/conflicts/workspace-modes-7091816401/structure/child"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-mode/.mochi/conflicts/workspace-structure-7091816401/structure\nkept workspace mode edit: ws/own-mode/.mochi/conflicts/workspace-modes-7091816401/structure/child (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "mapped",
+        "direction": "dir-file",
+        "victim": "own-link",
+        "preserved": {
+          "structure/child": [
+            ".mochi/conflicts/workspace-structure-7091816634/structure/child",
+            ".mochi/conflicts/workspace-modes-7091816634/structure/child"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-link/.mochi/conflicts/workspace-structure-7091816634/structure\nkept workspace mode edit: ws/own-link/.mochi/conflicts/workspace-modes-7091816634/structure/child (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "mapped",
+        "direction": "dir-file",
+        "victim": "ignored",
+        "preserved": {
+          "structure/.lake/deep/ignored": [
+            ".mochi/conflicts/workspace-structure-7091816855/structure/.lake/deep/ignored"
+          ],
+          "structure/.lake/ignored-link": [
+            ".mochi/conflicts/workspace-structure-7091816855/structure/.lake/ignored-link"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 3,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/ignored/.mochi/conflicts/workspace-structure-7091816855/structure\n"
+      },
+      {
+        "arm": "mapped",
+        "direction": "dir-file",
+        "victim": "new-child-conflict",
+        "genuine_tree_conflict_refused": true,
+        "workspace_and_five_metadata_unchanged": true
+      },
+      {
+        "arm": "remote",
+        "direction": "file-dir",
+        "victim": "clean",
+        "preserved": {},
+        "recovery_count": 1,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/clean/.mochi/conflicts/workspace-structure-7091818465/structure\n"
+      },
+      {
+        "arm": "remote",
+        "direction": "file-dir",
+        "victim": "own-bytes",
+        "preserved": {
+          "structure": [
+            ".mochi/conflicts/workspace-structure-7091818722/structure",
+            ".mochi/conflicts/workspace-modes-7091818722/structure"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-bytes/.mochi/conflicts/workspace-structure-7091818722/structure\nkept workspace mode edit: ws/own-bytes/.mochi/conflicts/workspace-modes-7091818722/structure (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "remote",
+        "direction": "file-dir",
+        "victim": "own-mode",
+        "preserved": {
+          "structure": [
+            ".mochi/conflicts/workspace-modes-7091819002/structure",
+            ".mochi/conflicts/workspace-structure-7091819002/structure"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-mode/.mochi/conflicts/workspace-structure-7091819002/structure\nkept workspace mode edit: ws/own-mode/.mochi/conflicts/workspace-modes-7091819002/structure (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "remote",
+        "direction": "file-dir",
+        "victim": "own-link",
+        "preserved": {
+          "structure": [
+            ".mochi/conflicts/workspace-structure-7091819279/structure",
+            ".mochi/conflicts/workspace-modes-7091819279/structure"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-link/.mochi/conflicts/workspace-structure-7091819279/structure\nkept workspace mode edit: ws/own-link/.mochi/conflicts/workspace-modes-7091819279/structure (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "remote",
+        "direction": "file-dir",
+        "victim": "ignored",
+        "preserved": {
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 1,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/ignored/.mochi/conflicts/workspace-structure-7091819566/structure\n"
+      },
+      {
+        "arm": "remote",
+        "direction": "dir-file",
+        "victim": "clean",
+        "preserved": {},
+        "recovery_count": 1,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/clean/.mochi/conflicts/workspace-structure-7091821268/structure\n"
+      },
+      {
+        "arm": "remote",
+        "direction": "dir-file",
+        "victim": "own-bytes",
+        "preserved": {
+          "structure/child": [
+            ".mochi/conflicts/workspace-structure-7091821537/structure/child",
+            ".mochi/conflicts/workspace-modes-7091821537/structure/child"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-bytes/.mochi/conflicts/workspace-structure-7091821537/structure\nkept workspace mode edit: ws/own-bytes/.mochi/conflicts/workspace-modes-7091821537/structure/child (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "remote",
+        "direction": "dir-file",
+        "victim": "own-mode",
+        "preserved": {
+          "structure/child": [
+            ".mochi/conflicts/workspace-structure-7091821776/structure/child",
+            ".mochi/conflicts/workspace-modes-7091821776/structure/child"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-mode/.mochi/conflicts/workspace-structure-7091821776/structure\nkept workspace mode edit: ws/own-mode/.mochi/conflicts/workspace-modes-7091821776/structure/child (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "remote",
+        "direction": "dir-file",
+        "victim": "own-link",
+        "preserved": {
+          "structure/child": [
+            ".mochi/conflicts/workspace-modes-7091822145/structure/child",
+            ".mochi/conflicts/workspace-structure-7091822145/structure/child"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 2,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/own-link/.mochi/conflicts/workspace-structure-7091822145/structure\nkept workspace mode edit: ws/own-link/.mochi/conflicts/workspace-modes-7091822145/structure/child (original path obstructed or link target changed)\n"
+      },
+      {
+        "arm": "remote",
+        "direction": "dir-file",
+        "victim": "ignored",
+        "preserved": {
+          "structure/.lake/deep/ignored": [
+            ".mochi/conflicts/workspace-structure-7091822421/structure/.lake/deep/ignored"
+          ],
+          "structure/.lake/ignored-link": [
+            ".mochi/conflicts/workspace-structure-7091822421/structure/.lake/ignored-link"
+          ],
+          "own.txt": [
+            "own.txt"
+          ]
+        },
+        "recovery_count": 3,
+        "repeat_pass": true,
+        "external_unchanged": true,
+        "stderr": "kept displaced workspace entry: ws/ignored/.mochi/conflicts/workspace-structure-7091822421/structure\n"
+      },
+      {
+        "arm": "remote",
+        "direction": "dir-file",
+        "victim": "new-child-conflict",
+        "genuine_tree_conflict_refused": true,
+        "workspace_and_five_metadata_unchanged": true
+      }
+    ],
+    "private_stores_only": true,
+    "client_sha256": "bb3de9da2b339ad3a7ec88de3a1d558393155604bfc748bef9727e1efea57737",
+    "daemon_sha256": "455b7788920afcfd3225f77a51a53947e6d442f5a6eca6aebec78f071601ff7f"
+  },
+  "full_clone": {
+    "files": 3826,
+    "mismatches": 0,
+    "five_metadata_equal": {
+      "base": true,
+      "modes": true,
+      "reads": true,
+      "start": true,
+      "created": true
+    },
+    "objects_log_equal": true,
+    "reply_bytes_equal": true,
+    "before": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/p2-c3-modes/spec/.lake/build/bin/mochi",
+      "binary_sha256": "d818fc90765f59fd19cd2dc5b4718b8e86cba7bcacadc3281a8609852d2320da",
+      "input_sha256": {
+        "objects": "5c88c37732ba6129e684b440951751674b8d8ab62fb4143ec22bea8df6d7add0",
+        "log": "f2ee63653e91afd534fab79f347187adce30affd487f218e7ac12797a3d2e37f"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 180.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        17.08251953125,
+        15.56201171875,
+        13.51416015625
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 64.97135527525097,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 1135116,
+      "address_mib": 24576,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "64.95",
+        "52.68",
+        "10.20",
+        "1141364",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        16.92626953125,
+        15.58203125,
+        13.65380859375
+      ],
+      "output_sha256": {
+        "objects": "5c88c37732ba6129e684b440951751674b8d8ab62fb4143ec22bea8df6d7add0",
+        "log": "f2ee63653e91afd534fab79f347187adce30affd487f218e7ac12797a3d2e37f"
+      }
+    },
+    "after": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/p2-refresh-structure/spec/.lake/build/bin/mochi",
+      "binary_sha256": "bb3de9da2b339ad3a7ec88de3a1d558393155604bfc748bef9727e1efea57737",
+      "input_sha256": {
+        "objects": "5c88c37732ba6129e684b440951751674b8d8ab62fb4143ec22bea8df6d7add0",
+        "log": "f2ee63653e91afd534fab79f347187adce30affd487f218e7ac12797a3d2e37f"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 180.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        46.92724609375,
+        34.23681640625,
+        23.1953125
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 98.78460751287639,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 1157212,
+      "address_mib": 24576,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "98.75",
+        "70.03",
+        "22.77",
+        "1160956",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        33.607421875,
+        34.2412109375,
+        24.40087890625
+      ],
+      "output_sha256": {
+        "objects": "5c88c37732ba6129e684b440951751674b8d8ab62fb4143ec22bea8df6d7add0",
+        "log": "f2ee63653e91afd534fab79f347187adce30affd487f218e7ac12797a3d2e37f"
+      }
+    }
+  },
+  "source_audit": {
+    "changed_existing_lean": [
+      "Main.lean",
+      "lakefile.lean",
+      "Mochid.lean",
+      "Mochi.lean",
+      "Mochi/Shell/Store.lean",
+      "Mochi/Remote/ReplanDeadline.lean",
+      "Mochi/Foot/KeyRead.lean",
+      "Mochi/Foot/Reads.lean",
+      "Mochi/Foot/RefreshResult.lean",
+      "Mochi/Foot/PlanLazy.lean",
+      "Mochi/Foot/LandTable.lean"
+    ],
+    "incoming_lean": [
+      "Mochi/Foot/Check/MergedView.lean",
+      "Mochi/Foot/KeyRead.lean",
+      "Mochi/Foot/LandTable.lean",
+      "Mochi/Foot/MergedCached.lean",
+      "Mochi/Foot/MergedReader.lean",
+      "Mochi/Foot/MergedWire.lean",
+      "Mochi/Foot/PlanLazy.lean",
+      "Mochi/Foot/Reads.lean",
+      "Mochi/Foot/RefreshResult.lean",
+      "Mochi/Remote/ReplanDeadline.lean",
+      "Mochid.lean",
+      "lakefile.lean"
+    ],
+    "existing_spec_definition_changes": 0,
+    "existing_theorem_statement_changes": 0
+  },
+  "head_integration": {
+    "base_before": 1778,
+    "base_after": 1780,
+    "own_Main_blocks_retained": 4,
+    "other_owned_files_exact": true,
+    "base_conflicted": [],
+    "reply": {
+      "ok": true,
+      "workspace": "p2-refresh-structure",
+      "from": 1778,
+      "base": 1780,
+      "changed": [],
+      "also_changed": [
+        "spec/lakefile.lean",
+        "spec/Mochi/Foot/Reads.lean",
+        "spec/Mochi/Foot/RefreshResult.lean",
+        "spec/Mochi/Foot/KeyRead.lean",
+        "spec/Mochi/Foot/PlanLazy.lean",
+        "docs/TCB.md",
+        "spec/Mochi/Foot/LandTable.lean",
+        "spec/Mochid.lean",
+        "coord/tasks/C27-R-view-mapped-merged.json",
+        "coord/tasks/C31-G7-loaded-boot-flags.json",
+        "coord/C27-R-mapped-refresh-p6b-evidence.json",
+        "coord/tasks/C27-R-mapped-refresh.json",
+        "coord/C31-G7-loaded-boot-flags-evidence.json",
+        "coord/C31-G7-loaded-boot-flags.md",
+        "coord/C27-R-view-mapped-merged-evidence.json",
+        "coord/C27-R-view-mapped-merged.md",
+        "tools/view_merged_test.sh",
+        "spec/Mochi/Foot/MergedCached.lean",
+        "spec/Mochi/Foot/MergedReader.lean",
+        "spec/Mochi/Foot/MergedWire.lean",
+        "tools/diag/c27-view-merged/run.py",
+        "spec/Mochi/Foot/Check/MergedView.lean",
+        "spec/Mochi/Remote/ReplanDeadline.lean",
+        "tools/remote/replan_deadline/Check.lean",
+        "tools/remote/replan_deadline/build.py",
+        "tools/remote/replan_deadline/run.py",
+        "coord/tasks/C31-G7-mapped-parent-texts.json",
+        "coord/C27-R-parent-cap-refusal-evidence.json",
+        "coord/C27-R-parent-cap-refusal.md",
+        "coord/tasks/C27-R-parent-cap-refusal.json",
+        "coord/tasks/C27-R-mapped-refresh-p7-cache.json",
+        "coord/tasks/C27-R-mapped-refresh-p5-base.json"
+      ],
+      "kept": [],
+      "open": [],
+      "conflicted": [],
+      "exit": 0
+    },
+    "previous_round": {
+      "base_before": 1771,
+      "base_after": 1778,
+      "own_Main_blocks_retained": 4,
+      "other_owned_files_exact": true,
+      "base_conflicted": [],
+      "reply": {
+        "ok": true,
+        "workspace": "p2-refresh-structure",
+        "from": 1771,
+        "base": 1778,
+        "changed": [],
+        "also_changed": [
+          "spec/Mochid.lean",
+          "spec/Mochi/Remote/ReplanDeadline.lean",
+          "tools/remote/replan_deadline/Check.lean",
+          "tools/remote/replan_deadline/build.py",
+          "tools/remote/replan_deadline/run.py",
+          "coord/C27-R-mapped-refresh-p6b-evidence.json",
+          "coord/tasks/C27-R-mapped-refresh.json",
+          "coord/tasks/C31-G7-mapped-parent-texts.json",
+          "coord/C27-R-parent-cap-refusal-evidence.json",
+          "coord/C27-R-parent-cap-refusal.md",
+          "coord/tasks/C27-R-parent-cap-refusal.json",
+          "coord/tasks/C27-R-mapped-refresh-p7-cache.json"
+        ],
+        "kept": [],
+        "open": [],
+        "conflicted": [],
+        "exit": 0
+      },
+      "previous_round": {
+        "base_before": 1764,
+        "base_after": 1771,
+        "own_Main_blocks_retained": 4,
+        "other_owned_files_exact": true,
+        "base_conflicted": [],
+        "reply": {
+          "ok": true,
+          "workspace": "p2-refresh-structure",
+          "from": 1764,
+          "base": 1771,
+          "changed": [],
+          "also_changed": [
+            "spec/lakefile.lean",
+            "spec/Mochi/Foot/Reads.lean",
+            "spec/Mochi/Foot/RefreshResult.lean",
+            "spec/Mochi/Foot/KeyRead.lean",
+            "spec/Mochi/Foot/PlanLazy.lean",
+            "docs/TCB.md",
+            "spec/Mochi/Foot/LandTable.lean",
+            "spec/Mochid.lean",
+            "coord/tasks/C27-R-view-mapped-merged.json",
+            "coord/tasks/C31-G7-loaded-boot-flags.json",
+            "coord/C27-R-mapped-refresh-p6b-evidence.json",
+            "coord/tasks/C27-R-mapped-refresh.json",
+            "coord/C31-G7-loaded-boot-flags-evidence.json",
+            "coord/C31-G7-loaded-boot-flags.md",
+            "coord/C27-R-view-mapped-merged-evidence.json",
+            "coord/C27-R-view-mapped-merged.md",
+            "tools/view_merged_test.sh",
+            "spec/Mochi/Foot/MergedCached.lean",
+            "spec/Mochi/Foot/MergedReader.lean",
+            "spec/Mochi/Foot/MergedWire.lean",
+            "tools/diag/c27-view-merged/run.py",
+            "spec/Mochi/Foot/Check/MergedView.lean"
+          ],
+          "kept": [],
+          "open": [],
+          "conflicted": [],
+          "exit": 0
+        }
+      }
+    }
+  },
+  "isolated_base1764_comparison": {
+    "files": 3826,
+    "mismatches": 0,
+    "five_metadata_equal": {
+      "base": true,
+      "modes": true,
+      "reads": true,
+      "start": true,
+      "created": true
+    },
+    "objects_log_equal": true,
+    "reply_bytes_equal": true,
+    "before": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/p2-c3-modes/spec/.lake/build/bin/mochi",
+      "binary_sha256": "d818fc90765f59fd19cd2dc5b4718b8e86cba7bcacadc3281a8609852d2320da",
+      "input_sha256": {
+        "objects": "5c88c37732ba6129e684b440951751674b8d8ab62fb4143ec22bea8df6d7add0",
+        "log": "f2ee63653e91afd534fab79f347187adce30affd487f218e7ac12797a3d2e37f"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 180.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        17.08251953125,
+        15.56201171875,
+        13.51416015625
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 64.97135527525097,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 1135116,
+      "address_mib": 24576,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "64.95",
+        "52.68",
+        "10.20",
+        "1141364",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        16.92626953125,
+        15.58203125,
+        13.65380859375
+      ],
+      "output_sha256": {
+        "objects": "5c88c37732ba6129e684b440951751674b8d8ab62fb4143ec22bea8df6d7add0",
+        "log": "f2ee63653e91afd534fab79f347187adce30affd487f218e7ac12797a3d2e37f"
+      }
+    },
+    "after": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/p2-refresh-structure/spec/.lake/build/bin/mochi",
+      "binary_sha256": "2a0047dacf42f8bfcb204ead0532203366905e788d91f371223d9d6c1c05e698",
+      "input_sha256": {
+        "objects": "5c88c37732ba6129e684b440951751674b8d8ab62fb4143ec22bea8df6d7add0",
+        "log": "f2ee63653e91afd534fab79f347187adce30affd487f218e7ac12797a3d2e37f"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 180.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        10.111328125,
+        11.19287109375,
+        12.1328125
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 65.89837936684489,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 1157712,
+      "address_mib": 24576,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "65.81",
+        "51.33",
+        "15.18",
+        "1163352",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        14.60205078125,
+        12.0498046875,
+        12.34814453125
+      ],
+      "output_sha256": {
+        "objects": "5c88c37732ba6129e684b440951751674b8d8ab62fb4143ec22bea8df6d7add0",
+        "log": "f2ee63653e91afd534fab79f347187adce30affd487f218e7ac12797a3d2e37f"
+      }
+    }
+  },
+  "assumptions": [
+    "existing standard axioms only",
+    "faithful lstat, filesystem and syscall/error behavior",
+    "exclusive access against concurrent external workspace edits",
+    "atomic same-filesystem rename into a fresh recovery root",
+    "existing byte planner and mode IO contracts"
+  ],
+  "new_C3_modes_statement": "still a proposal; not adopted by this change",
+  "client_sha256": "bb3de9da2b339ad3a7ec88de3a1d558393155604bfc748bef9727e1efea57737",
+  "daemon_sha256": "455b7788920afcfd3225f77a51a53947e6d442f5a6eca6aebec78f071601ff7f"
+}

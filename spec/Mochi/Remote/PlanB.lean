@@ -195,6 +195,13 @@ def wsNewOnB (now : Nat) (rt : Http.Route) (req : Req) (S : SnapB) : Option (Lis
           WsNewB.wsNewBytes b now json n st f)
       | _ => none
     else none
+  | .proto b _, .agent (.wsView n json) inp, .ok st =>
+    if validWsName n && inp.files.isEmpty && inp.base.isEmpty then
+      match st.frontier with
+      | [f] => some ([event now "workspace_new" [("workspace", .str n), ("base", (viewMarker [f]).toJ)]],
+          WsNewB.wsNewBytesMark b now json n st f (viewMarker [f]))
+      | _ => none
+    else none
   | _, _, _ => none
 
 /-- **The array `workspace new` answer is the plan's**: no batch, its server
@@ -210,6 +217,13 @@ theorem wsNewOnB_eq {now : Nat} {rt : Http.Route} {req : Req} {S : SnapB} {srv :
     obtain ⟨o, l, st⟩ := S
     simp only [SnapB.toSnap] at h ⊢
     split at h
+    · split at h
+      · split at h
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          simp_all
+        · exact absurd h (by simp)
+      · exact absurd h (by simp)
     · split at h
       · split at h
         · simp only [Option.some.injEq, Prod.mk.injEq] at h

@@ -1,0 +1,15 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-refresh-merge-statement-gate",
+  "title": "Gate the joined spec tree before refresh publishes a merge; retain failed audit baseline",
+  "owner": "codex-s4p5",
+  "state": "done",
+  "ord": 27225,
+  "dep": [
+   "C27-R-mapped-refresh-p5-statement-compat"
+  ],
+  "detail": "Lead incident follow-up. Actual restoration1786 CLEAN (1785 only claimed it); exact numbered source snapshots1781 and currenthead1787 built all Mochi modules, same leanfacts tree-nodes/tree-check:11155 oldtheorems/173Spec, zero statements/meaning/Spec/approved changes, exact=true,exit0. Full JSON coord/C27-R-refresh-merge-1781-to-1787.json. Root cause: own producer1783 gate compared1777, then rawrefresh automatically published1784 before combined-tree audit. This was unsafe gate ordering; postmerge audit caught violation but could not prevent publication. Secondary defect: box checker promotes failed rc3 baseline, so later selfcomparison can mask it. DEFAULT @P6b @P7 @P2: P5 takes NEW checked-merge admission helper + tools checked-refresh preflight, small Main transport/daemon commit-witness shell hooks only; leaves all refresh planner/Retreat/Snapshots definitions and P2 structural recovery untouched. Preflight read-only joined view, oldbaseline statement check BEFORE publication, then exact capturedfrontier must still match under commit lane or refusal/nothingwritten; failclosed on missing server support. Preserve lastGOOD box statement baseline on failure/incomparable. No Kiran approval exceptions added. Plain CLI is not itself an elaborator; checked workflow is mandatory for own spec merges. Proceed with this default. || FIX GATED: tools/checked_refresh.py now checks read-only joined tree before send and pins its exact head frontier at commit; unsupported old client/server fail closed. Main/daemon have only transport/admission hooks, no planner edits. New CheckedMerge guard identity/refusal proofs use propext only (unchecked axiom-free). Box checker keeps lastGOOD baseline on rc3/4/buildfailure; repeated-red regression5casesPASS. Final11155/173 gate vs1781 exact, no changed/approved/meaning;all1179/text0/TCB94/124/installPASS;fresh mandatoryfuzz22passed+1expected+0failed includes realLF twohead loaded/mapped check+publish+races+badwitnesses+oldpeer rejection. No implicit statement approvals; oldRefreshFlat SHA176d unchanged. coord/C27-R-refresh-merge-statement-gate.md/.json, coord/C27-R-refresh-merge-statements.json. Source was staged on explicit numbered1788 (not raw refresh), retaining P2 1787. Actual repair1786,1785boardonly. Publication receipt and final main comparison will be reported directly to lead.",
+  "done_when": "Direct1781->current head exact check pasted and recorded; gated merge cannot publish a failing candidate or a candidate for a different head; regression tests positive/negative/race and last-good retention pass; unchanged existing statements/Spec, text0/TCB/build/fuzz, land clean."
+ }
+]

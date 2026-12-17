@@ -1,0 +1,121 @@
+{
+ "workspace": "p5-raw-final1793",
+ "base": 1793,
+ "claim": 1791,
+ "statement_check_1793": {
+  "theorems_added": [
+   "Mochi.Foot.RequiredMerge.admitted_refusal",
+   "Mochi.Foot.RequiredMerge.guard_eq_old",
+   "Mochi.Foot.RequiredMerge.readRefusal_eq",
+   "Mochi.Foot.RequiredMerge.guard_not_required",
+   "Mochi.Foot.RequiredMerge.requestGuard_eq_old",
+   "Mochi.Foot.RequiredMerge.requiredAt_eq",
+   "Mochi.Foot.RequiredMerge.admitted_eq_old",
+   "Mochi.Foot.RequiredMerge.cached_frontier",
+   "Mochi.Foot.RequiredMerge.guard_checked",
+   "Mochi.Foot.RequiredMerge.guard_unchecked",
+   "Mochi.Foot.RequiredMerge.required_eq",
+   "Mochi.Foot.RequiredMerge.pinned_eq",
+   "Mochi.Foot.RequiredMerge.pinnedAt_map",
+   "Mochi.Foot.RequiredMerge.marker_map",
+   "Mochi.Foot.RequiredMerge.pinnedAt_known",
+   "Mochi.Foot.RequiredMerge.queryRefusal_eq"
+  ],
+  "theorems": 11197,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": []
+ },
+ "statement_check_1789": {
+  "theorems_added": [
+   "Mochi.Foot.memoHeadsTree_eq",
+   "Mochi.Foot.memoHeads_eq_tree",
+   "Mochi.Foot.RequiredMerge.admitted_refusal",
+   "Mochi.Foot.RequiredMerge.guard_eq_old",
+   "Mochi.Foot.RequiredMerge.readRefusal_eq",
+   "Mochi.Foot.RequiredMerge.guard_not_required",
+   "Mochi.Foot.RequiredMerge.requestGuard_eq_old",
+   "Mochi.Foot.RequiredMerge.requiredAt_eq",
+   "Mochi.Foot.RequiredMerge.admitted_eq_old",
+   "Mochi.Foot.RequiredMerge.cached_frontier",
+   "Mochi.Foot.RequiredMerge.guard_checked",
+   "Mochi.Foot.RequiredMerge.guard_unchecked",
+   "Mochi.Foot.RequiredMerge.required_eq",
+   "Mochi.Foot.RequiredMerge.pinned_eq",
+   "Mochi.Foot.RequiredMerge.pinnedAt_map",
+   "Mochi.Foot.RequiredMerge.marker_map",
+   "Mochi.Foot.RequiredMerge.pinnedAt_known",
+   "Mochi.Foot.RequiredMerge.queryRefusal_eq"
+  ],
+  "theorems": 11195,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": []
+ },
+ "axioms": [
+  "'Mochi.Foot.RequiredMerge.admitted_refusal' does not depend on any axioms",
+  "'Mochi.Foot.RequiredMerge.guard_eq_old' depends on axioms: [propext, Classical.choice, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.readRefusal_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.guard_not_required' depends on axioms: [propext, Classical.choice, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.requestGuard_eq_old' depends on axioms: [propext, Classical.choice, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.requiredAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.admitted_eq_old' depends on axioms: [propext]",
+  "'Mochi.Foot.RequiredMerge.cached_frontier' depends on axioms: [propext, Classical.choice, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.guard_checked' depends on axioms: [propext, Classical.choice, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.guard_unchecked' depends on axioms: [propext, Classical.choice, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.required_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.pinned_eq' depends on axioms: [propext, Classical.choice, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.pinnedAt_map' depends on axioms: [propext, Classical.choice, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.marker_map' depends on axioms: [propext, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.pinnedAt_known' depends on axioms: [propext, Classical.choice, Quot.sound]",
+  "'Mochi.Foot.RequiredMerge.queryRefusal_eq' depends on axioms: [propext, Classical.choice, Quot.sound]"
+ ],
+ "text_gate": "no_sorry_text: 0 found",
+ "tcb_gate": "ok: 98 entries, 128 files",
+ "source": {
+  "existing_Mochi_files": "all exact1789 except landed P6b1793 RequestHeads.lean, untouched by P5",
+  "P6b_RequestHeads_sha256": "f560adb99b74854a7a7cd37a506a22ecead739aae491e83bd61ea4014e28920f",
+  "new_modules": [
+   "RequiredMerge.lean",
+   "RequiredMergeQuery.lean"
+  ],
+  "root_imports": "two added imports only"
+ },
+ "build": "native1746 and allmodules1181 passed",
+ "remote_parity": {
+  "loaded": "PASS43 workflows plus HTTP/CLI mode parity",
+  "mapped": "PASS43 workflows plus HTTP/CLI mode parity"
+ },
+ "full_fuzz": {
+  "passed": 22,
+  "expected": 1,
+  "failed": 0,
+  "existing_expected_item": "C27-R-textgate-scope",
+  "new_allowances": 0
+ },
+ "trusted_boundary": "installed checker produces verdicts; daemon validates schema/all current heads before effects, does not authenticate malicious forged verdicts",
+ "board": "claim1791 lives on a parallel lineage, not recreated at1793; completion will be recorded on original lineage after feature receipt",
+ "state": "gated, ready to land",
+ "coverage": {
+  "HTTP_fixtures": 8,
+  "local_fixtures": 4,
+  "inetd_fixtures": 1,
+  "raw_receipt_refusals": "all leave objects/log/audit and target exactly unchanged",
+  "checked_positive": [
+   "refresh",
+   "head checkout",
+   "local merge-heads"
+  ],
+  "deploy_checkout": "two-head read-only view retains objects/log and returns a real head ID"
+ },
+ "deployment": "head-view.py checks out --view in the clone, validates its marker, stamps max real head ID; sh -n passed",
+ "evidence": "checked_refresh_test.py and unmodified tools/fuzz/regress/run_all.sh; private logs .worker/p5-raw-merge"
+}

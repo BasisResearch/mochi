@@ -122,6 +122,20 @@ theorem load_mergeHeads {d : Disk} {st st' : State} {ag it : String} {acts : Lis
   simp only [BuiltMain.mhObj] at hs1 hg
   simp [replay, hg, hs1, hl2, bind, Except.bind, pure, Except.pure, BuiltMain.mhObj]
 
+/-- The same for a mode change (C27-R-modes-land). -/
+theorem load_chmods {d : Disk} {st st' : State}
+    {ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)} {ag it : String}
+    {acts : List Action} (hl : d.load = .ok st) (h : doChmods st ops ag it = .ok (st', acts)) :
+    (d.performAll acts).load = .ok st' := by
+  obtain ⟨hh, objs, s1, hput, hs1, hl2, hst, rfl⟩ := BuiltMain.doChmods_eq h
+  have hl' : load d.objs d.log = .ok st := hl
+  simp only [Disk.load, performAll_snap]
+  refine load_extend hl' hput ?_
+  rw [hst]
+  have hg := ObjStore.getObj_putObj objHash changeObjC hput
+  simp only [BuiltMain.chObj] at hs1 hg
+  simp [replay, hg, hs1, hl2, bind, Except.bind, pure, Except.pure, BuiltMain.chObj]
+
 /-- Files reachable by running `mochi` commands after `mochi init`. -/
 inductive Reach : Disk → Prop
   | init (d : Disk) : Reach (d.performAll (run .init d.objs d.log []))
@@ -224,6 +238,11 @@ theorem reach_built {d : Disk} (h : Reach d) : ∃ st, d.load = .ok st ∧ Built
       simp only [run, hl']
       split
       · next st' acts hm => exact ⟨st', load_mergeHeads hl hm, .mergeHeads hb hm⟩
+      · exact err _
+    | chmods ag it ops =>
+      simp only [run, hl']
+      split
+      · next st' acts hm => exact ⟨st', load_chmods hl hm, .chmods hb hm⟩
       · exact err _
 
 theorem find_mapM {α : Type} (F : α × List String → Option (List String × Bytes))

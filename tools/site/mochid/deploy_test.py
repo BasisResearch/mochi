@@ -90,8 +90,32 @@ else: raise SystemExit('unexpected command '+name)
             if success:
                 assert (work / 'published').read_bytes() != (seed / 'build/bin/mochi').read_bytes()
             print(f'{case}: PASS')
-    install_guards(Path(__file__).with_name('install-statements.sh'))
+    here = Path(__file__).parent
+    install_guards(here / 'install-statements.sh')
+    install_matches(shell, here / 'install_statements_test.sh')
     print('deploy checks 7; mismatches 0')
+
+
+def install_matches(shell, test):
+    """Run the install end to end and check what landed is what head builds.
+
+    `install_guards` below asserts the four lines are still in the script; this
+    runs them. The sandbox, the fake `lake` and the stale-artefact cases live in
+    install_statements_test.sh, so there is one implementation of the check and
+    deploy_test is the one command that covers it: a deploy change runs
+    deploy_test, and this is the property a deploy must not break.
+    """
+    if not test.exists():
+        print(f'install_matches: {test.name} is gone; the install check is not run any more')
+        raise SystemExit(1)
+    result = subprocess.run([shell, str(test.resolve())], capture_output=True, timeout=300)
+    tail = (result.stdout or result.stderr).decode(errors='replace').strip().splitlines()
+    if result.returncode != 0:
+        print(f'install_matches: {test.name} failed:')
+        for line in tail[-5:]:
+            print('  ' + line)
+        raise SystemExit(1)
+    print(f'install_matches: PASS ({tail[-1] if tail else "no output"})')
 
 
 def install_guards(script):

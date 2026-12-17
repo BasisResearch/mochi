@@ -362,6 +362,7 @@ theorem built_good {st : State} (h : Built st) : Good st.store := by
   | snapshot _ hW hs ih => exact BuiltMain.good_snapshot ih hW hs
   | merge _ hl ih => exact BuiltMain.good_merge ih hl
   | mergeHeads _ hm ih => exact BuiltMain.good_mergeHeads ih hm
+  | chmods _ hm ih => exact BuiltMain.good_chmods ih hm
 theorem mem_changes {src : Src} {s : EStore} (F : Faithful src s) {x : ChangeInfo} :
     x ∈ changes src ↔ ∃ c ∈ s.repo.store, c.id ∉ Fold.mergeIds s.repo.store ∧
       x = ChangeInfo.folded s.repo.store s.repo.main c := by

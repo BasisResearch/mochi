@@ -189,6 +189,22 @@ def checkoutItems (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FVi
      .act (safeWrite (modesFile dir) (modesText tops files))] ++
     (checkoutOut json ws dir marker files.length conflicted).map .act ++ [.act (.exit exitOk)]
 
+def checkoutItemsMark (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView) (dir : String)
+    (marker : Marker) : List Item :=
+  let tops := (v.get treePath).treeOps.toList
+  let t := lenientTree tops
+  let files := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
+  let tc := treeConflicts tops
+  let conflicted := (files.filter fun (f, _) => (fileTexts v f).isNone || tc.contains f).map (·.2)
+  [.act (.mkdir (dir ++ "/.mochi")), .act (safeWrite (dir ++ "/" ++ createdMark) []),
+   .act (safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList)] ++ files.flatMap (fileItems st v dir) ++
+    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) []),
+     .act (safeWrite (modesFile dir) (modesText tops files))] ++
+    (checkoutOutMark json ws dir marker files.length conflicted).map .act ++ [.act (.exit exitOk)]
+
+theorem checkoutItemsMark_ofBase (now json ws st v dir marker) :
+    checkoutItemsMark now json ws st v dir (.ofBase marker) = checkoutItems now json ws st v dir marker := rfl
+
 theorem safeWrite_client (f : String) (b : Bytes) : clientSide (safeWrite f b) = true := by
   unfold safeWrite; split <;> rfl
 
@@ -228,6 +244,12 @@ theorem checkoutOut_client (json : Bool) (ws dir : String) (marker : Base) (n : 
   unfold checkoutOut
   split <;> simp [clientSide, serverSide, outJ, say]
 
+theorem checkoutOutMark_client (json : Bool) (ws dir : String) (marker : Marker) (n : Nat)
+    (c : List (List String)) : (checkoutOutMark json ws dir marker n c).filter clientSide =
+      checkoutOutMark json ws dir marker n c := by
+  unfold checkoutOutMark
+  split <;> simp [clientSide, serverSide, outJ, say]
+
 theorem checkoutItems_toAct (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView)
     (dir : String) (marker : Base) :
     (checkoutItems now json ws st v dir marker).map Item.toAct =
@@ -236,6 +258,17 @@ theorem checkoutItems_toAct (now : Nat) (json : Bool) (ws : String) (st : FState
   simp only [fileLines_isNone, List.map_append, List.map_cons, List.map_nil, List.filter_append,
     List.filter_cons, List.filter_nil, List.map_flatMap, fileItems_toAct, List.filter_flatMap,
     fileActs_client, checkoutOut_client, List.map_map, Function.comp_def, Item.toAct, List.map_id',
+    safeWrite_client]
+  simp [clientSide, serverSide, event]
+
+theorem checkoutItemsMark_toAct (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView)
+    (dir : String) (marker : Marker) :
+    (checkoutItemsMark now json ws st v dir marker).map Item.toAct =
+      (checkoutMark now json ws st v dir marker).filter clientSide := by
+  unfold checkoutItemsMark checkoutMark
+  simp only [fileLines_isNone, List.map_append, List.map_cons, List.map_nil, List.filter_append,
+    List.filter_cons, List.filter_nil, List.map_flatMap, fileItems_toAct, List.filter_flatMap,
+    fileActs_client, checkoutOutMark_client, List.map_map, Function.comp_def, Item.toAct, List.map_id',
     safeWrite_client]
   simp [clientSide, serverSide, event]
 
@@ -248,6 +281,26 @@ def wsNewBytes (b : Bytes) (now : Nat) (json : Bool) (n : String) (st : FState) 
     (is.foldl (fun b i => i.encB b)
       (BCodec.encNatB is.length (BCodec.encNatB 0 ((ByteArray.emptyWithCapacity 65536).push (replyVersion b)))))
 
+def wsNewBytesMark (b : Bytes) (now : Nat) (json : Bool) (n : String) (st : FState) (f : ChangeId) (marker : Marker) : ByteArray :=
+  let is := checkoutItemsMark now json n st (st.changeView f) (wsDir n) marker
+  responseB 200 "application/octet-stream"
+    (is.foldl (fun b i => i.encB b)
+      (BCodec.encNatB is.length (BCodec.encNatB 0 ((ByteArray.emptyWithCapacity 65536).push (replyVersion b)))))
+
+/-- The `workspace new --view` reply for a main with SEVERAL heads
+(C27-R-view-mapped-merged): the same items on the HEAD's own view. A merge change has no
+edits and its deps are the frontier, so the snapshot it would land is the join of the heads,
+which is the head itself -- so a view needs no merge computed and no store reloaded. -/
+def wsNewBytesHead (b : Bytes) (now : Nat) (json : Bool) (n : String) (st : FState)
+    (marker : Marker) : ByteArray :=
+  let is := checkoutItemsMark now json n st st.headView (wsDir n) marker
+  responseB 200 "application/octet-stream"
+    (is.foldl (fun b i => i.encB b)
+      (BCodec.encNatB is.length (BCodec.encNatB 0 ((ByteArray.emptyWithCapacity 65536).push (replyVersion b)))))
+
+theorem wsNewBytesMark_ofBase (b now json n st f) :
+    wsNewBytesMark b now json n st f (.ofBase (.change f)) = wsNewBytes b now json n st f := rfl
+
 /-- What the daemon needs from a plan: its batch, its server messages and the reply's bytes
 (`planOnB_eq`). -/
 def planOnB (now : Nat) (rt : Http.Route) (req : Req) (S : Snap) : Option Crash.Batch × List Action × ByteArray :=
@@ -258,6 +311,13 @@ def planOnB (now : Nat) (rt : Http.Route) (req : Req) (S : Snap) : Option Crash.
       match st.frontier with
       | [f] => (none, [event now "workspace_new" [("workspace", .str n), ("base", (Base.change f).toJ)]],
           wsNewBytes b now json n st f)
+      | _ => (p.batch, p.server, renderB rt p.reply)
+    else (p.batch, p.server, renderB rt p.reply)
+  | .proto b _, .agent (.wsView n json) inp, .ok st =>
+    if validWsName n && inp.files.isEmpty && inp.base.isEmpty then
+      match st.frontier with
+      | [f] => (none, [event now "workspace_new" [("workspace", .str n), ("base", (viewMarker [f]).toJ)]],
+          wsNewBytesMark b now json n st f (viewMarker [f]))
       | _ => (p.batch, p.server, renderB rt p.reply)
     else (p.batch, p.server, renderB rt p.reply)
   | _, _, _ => (p.batch, p.server, renderB rt p.reply)
@@ -305,12 +365,25 @@ theorem checkoutOut_notAppend (json : Bool) (ws dir : String) (marker : Base) (n
   unfold checkoutOut
   split <;> simp [notAppend, outJ, say]
 
+theorem checkoutOutMark_notAppend (json : Bool) (ws dir : String) (marker : Marker) (n : Nat)
+    (c : List (List String)) : (checkoutOutMark json ws dir marker n c).all notAppend = true := by
+  unfold checkoutOutMark
+  split <;> simp [notAppend, outJ, say]
+
 theorem checkoutActs_notAppend (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView)
     (dir : String) (marker : Base) : (checkoutActs now json ws st v dir marker).all notAppend = true := by
   unfold checkoutActs
   dsimp only
   simp only [List.all_append, List.all_cons, List.all_nil, List.all_flatMap, fileActs_notAppend,
     checkoutOut_notAppend, safeWrite_notAppend, Bool.and_true, Bool.true_and]
+  simp [notAppend, event]
+
+theorem checkoutMark_notAppend (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView)
+    (dir : String) (marker : Marker) : (checkoutMark now json ws st v dir marker).all notAppend = true := by
+  unfold checkoutMark
+  dsimp only
+  simp only [List.all_append, List.all_cons, List.all_nil, List.all_flatMap, fileActs_notAppend,
+    checkoutOutMark_notAppend, safeWrite_notAppend, Bool.and_true, Bool.true_and]
   simp [notAppend, event]
 
 theorem safeWrite_server (f : String) (b : Bytes) : serverSide (safeWrite f b) = false := by
@@ -329,6 +402,11 @@ theorem checkoutOut_server (json : Bool) (ws dir : String) (marker : Base) (n : 
   unfold checkoutOut
   split <;> simp [serverSide, outJ, say]
 
+theorem checkoutOutMark_server (json : Bool) (ws dir : String) (marker : Marker) (n : Nat)
+    (c : List (List String)) : (checkoutOutMark json ws dir marker n c).filter serverSide = [] := by
+  unfold checkoutOutMark
+  split <;> simp [serverSide, outJ, say]
+
 theorem checkoutActs_server (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView)
     (dir : String) (marker : Base) :
     (checkoutActs now json ws st v dir marker).filter serverSide =
@@ -337,6 +415,17 @@ theorem checkoutActs_server (now : Nat) (json : Bool) (ws : String) (st : FState
   dsimp only
   simp only [List.filter_append, List.filter_cons, List.filter_nil, List.filter_flatMap, fileActs_server,
     checkoutOut_server, safeWrite_server, List.nil_append, List.append_nil,
+    Bool.false_eq_true, ↓reduceIte]
+  simp [serverSide, event]
+
+theorem checkoutMark_server (now : Nat) (json : Bool) (ws : String) (st : FState) (v : FView)
+    (dir : String) (marker : Marker) :
+    (checkoutMark now json ws st v dir marker).filter serverSide =
+      [event now "workspace_new" [("workspace", .str ws), ("base", marker.toJ)]] := by
+  unfold checkoutMark
+  dsimp only
+  simp only [List.filter_append, List.filter_cons, List.filter_nil, List.filter_flatMap, fileActs_server,
+    checkoutOutMark_server, safeWrite_server, List.nil_append, List.append_nil,
     Bool.false_eq_true, ↓reduceIte]
   simp [serverSide, event]
 
@@ -369,7 +458,7 @@ theorem planOnB_eq (now : Nat) (rt : Http.Route) (req : Req) (S : Snap) :
           rw [hst]
           dsimp only
           rw [runAOnF_wsNew, headWorkspace_one _ _ _ _ _ _ f hf]
-          simp [hv, hfi, hba]
+          simp [hv, hfi, hba, ACmd.json]
         have hp : planOn now (.agent (.wsNew n none json) inp) S =
             ⟨none, [event now "workspace_new" [("workspace", .str n), ("base", (Base.change f).toJ)]],
               .acts ((checkoutActs now json n st (st.changeView f) (wsDir n) (.change f)).filter clientSide)⟩ := by
@@ -383,6 +472,37 @@ theorem planOnB_eq (now : Nat) (rt : Http.Route) (req : Req) (S : Snap) :
         apply BA.toList_inj
         rw [foldl_encB, foldl_actionEncB, checkoutItems_toAct, BCodec.encNatB_ok, BCodec.encNatB_ok,
           ← checkoutItems_toAct, List.length_map]
+        simp only [BCodec.encNatB_ok, List.append_assoc]
+      · rfl
+    · rfl
+  · rename_i b w n json inp st hst
+    split
+    · rename_i hc
+      split
+      · rename_i f hf
+        simp only [Bool.and_eq_true] at hc
+        obtain ⟨⟨hv, hfi⟩, hba⟩ := hc
+        have hacts : agentOn (.wsView n json) { inp with now := now } S =
+            checkoutMark now json n st (st.changeView f) (wsDir n) (viewMarker [f]) := by
+          unfold agentOn
+          rw [hst]
+          dsimp only
+          change (if !validWsName n then _ else if !inp.files.isEmpty || !inp.base.isEmpty then _ else _) = _
+          simp only [headView, hf]
+          simp [hv, hfi, hba, ACmd.json]
+        have hp : planOn now (.agent (.wsView n json) inp) S =
+            ⟨none, [event now "workspace_new" [("workspace", .str n), ("base", (viewMarker [f]).toJ)]],
+              .acts ((checkoutMark now json n st (st.changeView f) (wsDir n) (viewMarker [f])).filter clientSide)⟩ := by
+          simp only [planOn, hacts, batchOf_noAppend (checkoutMark_notAppend _ _ _ _ _ _ _),
+            checkoutMark_server]
+        rw [hp]
+        refine Prod.ext rfl (Prod.ext rfl ?_)
+        show wsNewBytesMark b now json n st f (viewMarker [f]) = renderB (.proto b w) (.acts _)
+        unfold wsNewBytesMark renderB respForB respEncB
+        apply congrArg (responseB 200 "application/octet-stream")
+        apply BA.toList_inj
+        rw [foldl_encB, foldl_actionEncB, checkoutItemsMark_toAct, BCodec.encNatB_ok, BCodec.encNatB_ok,
+          ← checkoutItemsMark_toAct, List.length_map]
         simp only [BCodec.encNatB_ok, List.append_assoc]
       · rfl
     · rfl

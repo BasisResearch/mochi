@@ -316,7 +316,7 @@ theorem replyFresh_sound2 (needR : Rd → ChangeId → Need) (reply : ReplyFn)
 /-- Reply metadata without expanding the workspace's byte arrays. -/
 def replyInput (i : Mochi.Remote.InputB) : Input :=
   { files := [], base := i.base.toList, reads := i.reads.toList,
-    pinned := i.pinned.toList, facts := i.facts.toList, wsFacts := i.wsFacts.toList,
+    pinned := i.pinned.toList, modes := i.modes, facts := i.facts.toList, wsFacts := i.wsFacts.toList,
     mark := i.mark, imports := i.imports.toList, now := i.now }
 
 theorem replyInput_eq (i : Mochi.Remote.InputB) :

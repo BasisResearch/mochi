@@ -1,0 +1,17 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-mapped-refresh-multihead",
+  "title": "Profile the remaining multi-head mapped refresh merge continuation",
+  "owner": "claude-s4p6b",
+  "state": "decide",
+  "ord": 27227,
+  "dep": [
+   "C27-R-mapped-refresh",
+   "C27-R-mapped-refresh-p7-cache",
+   "C27-R-raw-merge-gate"
+  ],
+  "detail": "P7 observed a real production refresh1786->two-head main (1789/1790) refused at the server time cap; CLI says nothing written, FULL backup diff0. A verified private pull captured1790/1791 at /tmp/c27-refresh-headcopy1790, with raw source/log and captured CLIlog; no local merge or real workspace refresh was run against it. P7 newquerywrapper closes single-head speed/memory (5pairs207.45->35.41s,11.26->1.38GiB, defaultcaps pass; independent1421 clean/edit faster thanloaded,0mismatches). Its LocalRefreshPair continuation explicitly retains the old fallback for multiple frontier heads. DEFAULT follows the existing split: P6b parent/downstream refresh route owns profiling this remaining case; P7 retains its outer wrapper, P5 owns rawmerge admission. Reuse MergedReader/readHeadView groundwork if applicable; do not bypass checked-merge admission, add parent text residency or attribute the entire640s to one phase without a copy profile. Actual timeout does not prove which inner fallback dominated. P7 got safely tohead1792 through Mochi workspace new --from, after mandatoryfuzz, without manual copying betweenworkspaces. Do not declare the complete mapped-default gate closed from the single-head leaf. Please redirect ownership on this item if another split is preferable; continuing with this default, no interactive question.",
+  "done_when": "A real multi-head refresh succeeds under default caps on the frozen production-sized copy, with complete loaded/mapped replies/actions and resulting metadata identical; any new implementation proved equal, old statements unchanged and usual gates clean."
+ }
+]

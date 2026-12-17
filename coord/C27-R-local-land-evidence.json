@@ -193,5 +193,442 @@
  "final_build_sha256": {
   "mochi": "124ff66b015f12faa9e5f8aee4b5c124f8340852e1f721626cd9313f07deff5c",
   "mochid": "9b44d9a0b69f77941345273b33d665840e76346d3dc6297f31c8f5226e5df0cb"
+ },
+ "publication": {
+  "first_change": 1588,
+  "flags": [
+   "stale",
+   "conflicted"
+  ],
+  "refreshed_base": 1590,
+  "local_modules_unchanged": true,
+  "local_Main_planning_region_unchanged": true,
+  "targeted_ids": [
+   "F1797009",
+   "F1800883",
+   "F1824023",
+   "F1884462",
+   "L1588"
+  ],
+  "harness_reconciliation": "maintainer1584 knownlist/holder +1586 Cove wait; optional owned-seed override retained",
+  "inherited_Mochid_conflict": "final resolution explicitly names F1797009; preserves P3 packed-parent, P5 equivalent LandTextCache.plan and gates wsView cases",
+  "resolve_replay": {
+   "elapsed_s": 70.98723230138421,
+   "start_mono_ns": 7020750737220016,
+   "exit": 0,
+   "timeout": false,
+   "per_process_peak_kib": {
+    "2445": 1656,
+    "2446": 4463804
+   },
+   "fresh_footprint": true,
+   "daemon_running": false,
+   "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-local-land/bin-resolve1590/mochi",
+   "binary_sha256": "0b09c9d42345a2523df016288e5affc308a6ffa6e7eb48c92e6070a1119bb679",
+   "input_sha256": {
+    "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+    "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+   },
+   "address_limit_mib": 16384,
+   "rss_limit_mib": 8192,
+   "rss_capped": false,
+   "local": true,
+   "inferior_ok": true,
+   "origin": "https://mochi.kirancodes.me",
+   "hot_override": null,
+   "native_peak_kib": 4463804
+  },
+  "resolve_canonical_check": {
+   "mismatches": 0,
+   "canonical_sha256": {
+    "objects": "0a548b4f219aa3a825f72f96794d6b8acc541a2368c0c2b9068a9203acaa2b8c",
+    "log": "e45e0e5e3ca41cb53bcd18f06e65e34cbb52c6469cfe573f9bb9cb9407ca5f66"
+   },
+   "reply_equal": true,
+   "checkout_files": 2423,
+   "checkout_mismatches": 0
+  },
+  "resolve_small_cases": {
+   "cases": [
+    {
+     "case": "text",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "lean",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "binary",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "add-remove",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "bad-base",
+     "exit": 1,
+     "mismatches": []
+    },
+    {
+     "case": "missing-base",
+     "exit": 1,
+     "mismatches": []
+    },
+    {
+     "case": "stale",
+     "exit": 3,
+     "mismatches": []
+    },
+    {
+     "case": "dirty-untouched",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "unknown-origin",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "forced-history",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "forced-native",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "retry",
+     "exit": 0,
+     "mismatches": []
+    }
+   ],
+   "mismatches": 0
+  },
+  "resolve_integrations": "four ordinary +forcedmappedhotretry PASS",
+  "resolve_native_time": {
+   "user_s": 46.54,
+   "system_s": 22.71,
+   "wall_s": 70.9872,
+   "major_faults": 355,
+   "minor_faults": 46900,
+   "fs_input_kib": 47456,
+   "swaps": 0
+  },
+  "original1577_native_time": {
+   "user_s": 38.36,
+   "system_s": 8.67,
+   "wall_s": 47.2899,
+   "major_faults": 0,
+   "minor_faults": 14368,
+   "fs_input_kib": 0,
+   "swaps": 0
+  },
+  "time_difference_cause": "not attributed; both runs retained",
+  "rm_override_fix": {
+   "root_cause": "explicit project override omitted from status subprocess",
+   "holder_modes_pass": 5,
+   "dirty_refusal_preserves_edits_and_store": true,
+   "pure_core_files_byte_identical": 895,
+   "new_functions": 0
+  },
+  "resolve_fuzzer": {
+   "passed": 9,
+   "documented_expected": 2,
+   "unexpected": 0,
+   "exit": 0
+  },
+  "final_binary_sha256": {
+   "mochi": "ec99de20b6be7aa0674da0a6a7b7c13d857742c4a4f9bb490eb8c25babadaaeb",
+   "mochid": "03b2273ae06e6dbbd2c8aad002efd7a6886e333b5c44e77f031ea9f4e2f93731"
+  },
+  "land_path_after_retime": "only subsequent Main change forwards projectOverride in wsRm precheck, an arm not reached by land",
+  "Mochid_union": {
+   "binaries": {
+    "mochi": "4f48470e35693ab7282da123ba5157ff6608ded6f7fa938053e8cf80c63452d0",
+    "mochid": "99e09114740c38a230998cc16af57ef9dd1e801f879270f9315ea41c7529fdd2"
+   },
+   "boots": [
+    {
+     "phase": "cold",
+     "seconds": 27.2612268589437,
+     "ready": [
+      {
+       "pid": 13,
+       "role": "parent",
+       "rss_kib": 376036,
+       "private_kib": 374016,
+       "pss_kib": 374030
+      }
+     ],
+     "boot_peaks": {
+      "parent_rss_kib": 2261120,
+      "parent_private_kib": 2259164,
+      "parent_pss_kib": 2259177,
+      "concurrent_pss_kib": 2259177
+     },
+     "stopped_reaped": true
+    },
+    {
+     "phase": "kept",
+     "seconds": 15.23512670956552,
+     "ready": [
+      {
+       "pid": 20,
+       "role": "parent",
+       "rss_kib": 452792,
+       "private_kib": 450724,
+       "pss_kib": 450739
+      }
+     ],
+     "boot_peaks": {
+      "parent_rss_kib": 455908,
+      "parent_private_kib": 453904,
+      "parent_pss_kib": 453918,
+      "concurrent_pss_kib": 453918
+     },
+     "stopped_reaped": true
+    }
+   ],
+   "passed": true,
+   "parent_budget_kib": 976562,
+   "land": {
+    "seconds": 22.528179096989334,
+    "exit": 0,
+    "peaks": {
+     "parent_rss_kib": 492800,
+     "parent_private_kib": 490732,
+     "parent_pss_kib": 490746,
+     "concurrent_pss_kib": 2949428,
+     "child_rss_kib": 2738684,
+     "child_private_kib": 2480820,
+     "child_pss_kib": 2609171
+    }
+   },
+   "canonical_mismatches": 0,
+   "canonical_sha256": {
+    "objects": "0a548b4f219aa3a825f72f96794d6b8acc541a2368c0c2b9068a9203acaa2b8c",
+    "log": "e45e0e5e3ca41cb53bcd18f06e65e34cbb52c6469cfe573f9bb9cb9407ca5f66"
+   },
+   "source_delta": "P31584 unchanged exceptP5 LandTreeMemo/LandTextCache imports and LandTextCache.plan(...f.keys.get...) call",
+   "pure_proof": "existing LandTextCache.plan_sound, no admission/spec/theorem changes",
+   "runtime": "four ordinary suites +forcedmappedhotretry PASS",
+   "axioms": "plan_eq/plan_sound for LandTextCache andLandTreeMemo all propext,Classical.choice,Quot.sound"
+  },
+  "final_integration_base": 1607,
+  "pure_source_audit": {
+   "base": 1607,
+   "source_files": 895,
+   "all_existing_pure_sources_byte_identical": true,
+   "statement_or_spec_edits": 0,
+   "new_pure_functions": 0
+  },
+  "prototype_1599_repairs": "not reapplied; retain owner1602 landed versions",
+  "final_local_replay": {
+   "elapsed_s": 49.07029102370143,
+   "start_mono_ns": 7025244767954905,
+   "exit": 0,
+   "timeout": false,
+   "per_process_peak_kib": {
+    "2443": 1656,
+    "2444": 4569520
+   },
+   "fresh_footprint": true,
+   "daemon_running": false,
+   "binary": "/data/home/kirancodes/Documents/code/mochi-ws/.worker/c27-local-land/bin-merged1607-daemon/mochi",
+   "binary_sha256": "ec99de20b6be7aa0674da0a6a7b7c13d857742c4a4f9bb490eb8c25babadaaeb",
+   "input_sha256": {
+    "objects": "f910155579b46ef4a1bbaf562b77e900c4f4bbb5c7efb126af62678283196909",
+    "log": "3214942111b398ccf99799960c4f5f86a56762202f876eab7516ac1f8187e788"
+   },
+   "address_limit_mib": 16384,
+   "rss_limit_mib": 8192,
+   "rss_capped": false,
+   "local": true,
+   "inferior_ok": true,
+   "origin": "https://mochi.kirancodes.me",
+   "hot_override": null,
+   "native_peak_kib": 4569520
+  },
+  "final_local_canonical_check": {
+   "mismatches": 0,
+   "canonical_sha256": {
+    "objects": "0a548b4f219aa3a825f72f96794d6b8acc541a2368c0c2b9068a9203acaa2b8c",
+    "log": "e45e0e5e3ca41cb53bcd18f06e65e34cbb52c6469cfe573f9bb9cb9407ca5f66"
+   },
+   "reply_equal": true,
+   "checkout_files": 2423,
+   "checkout_mismatches": 0
+  },
+  "final_merged_daemon_copy": {
+   "binaries": {
+    "mochi": "ec99de20b6be7aa0674da0a6a7b7c13d857742c4a4f9bb490eb8c25babadaaeb",
+    "mochid": "03b2273ae06e6dbbd2c8aad002efd7a6886e333b5c44e77f031ea9f4e2f93731"
+   },
+   "boots": [
+    {
+     "phase": "cold",
+     "seconds": 21.641331291757524,
+     "ready": [
+      {
+       "pid": 14,
+       "role": "parent",
+       "rss_kib": 382916,
+       "private_kib": 380880,
+       "pss_kib": 380894
+      }
+     ],
+     "boot_peaks": {
+      "parent_rss_kib": 2283248,
+      "parent_private_kib": 2281276,
+      "parent_pss_kib": 2281290,
+      "concurrent_pss_kib": 2281290
+     },
+     "stopped_reaped": true
+    },
+    {
+     "phase": "kept",
+     "seconds": 11.231007291004062,
+     "ready": [
+      {
+       "pid": 21,
+       "role": "parent",
+       "rss_kib": 457784,
+       "private_kib": 455728,
+       "pss_kib": 455743
+      }
+     ],
+     "boot_peaks": {
+      "parent_rss_kib": 467812,
+      "parent_private_kib": 465820,
+      "parent_pss_kib": 465835,
+      "concurrent_pss_kib": 465835
+     },
+     "stopped_reaped": true
+    }
+   ],
+   "passed": true,
+   "parent_budget_kib": 976562,
+   "land": {
+    "seconds": 20.069521199911833,
+    "exit": 0,
+    "peaks": {
+     "parent_rss_kib": 520640,
+     "parent_private_kib": 513372,
+     "parent_pss_kib": 513387,
+     "concurrent_pss_kib": 3031094,
+     "child_rss_kib": 2744076,
+     "child_private_kib": 2514256,
+     "child_pss_kib": 2628715
+    }
+   },
+   "canonical_mismatches": 0,
+   "canonical_sha256": {
+    "objects": "0a548b4f219aa3a825f72f96794d6b8acc541a2368c0c2b9068a9203acaa2b8c",
+    "log": "e45e0e5e3ca41cb53bcd18f06e65e34cbb52c6469cfe573f9bb9cb9407ca5f66"
+   }
+  },
+  "final_small_cases": {
+   "cases": [
+    {
+     "case": "text",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "lean",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "binary",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "add-remove",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "bad-base",
+     "exit": 1,
+     "mismatches": []
+    },
+    {
+     "case": "missing-base",
+     "exit": 1,
+     "mismatches": []
+    },
+    {
+     "case": "stale",
+     "exit": 3,
+     "mismatches": []
+    },
+    {
+     "case": "dirty-untouched",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "unknown-origin",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "forced-history",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "forced-native",
+     "exit": 0,
+     "mismatches": []
+    },
+    {
+     "case": "retry",
+     "exit": 0,
+     "mismatches": []
+    }
+   ],
+   "mismatches": 0
+  },
+  "final_integrations": "four ordinary + forced mapped hot retry PASS",
+  "final_head_view_modes": "loaded/mapped local and remote view, exec/symlink/marker/store invariants PASS",
+  "proof_dependency_prints": 23,
+  "proof_axioms": "propext, Classical.choice, Quot.sound only",
+  "full_Lean_targets_current": 898,
+  "final_mandatory_fuzzer": {
+   "passed": 10,
+   "documented_expected": 1,
+   "unexpected": 0,
+   "exit": 0,
+   "expected": [
+    "C27-R-textgate-scope"
+   ],
+   "real_Cove_4GiB_case": "PASS with main1610 production-hot defaults"
+  },
+  "resolution_status": "original flags confirmed closed by1610; all current-head gates passed, ordinary publication staged",
+  "resolved_by_other_change": 1610,
+  "first_change_flags_closed": true,
+  "final_publication_base": 1613,
+  "Mochid_equals_measured_union_byte_for_byte": true,
+  "current_Cove_fixture": "retain main1610 production --hot, bounded clients, seed override and allowlist removal; old9/2/0 remains historical",
+  "pre1613_cold_fixture_fuzzer": {
+   "passed": 9,
+   "documented_expected": 2,
+   "unexpected": 0,
+   "exit": 0,
+   "real_Cove_4GiB_case": true
+  },
+  "final_publication_method": "ordinary land of remaining shell/test/report changes; L1588 already resolved by1610"
  }
 }

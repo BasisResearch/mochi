@@ -1,0 +1,373 @@
+{
+  "source_build": 1832,
+  "head": 1836,
+  "workspace_base": 1819,
+  "original_binary_sha256": "c77721ed97bbf010c5199de9cc5be1ee0d795c371512ebe2ec373279a42b126f",
+  "candidate_binary_sha256": "86bf5b7a1ea4a8b2395b9d090854039b97681b0f9171aac46b704b804a4b6a24",
+  "runs": {
+    "baseline1819": {
+      "base": 1819,
+      "head": 1836,
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/kraken2/machine/kraken/.lake/refresh-distance-memory/seed/bin/mochid",
+      "binary_sha256": "c77721ed97bbf010c5199de9cc5be1ee0d795c371512ebe2ec373279a42b126f",
+      "client_exit": 1,
+      "seconds": 92.62393884733319,
+      "parent_rss_kib": 3204896,
+      "child_rss_kib": 8908636,
+      "child_private_kib": 8390080,
+      "raw_store_unchanged": true,
+      "request_metrics": [
+        [
+          "kind=agent:refresh",
+          "ws=kraken-memory",
+          "ms=90687",
+          "rss_start_mb=641",
+          "peak_mb=751"
+        ]
+      ]
+    },
+    "baseline1819-flags": {
+      "base": 1819,
+      "head": 1836,
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/kraken2/machine/kraken/.lake/refresh-distance-memory/seed/bin/mochid",
+      "binary_sha256": "c77721ed97bbf010c5199de9cc5be1ee0d795c371512ebe2ec373279a42b126f",
+      "client_exit": 1,
+      "seconds": 95.25168498419225,
+      "parent_rss_kib": 3202388,
+      "child_rss_kib": 8896732,
+      "child_private_kib": 8393044,
+      "raw_store_unchanged": true,
+      "request_metrics": [
+        [
+          "kind=agent:refresh",
+          "ws=kraken-memory",
+          "ms=92543",
+          "rss_start_mb=599",
+          "peak_mb=796"
+        ]
+      ]
+    },
+    "matched1819": {
+      "base": 1819,
+      "head": 1836,
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/kraken2/machine/kraken/.lake/refresh-distance-memory/seed/bin/mochid",
+      "binary_sha256": "c77721ed97bbf010c5199de9cc5be1ee0d795c371512ebe2ec373279a42b126f",
+      "client_exit": 0,
+      "seconds": 34.30792956892401,
+      "reply": {
+        "ok": true,
+        "error": null,
+        "base": 1836,
+        "from": 1819,
+        "exit": 0
+      },
+      "request_metrics": [
+        [
+          "kind=agent:refresh",
+          "ws=kraken-memory",
+          "ms=30735",
+          "rss_start_mb=693",
+          "peak_mb=811"
+        ]
+      ],
+      "parent_rss_kib": 833424,
+      "child_rss_kib": 1646536,
+      "child_private_kib": 1421904,
+      "raw_store_unchanged": true
+    },
+    "candidate1819-stale": {
+      "base": 1819,
+      "head": 1836,
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/kraken2/machine/kraken/.lake/refresh-distance-memory/source1832/spec/.lake/build/bin/mochid",
+      "binary_sha256": "86bf5b7a1ea4a8b2395b9d090854039b97681b0f9171aac46b704b804a4b6a24",
+      "client_exit": 0,
+      "seconds": 30.43094949517399,
+      "reply": {
+        "ok": true,
+        "error": null,
+        "base": 1836,
+        "from": 1819,
+        "exit": 0
+      },
+      "request_metrics": [
+        [
+          "kind=agent:refresh",
+          "ws=kraken-memory",
+          "ms=27823",
+          "rss_start_mb=762",
+          "peak_mb=830"
+        ]
+      ],
+      "parent_rss_kib": 851968,
+      "child_rss_kib": 1639564,
+      "child_private_kib": 1356608,
+      "raw_store_unchanged": true
+    }
+  },
+  "saved_production_flags_header": "mochi-flags 1 100633 6427640661111816666 1832",
+  "exact_reference_flags_header": "mochi-flags 1 100853 4089437322892915616 1836",
+  "complete_reply_equal": true,
+  "recovered_flags_equal": true,
+  "compact_rows_equal": true,
+  "gates": {
+    "normal_build": true,
+    "cold_sound_standard_axioms": true,
+    "refresh_rows": {
+      "checks": 38,
+      "mismatches": 0
+    },
+    "refresh_keeps": true,
+    "foot_table_conflict": true,
+    "resolve_race": true,
+    "no_sorry_found": 0,
+    "tcb_entries": 98,
+    "tcb_files": 129,
+    "statements": {
+      "statements-candidate.json": {
+        "theorems_added": [
+          "Mochi.Foot.ColdKeysTasks.cold_sound"
+        ],
+        "theorems": 11323,
+        "statements_changed": [],
+        "spec_defs_changed": [],
+        "spec_defs": 173,
+        "ok": true,
+        "meaning_exact": true,
+        "meaning_changed": [],
+        "approved_changed": []
+      },
+      "statements-identity.json": {
+        "theorems_added": [],
+        "theorems": 11324,
+        "statements_changed": [],
+        "spec_defs_changed": [],
+        "spec_defs": 173,
+        "ok": true,
+        "meaning_exact": true,
+        "meaning_changed": [],
+        "approved_changed": []
+      }
+    },
+    "remote_modes": [
+      "loaded",
+      "mapped",
+      "mapped-refresh-snapshots-disabled"
+    ],
+    "final1842": {
+      "default_build": true,
+      "all_modules": 1026,
+      "native_build": true,
+      "statement_audit": {
+        "theorems_added": [
+          "Mochi.Foot.ColdKeysTasks.cold_sound"
+        ],
+        "theorems": 11343,
+        "statements_changed": [],
+        "spec_defs_changed": [],
+        "spec_defs": 173,
+        "ok": true,
+        "meaning_exact": true,
+        "meaning_changed": [],
+        "approved_changed": []
+      },
+      "no_sorry_found": 0,
+      "tcb_entries": 103,
+      "tcb_files": 134,
+      "refresh_regression_checks": 43,
+      "refresh_regression_mismatches": 0,
+      "historical_prefix_negative_control": "original binary fails with flags cache remaining at one landing",
+      "refresh_keeps": true,
+      "foot_table_conflict": true,
+      "resolve_race": true,
+      "remote_modes": [
+        "loaded",
+        "mapped",
+        "mapped-refresh-snapshots-disabled"
+      ],
+      "remote_test_export": 0,
+      "generated_c": {
+        "boundaries": [
+          {
+            "function": "lp_mochi_rebuildRowsFoot___lam__0",
+            "line": 58381,
+            "forces_thunk": true,
+            "computes_cold": true,
+            "calls_child": false,
+            "calls_recovery": false
+          },
+          {
+            "function": "lp_mochi_rebuildRowsFoot___lam__0___boxed",
+            "line": 58414,
+            "forces_thunk": false,
+            "computes_cold": false,
+            "calls_child": false,
+            "calls_recovery": true
+          },
+          {
+            "function": "lp_mochi_rebuildRowsFoot",
+            "line": 58424,
+            "forces_thunk": false,
+            "computes_cold": false,
+            "calls_child": false,
+            "calls_recovery": true
+          },
+          {
+            "function": "lp_mochi_rebuildRowsFoot___boxed",
+            "line": 58993,
+            "forces_thunk": false,
+            "computes_cold": false,
+            "calls_child": false,
+            "calls_recovery": true
+          },
+          {
+            "function": "lp_mochi_rowsFoot",
+            "line": 59001,
+            "forces_thunk": false,
+            "computes_cold": false,
+            "calls_child": false,
+            "calls_recovery": true
+          },
+          {
+            "function": "lp_mochi_rowsFoot___boxed",
+            "line": 59675,
+            "forces_thunk": false,
+            "computes_cold": false,
+            "calls_child": false,
+            "calls_recovery": false
+          }
+        ],
+        "parent_calls": [
+          "lean_task_spawn",
+          "lp_mochi_poolDrop",
+          "lp_mochi_poolTake",
+          "mochid_plan_child"
+        ],
+        "child_local_computation": true
+      },
+      "cold_sound_axioms": [
+        [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ]
+      ]
+    }
+  },
+  "production_journal": "blocked by SSH root denial and syp journal permissions, requested from lead",
+  "coordination": "P6b retains K8f conflicted-landing refresh, kraken fixes flags cache recovery. Current board read, direct Cove delivery unavailable.",
+  "native_trace": "Diagnostic boundary trace reached7463MiB private and the unchanged600s time cap under gdb. It shows4239MiB retained before reloadPlanHash and FState.replayHash. Traced elapsed time is excluded from performance comparisons.",
+  "reproduction_pass": {
+    "cases": {
+      "candidate1819-stale": {
+        "files_equal": true,
+        "flags_equal": true,
+        "raw_store_unchanged": true,
+        "child_private_kib": 1356608,
+        "seconds": 30.43094949517399,
+        "complete_reply_equal": true
+      },
+      "candidate1836-stale": {
+        "files_equal": true,
+        "flags_equal": true,
+        "raw_store_unchanged": true,
+        "child_private_kib": 1344440,
+        "seconds": 21.91844245698303
+      },
+      "candidate1819-missing": {
+        "files_equal": true,
+        "flags_equal": true,
+        "raw_store_unchanged": true,
+        "child_private_kib": 1384720,
+        "seconds": 32.342828824184835,
+        "complete_reply_equal": true
+      }
+    },
+    "checkout_files": 4065
+  },
+  "zero_distance_original": {
+    "base": 1836,
+    "head": 1836,
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/kraken2/machine/kraken/.lake/refresh-distance-memory/seed/bin/mochid",
+    "binary_sha256": "c77721ed97bbf010c5199de9cc5be1ee0d795c371512ebe2ec373279a42b126f",
+    "client_exit": 1,
+    "seconds": 63.79841884132475,
+    "reply": {
+      "ok": null,
+      "error": "this request (mochi refresh) exceeded the server's memory cap; nothing was written\n(the server kept running)\nhint: nothing was landed and your workspace is unchanged. Sending the same request again will most likely hit the cap again: tell the lead (a request too big for the server) rather than retrying.",
+      "base": null,
+      "from": null,
+      "exit": null
+    },
+    "request_metrics": [
+      [
+        "kind=agent:refresh",
+        "ws=false"
+      ],
+      [
+        "kind=agent:refresh",
+        "ws=kraken-memory",
+        "ms=61943",
+        "rss_start_mb=689",
+        "peak_mb=843"
+      ]
+    ],
+    "parent_rss_kib": 866964,
+    "child_rss_kib": 8891804,
+    "child_private_kib": 8382068,
+    "raw_store_unchanged": true
+  },
+  "checked_publication_base": 1842,
+  "checked_publication_heads": [
+    1837,
+    1838,
+    1840,
+    1841
+  ],
+  "final1842_replay": {
+    "base": 1819,
+    "head": 1836,
+    "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/kraken-refresh-checked-head-20261217-0535/spec/.lake/build/bin/mochid",
+    "binary_sha256": "307fef87ebd37da725bdd927a3f3e8a029715ba2df5acb8af6e0c7afaeb96fc9",
+    "client_exit": 0,
+    "seconds": 28.57580545078963,
+    "reply": {
+      "ok": true,
+      "error": null,
+      "base": 1836,
+      "from": 1819,
+      "exit": 0
+    },
+    "request_metrics": [
+      [
+        "kind=agent:refresh",
+        "ws=kraken-memory",
+        "ms=25907",
+        "rss_start_mb=718",
+        "peak_mb=818"
+      ]
+    ],
+    "parent_rss_kib": 839108,
+    "child_rss_kib": 1637392,
+    "child_private_kib": 1413732,
+    "raw_store_unchanged": true
+  },
+  "final_binary_sha256": "307fef87ebd37da725bdd927a3f3e8a029715ba2df5acb8af6e0c7afaeb96fc9",
+  "reply_comparison": "Complete CLI JSON stdout bytes, together with final checkout and cache-file comparisons",
+  "final_checkout_files_equal": true,
+  "final_checkout_files": 4065
+}

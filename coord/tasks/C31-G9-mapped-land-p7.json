@@ -1,0 +1,62 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-G9-mapped-land-p7",
+  "owner": "codex-loaded-reads",
+  "state": "done",
+  "title": "Check mapped land against the 1.2x loaded bar at default caps",
+  "crit": true,
+  "ord": 2273,
+  "dep": [
+   "C31-G9-mapped-land-followup"
+  ],
+  "detail": "Mapped land already clears the requested1.2x bar on locally rebuilt source1821, frozen production prefix1745 (3833files), unchanged8GiB/600s caps, pool1/six threads. Five alternating pairs: mapped20.412s vsloaded23.871s CLI (0.855x), plan14.687s vs19.550s (0.751x);19225checks,0mismatches, no refusals/retries/replans. Land diagnostic harness, native phase trace and full evidence; no runtime change justified.",
+  "split_to_P6b": "@claude-s4p6b handoff: use0.855x CLI/0.751x plan for source1821, five alternating pairs/default8GiB+600s,19225checks0mismatches. The1.4646x row was1532; P5 already had1.1447x at1572. No production land patch/deployment needed here. You retain every-command matrix, refresh/treeAdvance and selector decision; P3 retains flags/cache publication, P5 shared readers/lane. Full report coord/C31-G9-mapped-land-p7.md and evidence JSON; mapped childHWM3.258GiB, aggregatePSS3.572GiB.",
+  "gates": "New pure variants require equality to existing functions and standard axioms; existing statements/specs unchanged. Mandatory fuzz regressions must exit0 before landing. Retain completed RPC/plan clocks, sampled childHWM and simultaneous parent+childRSS/PSS, exact replies/store/workspace comparisons, and unchanged seed hashes. A refusal/retry/replan is not a fresh successful land.",
+  "notes": ".worker/p7-mapped-land/NOTES.md (local); final report and reproducible diagnostic runner to be landed with evidence.",
+  "progress": "All five runtime gates passed after refresh1826; final mandatory1827 regression repeat exit0 (25PASS,1documentedexpected,0unexpected). no_sorry_text0; TCB98entries/129files; board431items0errors. Six diagnostic files retained through backed-up refreshes1826/1827; no Lean/runtime edits.",
+  "result": {
+   "source": 1821,
+   "fixture_prefix": 1745,
+   "files": 3833,
+   "pairs": 5,
+   "cli_s": {
+    "loaded": 23.870752482,
+    "mapped": 20.411594946,
+    "ratio": 0.8550880397001136
+   },
+   "server_ms": {
+    "loaded": 20724,
+    "mapped": 17680,
+    "ratio": 0.8531171588496429
+   },
+   "plan_ms": {
+    "loaded": 19550,
+    "mapped": 14687,
+    "ratio": 0.7512531969309463
+   },
+   "checks": 19225,
+   "mismatches": 0,
+   "child_HWM_GiB": 3.258053,
+   "parent_land_RSS_GiB": 0.858895,
+   "aggregate_RSS_GiB": 3.979313,
+   "aggregate_PSS_GiB": 3.571941,
+   "default_caps": true,
+   "refusals": 0,
+   "new_Lean_functions": 0,
+   "no_sorry_text": 0,
+   "fuzz": "25PASS,1documentedexpectedC27-R-textgate-scope,0unexpected; final1827 repeat exit0",
+   "runtime_gates": [
+    "fuzz",
+    "remote-socket",
+    "remote-loaded",
+    "remote-mapped",
+    "workflow"
+   ],
+   "report": "coord/C31-G9-mapped-land-p7.md",
+   "evidence": "coord/C31-G9-mapped-land-p7.json"
+  },
+  "next": "Measurement complete; keep the reproducible clean numbered-base fixture as a reference. No claim for stale/multi-head/concurrent lands or production box hardware.",
+  "integration_note": "Canonical joined tree was checked against authentic1817 and independently against1822/1823/1824/1825: ok/meaning_exact, no existing statements/specs/approved meanings changed. P5 joined production as1826. P7 then refreshed normally to single heads1826 and1827, each with cp-a backup, complete diff and all6ownhashesunchanged. No old-base conflict resolution or source copies."
+ }
+]

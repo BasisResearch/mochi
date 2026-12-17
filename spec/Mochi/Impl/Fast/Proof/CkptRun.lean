@@ -47,6 +47,13 @@ def bodyC (cmd : Cmd) (files : List (List String × Bytes)) (st : FState) (objLe
           (objLen + (appended objFile acts).length) (log.length + (appended logFile acts).length)
           (lastFrameOf (appended logFile acts))
     | .error e => [.act (.err (e ++ "\n"))]
+  -- C27-R-modes-land: a mode change appends the same two records as a merge-heads
+  | .chmods ag it ops => match st.doChmods ops ag it with
+    | .ok (st', acts) => acts.map .act ++
+        ckptActs (pending + 2) st'
+          (objLen + (appended objFile acts).length) (log.length + (appended logFile acts).length)
+          (lastFrameOf (appended logFile acts))
+    | .error e => [.act (.err (e ++ "\n"))]
   | .log => st.showLog.map .act
   | .show none p => (FState.showView st.headView p).map .act
   | .show (some i) p =>
@@ -117,6 +124,12 @@ theorem bodyC_ne (c : Cmd) files st n p L : bodyC c files st n p L ≠ [.needObj
           · exact map_act_ne h
           · exact ckpt_mem_ne h
         · simp at hx; subst hx; simp
+    · split at hx
+      · rcases List.mem_append.1 hx with h | h
+        · exact map_act_ne h
+        · exact ckpt_mem_ne h
+      · simp at hx; subst hx; simp
+    -- C27-R-modes-land: the mode change, the same shape as the merge-heads above
     · split at hx
       · rcases List.mem_append.1 hx with h | h
         · exact map_act_ne h

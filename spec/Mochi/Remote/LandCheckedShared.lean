@@ -102,8 +102,17 @@ def checked (prep : ReplanPrepared.Readers) (m : Memo) (tab : Option TabI) (inp 
   | some s =>
     let acts := r.1.1
     if appendEmpty objFile acts && appendEmpty logFile acts then (acts, r.2) else
-    if priorLandingWB s (preHint st s cid) ag it b files = some cid then (acts, r.2)
-    else (failA json "internal error: a retry would not recognise this landing; nothing was changed", r.2)
+    let mode := modeStep st acts inp ag it
+    if mode.isEmpty then
+      (if priorLandingWB s (preHint st s cid) ag it b files = some cid then (acts, r.2)
+       else (failA json "internal error: a retry would not recognise this landing; nothing was changed", r.2))
+    else
+      match st.extend (readLog (appendedTo objFile (acts ++ mode)))
+          (readLog (appendedTo logFile (acts ++ mode))) with
+      | .ok st3 =>
+        if priorLandingWB st3 (preHint2 st st3 cid) ag it b files = some cid then (acts ++ mode, r.2)
+        else (failA json "internal error: a retry would not recognise this landing; nothing was changed", r.2)
+      | .error e => (failA json s!"internal error: the landing does not load ({e}); nothing was changed", r.2)
 
 theorem checked_eq (prep : ReplanPrepared.Readers) (m : Memo) (tab : Option TabI) (inp : Input)
     (files : WorkspaceB) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState)
@@ -122,6 +131,7 @@ theorem checked_eq (prep : ReplanPrepared.Readers) (m : Memo) (tab : Option TabI
     dsimp only
     rw [← he]
     simp only [appendEmpty_eq, hs]
+    rfl
 
 @[csimp] theorem checked_compiler : @ReplanPrepared.landChecked = @checked := by
   funext prep m tab inp files json ws o l st dir ag it rd b on cid extra

@@ -1,0 +1,179 @@
+{
+  "owner": "claude-s4p6b",
+  "item": "C27-R-mapped-refresh",
+  "state": "base=head passes BOTH gates at the DEFAULT caps; a moved main is still refused by 200-400 MB",
+  "source_base": 1789,
+  "candidate_binary": {
+    "path": "ws/p6b-childmem/spec/.lake/build/bin/mochid",
+    "sha256": "0139aa056c648f0ff563e08df9ed7d05700a129a654cc1734669b8058c01ba90"
+  },
+  "store": {
+    "seed": "a private clone of https://mochi.kirancodes.me at head 1745",
+    "main": 1745,
+    "live_files": 3833,
+    "line_texts": 1859642,
+    "tree_ops": 12545,
+    "tree_past_ids": 78623872
+  },
+  "caps": "DEFAULT: no --land-mem-mb (8 GiB = 8192 MB), no --land-hard-ms. Every number below is at the defaults production runs at.",
+  "the_find": {
+    "what": "The tree key's snapshot record is QUADRATIC and was rebuilt at every call site.",
+    "why_rebuilt": "memoHeads caches a file key's record and nothing else: keyInode p is none for the tree key, because treePath is []. So memoHeadLookup fell through to R.head for the tree, every time.",
+    "how_big": "12,545 tree ops whose past lists hold 78,623,872 op ids between them -- about 6,267 ancestors per op. Reconstructing it costs 4,454 ms and 1,921 MB.",
+    "measured_twice": "first read 4454 ms +1921 MB, second read 5147 ms +20 MB -- the same cost again, which is what proves it was not memoised.",
+    "how_often": "a refresh reads it at both undecided scans, the workspace snapshot, viewFilesAnyB, the conflict files, recreated and refreshMark: six to eight times."
+  },
+  "the_fix": {
+    "what": "memoHeadsTree: memoHeads plus one Thunk for the tree key.",
+    "proof": "memoHeadsTree_eq : memoHeadsTree R = R, unconditional, the same identity memoHeads already has; @[csimp] memoHeads_eq_tree hands it to every caller with no threading. Standard axioms.",
+    "files": "spec/Mochi/Foot/RequestHeads.lean, additions only beside memoHeads; nothing existing changed anywhere."
+  },
+  "base_is_head_default_caps": {
+    "note": "ABAB interleaved, one refresh each, same store copy, server_ms",
+    "loaded": [
+      40711,
+      40469,
+      40516,
+      42527
+    ],
+    "mapped": [
+      42671,
+      39560,
+      38490,
+      39968
+    ],
+    "loaded_median": 40614,
+    "mapped_median": 39764,
+    "ratio_median": 0.98,
+    "ratio_per_pair": [
+      1.05,
+      0.98,
+      0.95,
+      0.94
+    ],
+    "mapped_parent_peak_mb": [
+      699,
+      693,
+      692,
+      693
+    ],
+    "mapped_child_private_mb": [
+      6377,
+      6378,
+      6381,
+      6380
+    ],
+    "loaded_parent_peak_mb": [
+      7262,
+      7219,
+      7263,
+      7291
+    ],
+    "refused": 0,
+    "before_the_fix_same_caps": {
+      "child_private_mb": 8204,
+      "refused": 1,
+      "ratio": "about 1.5x"
+    }
+  },
+  "moved_main_default_caps": {
+    "behind_4_base_1741": {
+      "loaded_server_ms": 87357,
+      "mapped": "REFUSED",
+      "mapped_child_private_mb": 8379
+    },
+    "behind_5_base_1740": {
+      "loaded_server_ms": 72048,
+      "mapped": "REFUSED",
+      "mapped_child_private_mb": 8214
+    },
+    "reading": "6,378 MB (one tree record, base=head) plus about 1,900 MB for the SECOND view's tree record is 8,278 MB, which is the 8,214-8,379 MB measured. The cap is 8,192 MB, so a moved main is over by 200-400 MB and nothing else about it is different.",
+    "note": "loaded is much slower for a moved main (72-87 s against 40 s at head), so if mapped were not refused its ratio there would be well inside the gate -- it reached 43.7 s and 49.2 s before the cap tripped."
+  },
+  "per_structure_attribution": {
+    "note": "MOCHID_REFRESH_MEM=1, each term forced on the planner's own reader and its value dropped, so what stays is what the reader's memos retained. RSS delta in MB.",
+    "base_view_tree_record_first_read": 1921,
+    "base_view_tree_record_second_read": 20,
+    "texts_memo_forced": 0,
+    "base_table_published": 0,
+    "undecided_from_the_table": 1931,
+    "view_bytes_from_the_table": 0,
+    "view_bytes_per_file": 0,
+    "decoded_store_readStore": 173,
+    "head_view_files_Repo_files": 0,
+    "conflict_files": 304,
+    "snapshot_object_from_the_base_table": 1266,
+    "whole_flat_tryPlanTab": 464,
+    "reading": "the 1,931 MB on the first undecided scan and the 1,266 MB on the snapshot object are the SAME tree record being rebuilt, not three separate structures. Nothing else is above 310 MB."
+  },
+  "tests": {
+    "lake_build": "clean (887 modules, then mochi mochid mogi)",
+    "remote_test": "PASS loaded and PASS mapped (MOCHID_FOOTPRINT=1)",
+    "suites": "refresh_keeps, refresh_refusal, refresh_sides, agent_workflow, foot_table_conflict, resolve_race, loaded_flags, foot_reuse all ok"
+  },
+  "moved_main_attribution": {
+    "note": "MOCHID_REFRESH_MEM=1 at base 1741, head 1745, on the landed fix. Each term forced on the planner's own reader and dropped; RSS delta in MB.",
+    "base_view_tree_record_first_read": {
+      "ms": 6730,
+      "mb": 2555
+    },
+    "base_view_tree_record_second_read": {
+      "ms": 0,
+      "mb": 0
+    },
+    "head_view_tree_record_first_read": {
+      "ms": 13127,
+      "mb": 2563
+    },
+    "head_view_tree_record_second_read": {
+      "ms": 0,
+      "mb": 0
+    },
+    "R_head_tree_record": {
+      "ms": 0,
+      "mb": 0
+    },
+    "undecided_from_the_table": {
+      "ms": 2841,
+      "mb": 2,
+      "was": {
+        "ms": 5974,
+        "mb": 1931
+      }
+    },
+    "snapshot_object_from_the_base_table": {
+      "ms": 2871,
+      "mb": 1,
+      "was": {
+        "ms": 6004,
+        "mb": 1266
+      }
+    },
+    "view_bytes_per_file_viewFilesAnyB": {
+      "ms": 22465,
+      "mb": 350
+    },
+    "view_bytes_from_the_table_UFlatRetry": {
+      "ms": 1111,
+      "mb": 43
+    },
+    "conflict_files": {
+      "ms": 5537,
+      "mb": 317
+    },
+    "decoded_store_readStore": {
+      "ms": 3986,
+      "mb": 155
+    },
+    "texts_memo": {
+      "ms": 944,
+      "mb": 83
+    },
+    "reading": "The memo works: every second read of a tree record is free. What is left is that a moved main holds TWO records at once, 5.1 GB, against an 8,192 MB cap and a measured 8,214-8,379 MB. Everything else is now small."
+  },
+  "routes_to_the_remaining_200_400_mb": {
+    "serve_the_last_per_file_readers_from_the_table": "viewFilesAnyB +350 MB / 22,465 ms against UFlatRetry.view +43 MB / 1,111 ms for the same 3,826 files (landed, proved by view_eq); conflictsRead +317 MB, where HeadDocs.doc tab R is the tab-served doc with docs_eq proved. About 670 MB together. Both sit in LocalRefreshViews.readResult, which is codex-loaded-reads's by the split, so it is asked for on C27-R-mapped-refresh-p7-cache rather than taken.",
+    "derive_the_base_tree_from_the_head": "worth the whole 2.56 GB: the base's tree ops are a subset of the head's and the happens-before relation agrees on the ops present, so a filtered view of the head's record sharing its past lists is the base's record for liveFiles, lenientTree, treeConflicts and lastPath. A tree-level frame lemma of retreatTab's shape. Not started.",
+    "why_not_shrink_the_record": "each op's past is the change's shared ancestor list (about 6,267 ids) with the change's own ids appended AFTER it, so the shared part is the list's HEAD and ++ copies it per op. Sharing is unobservable and a reader may do it freely, but not for this shape -- it would need the common part to be the tail, which changes Tree.Op's value and so the store. Not a reader-side change."
+  }
+}

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "C27-R-view-first-plan-lane",
+  "group": "C27",
+  "state": "decide",
+  "owner": "—",
+  "ord": 27222,
+  "crit": true,
+  "dep": [
+   "C27-R-lane-deadline",
+   "C27-R-view-mapped-merged"
+  ],
+  "title": "A first multi-head view plan still holds ready appending requests in FIFO",
+  "detail": "Actual1748 private multi-head HTTP reproduction: initialheads1421/1422; lead1423 completed46.15s after first forwardedPOST; allfour queued refresh/land candidates ready by364.53s, but firstview heldFIFO until its600.631s request refused. Queued retries each bounded10.256–10.567s. Fresh1424/1425 then committed677.52/719.89s, no restart, capped logical effects0. Commit gap631.371s. Separate oldsinglehead-candidate case verified true stale multi-head view retry10649ms. No runtimefix applied by this follow-up. Default: record this separate first-plan gap and leave merged-view algorithm toP7, while P5 continues assignedP6b validation; changing initial deadlines or ordering needs an explicit design decision. Harness caveats and hashes in coord/C27-R-lane-deadline-concurrency.md/json; outcome is NOT uninterrupted liveness.",
+  "done_when": "Decide and prove a policy/reader path that reduces first multi-head view FIFO occupancy; repeat concurrent valid writes and report actual commit gaps without a daemon restart.",
+  "evidence": "coord/C27-R-lane-deadline-concurrency.md and -evidence.json"
+ }
+]

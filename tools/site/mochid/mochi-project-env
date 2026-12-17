@@ -22,18 +22,28 @@ snapshot() {
   cp "$STORE/.mochi/events.jsonl" "$1/.mochi/" 2>/dev/null || true
 }
 
-# headws DIR WS: main's head checked out at DIR/ws/WS, asked of this project's own
-# daemon over the loopback port. Use this, not "snapshot DIR" plus a local
-# `mochi workspace new`, for anything that only wants the files of head.
+# headws DIR WS: the files of main's latest NUMBERED change, checked out at DIR/ws/WS by
+# this project's own daemon over the loopback port. Use this, not "snapshot DIR" plus a
+# local `mochi workspace new`, for anything that only wants a recent tree of main.
 #
-# NOT `--base head --view` yet, though that is what a read-only job wants
-# (C31-G7-head-view). The view is landed and proved, but the daemon answers it
-# through the reload path: `--base head` is 3 s here because the prefix routes
-# (Direct.wsNewPrefix and its family) special-case it, and those do not know
-# `wsView` yet. Measured on the 1,175-landing clone, a view over the daemon hits
-# the server's time cap at 600 s. Switch this line when the prefix routes answer
-# it; until then a plain `--base head` on a single head lands nothing but the
-# event anyway.
+# NOT `--base head --view` any more (C27-R-view-plan-cost). A view of a main with SEVERAL
+# heads -- production's normal state, a merge about once a minute -- has to build the merge
+# change's snapshot map (`FState.landMap` over every key of every head's snapshot), and on
+# this store that took a planning child past its cap and left the commit lane waiting: one
+# fill at 00:02 ET took 1,802 s at a 14.8 GB peak with nine requests behind it. A NUMBERED
+# base takes the reader's own route instead (`planWsF`'s `.wsNew n (some i)` arm, through
+# `readView R i`): one change, no frontier, no merge, nothing reloaded.
+#
+# Nothing here needs EXACTLY head: these jobs check a recent landing of main and record
+# which one they checked, and `--base N` names it exactly.
+#
+# Read-only is kept BY CONSTRUCTION rather than by the marker: the checkout's `.mochi/base`
+# is removed, so `mochi land` in that workspace refuses it as not a workspace at all -- a
+# stronger guarantee than the view marker gave, which rested on `Base.parse` rejecting
+# `view ...` (itself a trusted-shell fact, C31-G7-base-parse-bridge). The change the files
+# came from is left in `.mochi/at` for the callers that record it. That also restores those
+# records: `$WWW/statements/mochi.json` did `int(at)` on `.mochi/base` and so wrote nothing
+# at all after at=1702, the last head before the view route took effect.
 #
 # snapshot() copies the store's two append-only files and NOT .mochi/footprint, so
 # a local checkout in the copy builds every mapped table from scratch: measured on
@@ -45,8 +55,8 @@ snapshot() {
 # store, against the same daemon.
 #
 # The token is the one the daemon was started with (mochid-project passes
-# $TOKENS/$NAME; mochid.service passes $TOKEN), so a landing it has to make -- a
-# `--base head` on a main with several heads merges first -- is authorised.
+# $TOKENS/$NAME; mochid.service passes $TOKEN). Neither the read nor the checkout appends
+# a change.
 headws() { # headws DIR WS
   # read the token from the environment's own paths, not from variables a sourcing
   # script might have for something else, and say nothing if neither is readable:
@@ -54,7 +64,12 @@ headws() { # headws DIR WS
   _tok=${MOCHI_TOKENS_DIR:-/etc/mochid/tokens}/$NAME
   [ -r "$_tok" ] || _tok=${MOCHI_TOKEN_FILE:-/etc/mochid/token}
   if [ -r "$_tok" ]; then _tv=$(cat "$_tok"); else _tv=; fi
+  _url="http://127.0.0.1:$PORT"
+  # main's newest change, as the daemon reports it: `mochi log` lists main newest first
+  _at=$(MOCHI_TOKEN=$_tv "$BIN/mochi" log -n 1 --remote "$_url" 2>/dev/null | awk 'NR==1{print $1}')
+  case "$_at" in '' | *[!0-9]*) return 1 ;; esac
   ( cd "$1" || exit 1
-    MOCHI_TOKEN=$_tv "$BIN/mochi" workspace new "$2" --base head \
-      --remote "http://127.0.0.1:$PORT" )
+    MOCHI_TOKEN=$_tv "$BIN/mochi" workspace new "$2" --base "$_at" --remote "$_url" ) || return 1
+  printf '%s\n' "$_at" > "$1/ws/$2/.mochi/at" || return 1
+  rm -f "$1/ws/$2/.mochi/base"
 }

@@ -1,0 +1,16 @@
+[
+ {
+  "id": "C27-R-resolve-refusal-outer",
+  "group": "C27",
+  "owner": "codex-s4p2",
+  "state": "done",
+  "ord": 27312,
+  "dep": [
+   "C27-R-resolve-effect"
+  ],
+  "title": "Make refused resolve retries effect-free with a proved outer guard",
+  "done_when": "Outer guard removes all effects from refused resolves, preserves current effect-free errors and successes exactly, old guard/statements unchanged; 31-check witness registered as regression and native local/daemon routes verified; standard gates, land and clean status.",
+  "detail": "Lead-approved A: new outer guard makes refused resolve retries effect-free, including batchless exit5; preserves old inner guard, all statements, complete successes and already effect-free errors. Loaded/mapped local, loaded daemon memo/child/fallback, one-shot and packed mapped commit paths covered. New packed policy inspects tags without expanding file bytes. Fresh workspace p2-resolve-refusal-head1839 is based on current code head1839; the actual merged-main read-only clone entire Spec is byte-exact to that parent. Surgical patch preserves incoming changes, never edits metadata and asserts new paths absent. Independent1836→parent1839 and parent1839→candidate audits are exact empty deltas. This ordinary landing publishes no unchecked join. A precedes separately approved B; cap failures are recorded on C27-R-refresh-cap-1836.",
+  "evidence": "Final native/default builds;31 pure checks;12 compiled loaded/mapped local/daemon JSON/text child/in-process routes, mismatches0;20 standard-axiom lemmas; both old statement/Spec/approved/meaning audits exact and empty; no_sorry_text0; TCB/board pass; fuzz regressions: 28 passed, 1 still failing as expected, 0 failed. coord/C27-R-resolve-refusal-outer-evidence.json"
+ }
+]

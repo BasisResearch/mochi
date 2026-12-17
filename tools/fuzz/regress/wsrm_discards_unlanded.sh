@@ -21,7 +21,10 @@ for s in L S; do
   (cd "$T/$s" && "$M" init >/dev/null && "$M" snapshot --agent setup src >/dev/null) || fail seed
  done
 printf 'tok\n' > "$T/token"
-PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
+# C27-R-daemon-crash-flake: a port from `$$ % 20000` can already be in use, and a
+# daemon that fails to bind is not noticed -- the client then talks to whatever else
+# holds the port. Ask the kernel for a free one instead.
+PORT=$(python3 "$B/../../../../tools/remote/free_port.py"); URL=http://127.0.0.1:$PORT
 runM() {
   (cd "$ROOT" && if [ "$kind" = remote ]; then "$M" "$@" "$reader" --remote "$URL"; else "$M" "$@" "$reader"; fi)
 }

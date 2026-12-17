@@ -167,6 +167,69 @@ theorem good_mergeHeads {st st' : State} {ag it : String} {acts : List Action} (
   · rw [hnil] at ho; cases ho
   · rw [hnil] at ho; cases ho
 
+/-- The change a mode command makes (C27-R-modes-land): deps are the frontier, as `merge-heads`,
+and one tree op per entry at a fresh id. -/
+def chObj (st : State) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
+    (ag it : String) : ChangeObj :=
+  ⟨⟨st.nextChange, st.frontier, ops.zipIdx.map fun ((f, p, n, k), j) =>
+      ⟨[], (⟨st.nextId + j, .chmod f p n k,
+        sortIds (((st.headView.get treePath).asTree.ops).map (·.id)) ++
+          (List.range j).map (st.nextId + ·)⟩ : Tree.Op)⟩, [], ⟨ag, it⟩⟩, []⟩
+
+theorem doChmods_eq {st st' : State} {ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
+    {ag it : String} {acts : List Action} (h : doChmods st ops ag it = .ok (st', acts)) :
+    ∃ hh objs s1, ObjStore.putObj objHash changeObjC (chObj st ops ag it) st.objs = some (hh, objs) ∧
+      st.store.submit (chObj st ops ag it).change = some s1 ∧ s1.land st.nextChange = some st'.store ∧
+      st' = ⟨objs, st.log ++ [.submit hh, .land st.nextChange], st'.store, st.texts⟩ ∧
+      acts = [.append objFile (frame (changeObjC.enc (chObj st ops ag it))),
+        .append logFile (writeRecords Codec.bytes [.submit hh, .land st.nextChange]),
+        say s!"change {st.nextChange} landed\n"] := by
+  unfold doChmods at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · next hh objs hput =>
+    split at h
+    · next s1 hs1 =>
+      split at h
+      · next s2 hs2 =>
+        simp only [Except.ok.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        exact ⟨hh, objs, s1, hput, hs1, hs2, by simp, rfl⟩
+      · cases h
+    · cases h
+  · cases h
+
+/-- **A mode change keeps the store well built.** Its edits are TREE ops, and `good_submit`'s
+obligations are all about line ops, so this is `good_mergeHeads`' proof with the same empty
+line history (C27-R-modes-land). -/
+theorem good_chmods {st st' : State} {ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
+    {ag it : String} {acts : List Action} (G : Good st.store)
+    (h : doChmods st ops ag it = .ok (st', acts)) : Good st'.store := by
+  obtain ⟨hh, objs, s1, -, hs, hl, -, -⟩ := doChmods_eq h
+  have hnil : ∀ p, lopsAt (chObj st ops ag it).change p = [] := by
+    intro p
+    cases p with
+    | nil => rfl
+    | cons a q =>
+      simp only [lopsAt, chObj, List.filterMap_map]
+      refine List.filterMap_eq_nil_iff.2 fun e he => ?_
+      obtain ⟨x, -, hx⟩ := List.mem_map.1 he
+      obtain ⟨⟨f, par, nm, k⟩, j⟩ := x
+      simp only at hx
+      subst hx
+      rfl
+  refine good_land (good_submit G hs (fun d hd => (mem_front.1 hd).1) (fun p o ho => ?_)
+    (fun p => by rw [hnil]; exact List.nodup_nil) (fun f o ho => ?_)
+    (fun f => ⟨[], by rw [hnil]; exact Lines.Hist.nil, fun o ho => absurd ho List.not_mem_nil⟩)) hl
+  · rw [hnil] at ho; cases ho
+  · rw [hnil] at ho; cases ho
+
+theorem doChmods_run {st st' : State} {ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
+    {ag it : String} {acts : List Action} (h : doChmods st ops ag it = .ok (st', acts)) :
+    EStore.Run st.store st'.store := by
+  obtain ⟨hh, objs, s1, -, hs, hl, -, -⟩ := doChmods_eq h
+  exact .step (.submit _ hs) (.step (.land _ hl) (.refl _))
+
 theorem doMergeHeads_run {st st' : State} {ag it : String} {acts : List Action}
     (h : doMergeHeads st ag it = .ok (st', acts)) : EStore.Run st.store st'.store := by
   obtain ⟨hh, objs, s1, -, hs, hl, -, -⟩ := doMergeHeads_eq h

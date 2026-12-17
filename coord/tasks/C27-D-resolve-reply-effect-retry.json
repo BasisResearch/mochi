@@ -1,0 +1,18 @@
+[
+ {
+  "id": "C27-D-resolve-reply-effect-retry",
+  "group": "C27",
+  "owner": "Kiran",
+  "state": "done",
+  "ord": 27311,
+  "dep": [
+   "C27-R-resolve-effect"
+  ],
+  "title": "Resolve retries violate unrestricted refusal/effect and per-attempt committed claims",
+  "done_when": "Kiran reviews minimal fixes; preserve refusal NoEffect without excluding retries and settle explicit per-attempt versus historical success claim before implementation.",
+  "detail": "Kiran approved B exactly as proposed,2026-12-17, relayed by lead: retried resolve reports this attempt's committed/change/wrote/removed from actual Plan, committed:false/change:null on replay; earlier landing separately replayed_change. No other behavior or statement weakening approved. Lead separately approved A's outer effect-free refusal guard, landed as change1841; B is implemented and gated after A. Approval recorded in spec/pinned; docs/agent-skill.md explains new field. All existing theorem types and Spec definitions remain unchanged. Original counterexample: coord/C27-R-resolve-effect.md; implementation: C27-R-resolve-reply-effect-retry.",
+  "evidence": "54 new standard-axiom lemmas;39 pure checks and12 compiled fresh/replay routes, mismatches0; all existing statement/Spec/approved/meaning deltas empty and exact; no_sorry_text0; fuzz regressions: 29 passed, 1 still failing as expected, 0 failed. coord/C27-R-resolve-reply-effect-retry-evidence.json",
+  "accepted_by": "Kiran",
+  "accepted_at": "2026-12-17"
+ }
+]

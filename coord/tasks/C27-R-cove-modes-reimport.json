@@ -1,0 +1,21 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-cove-modes-reimport",
+  "title": "The hosted Cove store has no file modes at all, and re-importing it to get them is waiting on Kiran's yes",
+  "owner": "—",
+  "state": "decide",
+  "blocked_on": "Kiran's decision, and the mode-strip fix landing first",
+  "dep": [
+   "C27-R-cove-import",
+   "C27-R-modes-land"
+  ],
+  "crit": false,
+  "done_when": "either the cove store is re-imported with a modes-aware mogi so its 68 executables and its symlink are in the store, or it is recorded that Cove's modes live only on GitHub and a Mochi checkout is not a runnable Cove tree.",
+  "detail": "fuzz 2026-12-15, measured during the mode-strip audit, read-only. Checkouts of the cove project at change 123 and at change 124 both have ZERO executables, ZERO symlinks, and an EMPTY ws/NAME/.mochi/modes. Nothing was stripped there -- the store never had modes, because I imported it at base 1521 with a mogi that did not read git's modes, which is the consequence recorded in coord/C27-R-cove-import.md section 2. So Kiran's 68 executable scripts and terminfo/78 exist only on GitHub, where the mirror's keepmodes protects them by path, and a Mochi checkout of Cove is still not a runnable tree: build-terminfo, autoformat, benchmark.py and 65 others come out 644, and terminfo/78 comes out as a one-byte file holding its target. A re-import with the current mogi WOULD give the store its modes -- I verified that on a private copy: 123 commits imported with the 1613 mogi produce 69 mode lines, build-terminfo checks out 755 and terminfo/78 is a real symlink. TWO CONDITIONS before anyone does it. First, Kiran's yes: re-importing the hosted project is a decision about her repository, not a cleanup. Second, the mode-strip bug must be fixed first (tests's critical item, itemsc fixing): main already lost modes twice in the 1685-1689 window, so a re-import landed before the fix would have its 69 modes reverted by the next agent's refresh-and-land, which would look like the import failing.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "Read-only checkouts fuzzcove123 and fuzzcove124 on the cove project; the 1613 re-import measurement in coord/C27-R-fuzz.md.",
+  "ord": 2316
+ }
+]

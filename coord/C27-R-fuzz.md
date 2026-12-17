@@ -1090,3 +1090,326 @@ consistently — but an IP, a tunnel or a second hostname hits it. Filed as
 **C27-R-project-identity-inert** (not crit: the failure mode is a false refusal that
 changes nothing, which is the safe direction). The proofs for the identity rule are
 already written and admitted; what is missing is the two lines that record and pass it.
+
+## 16. The modes arm, and what it found before it could run properly
+
+Built against 1591's surface: create, `chmod`, symlink, rename and delete of both kinds,
+**two users setting disagreeing modes on one path** and both landing, refresh and resolve
+between, with a new check **P8-modes-applied** — every path `WS/.mochi/modes` names must
+*be* that on disk, and nothing may be executable or a symlink that the file does not
+name, so a bit cannot survive from an earlier checkout or be invented by the shell.
+
+Four seeds ran clean, and the counters said why that meant nothing:
+
+```
+mode_on_disk_plain: 249      modes_chmod_exe: 2      modes_make_link: 3
+                             (and no mode_on_disk_exe, no mode_on_disk_link at all)
+```
+
+**No checkout ever received an executable bit or a symlink.** By hand:
+
+```
+before land:     s.sh=755   link -> a.txt
+land exit=0      change 2 submitted / change 2 landed
+fresh checkout:  s.sh=644   link = <not a symlink>   .mochi/modes = []
+```
+
+**`mochi land` does not capture file modes.** Everything 1591 added works — the create
+op's mode, the mode-change op, `modeConflict`, the checkout writing `.mochi/modes` for
+the shell, `mogi import`/`export` — and `tools/modes_mirror_test.sh` passes. But every
+one of those paths is reachable only **from git**: the mirror test drives each case with
+`mogi import --mochi`, and its step 3, *"a mode can be DROPPED (chmod -x, landed,
+exported)"*, means git committed the chmod and the **import** landed it. Nothing in the
+shell reads a mode off a workspace's disk, so a landing has no way to express one.
+
+So the lead's property — *a checkout's exec bits and symlinks match the merged mode
+state* — holds **vacuously** for any store built by landing. Filed as
+**C27-R-land-drops-modes** (crit) with a fixture in the gate; the arm stays, because once
+the client half exists it is the thing that will exercise it, and `--p2-seed` already
+points it at an imported store where modes do exist.
+
+`run_all.sh` on 1613: **10 passed, 2 still failing as expected, 0 failed.**
+
+### The second half: an edit is safe, a rename is not
+
+The lead's question was whether Kiran editing a Cove script breaks it. Tested on 1613
+against a Cove store **re-imported with the modes-aware `mogi`** — the earlier import
+predated 1591 and carried no modes, so testing on it would have proved nothing.
+
+| what an agent does to an imported executable | checkout after landing |
+| --- | --- |
+| **edits its bytes** | **755 kept**, still named in `.mochi/modes` |
+| **renames it** (no edit at all) | **644**, not named |
+| **renames the symlink** `terminfo/78` | a plain file holding its target |
+| untouched (`benchmark.py`, the other 67) | 755, unaffected |
+
+Baseline recorded so the result is not vacuous: the re-imported store has **69 mode
+lines**, `build-terminfo` checks out **755**, `terminfo/78` is a real symlink to `x`. So
+import, modes and checkout all work; the rename path specifically drops the mode, and the
+count falls 69 → 67.
+
+A rename creates a **new key** at the destination and nothing carries the source's mode
+onto it — the same shape as the refresh byte-loss family, losing a mode instead of bytes.
+A fix that only turns `chmod` into a mode op will not close this half, so both halves
+live in **C27-R-land-drops-modes** and both fixtures are in the gate. The second one
+builds its own git repository and **fails loudly if the import did not set the bit**,
+rather than passing when there is nothing to lose.
+
+## 17. The project id on 1634: every scenario holds, and the false refusal is gone
+
+tests's store-derived id (1630) closes **C27-R-project-identity-inert**. Four scenarios,
+one case each, on head 1634:
+
+```
+GET /api/project:  project one = 4185c344290d9dca66126cea5bac21d669e64e5a0d04216404e24c26d5390bb4
+                   project two = a343f0768b08d76f8f35cb52b4a008e509107ab2ab8ac1fbcb3dfe6502af39d1
+workspace records: project=4185c344...  remote=http://127.0.0.1:55346
+```
+
+**A. Every command aimed at the other project refuses, names both ids, changes nothing.**
+`land`, `refresh`, `resolve`, `claim`, `workspace status`, `diff` — exit 1, project two's
+objects and log byte-identical, and the reply names the workspace's id *and* the
+target's. `workspace rm` hits the unlanded-edits guard first; with `--discard-unlanded`
+it reaches the project guard and refuses the same way.
+
+**B. An old workspace with no recorded id** (`.mochi/project` removed) still refuses,
+through the URL fallback: *"workspace ws/o belongs to http://127.0.0.1:55346, and this
+command is aimed at project a343f076…"* — the URL on its own side, the id on the
+target's.
+
+**C. `--project-override`** lands into the other project. It does what it says.
+
+**D. The false refusal is gone.** The same project reached at `http://localhost:PORT`
+instead of `http://127.0.0.1:PORT` now **lands cleanly** once both sides know the id —
+`identity_match_allows` reaching production. On 1578 this was refused and the only escape
+was the override.
+
+The arm now asserts the naming permanently: a cross-project refusal whose workspace has a
+recorded id must contain that id (`cross_project_refusal_named_the_id`, 7 in the first ten
+seeds), falling back to a counted URL-fallback case when there is no id.
+
+### Two of my own bugs found on the way, both the same species
+
+* **Test ordering:** my first matrix ran `--project-override` *before* the second-URL
+  case, so the override moved the workspace's base into project two and case D failed
+  with "change 2 has not landed" — nothing to do with the guard. Re-run on a fresh
+  workspace, it passes.
+* **A deliberate deletion counted as lost bytes:** the modes arm's `delete_exe` unlinks
+  the file and lands that, and I was asserting its bytes must survive — so P3 reported
+  *"in NO STORE AT ALL"* for content the fixture had asked Mochi to drop. `delete_exe`,
+  `make_link` and `link_to_file` now retire their tokens the way `apply_edit` already
+  retires a deletion. With both fixed: 10 seeds, 0 failing.
+
+## 18. The gate-suite flake is a port collision, not a filesystem race
+
+Reproduced on demand, fixed, gated.
+
+**The mechanism.** `retry_test.sh` took its port from `$$ % 20000` and its *second*
+daemon from `PORT + 1`. When anything else already held that number the daemon failed to
+bind — and both readiness waits were `for i in $(seq 50); do grep -q ready …; done`
+**with no check afterwards**, so the run carried on and the client talked to whatever
+else was listening. `workspace new q --base 1` then *succeeded* against a foreign store
+with no `D.lean`, and the suite died two lines later:
+
+```
+FileNotFoundError: [Errno 2] No such file or directory: 'C2/ws/q/D.lean'
+```
+
+which is the reported failure. Reproduced deterministically by pinning the suite's ports
+and serving a different store on the second one.
+
+**It also explains the original one-line evidence.** `mochid: objects: mapped (0 MB)` is
+the last line of the readiness timeout's *log tail*, which is why the failure looked like
+a daemon startup problem. Under a forced collision the fixed suite now ends with exactly
+that tail, behind a message that names the real cause.
+
+**The fix.** `tools/remote/free_port.py` asks the kernel for free ports (bind 0, held
+until all N are chosen, never returning 7878/7879); `retry_test` uses it for both
+daemons and `daemon_crash_test` for its own, which it restarts 7–16 times a run. Both
+readiness waits now **fail with how long they waited**. And after readiness each daemon
+is checked to be serving *this* suite's store, by comparing the served change count with
+the store on disk.
+
+That last check cost me two wrong assertions first: I probed for a known file, and
+`show main.py` failed for an honest reason — the suite **deliberately conflicts** that
+path, and `show` of a conflicted path errors. The lesson is the one that keeps recurring
+here: a check written from an assumption about the fixture, rather than from the fixture,
+fails on the fixture's own correct behaviour.
+
+**Gated:** `tools/remote/port_collision_test.sh` occupies the port and requires the suite
+to fail with a message naming the port or the store mismatch — a `FileNotFoundError`, or
+any unnamed failure, is a regression of the fix.
+
+**Verified:** the gate passes (`port collision: named it`), **12 rounds × 2 suites all
+PASS**, `tools/remote_test.sh` still PASS.
+
+**Not claimed closed:** ten other suites take their port the same way — `remote_test`,
+`board_land_test`, `refresh_keeps_test`, `disk_test`, `refresh_sides_test`,
+`fields_resolve_remote_test`, `resolve_race_test`, `upgrade_test`, `eintr_test`, and one
+of my own fixtures. The same collision can hit any of them; `free_port.py` is there for
+whoever converts them, and mine are next.
+
+## 19. Every suite on free ports, and four that were already red
+
+All **26** scripts that derived a port from `$$ % 20000` now ask the kernel instead:
+sixteen gate suites and ten of my own fixtures. Every *assignment* of a port becomes a
+fresh `free_port.py` call, including the derived ones (`board_land_test` reassigned
+`PORT=$((PORT + 1))` twice, `fields_resolve_remote_test` once), because a kernel-chosen
+port says nothing about `PORT + 1`.
+
+Checked mechanically rather than by eye: for each converted file I fetched main's copy
+with `mochi show` and diffed — **26 files changed only in port and guard lines, 0 with
+any other change.**
+
+Two mistakes of mine on the way, both caught before landing:
+
+* My first helper path was `$(dirname "$0")/../../tools/remote/free_port.py` from
+  `tools/fuzz/regress/` — which resolves to `tools/tools/remote/…`. Worse, **these
+  scripts `cd "$T"` before they would have used it**, so a `$0`-relative path would have
+  broken even where the spelling was right. Every file now uses the absolute root
+  variable it already computes before any `cd` (`$R`, or `$B/../../../..`).
+
+### The four already red
+
+Twelve suites pass repeatedly in the loop. Four fail **every** time on head here:
+
+| suite | failure |
+| --- | --- |
+| `disk_test` | `a workspace file is a hard link` |
+| `eintr_test` | `under injected EINTR: initialised .mochi` (message varies) |
+| `lockfree_test` | `rd.1 is not a prefix of the final log` |
+| `auto_land_notice_test` | fails with **no FAIL line at all** |
+
+**Not caused by the conversion** — established before reporting it: I fetched main's own
+unconverted copies with `mochi show`, ran those from their real locations, and all four
+fail identically. **Not a TMPDIR filesystem issue** either: `/tmp` and the repository are
+both btrfs here, and all four still fail with `TMPDIR` on the repository's filesystem.
+
+So they are broken for everyone on head, or broken on this machine's configuration, and
+with one machine I cannot tell which. Filed as **C27-R-four-suites-red-on-head** for
+whoever owns each. It matters for the same reason the flake did: an agent who runs the
+gate today sees four red lines and has to decide they are "known red", and a red line
+that is routinely ignored stops being evidence.
+
+## 20. `lockfree_test`'s "not a prefix" is a stale check, not a consistency bug
+
+The lead was right to ask for this one directly: a concurrent reader seeing a log that
+is not a prefix of the final one would be a real consistency bug. It is not one.
+
+Reproduced with the temp dir kept, then read the artefacts rather than inferred:
+
+```
+rd.1 (1 line):        1 setup
+final.log (13 lines): 13 w  edit 12          <- newest first
+                      …
+                       1 setup
+```
+
+`rd.1` is a **genuine state of the store** — one change, `setup`. The final listing is
+**newest first**, so an early read is a *suffix* of it, and the suite's
+`head -n $n final.log | cmp - rd.$i` was comparing `13 w edit 12` against `1 setup`.
+
+The lock-free read property holds. The *check* was written when the local `mochi log`
+printed oldest-first and unbounded; **C27-R-log-parity** made the local log the remote
+one — newest first, and only the 20 most recent unless asked. At 40 edits the suite's own
+final-count assertion (`N + 1` lines) was unsatisfiable for the same reason, which is the
+tell that the suite, not the store, had gone stale.
+
+Fixed: readers and `final.log` pass `-n 1000000`; a read of n changes must equal the
+**last** n lines of the final listing — with newest-first, exactly "the oldest n changes",
+the state the store really was in; and the wording says *a state the store was in*,
+because "prefix" is now the wrong word. Three consecutive runs at 40 edits, 23–24
+lock-free reads each: all pass.
+
+This is the third thing the log-parity change quietly broke for me — after my P5 check
+and the mogi harness's change count. Each time the symptom pointed at the store and the
+cause was a reader that assumed the old format.
+
+## 21. The derived ports my first conversion missed, found by the loop
+
+The 12-round loop caught `remote_test` failing **once in nine runs**, and it was the same
+bug I had just fixed, in the sites my converter did not reach:
+
+```
+OSError: [Errno 98] Address already in use
+  socketserver.TCPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+```
+
+My regex rewrote every assignment *ending* in `PORT=` — which by luck caught
+`TCPORT=`/`BPORT=` — but not `NP=$((PORT + 3))` or `VP=$((PORT + 1))`, the ports of
+remote_test's own stand-in HTTP servers. **A derived port is not free because `PORT`
+was.** Converted in five more files (`remote_test`, `refresh_refusal_test`,
+`cove_link_mochi_test`, `cove_link_forward_test`, `foot_reuse_test`); there are now no
+`$((PORT ± N))` ports anywhere in `tools/`.
+
+Verified on protocol 4: `remote_test` PASS, `refresh_refusal_test` ok,
+`foot_reuse_test` mismatches 0.
+
+That the loop found this is the argument for the loop. One pass of each suite would have
+shown green, and the residual 1-in-9 would have gone on looking like the flake I had just
+claimed to fix.
+
+## 22. Protocol 4, and `mochi upgrade` now works on NixOS
+
+The bump refused my protocol-3 client on `refresh` (reads kept working, which is how I
+could still fetch at head). `mochi upgrade --remote … --output <scratch>` then did
+something this fleet's notes say is impossible here: it fetched the published
+linux-x86_64 client, found it cannot execute on NixOS — the `nix.dev` stub-ld message
+that is `C27-R-client-upgrade-nixos`'s original diagnosis — and then **built the
+hash-checked published source with lake**, finishing `upgraded mochi to protocol 4, build
+1676`. That client refreshed my workspace against production.
+
+So the note that item produced, "a NixOS host must build from its workspace instead of
+upgrading", is now stricter than necessary. Recorded as an amendment on the item rather
+than reopening it; the line to soften lives in `tools/skills/mochi-fleet/SKILL.md`.
+
+**And both modes fixtures now pass** on 1680 — itemsc's client half landed, so a chmod
+and a symlink survive a landing, *and* a rename keeps them. `C27-R-land-drops-modes` is
+done, both halves, with the gate at **13 passed, 1 still failing as expected, 0 failed**.
+
+## 23. The mode strip has already hit main, twice (read-only audit, 2026-12-15)
+
+Asked whether a refresh-then-land had already stripped exe bits since 1676. It had.
+Read-only: the forge exposes no modes (`/api/forge/files`, `/tree`, `/change/N` have no
+mode field; `/api/forge/modes` is 404), so modes were read from checkouts'
+`ws/NAME/.mochi/modes` at `--base N` of landed changes, which lands nothing and appends
+only a `workspace_new` event.
+
+| change | modes on main |
+| ---: | --- |
+| 1675 | **0** — modes begin at 1676, so nothing existed to lose before it |
+| 1684 | 0 |
+| **1685** (itemsc) | **5**: `tools/refresh_sides_test.sh`, `tools/modes_land_test.sh`, `tools/modes_mirror_test.sh`, `tools/fuzz/regress/walk_dangling_symlink_aborts.sh`, `tools/fuzz/regress/walk_symlink_dir_lands_twice.sh` |
+| 1686 | 5 |
+| **1687** (tests) | **1** — only `refresh_drops_modes.sh`; **all five were stripped** |
+| 1688 | 5 — restored |
+| **1689** (itemsc, head) | **5**, and `refresh_drops_modes.sh` has **lost** its bit |
+
+Two strips, each by the next agent's landing: 1687 reverted the five itemsc set at 1685;
+1689 restored them but reverted the one tests set at 1687. At head exactly one file is
+wrong — `tools/fuzz/regress/refresh_drops_modes.sh`, tests's own fixture for this bug.
+
+**Cove:** no modes at all, at 123 and 124 — zero executables, zero symlinks, an empty
+modes file. Nothing was stripped because the store never had modes; they live only on
+GitHub, where `keepmodes` protects them by path. Filed as
+**C27-R-cove-modes-reimport**, waiting on Kiran's yes *and* on the strip being fixed
+first, or a re-import's 69 modes would be reverted by the next landing.
+
+# ======== Handoff ========
+
+The board carries the rest: **C27-R-fuzz-handoff** (the box sweeps, their logs, how to
+stop them, and the slice rules), **C27-R-cove-modes-reimport** (waiting on Kiran), and
+**C27-R-daemon-crash-flake** (the port conversion's final state: 1669 and 1682, no
+`$$ % 20000` and no `$((PORT + N))` left in `tools/`).
+
+Open findings of mine, for whoever picks them up: **C27-R-cove-concurrent-oom** (crit,
+pre-1531 configuration only), **C27-R-cross-project-land** (crit, routed to tests),
+**C27-R-textgate-scope**, **C27-R-four-suites-red-on-head** (three left after lockfree),
+and **C27-R-project-identity-inert** which 1630 closed.
+
+If one thing survives from today, let it be the habit the counters encode: **a green run
+is a claim about what ran, not about what works.** Three sweeps today were green because
+nothing landed, a fixture passed because its baseline was absent, a monitor said "no
+impact" while production was degraded, and a suite went red for a check that had gone
+stale rather than a store that had gone wrong. Every one was found by asking what the run
+actually did, not by trusting its exit code.

@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-statement-check-test-lake",
+  "title": "tools/fuzz/regress/statement_check.sh fails 12 of 13 on NixOS: mochi-statement-check's PATH has no lake",
+  "owner": "",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "the statement_check regression passes on a NixOS fleet host, or the suite says plainly that it needs a toolchain bin dir carrying lake and skips rather than fails when there is none.",
+  "detail": "ckptb1 2026-12-16, found while running C27-R-clone-ckpt's gates and verified NOT to be that change. `tools/fuzz/regress/run_all.sh` reports `22 passed, 1 still failing as expected, 1 failed`; the one failure is `statement_check.sh`, which runs `tools/site/mochid/statement_check_test.py` and fails 12 of 13 cases with `mochi-statement-check: Command '['lake', 'build', 'Mochi']' returned non-zero exit status 127`. 127 is command-not-found: `tools/site/mochid/mochi-statement-check` builds its child environment as `PATH=<MOCHI_LEAN>/<toolchain>/bin:/usr/bin:/bin` (line 146), which is right on the server, where the elan toolchain's bin carries `lake`. On a NixOS fleet host the test's fake toolchain bin has no `lake` and neither does /usr/bin:/bin, so every case that reaches a build fails. ATTRIBUTION: the same suite fails identically in a workspace of UNMODIFIED 1799. This is the same shape as the `python3`-absent trap itemsc recorded on C27-R-clone-ckpt -- an EXIT=127 that reads as a code failure and is not one -- and it costs every agent on this host the ability to read that gate as green. The fix is either to let the harness find a `lake` (put one in the fake toolchain bin, or let the PATH it builds inherit one) or to make the suite skip with a message when there is no `lake`, the way the memory-cap case already skips when RLIMIT_AS is unavailable. Not fixed here because it is the statement gate's own harness and not this item's ground.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2287
+ }
+]

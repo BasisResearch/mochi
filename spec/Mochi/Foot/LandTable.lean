@@ -39,6 +39,84 @@ theorem undecidedTab_eq (tab : Option TabI) {R : Rd} {st : FState}
     undecidedTab tab R on named = undecidedRd R on named := by
   cases on <;> simp only [undecidedTab,undecidedRd,fileLinesTab_eq tab I hR ht]
 
+
+/-! ## The undecided scan without the pair list (C27-R-mapped-refresh)
+
+`undecidedTab` asks only whether each live file's lines READ -- `.isNone` -- and
+with a matching table that answer is whether every line id of the entry has a
+text. The definition gets there by building the whole list of (id, bytes) pairs
+for every file and throwing it away: two scans of a production view per refresh,
+3.7M pairs each. `ids.all` is the same answer without the list
+(`mapM_pair_isNone`, by induction, for every reader and every id list), so the
+compiled scan is that one.
+-/
+
+theorem mapM_pair_isNone (g : Nat → Option ByteArray) : ∀ ids : List Nat,
+    (ids.mapM fun x => (g x).map fun b => (x,b)).isNone = !ids.all fun x => (g x).isSome := by
+  intro ids
+  induction ids with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.mapM_cons, List.all_cons]
+    cases hx : g x with
+    | none => simp
+    | some b =>
+      simp only [Option.isSome_some, Bool.true_and, Option.map_some, Option.bind_eq_bind,
+        Option.bind_some]
+      cases hr : (xs.mapM fun x => (g x).map fun b => (x,b)) with
+      | none => rw [hr] at ih; simpa using ih
+      | some l => rw [hr] at ih; simpa using ih
+
+/-- `(fileLinesTab ...).isNone` without building the pair list. -/
+def fileLinesNone (tab : Option TabI) (R : Rd) (on : Option ChangeId) (f : Nat) : Bool :=
+  match tab with
+  | none => (fileLinesARd R (baseGetRd R on (fileKey f))).isNone
+  | some t =>
+    if flatBaseMatches R on t.c then
+      match t.m[f]? with
+      | none => (fileLinesARd R (baseGetRd R on (fileKey f))).isNone
+      | some ids => !ids.all fun x => (R.text x).isSome
+    else (fileLinesARd R (baseGetRd R on (fileKey f))).isNone
+
+/-- **The same answer, for any table, any reader, any base and any file.** -/
+theorem fileLinesNone_eq (tab : Option TabI) (R : Rd) (on : Option ChangeId) (f : Nat) :
+    fileLinesNone tab R on f = (fileLinesTab tab R on f).isNone := by
+  unfold fileLinesNone fileLinesTab
+  cases tab with
+  | none => rfl
+  | some t =>
+    dsimp only
+    split
+    · cases hm : t.m[f]? with
+      | none => rfl
+      | some ids => simp only [mapM_pair_isNone]
+    · rfl
+
+def undecidedTabFast (tab : Option TabI) (R : Rd) (on : Option ChangeId) (named : List String) :
+    List (Nat × List String) :=
+  match on with
+  | none => []
+  | some n =>
+    let get := baseGetRd R (some n)
+    let tops := (get treePath).treeOps.toList
+    let fs := (liveFiles tops (lenientTree tops)).filter fun (_, p) => !p.contains ".mochi"
+    (fs.filter fun (f, _) => fileLinesNone tab R (some n) f && !named.contains s!"F{f}") ++
+    ((treeConflicts tops).eraseDups.filter fun f => !named.contains s!"F{f}").map fun f =>
+      (f, (lastPath tops (tops.length + 1) f).getD [])
+
+theorem undecidedTabFast_eq (tab : Option TabI) (R : Rd) (on : Option ChangeId) (named : List String) :
+    undecidedTabFast tab R on named = undecidedTab tab R on named := by
+  cases on <;> simp only [undecidedTabFast, undecidedTab, fileLinesNone_eq]
+
+@[csimp] theorem undecidedTab_eq_fast : @undecidedTab = @undecidedTabFast := by
+  funext tab R on named
+  exact (undecidedTabFast_eq tab R on named).symm
+
+#print axioms mapM_pair_isNone
+#print axioms fileLinesNone_eq
+#print axioms undecidedTabFast_eq
+#print axioms undecidedTab_eq_fast
+
 end Mochi.Foot
 namespace Mochi.Foot.PreviewRd
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
@@ -58,6 +136,7 @@ def checkedTabKeys (tab : Option TabI) (cache : KeyCache) (R : Rd) (inp : Input)
   let xr := frames [cobjC.enc o]
   let yr := frames ([Record.submit (objHash (cobjC.enc o)), Record.land o.id].map (Record.codec Codec.bytes).enc)
   if xs == xr && ys == yr then
+    if !(PreviewRd.modeOpsRd A inp).isEmpty then none else
     if RetryRd.findKeys added A ag it b files == some (some o.id) then some acts else none
   else none
 

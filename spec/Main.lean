@@ -1,12 +1,20 @@
+import Mochi.Remote.ResolveRefusalPacked
+import Mochi.Remote.ResolveReplyEffectPacked
 import Mochi.Shell.LocalLandFlat
 import Mochi.Foot.LocalLandPolicy
 import Mochi.Foot.LocalLandPrepared
+import Mochi.Foot.LocalLandQueries
+import Mochi.Foot.LocalRefreshResolve
+import Mochi.Foot.LocalRRSelected
 import Mochi.Foot.LocalLandPlan
 import Mochi.Shell.LocalLandTexts
 import Mochi.Remote.ResolveSides
+import Mochi.Foot.RequiredMergeQuery
 import Mochi.Impl.Agent.BaseFiles
 import Mochi.Foot.ConflictsBound
 import Mochi.Impl.Agent.WsRemove
+import Mochi.Impl.Agent.RefreshModePolicy
+import Mochi.Foot.RefreshModeStatus
 import Mochi.Shell.WsNewGuard
 import Mochi.Shell.ProjectGuard
 import Mochi.Shell.AppendCheck
@@ -18,6 +26,7 @@ import Mochi.Foot.LocalLog
 import Mochi.Foot.LogAll
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.StatusInput
+import Mochi.Shell.TextGate
 import Mochi.Remote.StatusRefs
 import Mochi.Forge.DiffDiskM
 import Mochi.Forge.HeadDiskRun
@@ -33,6 +42,7 @@ import Mochi.Impl.Agent.RunAU
 import Mochi.Impl.Agent.RunAT
 import Mochi.Impl.Fast.CkptA
 import Mochi.Shell.FootRead
+import Mochi.Shell.FlatBoot
 import Mochi.Remote.HeadCkS
 import Mochi.Remote.CkptServe
 import Mochi.Remote.CkptStream
@@ -705,9 +715,46 @@ def statementCheck (d : String) : IO Unit := do
     err.putStr s!"mochi: leanfacts write-all failed ({out2.exitCode}): {out2.stderr.trimAscii}\n"
   err.putStr s!"mochi: statement check (elaborated): {t2 - t0} ms\n"
 
-/-- What the shell reads for an agent command: the walk of its directory
-(`ACmd.dir?`) if it exists, its `.mochi/base` and `.mochi/reads` (empty if
-absent), and the clock. -/
+/-- **C27-R-modes-land, the shell's half.** What the walk reports about modes: one
+`(path, kind)` for every workspace file whose mode is not a plain file -- the executable
+bit, and a symlink. Reading a mode is no more in the `Action` vocabulary than setting one
+(docs/TCB.md, next to `applyModes`), so it is two `find` runs over the workspace, `.mochi`
+pruned, each printing paths one per line; everything else the landing decides itself, by
+comparing what this says with the modes the store's own tree carries (`modeOpsFor`).
+`none` -- any command that does not land -- means "not reported", and nothing changes. -/
+def walkModes (dir : String) : IO (List (List String × Mochi.Tree.Kind)) := do
+  let run (args : Array String) : IO (List (List String)) := do
+    let out ← IO.Process.output
+      { cmd := "find",
+        args := #[dir, "-name", ".mochi", "-o", "-name", ".git", "-o", "-name", ".lake",
+          "-o", "-name", "__pycache__"] ++ #["-prune", "-o"] ++ args ++ #["-print"],
+        stdin := .null }
+    if out.exitCode != 0 then return []
+    let mut ps := []
+    for line in out.stdout.splitOn "\n" do
+      let rel : String := if line.startsWith (dir ++ "/") then (line.drop (dir.length + 1)).toString
+        else ""
+      if rel.isEmpty then continue
+      if (rel.splitOn "/").contains ".mochi" then continue
+      ps := (rel.splitOn "/") :: ps
+    return ps
+  let links ← run #["-type", "l"]
+  let exes ← run #["-type", "f", "-perm", "-u+x"]
+  return (links.map fun p => (p, Mochi.Tree.Kind.link)) ++ (exes.map fun p => (p, Mochi.Tree.Kind.exe))
+
+/-- Evidence is read only from the checked driver, separately from ordinary
+workspace facts. An absent/invalid receipt cannot authorize a pinned merge. -/
+def joinedEvidence : IO ByteArray := do
+  let some path ← IO.getEnv "MOCHI_JOINED_RECEIPT" | return .empty
+  try
+    if (← (path : System.FilePath).metadata).byteSize > 4 * 1024 * 1024 then return .empty
+    let bs ← IO.FS.readBinFile path
+    if (Mochi.Foot.RequiredMerge.receiptHeads bs).isSome then return bs
+    return .empty
+  catch _ => return .empty
+
+/-- What the shell reads for an agent command: its directory, base, reads,
+facts and clock, plus a joined-tree receipt for head-merge publishers. -/
 def agentInput (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Impl.Agent.Input := do
   let mut inp : Mochi.Impl.Agent.Input := {}
   if let some d := cmd.dir? then
@@ -737,17 +784,30 @@ def agentInput (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Impl.Agent.Input := do
           readOrEmpty (Mochi.Impl.Agent.importsFile d)
         else pure (Mochi.Impl.Agent.HeaderGraph.render (Mochi.Impl.Agent.HeaderGraph.headerGraph files))
       let mark := match captured with | some (_, m) => m | none => ""
-      inp := { inp with files, base, reads, pinned, facts, wsFacts, mark, imports }
+      -- C27-R-modes-land: a landing carries the walk's modes, so a bit changed in the
+      -- workspace (or carried onto a rename's new key) lands as a mode op
+      let modes ← match cmd with
+        | .land .. | .resolve .. => do pure (some (← walkModes d))
+        | _ => pure none
+      inp := { inp with files, base, reads, pinned, modes, facts, wsFacts, mark, imports }
   let now ← Std.Time.Timestamp.now
-  return { inp with now := now.toMillisecondsSinceUnixEpoch.toInt.toNat }
+  let evidence ← if Mochi.Foot.RequiredMerge.publisher cmd then joinedEvidence else pure .empty
+  return { inp with
+    now := now.toMillisecondsSinceUnixEpoch.toInt.toNat
+    wsFacts := if evidence.isEmpty then inp.wsFacts else evidence.toList }
 
 /-- `walk` with each file's bytes as a `ByteArray` (C31-G5): the same files in the same order. -/
 partial def walkB (root : System.FilePath) (rel : List String) : IO (List (List String × ByteArray)) := do
   let dir := rel.foldl (· / ·) root
   let mut out : Array (List String × ByteArray) := #[]
   for e in ← retryIntr dir.readDir do
-    match (← retryIntr e.path.metadata).type with
+    match (← retryIntr e.path.symlinkMetadata).type with
     | .dir => if !skipDir e.fileName then out := out ++ (← walkB root (rel ++ [e.fileName])).toArray
+    | .symlink =>
+      if skipDir e.fileName then pure () else
+      match ← readLinkTarget e.path.toString with
+      | some t => out := out.push (rel ++ [e.fileName], t.toUTF8)
+      | none => pure ()
     | .file => out := out.push (rel ++ [e.fileName], ← retryIntr (IO.FS.readBinFile e.path))
     | _ => pure ()
   return out.toList
@@ -776,9 +836,17 @@ def agentInputB (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Remote.InputB := do
           readArr (Mochi.Impl.Agent.importsFile d)
         else pure (Mochi.Impl.Agent.HeaderGraph.render (Mochi.Impl.Agent.HeaderGraph.headerGraphB files)).toByteArray
       let mark := match captured with | some (_, m) => m | none => ""
-      inp := { inp with files, base, reads, pinned, facts, wsFacts, mark, imports }
+      -- C27-R-modes-land: a landing carries the walk's modes, so a bit changed in the
+      -- workspace (or carried onto a rename's new key) lands as a mode op
+      let modes ← match cmd with
+        | .land .. | .resolve .. => do pure (some (← walkModes d))
+        | _ => pure none
+      inp := { inp with files, base, reads, pinned, modes, facts, wsFacts, mark, imports }
   let now ← Std.Time.Timestamp.now
-  return { inp with now := now.toMillisecondsSinceUnixEpoch.toInt.toNat }
+  let evidence ← if Mochi.Foot.RequiredMerge.publisher cmd then joinedEvidence else pure .empty
+  return { inp with
+    now := now.toMillisecondsSinceUnixEpoch.toInt.toNat
+    wsFacts := if evidence.isEmpty then inp.wsFacts else evidence }
 
 /-- Status needs the exact files and base, without constructing the import
 graph or reading gate/capture metadata (`StatusInput.status_eq`). -/
@@ -789,47 +857,133 @@ def statusInputB (ws : String) : IO Mochi.Remote.InputB := do
   let files ← walkB dir []
   return Mochi.Remote.StatusInput.make files base
 
-/-- **C27-R-modes, the shell's half.** A checkout writes `WS/.mochi/modes` -- one `exe PATH`
-or `link PATH` line per file whose mode is not a plain file -- and this applies it: the
-executable bit with one `chmod`, and a symlink by reading the file the checkout wrote (its
-content IS the link target), removing it and linking. Neither is in the `Action` vocabulary,
-which is why it lives here and is written down in docs/TCB.md, next to `Cas.materialize`'s
-hard link. Nothing outside the paths the file names is touched, and a path is taken literally
-(`--`, and the mode is the first token, so a path may contain spaces). -/
-def applyModes (dir : String) : IO Unit := do
-  let p := dir ++ "/.mochi/modes"
-  unless ← pathExistsR p do return
-  let txt ← IO.FS.readFile p
-  let mut exes : Array String := #[]
-  for line in txt.splitOn "\n" do
+/-- The `WS/.mochi/modes` lines as (kind, workspace-relative path). The mode is the first
+token, so a path may contain spaces. -/
+def parseModes (txt : String) : List (String × String) :=
+  (txt.splitOn "\n").filterMap fun line =>
     match line.splitOn " " with
-    | [] => pure ()
+    | [] => none
     | kind :: rest =>
       let rel := " ".intercalate rest
-      if rel.isEmpty then pure ()
-      else if kind == "exe" then exes := exes.push (dir ++ "/" ++ rel)
-      else if kind == "link" then
-        let f := dir ++ "/" ++ rel
-        if ← pathExistsR f then
-          let b ← retryIntr (IO.FS.readBinFile f)
-          match String.fromUTF8? b with
-          | none => pure ()                       -- not a target we can name; leave the file
-          | some target =>
-            IO.FS.removeFile f
-            let child ← IO.Process.spawn
-              { cmd := "ln", args := #["-s", "--", target, f], stdin := .null, stdout := .null,
-                stderr := .null }
-            discard child.wait
-      else pure ()
-  -- one chmod per batch of paths, not one per file: a Cove checkout has 68 scripts
-  let mut rest := exes.toList
-  while !rest.isEmpty do
-    let chunk := rest.take 200
-    rest := rest.drop 200
-    let child ← IO.Process.spawn
-      { cmd := "chmod", args := #["+x", "--"] ++ chunk.toArray, stdin := .null, stdout := .null,
-        stderr := .null }
-    discard child.wait
+      if rel.isEmpty then none else some (kind, rel)
+
+/-- The modes file as it stands, empty when there is none (a workspace being created). -/
+def readModes (dir : String) : IO String := do
+  let p := dir ++ "/.mochi/modes"
+  if ← pathExistsR p then IO.FS.readFile p else pure ""
+
+/-- The shared refresh context is captured before dispatch (and before the store
+lock). The modes file remains the NEW BASE's baseline, never a record of edits. -/
+initialize refreshModeContext : IO.Ref
+    (Option (List (String × Mochi.Impl.Agent.RefreshModePolicy.Mode) ×
+      List (String × Mochi.Impl.Agent.RefreshModePolicy.File))) ← IO.mkRef none
+
+/-- No mode operation may follow an obstructing ancestor, including a symlink. -/
+def modeParentsBlocked (dir rel : String) : IO Bool := do
+  let mut parentPath := dir
+  for part in (rel.splitOn "/").dropLast do
+    parentPath := parentPath ++ "/" ++ part
+    match ← symlinkKind parentPath with
+    | none | some .dir => pure ()
+    | _ => return true
+  return false
+
+/-- Apply the new-base modes for untouched paths, and the proved preservation
+policy for touched paths. Link bytes are always their target, never read through.
+Filesystem calls and status decoding are the existing trusted shell boundary. -/
+def applyModes (dir : String) (before : String := "") : IO Unit := do
+  let next := Mochi.Impl.Agent.RefreshModePolicy.decodeModes (parseModes (← readModes dir))
+  let (base, kept) := (← refreshModeContext.get).getD
+    (Mochi.Impl.Agent.RefreshModePolicy.decodeModes (parseModes before), [])
+  let km := Mochi.Impl.Fast.firstMap kept
+  let nm := Mochi.Impl.Fast.firstMap next
+  let mut exes : Array String := #[]
+  let mut unexes : Array String := #[]
+  let mut recovery : Option String := none
+  let checked (cmd : String) (args : Array String) : IO Unit := do
+    let r ← IO.Process.output {cmd, args, stdin := .null}
+    unless r.exitCode == 0 do throw (IO.userError s!"mode application failed: {cmd}: {r.stderr}")
+  let setMode (f : String) (m : Mochi.Impl.Agent.RefreshModePolicy.Mode) : IO Unit := do
+    match m with
+    | .link =>
+      match ← symlinkKind f with
+      | some .symlink => pure ()
+      | _ =>
+        let b ← retryIntr (IO.FS.readBinFile f)
+        let some target := String.fromUTF8? b
+          | throw (IO.userError s!"cannot represent symlink target at {f}")
+        if target.isEmpty || target.contains '\x00' then
+          throw (IO.userError s!"cannot represent symlink target at {f}")
+        retryIntr (IO.FS.removeFile f)
+        checked "ln" #["-s", "--", target, f]
+    | _ =>
+      match ← symlinkKind f with
+      | some .symlink =>
+        let some target ← readLinkTarget f
+          | throw (IO.userError s!"cannot read symlink target at {f}")
+        retryIntr (IO.FS.removeFile f)
+        writeFileR f target.toUTF8 2
+      | _ => pure ()
+  for rel in Mochi.Impl.Agent.RefreshModePolicy.paths base next kept do
+    let f := dir ++ "/" ++ rel
+    let k := km[rel]?
+    let main := nm[rel]?.getD .plain
+    let desired := (k.map (·.mode)).getD main
+    let mut blocked ← modeParentsBlocked dir rel
+    let kind ← if blocked then pure none else symlinkKind f
+    match kind with
+    | some .dir | some .other => blocked := true
+    | _ => pure ()
+    -- A byte merge can produce an unrepresentable link target. Preserve the
+    -- complete observed version rather than throw away that mode edit.
+    if !blocked && desired == .link then
+      if let some .file := kind then
+        let b ← retryIntr (IO.FS.readBinFile f)
+        blocked := match String.fromUTF8? b with
+          | none => true
+          | some t => t.isEmpty || t.contains '\x00'
+    let post := kind.map fun _ =>
+      (⟨ByteArray.empty, .plain⟩ : Mochi.Impl.Agent.RefreshModePolicy.File)
+    let op := Mochi.Impl.Agent.RefreshModePolicy.plan k main post blocked
+    let mut applied : Option String := none
+    match op with
+    | .skip => pure ()
+    | .setMode m => setMode f m; applied := some f
+    | .restore old =>
+      if let some parent := (f : System.FilePath).parent then retryIntr (IO.FS.createDirAll parent)
+      writeFileR f old.bytes 2
+      setMode f old.mode
+      applied := some f
+    | .recover old =>
+      let root ← match recovery with
+        | some p => pure p
+        | none => do
+          let stem := dir ++ "/.mochi/conflicts/workspace-modes-" ++ toString (← IO.monoMsNow)
+          let mut p := stem
+          let mut n := 0
+          while (← symlinkKind p).isSome do
+            n := n + 1
+            p := stem ++ "-" ++ toString n
+          retryIntr (IO.FS.createDirAll p)
+          recovery := some p
+          pure p
+      let copy := root ++ "/" ++ rel
+      if let some parent := (copy : System.FilePath).parent then retryIntr (IO.FS.createDirAll parent)
+      writeFileR copy old.bytes 2
+      setMode copy old.mode
+      applied := some copy
+      (← IO.getStderr).putStr s!"kept workspace mode edit: {copy} (original path obstructed or link target changed)\n"
+    if let some p := applied then
+      if desired == .exe then exes := exes.push p
+      else if desired == .plain then unexes := unexes.push p
+  let batched (flag : String) (paths : List String) : IO Unit := do
+    let mut rest := paths
+    while !rest.isEmpty do
+      let chunk := rest.take 200
+      rest := rest.drop 200
+      checked "chmod" (#[flag, "--"] ++ chunk.toArray)
+  batched "+x" exes.toList
+  batched "-x" unexes.toList
 
 /-- The agent commands (C13): one process of the store protocol with `make` =
 `batchOf` of `Agent.runAR` (`runA` with a retry answered with its first
@@ -843,14 +997,45 @@ byte-array path and the list-byte fallback apply exactly the same policy. -/
 def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   -- C27-R-modes: whatever route answers it, a local checkout gets its bits and symlinks too
   let withModes (code : IO UInt32) : IO UInt32 := do
+    -- the modes file as it stands BEFORE the command: what it names and the new one does not
+    -- is a mode the new base dropped (C27-R-refresh-cannot-drop-modes)
+    let d? := match cmd with
+      | .wsNew ws .. | .wsView ws _ | .refresh ws .. => some (Mochi.Impl.Agent.wsDir ws)
+      | _ => none
+    let before ← match d? with | some d => readModes d | none => pure ""
     let c ← code
     if c == 0 then
-      match cmd with
-      | .wsNew ws .. | .refresh ws .. => applyModes (Mochi.Impl.Agent.wsDir ws)
-      | _ => pure ()
+      match d? with | some d => applyModes d before | none => pure ()
     return c
   withModes do
   let inp' ← agentInput cmd
+  -- **The local source-text gate** (C31-R-textgate-scope). The box refuses a land or
+  -- resolve whose Lean text carries a token `tools/no_sorry_text.py` forbids
+  -- (`Remote.TextGate.refusalB`), before it plans anything; a local store got no such
+  -- check, so the rule reached it only by an agent running the script by hand. Here the
+  -- same comparison runs on the same supplied files: `refusalSet_default` is the equality
+  -- to the server's gate at the default setting, and `refusalSet_no_effect` says the
+  -- refusal appends nothing, writes nothing and records no event.
+  if let some acts ← Mochi.Shell.TextGate.checkBytes cmd inp'.files then
+    return codeOf acts (← performAll acts)
+  let checkedA (ob lb : ByteArray) :=
+    if Mochi.Foot.RequiredMerge.publisher cmd || Mochi.Foot.RequiredMerge.legacyHead cmd inp'.base then
+      match Mochi.Impl.Fast.FState.loadB ob lb with
+      | .ok st =>
+        match Mochi.Foot.RequiredMerge.stateRefusal st cmd inp'.base inp'.wsFacts.toByteArray with
+        | some r => (none, (⟨none,[],r⟩ : Mochi.Remote.Plan).localActs cmd)
+        | none => Mochi.Remote.ResolveSides.makeA cmd inp' ob lb
+      | .error _ => Mochi.Remote.ResolveSides.makeA cmd inp' ob lb
+    else Mochi.Remote.ResolveSides.makeA cmd inp' ob lb
+  let checked (ob lb : Bytes) :=
+    if Mochi.Foot.RequiredMerge.publisher cmd || Mochi.Foot.RequiredMerge.legacyHead cmd inp'.base then
+      match Mochi.Impl.Fast.FState.load ob lb with
+      | .ok st =>
+        match Mochi.Foot.RequiredMerge.stateRefusal st cmd inp'.base inp'.wsFacts.toByteArray with
+        | some r => (none, (⟨none,[],r⟩ : Mochi.Remote.Plan).localActs cmd)
+        | none => Mochi.Remote.ResolveSides.make cmd inp' ob lb
+      | .error _ => Mochi.Remote.ResolveSides.make cmd inp' ob lb
+    else Mochi.Remote.ResolveSides.make cmd inp' ob lb
   -- A local loaded reader uses the same exact-prefix table as the daemon.
   -- Without a matching table, retain the original command and its errors.
   if let .conflicts json := cmd then
@@ -868,8 +1053,8 @@ def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   -- same actions as `runARWU` on their bytes), so a clone is not materialised
   -- as 133 million cons cells before the command is answered
   runStoreA
-    (fun ob lb => let (b, m) := Mochi.Remote.ResolveSides.makeA cmd inp' ob lb; (b, m, []))
-    (fun co cl => let (b, m) := Mochi.Remote.ResolveSides.make cmd inp' co cl; (b, m, []))
+    (fun ob lb => let (b, m) := Mochi.Remote.ResolveReplyEffect.pair cmd (Mochi.Remote.ResolveRefusalGuard.pair cmd (checkedA ob lb)); (b, m, []))
+    (fun co cl => let (b, m) := Mochi.Remote.ResolveReplyEffect.pair cmd (Mochi.Remote.ResolveRefusalGuard.pair cmd (checked co cl)); (b, m, []))
 
 /-! ## The local mapped reader (C27-R-client-ux item 1, second half)
 
@@ -954,17 +1139,46 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
   -- decodes its owning change against a one-entry cache, which was the whole of
   -- `workspace status`'s forty minutes on the 1,175-landing clone.
   let land := match cmd with | .land .. => true | _ => false
-  let prov ← if land then localLandProv else pure false
-  let tm ← if land && prov then Mochi.Shell.FootRead.landTextIndex busy tables
+  let rr := match cmd with | .refresh .. | .resolve .. => true | _ => false
+  let rr := rr && ((← IO.getEnv "MOCHI_LOCAL_RR") != some "0")
+  -- The internal mode preflight is a cold status of the OLD workspace base.
+  -- Prepare the same verified text index as refresh, rather than re-decoding
+  -- historical line text per file when its footprint is fresh.
+  let modeStatus := (match cmd with | .status .. => true | _ => false) &&
+    ((← IO.getEnv "MOCHI_REFRESH_MODE_STATUS") == some "1")
+  let prov ← if land || rr then localLandProv else pure false
+  let tm ← if modeStatus || ((land || rr) && prov) then Mochi.Shell.FootRead.landTextIndex busy tables
     else Mochi.Shell.FootRead.textIndex tables
+  -- K8g: on a fresh store no daemon has served, the text index is absent and
+  -- every line text is read by decoding its owning change (the checkout's and
+  -- status's "forty minutes" on a store with large files). Build and persist it
+  -- once, as `serve --footprint` boot does, then read it back; a busy store or a
+  -- write failure just keeps the slower read (`Foot.clientSnapTexts_eq`: texts
+  -- unchanged either way). Skipped where `landTextIndex` already answered.
+  let tm ← match tm with
+    | some _ => pure tm
+    | none =>
+      if busy || modeStatus || ((land || rr) && prov) then pure none
+      else do
+        Mochi.Shell.FootRead.buildTextIndex tables
+        Mochi.Shell.FootRead.textIndex tables
   let S := Mochi.Foot.clientSnapTexts tables tm (Thunk.mk fun _ => tables.objects.slice 0 tables.objects.size) lb
   let .ok D := S.rd | return none
-  -- the same inputs `remoteAgent` reads for `--remote`: status needs the files
-  -- and the base only (`StatusInput.status_eq`), not the import graph or the
-  -- gate metadata
+  -- the same inputs as the remote route; read once, before admission.
   let inp ← match cmd with
     | .status ws _ => statusInputB ws
     | _ => agentInputB cmd
+  -- the same local text gate as the loaded path, on the byte arrays this one holds
+  -- (`refusalSetB_eq`: the same refusal, without rendering every file as a byte list)
+  if let some acts ← Mochi.Shell.TextGate.check cmd inp.files then
+    return some (codeOf acts (← performAll acts))
+  if Mochi.Foot.RequiredMerge.publisher cmd || Mochi.Foot.RequiredMerge.legacyHead cmd inp.base.toList then
+    let data := Mochi.Foot.ConflictsBound.prepared tables tm
+    let fr := Mochi.Foot.cachedFrontier data.keys data.store.reads
+    if let some r := Mochi.Foot.RequiredMerge.queryRefusal data.keys data.store.reads cmd inp.base.toList
+        fr inp.wsFacts then
+      let acts := (⟨none,[],r⟩ : Mochi.Remote.Plan).localActs cmd
+      return some (codeOf acts (← performAll acts))
   -- `workspace status` reads the workspace's base change file by file; with the
   -- flat prefix table beside the store each of those is a line-id lookup instead
   -- of a per-key snapshot and a flatten (`Foot.statusTabB_eq`: it is
@@ -973,6 +1187,9 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
   -- has no batch, so `ResolveSeen.reads` and `ResolveAtomic.guard` pass it
   -- through, and `ResolveSidesRd.add` matches only land, conflicts and refresh.
   if let .status ws j := cmd then
+    if modeStatus then
+      let acts := Mochi.Foot.RefreshModeStatus.actions tables tm j ws inp
+      return some (codeOf acts (← performAll acts))
     let rows ← Mochi.Shell.FootRead.flatRows busy ob lb D.reads
     let rowsFor : Mochi.ChangeId → Option (List (Nat × List String × Option (List Nat))) := fun n =>
       match rows with
@@ -982,16 +1199,36 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
     return some (codeOf acts (← performAll acts))
   -- Cold compatibility land never reads a flat table (clientPlanTab_false_land).
   -- Hot land builds and shares the daemon's fused reader/key cache once.
-  let (tab, S, cache) ← if land && prov then do
-    let data := Mochi.Foot.LocalLand.fusedData tables tm
-    let R := Mochi.Foot.LocalLand.treeReader data.keys data.store.reads
-    let tab ← Mochi.Shell.FootRead.landFlatTabShared busy ob lb R
-    let S : Mochi.Remote.RdMachine.SnapF := {S with rd := .ok {data.store with reads := R}}
-    pure (tab, S, data.keys)
-  else if land then pure (none, S, (⟨{}⟩ : Mochi.Foot.KeyCache))
+  let (tab, S, cache, landData) ← if land && prov then do
+    let data := Mochi.Foot.LocalLandQueries.prepare tables tm
+    let tab ← Mochi.Shell.FootRead.landFlatTabShared busy ob lb data.queries
+    let S : Mochi.Remote.RdMachine.SnapF := {S with rd := .ok data.source}
+    pure (tab, S, data.keys, some data)
+  else if rr && prov then do
+    -- Share P2's historical tree table through flags and both local consumers.
+    let data := Mochi.Foot.LocalRRPair.prepare tables tm
+    let S : Mochi.Remote.RdMachine.SnapF := {S with rd := .ok data.source}
+    pure (none, S, data.keys, some data)
+  else if land || rr then pure (none, S, (⟨{}⟩ : Mochi.Foot.KeyCache), none)
   else do
-    let tab ← Mochi.Shell.FootRead.flatTab busy ob lb D.reads
-    pure (tab, S, (⟨{}⟩ : Mochi.Foot.KeyCache))
+    -- K8g: build the head flat prefix with the fused key cache via the
+    -- column-delta builder, not `flatTab` on the bare reader. On a fresh store
+    -- `flatTab` reconstructs every live file's snapshot through the reader per
+    -- file (~O(files x changes)); on the Kensa mogi import (1,625 files, 166 MB,
+    -- large binaries) that did not finish, where this builds it in ~7 s. The
+    -- rows are the same: `FlatBootReuse.build_eq` gives `build P.keys R none c =`
+    -- `(c, canonical R c)` (the per-file rows `flatTab` produces), so
+    -- `FlatBoot.table_ok` gives the same `TabIFor`. No statement changes.
+    let P := Mochi.Foot.LocalLandQueries.prepare tables tm
+    let saved := Mochi.Foot.FlatBootReuse.advance P.keys P.source.reads none
+    -- persist the prefix as `flatRows` did, so later local commands read it back
+    -- (`FlatBoot.read`/`flatRows`) instead of rebuilding; skipped on a busy store.
+    unless busy do
+      match saved with
+      | some r => discard <| Mochi.Shell.FlatBoot.write ob lb P.source.reads r
+      | none => pure ()
+    let tab := Mochi.Shell.FlatBoot.table saved
+    pure (tab, S, (⟨{}⟩ : Mochi.Foot.KeyCache), none)
   -- `workspace new NAME --base head` on a single head, answered from that table
   -- rather than by flattening each of the head's live files: `Foot.wsNewLocal_eq`
   -- says the actions are `runAOnF`'s, the loaded command's own. This is the local
@@ -1001,12 +1238,19 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
   -- it, against 13 s for `workspace status` off the same table.
   if let some acts := Mochi.Foot.wsNewLocal tab D.reads cmd inp then
     return some (codeOf acts (← performAll acts))
-  let cmd' := Mochi.Foot.withFlagReadsRd D.reads (Mochi.Remote.InputB.meta inp) cmd
+  let flagReader := match landData with
+    | some data => data.queries
+    | none => D.reads
+  let cmd' := Mochi.Foot.FlagReadsSparse.command flagReader (Mochi.Remote.InputB.meta inp) cmd
   -- the table threaded into the plan for everything else
   -- (`Foot.clientPlanTab_eq`: with it the plan is still the loaded plan)
-  let p := if land && prov then
-    Mochi.Foot.LocalLand.plan tab cache prov none inp.now (.agent cmd' inp) S
-    else Mochi.Foot.clientPlanTab tab false none inp.now (.agent cmd' inp) S
+  let p := match landData with
+    | some data => if land then
+        Mochi.Foot.LocalLandQueries.plan data tab prov none inp.now (.agent cmd' inp) S.o lb
+      else Mochi.Foot.LocalRRSelected.plan data S.o lb prov inp.now (.agent cmd' inp)
+    | none => Mochi.Foot.clientPlanTab tab false none inp.now (.agent cmd' inp) S
+  let p := Mochi.Remote.ResolveRefusalGuard.guard cmd p
+  let p := Mochi.Remote.ResolveReplyEffect.annotate cmd p
   let msgs := p.localActs cmd
   match p.batch with
   | none =>
@@ -1145,6 +1389,16 @@ def forgeGet (url : String) : IO (Except String ByteArray) := do
       unreachableHint out.stderr)
   catch e => return .error s!"error: {e}\n"
 
+/-- C27-R-project-id: ask a server for its own identity (`URL/api/project`). `none` from a
+server too old to answer, which is why `ProjectGuard.mismatch` falls back to the URL. -/
+def projectIdOf (url : String) : IO (Option String) := do
+  match ← forgeGet s!"{url}/api/project" with
+  | .ok b =>
+    let t := (String.fromUTF8? b).getD ""
+    let t := t.trimAscii.toString
+    return if t.isEmpty then none else some t
+  | .error _ => return none
+
 /-- The CLI read endpoints can return arbitrary file bytes. Keep stdout binary;
 curl's negotiated HTTP content decoding does not change the response body. -/
 def forgeGetB (url : String) : IO (Except String ByteArray) := do
@@ -1277,10 +1531,23 @@ def refusedOld (url : String) (b : ByteArray) : IO (Option UInt32) := do
   | .error e => err.putStr s!"error: the upgrade failed: {e}\n"; return some 1
   | .ok exe => rerun.set (some exe); return some 1
 
+def joinedServer (url : String) : IO Bool := do
+  try
+    let url := if url.endsWith "/" then url.dropEnd 1 |>.toString else url
+    let out ← IO.Process.output {
+      cmd := "curl"
+      args := #["-fsS", "--max-time", "30", url ++ "/api/checked-merge"] }
+    return out.exitCode == 0 && out.stdout == "mochi checked merge 2\n"
+  catch _ => return false
+
 /-- One agent request to the remote: the reply's actions, not yet performed
 (`none`: the request failed, and the reason was printed). -/
 def remoteSend (url : String) (cmd : Mochi.Impl.Agent.ACmd) (inp : Mochi.Impl.Agent.Input) :
     IO (Option (List Action)) := do
+  if Mochi.Foot.RequiredMerge.publisher cmd then
+    unless ← joinedServer url do
+      return some (Mochi.Impl.Agent.failA cmd.json
+        "refused: this server cannot enforce the joined-tree statement gate; upgrade it before publishing a merge; nothing sent\n")
   match ← httpPost (Mochi.Remote.endpoint url) (Mochi.Remote.encodeReq (.agent cmd inp)).toByteArray with
   | .error e => (← IO.getStderr).putStr e; return none
   | .ok b =>
@@ -1453,16 +1720,25 @@ written from the slices of the reply instead of a list per file. -/
 def performB : Mochi.Remote.ActionB → IO Bool
   | .out b => do (← IO.getStdout).write b; return true
   | .err m => do (← IO.getStderr).putStr m; return false
-  | .mkdir d => do retryIntr (IO.FS.createDirAll d); return true
+  | .mkdir d => do
+    unless ← refreshMkdir d do retryIntr (IO.FS.createDirAll d)
+    return true
   | .append f b => do writeFileR f b 3; return true
   | .write f b => do
+    refreshBeforeWrite f
+    match ← symlinkKind f with
+    | some .symlink => retryIntr (IO.FS.removeFile f)
+    | _ => pure ()
     if (f.splitOn "/").contains ".mochi" then writeFileR f b 2
     else Mochi.Shell.Cas.materialize f b
     return true
   | .appendAfter f b => do writeFileR f b 3; return true
   | .rmtree d => do
-    if ← isDirR d then retryIntr (IO.FS.removeDirAll d)
-    else if ← pathExistsR d then retryIntr (IO.FS.removeFile d)
+    if ← refreshRemoval d then return true
+    match ← symlinkKind d with
+    | some .dir => retryIntr (IO.FS.removeDirAll d)
+    | none => pure ()
+    | _ => retryIntr (IO.FS.removeFile d)
     return true
   | .exit _ => return true
 
@@ -1575,7 +1851,10 @@ def statusText (url? : Option String) (ws : String) : IO String := do
   let acts : List Mochi.Impl.Cli.Action ← match url? with
     | some url =>
       let inp ← statusInputB ws
-      match ← httpPost (Mochi.Remote.endpoint url) (Mochi.Remote.encodeAgentB cmd inp) with
+      let reply ← match ← postStatusRefs url ws false inp with
+        | some body => pure (.ok body)
+        | none => httpPost (Mochi.Remote.endpoint url) (Mochi.Remote.encodeAgentB cmd inp)
+      match reply with
       | .error _ => pure []
       | .ok b => pure ((Mochi.Remote.clientActsB cmd (Mochi.Remote.decodeRespB b)).map
           Mochi.Remote.ActionB.toAction)
@@ -1614,13 +1893,23 @@ def carryEdits (oldWs newWs : String) (text : String) : IO (Nat × Nat) := do
 
 def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false)
     (adoptWorkspace : Bool := false) (projectOverride : Bool := false) : IO UInt32 := do
+  if Mochi.Foot.RequiredMerge.publisher cmd then
+    unless ← joinedServer url do
+      let acts := Mochi.Impl.Agent.failA cmd.json
+        "refused: this server cannot enforce the joined-tree statement gate; upgrade it before publishing a merge; nothing sent\n"
+      return codeOf acts (← performAll acts)
   -- C27-R-cross-project-land: a workspace recorded against one project, given another
   -- project's --remote, used to land its whole tree into that project with exit 0. The
   -- comparison is proved (`Impl.Agent.ProjectGuard`); this is the only place every
   -- remote agent command passes through, and the check is before the request is built,
   -- so a refusal cannot have planned anything.
-  if let some acts ← Mochi.Shell.ProjectGuard.check cmd url none projectOverride then
+  if let some acts ← Mochi.Shell.ProjectGuard.check cmd url (← projectIdOf url) projectOverride then
     return codeOf acts (← performAll acts)
+  -- the modes file as it stands before the command, for the drop half
+  -- (C27-R-refresh-cannot-drop-modes): a mode it names and the reply's does not was dropped
+  let beforeModes ← match cmd with
+    | .wsNew ws .. | .wsView ws _ | .refresh ws .. => readModes (Mochi.Impl.Agent.wsDir ws)
+    | _ => pure ""
   -- C31-G5: files as byte arrays and the request written into one buffer
   -- (`encodeAgentB_eq`: the bytes of `encodeReq (.agent cmd inp.toInput)`)
   let inp ← match cmd with
@@ -1632,8 +1921,13 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
   let reply ← match compact with
     | some b => pure (.ok b)
     | none =>
+      -- Set only by the checked-refresh driver, after its read-only joined-tree
+      -- gate. The daemon checks this witness at commit, closing the check/send race.
+      let checked ← IO.getEnv "MOCHI_CHECKED_HEAD"
+      let qs := (if adoptWorkspace then ["mochi-adopt=1"] else []) ++
+        checked.toList.map ("mochi-checked-head=" ++ ·)
       let endpoint := Mochi.Remote.endpoint url ++
-        (if adoptWorkspace then "?mochi-adopt=1" else "")
+        (if qs.isEmpty then "" else "?" ++ "&".intercalate qs)
       httpPost endpoint (Mochi.Remote.encodeAgentB cmd inp)
   match reply with
   | .error e => (← IO.getStderr).putStr e; return 1
@@ -1662,7 +1956,8 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
       if let .wsNew ws .. := cmd then primeStatusBasis url ws
       -- C27-R-modes: the bits and symlinks the checkout could only write down
       match cmd with
-      | .wsNew ws .. | .refresh ws .. => applyModes (Mochi.Impl.Agent.wsDir ws)
+      | .wsNew ws .. | .wsView ws _ | .refresh ws .. =>
+        applyModes (Mochi.Impl.Agent.wsDir ws) beforeModes
       | _ => pure ()
     let h := timeCapHint b
     unless h.isEmpty do (← IO.getStderr).putStr h
@@ -2269,7 +2564,7 @@ def workspaceDiff (remote : Option String) (ws : String) (json : Bool)
   -- into the wrong land, so it refuses before the baseline is fetched.
   if let some u := url then
     if let some acts ← Mochi.Shell.ProjectGuard.checkDir (Mochi.Impl.Agent.wsDir ws) json u
-        none projectOverride then
+        (← projectIdOf u) projectOverride then
       return codeOf acts (← performAll acts)
   let baseline : Except String Mochi.Impl.Fast.WorkspaceB ← match url with
     | some u => do
@@ -2389,6 +2684,8 @@ def run (args : List String) : IO UInt32 := do
   | "toolchain" :: rest => return ← Mochi.Shell.Toolchains.main rest
   | ["version"] | ["--version"] => (← IO.getStdout).putStr Mochi.Remote.versionLine; return 0
   | ["version", "--build"] => (← IO.getStdout).putStr Mochi.Remote.buildLine; return 0
+  | ["version", "--checked-merge"] =>
+    (← IO.getStdout).putStr "mochi checked merge client 2\n"; return 0
   | "upgrade" :: rest =>
     -- the remote: --remote URL, else the store's (a clone), else MOCHI_REMOTE, else the canonical one
     let dflt := (← savedRemote).getD ((← IO.getEnv "MOCHI_REMOTE").getD Mochi.Shell.Upgrade.defaultUrl)
@@ -2409,7 +2706,9 @@ def run (args : List String) : IO UInt32 := do
         let remoteArgs := match (Mochi.Remote.takeRemote args).1 with
           | some u => #["--remote", u]
           | none => #[]
-        let statusArgs := #["workspace", "status", ws, "--json"] ++ mapFlags.toArray ++ remoteArgs
+        -- Forward the explicit target assertion to status; edit-loss admission stays active.
+        let projectArgs := if projectOverride then #["--project-override"] else #[]
+        let statusArgs := #["workspace", "status", ws, "--json"] ++ mapFlags.toArray ++ projectArgs ++ remoteArgs
         let r ← IO.Process.output { cmd := (← IO.appPath).toString, args := statusArgs }
         pure (if r.exitCode == 0 then Mochi.Forge.Json.parse r.stdout.trimAscii.toString.toList else none)
       if let some acts := Mochi.Impl.Agent.WsRemove.refusal discardUnlanded json ws status then
@@ -2478,6 +2777,13 @@ def run (args : List String) : IO UInt32 := do
       let d : System.FilePath := (Mochi.Impl.Agent.wsDir n : System.FilePath) / mochiDir
       if code == 0 && (← isDirR d) then
         try retryIntr (IO.FS.writeFile (d / "remote") (url ++ "\n")) catch _ => pure ()
+        -- C27-R-project-id: and WHICH project that URL served, so a later command can
+        -- tell one project from another even if the URL changes or is reused. Absent
+        -- against a server too old to answer, which `ProjectGuard.mismatch` handles by
+        -- falling back to the URL.
+        if let some pid ← projectIdOf url then
+          try retryIntr (IO.FS.writeFile (d / Mochi.Shell.ProjectGuard.projectFile)
+            (pid ++ "\n")) catch _ => pure ()
         if let some old := fromWs then
           let (cp, rm) ← carryEdits old n (← statusText (some url) old)
           (← IO.getStdout).putStr
@@ -2533,11 +2839,31 @@ def run (args : List String) : IO UInt32 := do
       if let some acts ← Mochi.Shell.WsNewGuard.check adoptWorkspace cmd then
         return codeOf acts (← performAll acts)
     let useMapped ← mappedLocal mapFlags
+    -- the modes file before the command, for the drop half (C27-R-refresh-cannot-drop-modes)
+    let beforeModes ← match cmd with
+      | .wsNew ws .. | .wsView ws _ | .refresh ws .. => readModes (Mochi.Impl.Agent.wsDir ws)
+      | _ => pure ""
     let code ← match ← (if useMapped then agentMapped cmd else pure none) with
-      | some c => pure c
+      | some c => do
+        if c == 0 then
+          match cmd with
+          | .wsNew ws .. | .wsView ws _ | .refresh ws .. =>
+            applyModes (Mochi.Impl.Agent.wsDir ws) beforeModes
+          | _ => pure ()
+        pure c
       | none => agent cmd
     if let .wsNew n .. := cmd then
       if code == 0 then
+        -- C27-R-project-id: a LOCAL workspace records the project it belongs to as well.
+        -- The client has the log here, so the id needs no server. Doing it on both paths
+        -- is what keeps `remote_test`'s remote/local workspace parity true, and it means a
+        -- workspace made locally is protected too when it is later given a `--remote`.
+        let d : System.FilePath := (Mochi.Impl.Agent.wsDir n : System.FilePath) / mochiDir
+        if ← isDirR d then
+          let lb ← try readArr Mochi.Impl.Cli.logFile catch _ => pure ByteArray.empty
+          if let some pid := Mochi.Impl.Agent.ProjectGuard.projectId lb.toList then
+            try retryIntr (IO.FS.writeFile (d / Mochi.Shell.ProjectGuard.projectFile)
+              (pid ++ "\n")) catch _ => pure ()
         if let some old := fromWs then
           let (cp, rm) ← carryEdits old n (← statusText none old)
           (← IO.getStdout).putStr
@@ -2566,11 +2892,16 @@ def run (args : List String) : IO UInt32 := do
     | .snapshot dir .. => walk dir []
     | _ => pure []
   let ck ← readArr (inStore Mochi.Crash.headF)
+  let evidence ← joinedEvidence
   let make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray := fun co cl =>
     match cmd with
     | .init => (none, [say "initialised .mochi\n"], [])
     | .recover => (none, [say "recovered\n"], [])
-    | cmd =>
+    | cmd => Id.run do
+      if Mochi.Foot.RequiredMerge.corePublisher cmd then
+        if let .ok st := Mochi.Impl.Fast.FState.load co cl then
+          if let some r := Mochi.Foot.RequiredMerge.coreRefusal (Mochi.Foot.Rd.ofState st) cmd evidence then
+            return (none, (⟨none,[],r⟩ : Mochi.Remote.Plan).localActs (.conflicts false), [])
       -- as `shellRun`: without the objects first, with them only if asked
       let acts := match Mochi.Impl.Fast.runCB cmd ck cl none files with
         | [.needObjects] => Mochi.Impl.Fast.runCB cmd ck cl (some co) files
@@ -2578,7 +2909,7 @@ def run (args : List String) : IO UInt32 := do
       let plain := acts.filterMap fun a => match a with | .act x => some x | _ => none
       let hs := acts.filterMap fun a => match a with | .writeHead b => some b | _ => none
       let (b, msgs) := Mochi.Crash.batchOf plain
-      (b, msgs, hs)
+      return (b, msgs, hs)
   -- the same, with the two files as byte arrays (`runCA_eq`): `mochi log` and
   -- `mochi show` on a clone no longer build a list of its objects file
   let makeA : ByteArray → ByteArray → Option Mochi.Crash.Batch × List Action × List ByteArray :=
@@ -2586,15 +2917,93 @@ def run (args : List String) : IO UInt32 := do
     match cmd with
     | .init => (none, [say "initialised .mochi\n"], [])
     | .recover => (none, [say "recovered\n"], [])
-    | cmd =>
+    | cmd => Id.run do
+      if Mochi.Foot.RequiredMerge.corePublisher cmd then
+        if let .ok st := Mochi.Impl.Fast.FState.loadB ob lb then
+          if let some r := Mochi.Foot.RequiredMerge.coreRefusal (Mochi.Foot.Rd.ofState st) cmd evidence then
+            return (none, (⟨none,[],r⟩ : Mochi.Remote.Plan).localActs (.conflicts false), [])
       let acts := match Mochi.Impl.Fast.runCA cmd ck lb none files with
         | [.needObjects] => Mochi.Impl.Fast.runCA cmd ck lb (some ob) files
         | acts => acts
       let plain := acts.filterMap fun a => match a with | .act x => some x | _ => none
       let hs := acts.filterMap fun a => match a with | .writeHead b => some b | _ => none
       let (b, msgs) := Mochi.Crash.batchOf plain
-      (b, msgs, hs)
+      return (b, msgs, hs)
   runStoreA makeA make
+
+/-- Read-only status uses the workspace's OWN base. Fail closed before any
+refresh writes if that classification cannot be obtained. Capture is the indexed
+implementation proved equal by `RefreshModePolicy.captureFast_eq`. -/
+def captureRefreshModes (args : List String) : IO (Option String) := do
+  let mapFlags := args.filter fun a => a == "--mapped" || a == "--no-mapped"
+  let projectArgs := if args.contains "--project-override" then #["--project-override"] else #[]
+  let plain := (takeFrom (args.filter fun a => a != "--mapped" && a != "--no-mapped" &&
+    a != "--project-override")).2
+  let (remote, rest) := Mochi.Remote.takeRemote plain
+  let some (.refresh ws _) := Mochi.Impl.Agent.parseA rest | return none
+  let dir := Mochi.Impl.Agent.wsDir ws
+  unless ← isDirR dir do return none -- retain the command's existing unknown-workspace error
+  let base ← readArr (Mochi.Impl.Agent.baseFile dir)
+  let old ← readModes dir
+  let remoteArgs := match remote with | some u => #["--remote", u] | none => #[]
+  let exe ← IO.appPath
+  let r ← IO.Process.output
+    { cmd := exe.toString, args := #["workspace", "status", ws, "--json"] ++
+        mapFlags.toArray ++ projectArgs ++ remoteArgs,
+      env := #[("MOCHI_REFRESH_MODE_STATUS", some "1")] }
+  -- WHY EACH REFUSAL SAYS WHAT IT IS (C27-R-refresh-mode-check-diagnosis). Every one of
+  -- these checks failing used to print the same line, "cannot verify workspace byte edits
+  -- for mode preservation; run workspace status and retry", including the case where the
+  -- status could not be obtained AT ALL -- the daemon down or restarting, which is what a
+  -- redeploy looks like. That reads as a mode-preservation defect in a workspace whose
+  -- edits are plain text, sends the reader to `workspace status` (which then prints the
+  -- real reason, a transport error), and cost a day's misdiagnosis on this very item. The
+  -- behaviour is unchanged -- refresh still refuses, before any write, whenever the
+  -- classification it needs is not in hand -- but the reason is now named, and the status
+  -- command's own diagnosis is passed through rather than discarded.
+  let firstLine (s : String) : String :=
+    let l := (s.trimAscii.toString.splitOn "\n").headD ""
+    if l.length ≤ 200 then l else (l.toList.take 200).asString ++ "..."
+  let fail (why : String) : Option String :=
+    some s!"refusing refresh: {why}; nothing was written.\n"
+  unless r.exitCode == 0 do
+    -- The status command already says whether the server is down, capped or refusing.
+    return fail s!"could not read this workspace's status, so its byte edits cannot be \
+      classified for mode preservation. `mochi workspace status {ws}` exited \
+      {r.exitCode} saying: {firstLine (if r.stderr.trimAscii.isEmpty then r.stdout else r.stderr)}"
+  let some j := Mochi.Forge.Json.parse r.stdout.trimAscii.toString.toList
+    | return fail s!"this workspace's status was not the JSON this check reads: \
+      {firstLine r.stdout}"
+  let field := Mochi.Impl.Agent.Workspaces.field j
+  let some (.bool true) := field "ok"
+    | return fail "this workspace's status reported an error rather than a classification"
+  let some (.str name) := field "workspace"
+    | return fail "this workspace's status does not name a workspace"
+  unless name == Mochi.Impl.Agent.wsId ws do
+    return fail s!"this workspace's status is for workspace {name}, not {Mochi.Impl.Agent.wsId ws}"
+  let some (.num n) := field "base"
+    | return fail "this workspace's status does not give a numbered base"
+  unless Mochi.Impl.Agent.Base.parse base.toList == some (.change n) do
+    return fail s!"this workspace's status is for base {n}, which is not the base marker in \
+      {Mochi.Impl.Agent.baseFile dir}; run `mochi workspace status {ws}` and retry"
+  for key in ["changed", "added"] do
+    let some (.arr xs) := field key
+      | return fail s!"this workspace's status does not list its {key} paths"
+    unless xs.all (fun x => match x with | .str _ => true | _ => false) do
+      return fail s!"this workspace's status lists a {key} path that is not a name"
+  -- The same workspace is observed before status and before refresh; concurrent
+  -- edits to a single workspace are outside the existing shell execution model.
+  unless (← readArr (Mochi.Impl.Agent.baseFile dir)) == base do
+    return fail s!"this workspace's base marker changed while its status was being read; \
+      run `mochi workspace status {ws}` and retry"
+  let modes := Mochi.Impl.Agent.RefreshModePolicy.observed (← walkModes dir)
+  let baseline := Mochi.Impl.Agent.RefreshModePolicy.decodeModes (parseModes old)
+  let files := (← walkB dir []).map fun (p,b) => (Mochi.Impl.Cli.pathStr p,b)
+  let kept := Mochi.Impl.Agent.RefreshModePolicy.captureFast files baseline modes
+    (Mochi.Impl.Agent.RefreshModePolicy.dirtyPaths (some j))
+  refreshModeContext.set (some (baseline, kept))
+  beginRefreshStructure dir
+  return none
 
 def main (args : List String) : IO UInt32 := do
   -- a local copy of the store's files (C27-T-D1); touches nothing else, takes no lock
@@ -2611,6 +3020,9 @@ def main (args : List String) : IO UInt32 := do
       if let some root := cwd.parent.bind (·.parent) then
         startWs.set cwd.fileName
         IO.Process.setCurrentDir root
+  if let some error ← captureRefreshModes args then
+    let acts := Mochi.Impl.Agent.failA (args.contains "--json") error
+    return codeOf acts (← performAll acts)
   -- never wait for the lock here: a command that only reads runs without it while another
   -- process (the mochid daemon) holds it; one that writes waits a little, then says why not
   -- `workspace gc`/`list` and `status` take no lock: gc runs `mochi workspace status`

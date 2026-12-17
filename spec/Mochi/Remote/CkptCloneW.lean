@@ -139,7 +139,7 @@ def ckptBOf (st : FState) : CkptB :=
     main := st.main.toList
     tree := (st.head.get treePath).treeOps.toList
     docs := tab st.head.keys fun p => FL.flatten st.env (st.head.get p).asLines
-    texts := tab st.texts.keys fun x => st.texts[x]?
+    texts := tab (ckptTextIds st) fun x => st.texts[x]?
     hashes := tab st.changes.keys fun i => (st.changes[i]?).map fun o => objHash (cobjC.enc o) }
 
 /-- The checkpoint a client rebuilds from what it received. -/
@@ -148,7 +148,7 @@ def toCkpt (b : CkptB) : Ckpt :=
     main := b.main
     doc := fun f => lookupD b.docs (some []) (fileKey f)
     tree := b.tree
-    text := fun x => (lookupD b.texts none x).map (·.toList)
+    text := fun x => (b.texts.lookup x).map (Option.map (·.toList))
     hashes := lookupD b.hashes none }
 
 /-! ## That it is the same checkpoint
@@ -182,8 +182,12 @@ theorem toCkpt_ckptBOf (st : FState) : toCkpt (ckptBOf st) = checkpointOf st := 
   · funext f
     exact lookupD_tab _ _ _ _ (head_doc_off st f)
   · funext x
-    exact congrArg (Option.map ByteArray.toList)
-      (lookupD_tab _ _ _ _ fun h => by rw [getElem?_off st.texts h])
+    show ((tab (ckptTextIds st) (fun x => st.texts[x]?)).lookup x).map (Option.map (·.toList))
+      = (if x ∈ ckptTextIds st then some (st.texts[x]?.map (·.toList)) else none)
+    rw [lookup_tab]
+    by_cases hx : x ∈ ckptTextIds st
+    · rw [if_pos hx, if_pos hx]; rfl
+    · rw [if_neg hx, if_neg hx]; rfl
   · funext i
     exact lookupD_tab _ _ _ _ fun h => by rw [getElem?_off st.changes h]; rfl
 
@@ -193,12 +197,13 @@ it: decode the bytes, rebuild the checkpoint, and every answer is the
 server's. -/
 theorem ckptB_observes (st : FState) (b : CkptB)
     (hb : ckptBC.decode (ckptBC.enc (ckptBOf st)) = some b)
-    (fetch : ChangeId → Option (Change R)) (hf : FetchAgrees st fetch) (q : Api.Query) :
+    (fetch : ChangeId → Option CObj) (hf : FetchAgrees st fetch) (hok : TextsOK st)
+    (q : Api.Query) :
     Api.answer (srcOfCkpt (toCkpt b) fetch) q = Api.answer (Thin.srcOfT st) q := by
   rw [ckptB_roundtrip] at hb
   cases Option.some.inj hb
   rw [toCkpt_ckptBOf]
-  exact ckpt_observes st fetch hf q
+  exact ckpt_observes st fetch hf hok q
 
 /-! ## The files a checkpoint clone writes
 
@@ -222,9 +227,57 @@ def ckptFilesB (b : CkptB) : List (List String × Option ByteArray) :=
       (d.mapM fun i => lookupD b.texts none i).map WsNewB.joinB)
 
 /-- A file's bytes do not depend on the history: `Views.raws` reads the tree,
-each live key's doc and the texts, and never `src.store`. -/
-theorem raws_indep (ck : Ckpt) (f g : ChangeId → Option (Change R)) :
-    Views.raws (srcOfCkpt ck f) = Views.raws (srcOfCkpt ck g) := rfl
+each live key's doc and the texts, and never `src.store`.
+
+B1 adds `TextsOwned`, because a checkpoint ships only main's texts and reads the
+rest off the fetch; where it owns the texts its documents name, the fetch cannot
+reach the answer. `textsOwned_checkpointOf` discharges it for the server's own
+checkpoint, which is what a client rebuilds. -/
+theorem raws_indep (ck : Ckpt) (hown : TextsOwned ck) (f g : ChangeId → Option CObj) :
+    Views.raws (srcOfCkpt ck f) = Views.raws (srcOfCkpt ck g) := by
+  show ((Repo.files (srcOfCkpt ck f)).getD []).map (fun x => (x.2, Views.rawOf (srcOfCkpt ck f) x.1))
+    = ((Repo.files (srcOfCkpt ck g)).getD []).map (fun x => (x.2, Views.rawOf (srcOfCkpt ck g) x.1))
+  rw [show Repo.files (srcOfCkpt ck f) = Repo.files (srcOfCkpt ck g) from rfl]
+  refine List.map_congr_left fun x _ => ?_
+  rw [rawOf_indep ck hown f g x.1]
+
+/-- **A checkpoint answers a file's bytes with no fetch at all, and answers the
+store's.** This is what makes B1 safe for the head-only reads: the ids main's
+documents name are exactly the ids the checkpoint carries (`mem_ckptTextIds`),
+so dropping the rest of `st.texts` changes no file's bytes. -/
+theorem rawOf_ckpt (st : FState) (f : Nat) :
+    Views.rawOf (srcOfCkpt (checkpointOf st) (fun _ => none)) f
+      = Views.rawOf (Thin.srcOfT st) f := by
+  show ((checkpointOf st).doc f).bind
+      (fun d => (d.mapM (srcOfCkpt (checkpointOf st) (fun _ => none)).text).bind
+        fun ls => some (joinLines ls))
+    = ((checkpointOf st).doc f).bind
+      (fun d => (d.mapM (Thin.srcOfT st).text).bind fun ls => some (joinLines ls))
+  cases hd : (checkpointOf st).doc f with
+  | none => rfl
+  | some d =>
+    have hm : d.mapM (srcOfCkpt (checkpointOf st) (fun _ => none)).text
+        = d.mapM (Thin.srcOfT st).text :=
+      mapM_congr_mem d fun x hx => by
+        have hmem : x ∈ ckptTextIds st := mem_ckptTextIds st (fileKey f) d hd x hx
+        show (if x ∈ ckptTextIds st then some (st.texts[x]?.map (·.toList)) else none).getD _ = _
+        rw [if_pos hmem]
+        rfl
+    show ((d.mapM (srcOfCkpt (checkpointOf st) (fun _ => none)).text).bind
+        fun ls => some (joinLines ls))
+      = ((d.mapM (Thin.srcOfT st).text).bind fun ls => some (joinLines ls))
+    rw [hm]
+
+/-- **and every live file's bytes, with no fetch, are the server's.** -/
+theorem raws_ckpt (st : FState) :
+    Views.raws (srcOfCkpt (checkpointOf st) (fun _ => none)) = Views.raws (Thin.srcOfT st) := by
+  show ((Repo.files (srcOfCkpt (checkpointOf st) (fun _ => none))).getD []).map
+      (fun x => (x.2, Views.rawOf (srcOfCkpt (checkpointOf st) (fun _ => none)) x.1))
+    = ((Repo.files (Thin.srcOfT st)).getD []).map (fun x => (x.2, Views.rawOf (Thin.srcOfT st) x.1))
+  rw [show Repo.files (srcOfCkpt (checkpointOf st) (fun _ => none))
+      = Repo.files (Thin.srcOfT st) from rfl]
+  refine List.map_congr_left fun x _ => ?_
+  rw [rawOf_ckpt st x.1]
 
 /-- One file's bytes from the wire form are the bytes the rebuilt checkpoint
 gives: the array join, read as a list, is `joinLines` of the texts as lists. -/
@@ -233,9 +286,20 @@ theorem ckptFileBytes (st : FState) (f : Nat) :
         (d.mapM fun i => lookupD (ckptBOf st).texts none i).map WsNewB.joinB)).map
         ByteArray.toList
       = Views.rawOf (srcOfCkpt (checkpointOf st) (fun _ => none)) f := by
-  have ht : (checkpointOf st).text
+  have hz : ∀ i, fetchText (checkpointOf st) (fun _ => none) i = none := by
+    intro i; unfold fetchText; simp
+  have ht : (fun x => ((checkpointOf st).text x).getD
+        (fetchText (checkpointOf st) (fun _ => none) x))
       = fun i => (lookupD (ckptBOf st).texts none i).map ByteArray.toList := by
-    rw [← toCkpt_ckptBOf]; rfl
+    funext i
+    rw [hz i]
+    show (if i ∈ ckptTextIds st then some (st.texts[i]?.map ByteArray.toList) else none).getD none
+      = Option.map ByteArray.toList
+          (((tab (ckptTextIds st) (fun x => st.texts[x]?)).lookup i).getD none)
+    rw [lookup_tab]
+    by_cases hx : i ∈ ckptTextIds st
+    · rw [if_pos hx, if_pos hx]; rfl
+    · rw [if_neg hx, if_neg hx]; rfl
   simp only [Views.rawOf, srcOfCkpt, ht]
   cases hd : (checkpointOf st).doc f with
   | none => rfl
@@ -315,7 +379,7 @@ theorem ckptFilesM_eq (b : CkptB) : ckptFilesM b = ckptFilesB b := by
 theorem ckptFilesB_eq (st : FState) :
     (ckptFilesB (ckptBOf st)).map (fun x => (x.1, x.2.map ByteArray.toList))
       = Views.raws (Thin.srcOfT st) := by
-  rw [← srcOfCkpt_eq st _ (fun i => rfl), raws_indep _ _ (fun _ => none)]
+  rw [← raws_ckpt st]
   unfold ckptFilesB Views.raws
   rw [toCkpt_ckptBOf]
   simp only [List.map_map, Function.comp_def]

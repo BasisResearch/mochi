@@ -9,6 +9,8 @@ import Mochi.Foot.RefreshBytes
 import Mochi.Foot.Reply
 import Mochi.Foot.RetryRead
 import Mochi.Impl.Fast.Proof.CliIOF
+import Mochi.Disk.RdDisk
+import Mochi.Foot.CachedText
 
 /-! P6's differential checks: complete streamed refresh and stale-resolve
 plans, together with snapshot, P4, read-overlay and reply component checks.
@@ -514,10 +516,115 @@ def profileRefresh (dir ws : String) : IO UInt32 := do
   let _ ← timed "open hints" fun _ => RefreshRd.openItems A [] "footcheck_p6"
   return 0
 
+structure MappedTables where
+  ops : OpTable
+  anc : Std.HashMap Nat NSet
+  deps : Std.HashMap Nat (List Nat)
+  writers : Std.HashMap Path (List Nat)
+  main : Array Nat
+  keys : Array Path
+
+/-- The per-change metadata the mapped reader needs, one compact object at a
+time (the same construction P1's check uses; no state is built). -/
+def mappedTables (om xm : Mochi.Disk.Mmap) (lb : ByteArray) : IO MappedTables := do
+  let mut rows := #[]
+  let mut order := #[]
+  let mut anc : Std.HashMap Nat NSet := {}
+  let mut deps : Std.HashMap Nat (List Nat) := {}
+  let mut writers : Std.HashMap Path (List Nat) := {}
+  for n in [0:xm.u64 8 / 3] do
+    let i := Mochi.Disk.cellM xm (3 * n)
+    let some o := Mochi.Disk.changeAtMS om xm i | throw (IO.userError s!"missing object {i}")
+    order := order.push o.id
+    if let some e := o.edits.head? then rows := rows.push (e.id, o.id)
+    anc := ancStep anc o
+    deps := deps.insert o.id o.deps
+    for p in (o.edits.map (·.key)).eraseDups do
+      writers := writers.insert p (o.id :: writers.getD p [])
+  writers := writers.toList.foldl (fun m (p, cs) => m.insert p cs.reverse) {}
+  let keys := writers.toList.map (·.1) |>.toArray
+  let opTable : OpTable := ⟨rows, order.toList, {}⟩
+  return ⟨opTable, anc, deps, writers, (Mochi.Disk.mainD lb).toArray, keys⟩
+
+/-- C31-G7: the same refresh terms, with the reads answered by the **mapped
+tables** instead of a loaded state. Run it beside `--profile-refresh` on one
+store: the difference per term is what the mapped reads cost, which is the one
+gate left before production can default to the mapped daemon (a mapped refresh
+must come within about 1.2 times the loaded one). -/
+def profileRefreshMapped (dir out ws : String) : IO UInt32 := do
+  let ob ← IO.FS.readBinFile s!"{dir}/.mochi/objects"
+  let lb ← IO.FS.readBinFile s!"{dir}/.mochi/log"
+  IO.FS.createDirAll out
+  unless ← (System.FilePath.mk s!"{out}/kc").pathExists do
+    let t0 ← IO.monoMsNow
+    let ix := Mochi.Disk.ixL ob lb
+    IO.FS.writeBinFile s!"{out}/index" (Mochi.Disk.encIx ix)
+    let om ← Mochi.Disk.Mmap.open s!"{dir}/.mochi/objects"
+    let xm ← Mochi.Disk.Mmap.open s!"{out}/index"
+    let T ← mappedTables om xm lb
+    let (kc,kb,wi,wc) := Mochi.Disk.writersTabsF T.writers 4096
+    IO.FS.writeBinFile s!"{out}/kc" (Mochi.Disk.encTM Mochi.Disk.tabMagic kc)
+    IO.FS.writeBinFile s!"{out}/kb" kb.toByteArray
+    IO.FS.writeBinFile s!"{out}/wi" (Mochi.Disk.encIx wi)
+    IO.FS.writeBinFile s!"{out}/wc" (Mochi.Disk.encTM Mochi.Disk.tabMagic wc)
+    IO.println s!"prepared {ix.length} changes, {T.keys.size} keys in {(← IO.monoMsNow) - t0} ms"
+  let t1 ← IO.monoMsNow
+  let om ← Mochi.Disk.Mmap.open s!"{dir}/.mochi/objects"
+  let xm ← Mochi.Disk.Mmap.open s!"{out}/index"
+  let small ← match Mochi.Foot.bootScan ob lb with
+    | .error e => throw (IO.userError e)
+    | .ok s => pure s
+  let get := Mochi.Disk.changeAtMS om xm
+  let D : Mochi.Disk.RdTables := {
+    objects := om, index := xm
+    keyCells := ← Mochi.Disk.Mmap.open s!"{out}/kc"
+    keyBytes := ← Mochi.Disk.Mmap.open s!"{out}/kb"
+    writerIndex := ← Mochi.Disk.Mmap.open s!"{out}/wi"
+    writerCells := ← Mochi.Disk.Mmap.open s!"{out}/wc"
+    buckets := 4096, base := small.storeOrder.size, small
+    locs := Mochi.Disk.objLocs ob
+    owners := Mochi.Disk.ownRowsScan get small.storeOrder.toList
+    mono := Mochi.Disk.monoTexts get small.storeOrder.toList }
+  let tx ← try pure (some (← Mochi.Disk.Mmap.open s!"{out}/text-index")) catch _ => pure none
+  IO.println s!"open tables: {(← IO.monoMsNow) - t1} ms (text index {tx.isSome})"
+  -- the daemon's own reader over those tables (`preparedStoreText`), so this
+  -- profile measures what a mapped request measures, not a check's reader
+  let R ← timed "mapped reader" fun _ => (Mochi.Foot.preparedStoreText D tx).reads
+  let W := mkWorkspaceB (← walkB (System.FilePath.mk ws) [])
+  let some edited := W.find? fun x => (x.1.getLast?.getD "").endsWith ".md"
+    | throw (IO.userError "need Markdown file")
+  IO.println s!"mapped {R.storeOrder.size} changes; nextId {R.nextId}; files {W.length}"
+  (← IO.getStdout).flush
+  let changed := W.map fun (p,b) =>
+    (p, if p == edited.1 then b ++ "footcheck_p6 mapped refresh\n".toUTF8 else b)
+  let o ← timed "head object" fun _ => snapshotObjRd R (mkWorkspaceB changed) none "footcheck_p6" "one-line edit" []
+  IO.println s!"head edits {o.edits.length}; texts {o.texts.length}"
+  let A ← timed "head overlay" fun _ => PreviewRd.result R o
+  let n := R.main.back!
+  let h := o.id
+  let _ ← timed "read gate" fun _ => readGate A
+  let _ ← timed "frontier" fun _ => frontierRd A
+  let _ ← timed "base undecided" fun _ => undecidedRd A (some n) []
+  let _ ← timed "head undecided" fun _ => undecidedRd A (some h) []
+  let o2 ← timed "refresh object" fun _ => snapshotObjRd A (mkWorkspaceB W) (some n) "footcheck_p6" "refresh" []
+  IO.println s!"refresh edits {o2.edits.length}; texts {o2.texts.length}"
+  let B ← timed "refresh overlay" fun _ => PreviewRd.result A o2
+  let _ ← timed "refresh report" fun _ => ReportRd.report B o2.id
+  let files ← timed "checkout" fun _ => RefreshRd.viewFilesAnyB B none
+  let _ ← timed "conflicts" fun _ => RefreshRd.conflictFilesRead B
+  let _ ← timed "changed paths" fun _ => RefreshRd.changedIndexed (ReplyRd.view A (some n)) (ReplyRd.view A (some h))
+  let _ ← timed "sync actions" fun _ => RefreshRd.syncActsB s!"ws/{ws}" W files
+  let _ ← timed "open hints" fun _ => RefreshRd.openItems A [] "footcheck_p6"
+  IO.println s!"process peak {(← memoryKB "VmHWM:")} kB"
+  return 0
+
 end LandReadCheck
 
 def LandReadCheck.main (args : List String) : IO UInt32 := do
   match args with
   | [dir, ws, "--profile-refresh"] => LandReadCheck.profileRefresh dir ws
+  | [dir, out, ws, "--profile-refresh-mapped"] => LandReadCheck.profileRefreshMapped dir out ws
   | [dir, ws] => LandReadCheck.run dir ws
-  | _ => IO.eprintln "usage: footcheck_p6 STORE WORKSPACE"; return 1
+  | _ =>
+    IO.eprintln "usage: footcheck_p6 STORE WORKSPACE [--profile-refresh] | STORE TABLES WORKSPACE --profile-refresh-mapped"
+    return 1

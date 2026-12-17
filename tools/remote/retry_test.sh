@@ -65,7 +65,7 @@ cnt=$(cd L && $M log | wc -l)
 echo "local retries: $n, none landed again, replies identical ($cnt changes)"
 
 # a landing P4 rewrote (D17): main proved t0 meanwhile, the workspace proves it
-# differently (P4 restores main's proof) and proves t1; its retry is recognised
+# differently (P4 restores main's proofs) and adds proved t2; its retry is recognised
 mkdir P psrc
 printf 'namespace D\n\ntheorem t0 : 0 = 0 := by\n  sorry\n\ntheorem t1 : 1 = 1 := by\n  sorry\n\nend D\n' > psrc/D.lean
 (cd P && $M init >/dev/null && $M snapshot --agent setup ../psrc >/dev/null &&
@@ -76,10 +76,15 @@ f, who, ts = sys.argv[1], sys.argv[2], sys.argv[3].split(",")
 t = open(f).read()
 for i in ts:
     t = t.replace(f"theorem t{i} : {i} = {i} := by\n  sorry", f"theorem t{i} : {i} = {i} := by\n  exact rfl -- {who}")
+# Submitted candidates obey the full source-text gate. The competing writer
+# also adds t2, so P4 must keep new work while restoring main's proofs.
+if who != "p1":
+    t = t.replace("\nend D\n", "\ntheorem t2 : 2 = 2 := rfl\n\nend D\n")
 open(f, "w").write(t)
 PY
 }
-p4proof P/ws/p1/D.lean p1 0
+# Prove the complete first candidate; no unfinished theorem is submitted.
+p4proof P/ws/p1/D.lean p1 0,1
 (cd P && $M land --intent "p1 t0" p1 >/dev/null)
 mkdir -p P4R && cp -R P/.mochi P4R/.mochi                      # the store before p2, for the remote case
 p4proof P/ws/p2/D.lean p2 0,1
@@ -87,33 +92,62 @@ SD=P; hook=nohook
 retry P p2 land --intent "p2 proofs" p2 --json
 case "$o1" in *'"p4_dropped":[]'*) fail "P4 did not rewrite the landing (the test needs it to)";; esac
 grep -q 'exact rfl -- p1' P/ws/p2/D.lean 2>/dev/null || (cd P && $M show D.lean | grep -q 'exact rfl -- p1') || fail "P4 did not keep main's proof"
+(cd P && $M show D.lean) | grep -q "theorem t2 : 2 = 2 := rfl" || fail "P4 lost the new theorem"
 echo "P4 retry: ok"
 
 # remotely, through mochid
 mkdir S C; cp -R L/.mochi S/.mochi; SD=S
-PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
+# C27-R-daemon-crash-flake: ports came from `$$ % 20000`, so a run whose PID lined up
+# with anything else holding that number took a port that was already in use. The
+# daemon then failed to bind and the client reached the OTHER listener, which is how
+# `workspace new q` succeeded against a foreign store and the suite died two lines
+# later on a missing D.lean. Ask the kernel for free ports instead, and check below
+# that the daemon answering is serving OUR store.
+PORT=$(python3 "$R/tools/remote/free_port.py" 2 | head -1)
+PORT2=$(python3 "$R/tools/remote/free_port.py" 2 | tail -1)
+[ -n "$PORT" ] && [ -n "$PORT2" ] || fail "could not get free ports"
+URL=http://127.0.0.1:$PORT
 if [ -n "$DAEMON" ]; then
   (cd "$T/S" && exec "$B/mochid" serve --port $PORT) > inetd.log 2>&1 & PID=$!
 else
   python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/S" $PORT > inetd.log 2>&1 & PID=$!
 fi
-for i in $(seq 50); do grep -q ready inetd.log 2>/dev/null && break; sleep 0.1; done
+ready=no
+for i in $(seq 100); do grep -q ready inetd.log 2>/dev/null && { ready=yes; break; }; sleep 0.1; done
+[ "$ready" = yes ] || fail "the daemon did not report ready on $URL within 10s (startup budget, not an assertion); log: $(tail -3 inetd.log | tr '\n' '|')"
+# whose store is answering? main.py is in L (and so in S) and nowhere else here, so a
+# foreign daemon on this port is named here rather than three assertions later.
+# Whose store is on this port? Compare the served history with the store on disk: the
+# daemon serves $T/$SD, whose log this suite can read lock-free. A file probe is no good
+# here because the suite deliberately conflicts its files, and `show` of a conflicted
+# path errors for an honest reason. A foreign daemon is named now, not three assertions
+# later, which is what C27-R-daemon-crash-flake cost.
+served_matches() {
+  sm_want=$(cd "$T/$1" && $M log -n 100000 | wc -l | tr -d ' ')
+  sm_got=$($M log -n 100000 --remote $URL 2>/dev/null | wc -l | tr -d ' ')
+  [ -n "$sm_want" ] && [ "$sm_want" = "$sm_got" ]
+}
+served_matches S || fail "the daemon on $URL is not serving this suite's store (it has $($M log -n 100000 --remote $URL 2>/dev/null | wc -l | tr -d ' ') changes, the store on disk has $(cd "$T/S" && $M log -n 100000 | wc -l | tr -d ' ')); another process holds that port"
 (cd C && $M workspace new dave --base head --remote $URL >/dev/null)
 echo '# dave' >> C/ws/dave/main.py
 retry C dave land dave --json --remote $URL
 echo "remote retry: ok"
 # a landing P4 rewrote, retried through mochid (D17)
 kill $PID; PID=
-SD=P4R; PORT=$((PORT + 1)); URL=http://127.0.0.1:$PORT
+SD=P4R; PORT=$PORT2; URL=http://127.0.0.1:$PORT
 if [ -n "$DAEMON" ]; then
   (cd "$T/P4R" && exec "$B/mochid" serve --port $PORT) > inetd2.log 2>&1 & PID=$!
 else
   python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/P4R" $PORT > inetd2.log 2>&1 & PID=$!
 fi
-for i in $(seq 50); do grep -q ready inetd2.log 2>/dev/null && break; sleep 0.1; done
+ready=no
+for i in $(seq 100); do grep -q ready inetd2.log 2>/dev/null && { ready=yes; break; }; sleep 0.1; done
+[ "$ready" = yes ] || fail "the P4R daemon did not report ready on $URL within 10s (startup budget, not an assertion); log: $(tail -3 inetd2.log | tr '\n' '|')"
+served_matches P4R || fail "the daemon on $URL is not serving the P4R store (it has $($M log -n 100000 --remote $URL 2>/dev/null | wc -l | tr -d ' ') changes, P4R has $(cd "$T/P4R" && $M log -n 100000 | wc -l | tr -d ' ')); another process holds that port"
 mkdir C2; (cd C2 && $M workspace new q --base 1 --remote $URL >/dev/null)
 p4proof C2/ws/q/D.lean q 0,1
 retry C2 q land --intent "q proofs" q --json --remote $URL
 case "$o1" in *'"p4_dropped":[]'*) fail "remote: P4 did not rewrite the landing";; esac
+(cd P4R && $M show D.lean) | grep -q "theorem t2 : 2 = 2 := rfl" || fail "remote P4 lost the new theorem"
 echo "remote P4 retry: ok"
 echo PASS

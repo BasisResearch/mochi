@@ -17,13 +17,19 @@ R=$(cd "$(dirname "$0")/../.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi
 N=${1:-60}
 T=$(mktemp -d); cd "$T"
 DPID=; KPID=
-cleanup() { [ -n "$KPID" ] && kill $KPID 2>/dev/null; [ -n "$DPID" ] && kill -9 $DPID 2>/dev/null;
+cleanup() { [ -n "$KPID" ] && kill "$KPID" 2>/dev/null || true
+  [ -n "$DPID" ] && kill -9 "$DPID" 2>/dev/null || true
   # KEEP_TMPDIR=1 keeps the store and the WHOLE daemon.log: `fail` prints only 15 lines of it,
   # which is not enough to diagnose an intermittent failure (C27-R-daemon-crash-flake).
   if [ -n "$KEEP_TMPDIR" ]; then echo "KEPT_TMPDIR=$T" >&2; else rm -rf "$T"; fi; }
 trap cleanup EXIT
 fail() { echo "FAIL: $1"; echo "--- daemon log:"; tail -15 "$T/daemon.log"; exit 1; }
-PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
+# C27-R-daemon-crash-flake: a port from `$$ % 20000` can already be in use, and this
+# suite restarts its daemon 7-16 times, so a collision mid-run would have it checking a
+# foreign store. Ask the kernel instead.
+PORT=$(python3 "$R/tools/remote/free_port.py")
+[ -n "$PORT" ] || { echo "FAIL: could not get a free port"; exit 1; }
+URL=http://127.0.0.1:$PORT
 
 mkdir S C src
 printf 'def a():\n    return 1\n' > src/f.py

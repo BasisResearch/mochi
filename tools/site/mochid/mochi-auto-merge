@@ -1,0 +1,21 @@
+#!/bin/sh
+# A separate, low-priority oneshot; never runs in or restarts mochid's unit.
+set -eu
+. "${MOCHI_BIN_DIR:-/srv/mochid/bin}/mochi-project-env"
+project "${1:-mochi}"
+[ "$NAME" = mochi ] || { echo 'auto-checked-merge: only the Mochi proof repository is configured' >&2; exit 1; }
+SRC=${MOCHI_MERGE_SOURCE:-/srv/mochid-src}
+WORK=${MOCHI_MERGE_WORK:-/var/lib/mochi/checked-merge}
+WWW=${MOCHI_WWW:-/var/www/mochi}
+tc=$(sed 's#/#--#; s#:#---#' "$SRC/spec/lean-toolchain")
+export PATH="${MOCHI_LEAN:-/opt/mochi-lean}/$tc/bin:$PATH"
+export HOME="$WORK" LEAN_NUM_THREADS=6 PYTHONDONTWRITEBYTECODE=1
+tok=${MOCHI_TOKENS_DIR:-/etc/mochid/tokens}/$NAME
+[ -r "$tok" ] || tok=${MOCHI_TOKEN_FILE:-/etc/mochid/token}
+[ -r "$tok" ] || { echo 'auto-checked-merge: no readable project token; nothing sent' >&2; exit 1; }
+MOCHI_TOKEN=$(cat "$tok"); export MOCHI_TOKEN
+exec python3 "$BIN/auto_checked_merge.py" --remote "http://127.0.0.1:$PORT" \
+  --mochi "$BIN/mochi" --leanfacts "$BIN/leanfacts" --checker "$BIN/checked_refresh.py" \
+  --source "$SRC" --work "$WORK" --statements "$WWW/statements/mochi.json" \
+  --head-verdicts "$WWW/statements/mochi-heads.json" \
+  --green-receipt "${MOCHI_STATEMENTS_DIR:-/var/lib/mochi/statements}/green.json"

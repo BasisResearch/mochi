@@ -1,9 +1,9 @@
 #!/bin/sh
 # Deploy the box from the canonical Mochi store (C23: Mochi develops in Mochi).
-# Run as root on the box. Checks out Mochi's head read-only (a clone over the
-# public /api/v1/read endpoint, then a workspace in that throwaway clone: if main
-# has several heads, the merge-heads change is made in the clone, never on the
-# canonical store), builds mochi, mochid and mogi there, points /srv/mochid-src
+# Run as root on the box. Clones over the public read endpoint and checks out
+# one numbered revision: the sole head, or the newest box-green numbered
+# snapshot when main has several heads. Never creates or deploys a merged view.
+# Builds mochi, mochid and mogi there, points /srv/mochid-src
 # at that checkout and runs install.sh, then restarts whichever mochid mode is
 # enabled, publishes the linux client and the source for `mochi upgrade`
 # (publish-clients.sh), and last installs the statement check (install-statements.sh) and the
@@ -12,19 +12,41 @@
 # If the wire protocol's version changed, it says so. From the MBP, run deploy.sh instead:
 # it runs this, then adds the macOS client. Undo: the previous binaries are kept in /root/bin-prev.
 set -e
+DEPLOY_TOOLS=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 export HOME=/root PATH=/root/.elan/bin:$PATH
 B=/srv/mochi-build; M=/srv/mochid/bin/mochi; URL=http://127.0.0.1:7878
+# Install this script and its matching helper together, including when this
+# script is copied to /root. Fail before cloning rather than run an older
+# helper whose implicit head checkout could publish a merge.
+if [ "$(python3 "$DEPLOY_TOOLS/head-view.py" --version 2>/dev/null)" != "mochi deploy numbered selector 2" ]; then
+  echo "deploy: install the matching tools/site/mochid/head-view.py beside this script; nothing deployed" >&2
+  exit 1
+fi
 n=deploy-$(date +%s)
 rm -rf $B.new && mkdir -p $B.new && cd $B.new
 $M clone $URL store >/dev/null
-(cd store && $M workspace new $n --base head)
+set --
+if [ -n "${MOCHI_DEPLOY_REVISION:-}" ]; then
+  set -- --revision "$MOCHI_DEPLOY_REVISION"
+fi
+build=$(cd store && python3 "$DEPLOY_TOOLS/head-view.py" "$M" "$n" \
+  --statements "${MOCHI_DEPLOY_STATEMENTS_FILE:-${MOCHI_WWW:-/var/www/mochi}/statements/mochi.json}" "$@")
 mv store/ws/$n ws-$n && mkdir -p ws && mv ws-$n ws/$n
 [ -d $B/src/spec/.lake ] && cp -a $B/src/spec/.lake ws/$n/spec/
-# stamp the change this checkout is into the clients (Mochi/BuildInfo.lean), so `mochi upgrade`
+# stamp the selected real revision into the clients (Mochi/BuildInfo.lean), so `mochi upgrade`
 # fetches a newer build of the same protocol; publish-clients.sh publishes it as dl/vN/head
-build=$(cat ws/$n/.mochi/base)
 sed -i "s/^def buildChange : Nat := .*/def buildChange : Nat := $build/" ws/$n/spec/Mochi/BuildInfo.lean
-(cd ws/$n/spec && lake build mochi mochid mogi 2>&1 | tail -1)
+# Preserve Lake's exit status; a tail pipeline could accept stale seed binaries.
+if ! (cd ws/$n/spec && LEAN_NUM_THREADS=${MOCHI_LEAN_THREADS:-6} nice lake build mochi mochid mogi) >"$B.new/build.log" 2>&1; then
+  tail -40 "$B.new/build.log" >&2
+  echo "deploy: build of revision $build failed; installed binaries unchanged" >&2
+  exit 1
+fi
+tail -1 "$B.new/build.log"
+if [ "$(ws/$n/spec/.lake/build/bin/mochi version --build)" != "$build" ]; then
+  echo "deploy: built client does not identify revision $build; installed binaries unchanged" >&2
+  exit 1
+fi
 wire() { sed -n 's/^def version : UInt8 := \([0-9]*\).*/\1/p' "$1/spec/Mochi/Remote/Wire.lean" 2>/dev/null; }
 vold=$(wire /srv/mochid-src); vnew=$(wire ws/$n)
 mkdir -p /root/bin-prev && cp -p /srv/mochid/bin/* /root/bin-prev/
@@ -50,7 +72,7 @@ sh /srv/mochid-src/tools/site/mochid/install-statements.sh || echo "*** the stat
 sh /srv/mochid-src/tools/site/mochid/install-lean-versions.sh || echo "*** the nightly Lean-version check did not install: run install-lean-versions.sh"
 # and the build-cache fill after landings (C15a-D1), also never stopping a deploy
 sh /srv/mochid-src/tools/site/mochid/install-build-cache.sh || echo "*** the build-cache fill did not install: run install-build-cache.sh"
-echo "deployed Mochi head (checkout $n, read-only; clients are build $build)"
+echo "deployed Mochi revision $build (numbered checkout $n; no merge published)"
 if [ "$vold" != "$vnew" ]; then
   echo "*** THE WIRE PROTOCOL CHANGED (version ${vold:-?} -> ${vnew:-?}): old clients are refused with"
   echo "*** \"upgrade your mochi client\" and the command: mochi upgrade (agents with MOCHI_AUTO_UPGRADE=1"

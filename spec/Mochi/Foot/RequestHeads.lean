@@ -42,6 +42,53 @@ theorem memoHeads_eq (R : Rd) : memoHeads R = R := by
   change {R with head := memoHeadLookup R cache} = R
   rw [he]
 
+/-! ## The tree key too (C31-G7-mapped-child-peak)
+
+`memoHeads` caches a file key's record and nothing else: `keyInode p` is `none`
+for the tree key, because `treePath` is `[]`, so every reader of the tree
+reconstructs it. On a production clone that record is **12,545 tree ops whose
+`past` lists hold 78,623,872 op ids between them** -- the tree's ancestry is
+quadratic in the number of tree ops -- and reconstructing it costs 4.5 s and
+**1.9 GB**, measured twice in a row on the planner's own reader to show the
+second read costs the same as the first.
+
+A refresh reads it at every call site: both undecided scans, the workspace
+snapshot, `viewFilesAnyB`, the conflict files, `recreated`, `refreshMark`. Six
+to eight reconstructions of 1.9 GB each is how the planning child reaches the
+8 GB cap and is refused, and it is a large part of the time as well.
+
+So the memo covers the tree key too. One `Thunk`, and the same unconditional
+identity `memoHeads` already has -- it answers `R.head` either way -- which is
+what lets the `csimp` below hand it to every caller without threading anything.
+-/
+
+@[noinline] def memoHeadsTree (R : Rd) : Rd :=
+  let base := memoHeads R
+  let root : Thunk FRC := Thunk.mk fun _ => base.head treePath
+  {base with head := fun p => if p == treePath then root.get else base.head p}
+
+/-- **The same reads, for every reader.** -/
+theorem memoHeadsTree_eq (R : Rd) : memoHeadsTree R = R := by
+  unfold memoHeadsTree
+  have hb : memoHeads R = R := memoHeads_eq R
+  have he : (fun p => if p == treePath then (memoHeads R).head treePath else (memoHeads R).head p)
+      = R.head := by
+    funext p
+    rw [hb]
+    split
+    · next hp => exact congrArg R.head (eq_of_beq hp).symm
+    · rfl
+  change {memoHeads R with head := fun p => if p == treePath then (memoHeads R).head treePath
+    else (memoHeads R).head p} = R
+  rw [he, hb]
+
+@[csimp] theorem memoHeads_eq_tree : @memoHeads = @memoHeadsTree := by
+  funext R
+  exact (memoHeads_eq R).trans (memoHeadsTree_eq R).symm
+
+#print axioms memoHeadsTree_eq
+#print axioms memoHeads_eq_tree
+
 @[noinline] def requestStore (D : StoreRd) : StoreRd :=
   {D with reads := tipRead (memoHeads D.reads)}
 

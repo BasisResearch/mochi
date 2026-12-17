@@ -1,0 +1,12 @@
+[
+ {
+  "id": "C27-R-deploy-checkout-loaded",
+  "ord": 183500,
+  "state": "done",
+  "owner": "codex-s4p5",
+  "title": "Use loaded numbered deployment checkout until cold mapped workspace-new is fixed",
+  "group": "C27",
+  "detail": "Lead reproduced a ten-minute single-core stall in head-view.py workspace new --mapped with the old installed client on a fresh deploy clone, and changed only the box helper to --no-mapped. Match the repo checkout to --no-mapped; keep log --mapped, numbered selection, pin eligibility and provenance checks unchanged. Default: explicit loaded checkout until P6b K8g is fixed; no daemon/spec/protocol edits. Previous automatic checked-merge landed1833, executable modes1834; workspace status no edits/all on main. Fresh gates before this follow-up landing. Full HOST gate on the first candidate passed27/1known/0fail. Catch-up refresh was capped and wrote nothing; no retry. Fresh numbered canonical1836 checkout succeeded; apply only the same four edits and retain itemsc1835/1836. Current workspace p5-deploy-loaded1836, all1075 Spec source files identical to previously gated candidate. Re-running final HOST gate on this actual tree.",
+  "evidence": "Fresh final unmodified full HOST regression gate from actual numbered canonical1836 candidate:27 PASS/1 known C27-R-textgate-scope/0 FAIL, exit0; all4 source hashes unchanged throughout. deploy-numbered.sh passed all16 selector cases and7 actual Linux entrypoint cases: real two-head private store selects the numbered green tree, checks bytes/provenance and leaves objects/log byte-identical; CLI doubles enforce loaded checkout while log remains mapped. Python syntax PASS, no_sorry_text0, TCB103entries134files, board436valid. Kernel tree-check against independent actualcanonical1832 for exactly the same Spec source bytes:11323theorems/173Spec, allfour deltasempty, additions0, meaning_exacttrue. All1075 Spec source files also byte-identical to actual canonical1836; no Lean function/spec/theorem/axiom/native/protocol changes. Default nice build (6threads) checked separately. Logs/actual verdict/source hashes/request size in .worker/p5-deploy-loaded. Previous refresh refused for server memory, nothingwritten, not retried; fresh numberedcheckout succeeded and all concurrent itemsc1835/1836 content retained. Automatic merge worker already landed1833/modes1834; helpers onmain. Lead owns box installation/deploy; no box commands run."
+ }
+]

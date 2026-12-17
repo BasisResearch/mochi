@@ -1,0 +1,21 @@
+[
+ {
+  "id": "C27-S4-P0-search-readcap",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "done",
+  "crit": true,
+  "ord": 1694,
+  "dep": [
+   "C27-S4-P0-parent-U"
+  ],
+  "title": "Remove mapped forge-search deadline recurrence from full Cove comparison",
+  "detail": "Claim after full1610 original Cove pair: mappedforge-search /api/forge/search/C27 HTTP503after30.001s, loaded200. Only2differences(result,out) across9164checks,0independentwrongbytes, alloriginal19fixed. Parent911700kB/U20.167s clearbars. Profile actualchild first; default hypothesis repeated reader/text conversion or missing per-request head snapshot reuse. Add new functions proved equal to old ones (P6 memoSnapshotLazy_eq may be reused), keepallstatements/Specdefs/originalcaps andstandardaxioms, no ownextern/implemented_by. Do not duplicate P6 refresh or P7 raw/log/conflicts work. Default remains loaded. Questions/defaults live here; proceed with profiling then smallest proved fix.",
+  "done_when": "Gated source landed fromhead, all51 expected and fullCove differential mismatches0 on same originalcaps/current+legacyclients, parent<976562kB. Usual allmodule/native/runtime/statementmeaning/axiom/text/TCB/fuzz gates; immediateworkspace status after everylanding.",
+  "evidence": "coord/C27-S4-P0-full1648.json",
+  "next": "Correctness/memory/U task complete. Publish final evidence cleanly; loaded default stays until broader speed bar and lead direction. P7 retains active resolve/read routes and P6/gates their claimed tasks; do not duplicate.",
+  "diagnosis": "Frozen1610 generatedOwnerSlim.c search___lam__0 directly callsOwnerSlim.build(R) insideeverymatching-lineownerlookup. LoadedCoveC27responsehas5linehits, so5fullownerindexbuilds; mappeddeadline30s versusone-indexblame6.230s. Noqueueguess/capraise. NewSearchOwnerMemo.index isoneexplicitnoinlineThunkpersearch, onlyforcedonfirsthit; allmissing/negativeowneranswersandzero-hitlazinesspreserved. New search/answer/text/HTTP/proto equalityproofs unconditional; noolddefinitionsorstatementschanged. Rootchangesoneimportandtwochildreplycalleesonly; allotherquerykinddelegateoldtext.",
+  "full1648": "coord/C27-S4-P0-full1648.json:9170checks,mismatches0,all51expectedbothmodes,original64fixed64/remaining0/wrongbytes0,all19fixed,parent932128kB<976562, U28.848/25.419=1.135x; whole646.929/428.696=1.509x, loadeddefaultheld. Searchsource1637/cleanresolve1648; allcombinedbuild/proof/runtime/text/fuzz gatesPASS; mappedhead-viewPASS andmodulemainbyte-readbackPASS.",
+  "final_compatibility": "Refreshedhead1652:all903modules/native/default1717jobs,five standarddaemon suites,sixStd3searchproofs,fuzz11pass3expected0unexpected,text0/TCB/boardPASS. Measuredfull1648 remains9170checks,mismatches0,parent932128kB,U1.135x; whole1.509x,loadeddefaultheld."
+ }
+]

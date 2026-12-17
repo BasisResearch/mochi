@@ -96,6 +96,7 @@ def checked (tab : Option TabI) (cache : KeyCache) (R : Rd) (P : SidePatch)
   let stored := NativeThin.landCertified added A o inp json ws dir on pr.2 extra h
   let acts := stored.1
   if stored.2 then
+    if !(PreviewRd.modeOpsRd A inp).isEmpty then none else
     if UntouchedRd.retry added A ag it b files == some (some o.id) then some acts else none
   else none
 

@@ -86,6 +86,72 @@ theorem wsNewBytesRd_eq {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st) (
     wsNewBytesRd b now json n R i = WsNewB.wsNewBytes b now json n st i := by
   simp only [wsNewBytesRd,WsNewB.wsNewBytes,checkoutItemsRd_eq I hR]
 
+def checkoutItemsRdMark (now : Nat) (json : Bool) (ws : String) (R : Rd) (i : Nat) (dir : String)
+    (marker : Marker) : List WsNewB.Item :=
+  let tops := (readSnap R i treePath).treeOps.toList
+  let t := lenientTree tops
+  let files := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
+  let tc := treeConflicts tops
+  let conflicted := (files.filter fun (f, _) => (fileTextsRd R i f).isNone || tc.contains f).map (·.2)
+  [.act (.mkdir (dir ++ "/.mochi")), .act (safeWrite (dir ++ "/" ++ createdMark) []),
+   .act (safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList)] ++ files.flatMap (fileItemsRd R i dir) ++
+    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) []),
+     .act (safeWrite (modesFile dir) (modesText tops files))] ++
+    (checkoutOutMark json ws dir marker files.length conflicted).map .act ++ [.act (.exit exitOk)]
+
+theorem checkoutItemsRdMark_ofBase (now json ws R i dir marker) :
+    checkoutItemsRdMark now json ws R i dir (.ofBase marker) = checkoutItemsRd now json ws R i dir marker := rfl
+
+def checkoutItemsOnceMark (now : Nat) (json : Bool) (ws : String) (R : Rd) (i : Nat) (dir : String)
+    (marker : Marker) : List WsNewB.Item :=
+  let tops := (readSnap R i treePath).treeOps.toList
+  let t := lenientTree tops
+  let files := (liveFiles tops t).filter fun (_, p) => !p.contains ".mochi"
+  let prepared := files.map fun x => (x,fileTextsRd R i x.1)
+  let tc := treeConflicts tops
+  let conflicted := (prepared.filter fun (x,bs) => bs.isNone || tc.contains x.1).map (·.1.2)
+  [.act (.mkdir (dir ++ "/.mochi")), .act (safeWrite (dir ++ "/" ++ createdMark) []),
+   .act (safeWrite (startFile dir) (createdMark ++ "\n").toUTF8.toList)] ++ prepared.flatMap (fun (x,bs) => match bs with
+      | some lines => [.act (mkParent dir x.2), .file (underDir dir x.2) lines]
+      | none => (fileActsV (readSides R) (readView R i) dir x).map .act) ++
+    [.act (safeWrite (baseFile dir) marker.render.toUTF8.toList), .act (safeWrite (readsFile dir) []),
+     .act (safeWrite (modesFile dir) (modesText tops files))] ++
+    (checkoutOutMark json ws dir marker files.length conflicted).map .act ++ [.act (.exit exitOk)]
+
+theorem checkoutItemsOnceMark_ofBase (now json ws R i dir marker) :
+    checkoutItemsOnceMark now json ws R i dir (.ofBase marker) = checkoutItemsOnce now json ws R i dir marker := rfl
+
+theorem checkoutItemsOnceMark_eq (now json ws R i dir marker) :
+    checkoutItemsOnceMark now json ws R i dir marker = checkoutItemsRdMark now json ws R i dir marker := by
+  simp only [checkoutItemsOnceMark,checkoutItemsRdMark,List.filter_map,List.map_map,
+    List.flatMap_map,Function.comp_def,fileItemsRd]
+  rfl
+
+@[csimp] theorem checkoutItemsRdMark_eq_once : @checkoutItemsRdMark = @checkoutItemsOnceMark := by
+  funext now json ws R i dir marker
+  exact (checkoutItemsOnceMark_eq now json ws R i dir marker).symm
+
+theorem checkoutItemsRdMark_eq {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st) (now json ws i dir marker) :
+    checkoutItemsRdMark now json ws R i dir marker =
+      WsNewB.checkoutItemsMark now json ws st (st.changeView i) dir marker := by
+  have hf : fileItemsRd R i dir = WsNewB.fileItems st (st.changeView i) dir :=
+    funext (fileItemsRd_eq I hR i dir)
+  simp only [checkoutItemsRdMark,WsNewB.checkoutItemsMark,readSnap_eq hR I,hf,
+    fileTextsRd_eq I hR,FState.changeView]
+
+def wsNewBytesRdMark (b : Bytes) (now : Nat) (json : Bool) (n : String) (R : Rd) (i : Nat) (marker : Marker) : ByteArray :=
+  let items := checkoutItemsRdMark now json n R i (wsDir n) marker
+  responseB 200 "application/octet-stream"
+    (items.foldl (fun buf item => item.encB buf)
+      (BCodec.encNatB items.length (BCodec.encNatB 0 ((ByteArray.emptyWithCapacity 65536).push (replyVersion b)))))
+
+theorem wsNewBytesRdMark_ofBase (b now json n R i) :
+    wsNewBytesRdMark b now json n R i (.ofBase (.change i)) = wsNewBytesRd b now json n R i := rfl
+
+theorem wsNewBytesRdMark_eq {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st) (b now json n i marker) :
+    wsNewBytesRdMark b now json n R i marker = WsNewB.wsNewBytesMark b now json n st i marker := by
+  simp only [wsNewBytesRdMark,WsNewB.wsNewBytesMark,checkoutItemsRdMark_eq I hR]
+
 /-- Byte-native checkout, with the same single-head eligibility as the old shell. -/
 def wsNewRd (now : Nat) (rt : Http.Route) (req : Req) (R : Rd) : Option (List Action × ByteArray) :=
   match rt, req with
@@ -96,12 +162,19 @@ def wsNewRd (now : Nat) (rt : Http.Route) (req : Req) (R : Rd) : Option (List Ac
           wsNewBytesRd b now json n R f)
       | _ => none
     else none
+  | .proto b _, .agent (.wsView n json) inp =>
+    if validWsName n && inp.files.isEmpty && inp.base.isEmpty then
+      match readFrontier R with
+      | [f] => some ([event now "workspace_new" [("workspace", .str n), ("base", (viewMarker [f]).toJ)]],
+          wsNewBytesRdMark b now json n R f (viewMarker [f]))
+      | _ => none
+    else none
   | _, _ => none
 
 theorem wsNewRd_eq {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st)
     (now rt req o l) :
     wsNewRd now rt req R = wsNewOnBT now rt req ⟨o,ByteArray.empty,l,.ok st⟩ := by
-  simp only [wsNewRd,wsNewOnBT,readFrontier_eq hR,wsNewBytesRd_eq I hR]
+  simp only [wsNewRd,wsNewOnBT,readFrontier_eq hR,wsNewBytesRd_eq I hR,wsNewBytesRdMark_eq I hR]
   cases rt <;> try rfl
   cases req <;> try rfl
   rename_i cmd inp

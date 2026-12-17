@@ -100,7 +100,7 @@ def exportMain (dir branch : String) (json : Bool) : IO UInt32 := do
     let some H := Mochi.Git.HashFn.ofFormat format.trimAscii.toString | fail s!"unknown object format {format}"
     let now ← Std.Time.Timestamp.now
     let secs := (now.toMillisecondsSinceUnixEpoch.toInt / 1000).toNat
-    let stream := Mochi.Git.Export.fastImport W (Mochi.Git.Export.exportModes objs log) branch secs
+    let stream := Mochi.Git.Export.fastImport W (Mochi.Git.Export.exportModes (Mochi.Git.Export.modeTable objs log)) branch secs
       "mochi: main exported by mogi"
     unless ← gitFastImport dir stream.toByteArray do return ← fail "git fast-import failed"
     let hex ← try gitText dir ["rev-parse", s!"refs/heads/{branch}"] catch e => return ← fail (toString e)

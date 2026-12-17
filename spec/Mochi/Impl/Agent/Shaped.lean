@@ -46,5 +46,12 @@ theorem built_shaped {st : State} (h : Built st) : Shaped st.store := by
   | mergeHeads _ hm ih =>
     obtain ⟨-, -, s1, -, hs, hl, -, -⟩ := doMergeHeads_eq hm
     exact shaped_land (shaped_submit ih hs (fun p hp => absurd hp List.not_mem_nil)) hl
+  | chmods _ hm ih =>
+    -- every edit of a mode change is at the tree path (C27-R-modes-land)
+    obtain ⟨-, -, s1, -, hs, hl, -, -⟩ := doChmods_eq hm
+    refine shaped_land (shaped_submit ih hs (fun p hp => Or.inl ?_)) hl
+    simp only [Change.writes, BuiltMain.chObj, List.map_map, List.mem_map] at hp
+    obtain ⟨x, -, hx⟩ := hp
+    exact hx.symm
 
 end Mochi.Impl.Agent

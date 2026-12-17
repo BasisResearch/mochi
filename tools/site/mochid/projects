@@ -6,3 +6,4 @@
 # Its store is /srv/projects/NAME (mochi: /srv/mochi), its mirror clone /srv/mirrors/NAME.
 mochi 7878 BasisResearch/mochi main
 cove  7879 kiranandcode/cove   cove
+kensa 7880 -                   main

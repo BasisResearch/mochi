@@ -1,102 +1,304 @@
 #!/bin/sh
-# After landings on Mochi's own store (run as mochi by mochi-statements@mochi.path): Kiran's rule
-# that no existing theorem statement or spec definition of spec/Mochi changes, weakens or is
-# deleted unless spec/pinned approves it, checked on every landing by the server itself, from its
-# own build (a client's facts are never used). Checks out main's head from a snapshot of the store
-# (as mochi-after-land does), builds every module of spec/Mochi in a build directory kept between
-# runs (Lake rebuilds only what changed), reads its statement nodes (`leanfacts tree-nodes`) and
-# compares them with the last checked main's (`leanfacts tree-check`, as tools/spec_statements.sh
-# does before a landing). Each verdict is appended to $WWW/statements/mochi.json (the last 300),
-# served with the forge: changes from..at, statements_changed, spec_defs_changed (both must be empty
-# but for approvals), approved_changed, meaning_changed (information), theorems_added. A failed
-# build is recorded and the last good main stays the baseline. Repeats while the log keeps changing.
-set -u
+# Check a coherent, read-only view of actual main against the LAST GREEN main.
+# A red check, build failure or incomparable toolchain never becomes a baseline.
+# The Python half keeps the nodes pair behind one atomic, hashed green receipt.
+set -eu
 . "${MOCHI_BIN_DIR:-/srv/mochid/bin}/mochi-project-env"
-project "${1:-mochi}" || exit 1
-WWW=${MOCHI_WWW:-/var/www/mochi}
-W=${MOCHI_STATEMENTS_DIR:-/var/lib/mochi/statements}
-CACHE=${MOCHI_BUILD_CACHE:-$WWW/build-cache}
-LF=${MOCHI_LEANFACTS:-$BIN/leanfacts}
-LEAN=${MOCHI_LEAN:-/opt/mochi-lean}
-# Bound the build. `lake build $mods` names every module of spec/Mochi as a root,
-# and Lake runs as many `lean` processes at once as LEAN_NUM_THREADS, which
-# defaults to the core count: on the box that is 32 of them against a 24 GB
-# MemoryMax, which OOM-killed the unit after 2 min 23 s (24 GB plus 2.3 GB swap).
-# This pulls the cache's artefacts first too (below), so a full build should be
-# rare; the cap is what holds when the cache misses -- which is every head the
-# fill has not reached yet, and is how this unit was OOM-killed once already.
-#
-# Lake 5.0.0 has no --jobs: `lake build -j N` is "unknown short option '-j'".
-# LEAN_NUM_THREADS is the knob, and it really does bound the job pool -- measured,
-# LEAN_NUM_THREADS=2 on a 12-core machine runs exactly 2 `lean` processes.
-THREADS=${MOCHI_LEAN_THREADS:-4}
-mkdir -p "$W" "$WWW/statements"
-exec 9>>"$W/lock"; flock 9
-stamp() { stat -c '%s %Y' "$STORE/.mochi/log"; }
-while :; do
-  before=$(stamp)
-  S=$(mktemp -d)
-  n=chk-$(date +%s)
-  if headws "$S" "$n" >/dev/null 2>&1; then
-    at=$(cat "$S/ws/$n/.mochi/base")
-    tc=$(sed 's#/#--#; s#:#---#' "$S/ws/$n/spec/lean-toolchain")
-    export PATH="$LEAN/$tc/bin:/usr/bin:/bin" HOME="$W" LEAN_NUM_THREADS="$THREADS"
-    mkdir -p "$W/build"
-    rsync -a --delete --exclude .lake "$S/ws/$n/spec/" "$W/build/"
-    t0=$(date +%s)
-    mods=$(cd "$W/build" && { echo Mochi; find Mochi -name '*.lean' | sed 's/\.lean$//; s#/#.#g'; } | sort -u)
-    # Start from the cache's own outputs, as mochi-build-cache-fill does: the
-    # .olean files it put there are for exactly these inputs, so a full build is
-    # rare rather than routine. Some .olean files embed their source's absolute
-    # path, so taking the cache's copies rather than rebuilding against them is
-    # what keeps the import hashes the ones a fresh workspace has. A miss just
-    # leaves the build to do, bounded by LEAN_NUM_THREADS above.
-    (cd "$W/build" && $BIN/mochi build-cache get --dir "$CACHE" > "$W/build.log" 2>&1)
-    # shellcheck disable=SC2086
-    if (cd "$W/build" && lake build $mods >> "$W/build.log" 2>&1) && \
-       "$LF" tree-nodes "$W/build" Mochi "$W/new.nodes" > "$W/nodes.log" 2>&1; then
-      if [ -f "$W/last.nodes" ]; then
-        "$LF" tree-check "$W/last.nodes" "$W/new.nodes" "$W/build/pinned" > "$W/check.json" 2> "$W/check.err"
-        rc=$?
-      else
-        echo '{"ok": true, "baseline": true}' > "$W/check.json"; rc=0
-      fi
-      # 0 clean, 3 flagged: this main is the next baseline; 4 (another toolchain): it becomes the baseline
-      from=$(cat "$W/last.at" 2>/dev/null || echo null)
-      if [ $rc -le 4 ]; then
-        mv "$W/new.nodes" "$W/last.nodes"; mv "$W/new.nodes.decls" "$W/last.nodes.decls"; echo "$at" > "$W/last.at"
-      fi
-      [ $rc = 4 ] && echo "{\"ok\": true, \"rebaselined\": $(python3 -c 'import json,sys; print(json.dumps(open(sys.argv[1]).read()[-500:]))' "$W/check.err")}" > "$W/check.json"
-      verdict=$(cat "$W/check.json")
-    else
-      rc=5; from=null
-      verdict=$(python3 -c 'import json,sys; print(json.dumps({"ok": None, "build_failed": open(sys.argv[1]).read()[-1500:]}))' "$W/build.log")
-    fi
-    python3 - "$WWW/statements/mochi.json" "$at" "$from" "$rc" "$(( $(date +%s) - t0 ))" "$verdict" <<'PY'
-import json, os, sys, time
-path, at, frm, rc, secs, verdict = sys.argv[1:7]
+project "${1:-mochi}"
+exec python3 - "$BIN" "$NAME" "$PORT" "${MOCHI_WWW:-/var/www/mochi}" \
+  "${MOCHI_STATEMENTS_DIR:-/var/lib/mochi/statements}" \
+  "${MOCHI_BUILD_CACHE:-${MOCHI_WWW:-/var/www/mochi}/build-cache}" \
+  "${MOCHI_LEANFACTS:-$BIN/leanfacts}" "${MOCHI_LEAN:-/opt/mochi-lean}" \
+  "${MOCHI_LEAN_THREADS:-4}" "${MOCHI_STATEMENTS_STORE:-$STORE}" <<'PY'
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import shutil
+import sys
+import tempfile
+import time
+import uuid
+
+bin_dir, name, port, www, work, cache, lf, lean, threads, store = sys.argv[1:]
+w = Path(work).resolve()
+w.mkdir(parents=True, exist_ok=True)
+public = Path(www) / 'statements' / 'mochi.json'
+public.parent.mkdir(parents=True, exist_ok=True)
+lock = (w / 'lock').open('a')
+fcntl.flock(lock, fcntl.LOCK_EX)
+url = 'http://127.0.0.1:' + port
+mochi = str(Path(bin_dir) / 'mochi')
+env = dict(os.environ)
+token = Path(env.get('MOCHI_TOKENS_DIR', '/etc/mochid/tokens')) / name
+if not token.is_file():
+    token = Path(env.get('MOCHI_TOKEN_FILE', '/etc/mochid/token'))
+env['MOCHI_TOKEN'] = token.read_text().strip() if token.is_file() else ''
+receipt = w / 'green.json'
+
+
+def atomic(path, value):
+    tmp = path.with_name(path.name + '.tmp')
+    with tmp.open('w') as f:
+        json.dump(value, f, indent=1)
+        f.write('\n')
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def history():
+    if not public.exists():
+        return []
+    rows = json.loads(public.read_text())
+    if not isinstance(rows, list):
+        raise ValueError('verdict history is not a list')
+    return rows
+
+
+def publish(v, head, base, started, checked_at=None):
+    v = dict(v)
+    for k in ('meaning_changed', 'theorems_added'):
+        if isinstance(v.get(k), list):
+            v[k + '_count'] = len(v[k])
+            v[k] = v[k][:50]
+    head = head or dict(at=None, heads=None, context=None)
+    v.update(at=head['at'], heads=head['heads'], context=head['context'],
+             checked_at=checked_at, **{'from': base},
+             secs=int(time.monotonic() - started),
+             checked=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), schema=2)
+    atomic(public, (history() + [v])[-300:])
+
+
+def remote(args, cwd=None, local=False):
+    call_env = dict(env)
+    if local:
+        for k in ('MOCHI_REMOTE', 'MOCHI_MAPPED', 'MOCHI_FOOTPRINT', 'MOCHID_FOOTPRINT'):
+            call_env.pop(k, None)
+        call_env['MOCHI_AUTO_UPGRADE'] = '0'
+    suffix = ['--mapped', '--json'] if local else ['--remote', url, '--json']
+    p = subprocess.run([mochi, *args, *suffix], cwd=cwd,
+                       env=call_env, capture_output=True, text=True)
+    if p.returncode:
+        # Do not echo subprocess output: the helper also handles authentication.
+        raise RuntimeError('mochi ' + args[0] + ' failed (exit ' + str(p.returncode) + ')')
+    return json.loads(p.stdout)
+
+
+def main_head(limit=None, cwd=None, local=False):
+    changes = remote(['log'], cwd=cwd, local=local)['changes']
+    graph = {c['id']: c['deps'] for c in changes}
+    main = [c['id'] for c in changes if c['landed'] and
+            (limit is None or c['id'] <= limit)]
+    covered = set()
+    todo = [d for i in main for d in graph[i]]
+    while todo:
+        i = todo.pop()
+        if i not in covered:
+            covered.add(i)
+            todo.extend(graph.get(i, []))
+    heads = sorted(set(main) - covered)
+    return dict(at=max(main, default=0), heads=heads,
+                context=hashlib.sha256(json.dumps(main).encode()).hexdigest())
+
+
+def checkout(root, head=None, numbered=None):
+    local = head is not None and head['heads'] != [head['at']]
+    if head is not None and not local:
+        # With one frontier head its numbered snapshot IS whole main.
+        numbered = head['at']
+    if local:
+        # Same append-only snapshot protocol as mochi-project-env.snapshot:
+        # log first, objects second. Never take the live daemon's store lock,
+        # copy its writable caches, or ask it to plan a synthetic merged view.
+        dest = root / '.mochi'
+        dest.mkdir()
+        shutil.copyfile(Path(store) / '.mochi/log', dest / 'log')
+        shutil.copyfile(Path(store) / '.mochi/objects', dest / 'objects')
+        (dest / 'lock').touch()
+        if main_head(cwd=root, local=True) != head:
+            raise RuntimeError('private store snapshot is not the observed actual main')
+    workspace = 'statement-check-' + uuid.uuid4().hex
+    args = ['workspace', 'new', workspace, '--base']
+    args += [str(numbered)] if numbered is not None else ['head', '--view']
+    j = remote(args, root, local=local)
+    src = root.resolve() / 'ws' / workspace
+    marker = (src / '.mochi' / 'base').read_text().strip()
+    if numbered is not None:
+        if j.get('base') != numbered or marker != str(numbered):
+            raise RuntimeError('historical baseline checkout has the wrong base')
+    else:
+        actual = j.get('base', {}).get('view')
+        if (not isinstance(actual, list) or sorted(actual) != head['heads'] or
+                marker != 'view' + ''.join(' ' + str(i) for i in actual)):
+            raise RuntimeError('checkout is not the requested whole-main view')
+    if j.get('conflicted'):
+        raise RuntimeError('main checkout has unresolved file/tree conflicts')
+    # Defence in depth: a checker checkout can never be landed from.
+    (src / '.mochi' / 'base').unlink()
+    return src / 'spec'
+
+
+def lean_env(build):
+    tc = (build / 'lean-toolchain').read_text().strip().replace('/', '--').replace(':', '---')
+    return dict(env, PATH=str(Path(lean) / tc / 'bin') + ':/usr/bin:/bin',
+                HOME=str(w), LEAN_NUM_THREADS=threads, MOCHI_CACHE=cache)
+
+def nodes(src, label):
+    build = w / 'build'
+    build.mkdir(exist_ok=True)
+    # Same-second, same-size edits must not reuse stale sources/artifacts.
+    subprocess.run(['rsync', '-ac', '--delete', '--exclude', '.lake',
+                    str(src) + '/', str(build) + '/'], check=True)
+    benv = lean_env(build)
+    mods = ['Mochi'] + sorted(str(p.relative_to(build).with_suffix('')).replace('/', '.')
+                              for p in (build / 'Mochi').rglob('*.lean'))
+    out = w / (label + '.nodes')
+    with (w / 'build.log').open('w') as log:
+        subprocess.run([mochi, 'build-cache', 'get', '--dir', cache], cwd=build,
+                       env=benv, stdout=log, stderr=subprocess.STDOUT)  # cache miss is harmless
+        subprocess.run(['lake', 'build', *mods], cwd=build, env=benv,
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+        subprocess.run([lf, 'tree-nodes', str(build), 'Mochi', str(out)], env=benv,
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    return out
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def save_green(head, out):
+    # Never replace either half of the current pair. Only green.json commits it.
+    stem = 'green-' + str(head['at']) + '-' + uuid.uuid4().hex
+    new = w / (stem + '.nodes')
+    old = json.loads(receipt.read_text()) if receipt.exists() else None
+    os.replace(out, new)
+    decls = Path(str(new) + '.decls')
+    os.replace(Path(str(out) + '.decls'), decls)
+    g = dict(head, schema=2, nodes=new.name, nodes_sha256=digest(new),
+             decls_sha256=digest(decls))
+    atomic(receipt, g)
+    if old:
+        for suffix in ('', '.decls'):
+            (w / (old['nodes'] + suffix)).unlink(missing_ok=True)
+    return g
+
+
+def baseline():
+    if receipt.exists():
+        g = json.loads(receipt.read_text())
+        p = w / g['nodes']
+        if (Path(g['nodes']).name != g['nodes'] or g.get('schema') != 2 or
+                digest(p) != g['nodes_sha256'] or
+                digest(Path(str(p) + '.decls')) != g['decls_sha256']):
+            raise RuntimeError('last green nodes/receipt do not agree; refusing to rebaseline')
+        return g
+    rows = history()
+    if not rows or all(v.get('schema') == 2 and v.get('from') is None and
+                       v.get('ok') is not True for v in rows):
+        if (w / 'last.nodes').exists() or (w / 'last.at').exists():
+            raise RuntimeError('legacy baseline has no verdict history; refusing to rebaseline')
+        return None
+    # Old versions advanced last.nodes on rc=3/4. Follow only a connected green
+    # prefix; never accept their later self-comparisons or toolchain rebaselines.
+    # Incident recovery: lead/P5 independently established1781 as clean
+    # (1781->1787 direct full audit). The public history is already truncated
+    # and its first row a self-comparison; last.nodes is poisoned. Rebuild this
+    # explicit anchor, never infer trust from the false later greens. The
+    # override is an operator's baseline decision, not an automatic rebaseline.
+    anchor = int(env.get('MOCHI_STATEMENTS_LEGACY_GREEN_AT', '1781'))
+    anchors = [i for i, v in enumerate(rows) if v.get('at') == anchor and
+               v.get('ok') is True and v.get('exit') == 0 and not v.get('rebaselined')]
+    if anchors:
+        green, start = anchor, anchors[-1] + 1
+    else:
+        if len(rows) == 300 and not rows[0].get('baseline'):
+            raise RuntimeError('legacy history is truncated and lacks the approved1781 recovery anchor')
+        green, start = None, 0
+    for index, v in enumerate(rows[start:], start):
+        if (v.get('ok') is True and v.get('exit') == 0 and not v.get('rebaselined') and
+                v.get('from') != v.get('at') and
+                ((green is None and index == 0) or
+                 (green is not None and v.get('from') == green))):
+            green = v['at']
+    if green is None:
+        raise RuntimeError('no recoverable last green verdict; refusing to rebaseline')
+    past = main_head(limit=green)
+    if past['at'] != green or past['heads'] != [green]:
+        raise RuntimeError('legacy green is not a whole-main numbered snapshot; cannot recover safely')
+    with tempfile.TemporaryDirectory(prefix='mochi-statements-') as tmp:
+        src = checkout(Path(tmp), numbered=green)
+        out = nodes(src, 'recovered')
+    # Preserve the legacy provenance explicitly; future greens are whole-main views.
+    return save_green(dict(past, recovered_from='legacy-connected-green-verdicts'), out)
+
+
+started = time.monotonic()
+head = None
+green = None
 try:
-    log = json.load(open(path))
-except Exception:
-    log = []
-try:
-    v = json.loads(verdict)
-except Exception:
-    v = {"ok": None, "error": verdict[-1500:]}
-# the lists in full when something must be looked at; meaning_changed and theorems_added as counts and the first 50
-for k in ("meaning_changed", "theorems_added"):
-    if isinstance(v.get(k), list):
-        v[k + "_count"] = len(v[k]); v[k] = v[k][:50]
-log.append(dict(v, at=int(at), **{"from": None if frm == "null" else int(frm)}, exit=int(rc), secs=int(secs),
-                checked=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
-tmp = path + ".tmp"
-json.dump(log[-300:], open(tmp, "w"), indent=1)
-os.replace(tmp, path)
+    if receipt.exists():
+        green = baseline()
+    head = main_head()
+    if green is None:
+        green = baseline()
+    while True:
+        started = time.monotonic()
+        head = main_head()
+        base = green['at'] if green else None
+        publish(dict(ok=False, exit=None, checking=True), head, base, started)
+        with tempfile.TemporaryDirectory(prefix='mochi-statements-') as tmp:
+            src = checkout(Path(tmp), head=head)
+            after = main_head()
+            if after != head:
+                publish(dict(ok=False, exit=6, stale=True, error='main moved during checkout'),
+                        after, base, started, head['at'])
+                continue
+            out = nodes(src, 'new')
+            if green:
+                with (w / 'check.err').open('w') as err:
+                    p = subprocess.run([lf, 'tree-check', str(w / green['nodes']), str(out),
+                                        str(w / 'build' / 'pinned')],
+                                       stdout=subprocess.PIPE, stderr=err, text=True, env=lean_env(w / 'build'))
+                try:
+                    verdict = json.loads(p.stdout)
+                except ValueError:
+                    verdict = dict(ok=False, error='tree-check could not compare; see check.err')
+                rc = p.returncode
+                if rc == 4:
+                    verdict['incomparable'] = (w / 'check.err').read_text()[-500:]
+            else:
+                verdict, rc = dict(ok=True, baseline=True), 0
+            # Even exit 0 is insufficient if the comparator did not attest success.
+            verdict['ok'] = rc == 0 and verdict.get('ok') is True
+            verdict['exit'] = rc if rc or verdict['ok'] else 4
+            after = main_head()
+            if after != head:
+                publish(dict(ok=False, exit=6, stale=True, error='main moved during build/check'),
+                        after, base, started, head['at'])
+                continue
+            if verdict['ok']:
+                green = save_green(head, out)
+            publish(verdict, head, base, started, head['at'])
+            print('mochi-statement-check: at', head['at'], 'from', base,
+                  'ok' if verdict['ok'] else 'RED', 'exit', verdict['exit'], flush=True)
+        if main_head() == head:
+            sys.exit(0 if verdict['ok'] else 1)
+except Exception as e:
+    # Always attribute a failure to the latest observable main, not an old checkout.
+    try:
+        head = main_head()
+    except Exception:
+        head = None
+    publish(dict(ok=False, exit=5, error=str(e), head_unknown=head is None), head,
+            green['at'] if green else None, started)
+    print('mochi-statement-check: ' + str(e), file=sys.stderr)
+    sys.exit(1)
 PY
-    [ "$rc" = 3 ] && echo "mochi-statement-check: change $at changes pinned statements: $(cat "$W/check.json")" >&2
-  else
-    echo "mochi-statement-check: could not check out main's head" >&2
-  fi
-  rm -rf "$S"
-  [ "$(stamp)" = "$before" ] && break
-done

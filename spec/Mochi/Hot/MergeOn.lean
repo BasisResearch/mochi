@@ -92,6 +92,80 @@ theorem headWorkspaceOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .o
     | nil => rfl
     | cons g t' => exact rest (f :: g :: t') (fun x h => by cases h)
 
+/-- **`headView` without reloading the store** (C27-R-view-plan-cost). `headView` was written
+as `headWorkspace` was before C27 -- the merge run on the store's BYTES and the result loaded
+with `FState.load` -- so every `--base head --view` on a main with several heads, which is
+production's normal state, replayed the whole store in the planning child. On production that
+child hit its memory cap and the parent replanned (4 concurrent views, ~6.5 s of replan each,
+7.5 GB peak, `replanned=1`), while `workspace new --base head` on the same heads planned in one
+go, because `headWorkspaceOn` has taken the merge from the LOADED state since C27. This is
+that same shape for the view: `mergeHeadsOn st` and `afterOn st`, with the reload kept only
+as the fallback `afterOn` cannot answer. The merge is still never committed -- there is no
+`mergeThen`, which is exactly what makes it a view. -/
+def headViewOn (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState) : List Action :=
+  match st.frontier with
+  | [f] => checkoutMark inp.now json n st (st.changeView f) (wsDir n) (viewMarker [f])
+  | _ =>
+    let cid := st.nextChange
+    let a1 := mergeHeadsOn st n "merge heads"
+    if !snapAppends a1 then failA json (errText a1) else
+    match afterOn st a1 with
+    | some (.ok st1) => checkoutMark inp.now json n st1 (st1.changeView cid) (wsDir n) (viewMarker st.frontier)
+    | some (.error e) => failA json e
+    | none =>
+      let d1 := (⟨o, l⟩ : Disk).performAll a1
+      match FState.load d1.objs d1.log with
+      | .error e => failA json e
+      | .ok st1 => checkoutMark inp.now json n st1 (st1.changeView cid) (wsDir n) (viewMarker st.frontier)
+
+theorem headViewOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) (inp : Input)
+    (json : Bool) (n : String) : headViewOn inp json n o l st = headView inp json n o l st := by
+  unfold headViewOn headView
+  rw [show mergeBatch n o l = mergeHeadsOn st n "merge heads" from run_mergeHeads_on h n "merge heads"]
+  have rest : ∀ (fr : List ChangeId), (∀ f, fr ≠ [f]) →
+      (match fr with
+        | [f] => checkoutMark inp.now json n st (st.changeView f) (wsDir n) (viewMarker [f])
+        | _ =>
+          let cid := st.nextChange
+          let a1 := mergeHeadsOn st n "merge heads"
+          if !snapAppends a1 then failA json (errText a1) else
+          match afterOn st a1 with
+          | some (.ok st1) => checkoutMark inp.now json n st1 (st1.changeView cid) (wsDir n) (viewMarker fr)
+          | some (.error e) => failA json e
+          | none =>
+            let d1 := (⟨o, l⟩ : Disk).performAll a1
+            match FState.load d1.objs d1.log with
+            | .error e => failA json e
+            | .ok st1 => checkoutMark inp.now json n st1 (st1.changeView cid) (wsDir n) (viewMarker fr)) =
+      (match fr with
+        | [f] => checkoutMark inp.now json n st (st.changeView f) (wsDir n) (viewMarker [f])
+        | _ =>
+          let cid := st.nextChange
+          let a1 := mergeHeadsOn st n "merge heads"
+          if !snapAppends a1 then failA json (errText a1) else
+          match mergedState o l a1 with
+          | .error e => failA json e
+          | .ok st1 => checkoutMark inp.now json n st1 (st1.changeView cid) (wsDir n) (viewMarker fr)) := by
+    intro fr hfr
+    split
+    · rename_i f; exact absurd rfl (hfr f)
+    · dsimp only
+      split
+      · rfl
+      · cases ha : afterOn st (mergeHeadsOn st n "merge heads") with
+        | none => rfl
+        | some r =>
+          have hl := afterOn_load h ha
+          cases r with
+          | ok st1 => simp only [mergedState, hl]
+          | error e => simp only [mergedState, hl]
+  cases hfr : st.frontier with
+  | nil => exact rest [] (fun f h => by cases h)
+  | cons f t =>
+    cases t with
+    | nil => rfl
+    | cons g t' => exact rest (f :: g :: t') (fun x h => by cases h)
+
 /-- `agentOf (storeOf st)` from the one change (`agentOfC_eq`). -/
 def agentOfC (st : FState) (i : ChangeId) : String := ((changeOf st i).map (·.info.agent)).getD ""
 
@@ -159,7 +233,7 @@ def refreshOnF (rep : FState → ChangeId → Except String (FState × Change R 
       failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
     else
       syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
       (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
           ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
        else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -211,7 +285,7 @@ def refreshOnF (rep : FState → ChangeId → Except String (FState × Change R 
     let hs := shown.map fun p => (p, Report.hunks ((fileAt oldV p).getD []) ((fileAt newV p).getD []))
     let opn := openOf st (wsId ws)
     syncActs dir inp.files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),
@@ -255,7 +329,7 @@ def refreshOnFM (rep : FState → ChangeId → Except String (FState × Change R
       failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
     else
       syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
       (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
           ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
        else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -305,7 +379,7 @@ def refreshOnFM (rep : FState → ChangeId → Except String (FState × Change R
     let hs := shown.map fun p => (p, Report.hunks ((nc.lookup p).getD []) ((hc.lookup p).getD []))
     let opn := openOf st (wsId ws)
     syncActs dir inp.files W ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
         ("base", .num h),
         ("changed", .arr (hs.map fun (p, d) => .obj [("path", .str (pathStr p)), ("diff", .str d)])),

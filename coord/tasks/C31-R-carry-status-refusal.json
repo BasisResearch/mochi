@@ -1,0 +1,17 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-carry-status-refusal",
+  "owner": "lead",
+  "state": "decide",
+  "title": "Make workspace --from report unavailable status instead of a successful zero-edit carry",
+  "crit": false,
+  "ord": 2275,
+  "dep": [
+   "C31-R-checkout-job-caps"
+  ],
+  "detail": "Observed while writing the status transport regression: when destination creation succeeds but source status receives503, existing Main.statusText returns empty text; --from exits0 with carried0 even though source has3unlanded paths. Source remains intact, so this is an incomplete carry with a misleading success, not source deletion. The compact-helper fix avoids the reproduced slow legacy route but retains existing error behavior for unsupported/unavailable transports.",
+  "default": "Keep this landing scoped to time-cap/status performance. Follow-up should fail the carry with a clear nonzero diagnostic when status is unavailable; retain the newly created destination and untouched source for recovery. No silent empty-diff assumption.",
+  "evidence": "tools/remote/status_basis_test.py, unchanged-client run: edit not carried after second full request deliberately503; private log .worker/p7-ws-timecap/status-test-before.log"
+ }
+]

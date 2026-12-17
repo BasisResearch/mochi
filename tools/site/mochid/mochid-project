@@ -8,8 +8,10 @@ cd "$STORE"
 # C27-G accepts Twin provenance for Cove's proved mogi import, followed only by
 # Mochi commands (coord/C27-R-cove-import.md). Match the main service for this
 # verified store; arbitrary registered stores retain the history fallback.
+# Kensa is the same shape (its seed is a checked v2 store): without --hot its
+# landings replay the history and exceed the memory cap (Kensa's K8e).
 case "$NAME" in
-  cove) set -- --hot ;;
+  cove|kensa) set -- --hot ;;
   *) set -- ;;
 esac
 exec $BIN/mochid serve --port "$PORT" --token-file "/etc/mochid/tokens/$NAME" "$@"

@@ -1,10 +1,100 @@
-# Server source-text gate
+# The source-text gate
 
 Land and resolve now refuse supplied `.lean` files containing a token forbidden
 by `tools/no_sorry_text.py`, before entering the store protocol (one-shot) or
 joining the worker queue (`serve`). The check runs even when elaborated facts
 are absent. It covers every supplied Lean file, excluding `.lake`, `.mochi`
 and `lake-packages` components, as the script does.
+
+**It runs locally too** (C31-R-textgate-scope). The gate used to live only in
+`Mochi.Remote`, so a store on this disk had none: `mochi land` there got the
+facts gate, which cannot see a `sorry` that never runs, and the text rule
+reached a local project only by an agent remembering to run the script. The
+same comparison now runs on both local paths -- loaded (`agent`) and mapped
+(`agentMapped`) -- from `Mochi.Shell.TextGate.check`, before anything is
+planned. `Remote.TextGate.findingCmd_all` is the equality to the server's gate
+at the default setting, `refusalFor_no_effect` (and `refusalForB_no_effect` for
+the byte-array path) that a refusal appends nothing, writes nothing, removes
+nothing and records no event, and `refusalForB_eq` that the two local paths
+refuse the same thing. `tools/textgate_local_test.sh` is the end-to-end check:
+a dead `sorry`, a standalone `admit` and a dead `native_decide` refused on both
+paths with the store unchanged; a comment, a string, an `admit` identifier and
+a `.md` file carrying the token still landing.
+
+## Scope: the whole tree, or the files a change writes
+
+By default the gate reads every supplied Lean file -- 941 of them on this
+repository, on every landing. A project may instead say that the gate covers
+**the files its change writes**, with one line in `.mochi/textgate`:
+
+```
+scope written      # only the files the change writes
+scope all          # every supplied Lean file (the default)
+gate off           # the local gate does not run
+gate on            # it does (the default)
+```
+
+`Remote.TextGate.parseSetting` reads it like `.mochi/pinned`: one directive a
+line, unknown directives ignored, absent or unparsed means `scope all`. So a
+project has to opt in, and a typo cannot silently narrow the check.
+
+The written set is the supplied files whose bytes the recorded base does not
+already hold (`writtenOnly`). The base is the dictionary `status` keeps in
+`WS/.mochi/status-basis`, read back only when it came from the URL the
+workspace records; its change number is not checked, because numbered changes
+are immutable and each landed through this same gate. With no such dictionary
+-- a purely local store, or a workspace made before it existed -- there is no
+written set and the gate reads everything, so a missing or stale base can only
+make the gate read more, never less (`scopedFiles_noBasis`).
+
+Two theorems bound what the opt-in costs:
+
+* `findingFor_sound`: the scoped list is a sublist of the supplied files
+  (`scopedFiles_sublist`), so whatever a scoped check refuses the full check
+  refuses too. Scoping never invents a refusal.
+* `findingFor_written_complete`: **if every file the base holds is clean**, a
+  clean scoped check means a clean full check. That hypothesis is the whole of
+  what `scope written` trusts, and it is what a history that landed through
+  this gate gives. A project that imported an ungated history should not opt
+  in until it has run `tools/no_sorry_text.py` over the tree once.
+
+## `gate off`, and P6
+
+`docs/design.md` P6 says "A change may land with `sorry`s. Each one is a
+tracked obligation ... that the forge queues for prover agents". A project
+cannot have both that queue and this rule, and over `--remote` it never could:
+the box refuses such a landing, so the obligation queue of a served store can
+never become non-empty (`tools/fuzz/regress/textgate_local_vs_remote.sh`,
+item 3). Locally the queue did work, because there was no local gate; turning
+the gate on would have taken that away silently. So a project that wants P6
+says `gate off` and keeps it, which is what `tools/agent_workflow_test.sh`
+(P6 and P4), `tools/p4_race_check.sh` and `tools/fuzz/mochifuzz.py` now do for
+their fixtures -- their landings carry sorry text on purpose. The default is
+on, and `gate off` does not reach the box: a served store refuses such a
+landing whatever the project says. Which of the two Mochi wants served is
+Kiran's call, unchanged by this.
+
+`tools/textgate_scope_test.sh` drives it end to end on a local store: with the
+default, a landing that edits only `g.txt` is refused for a `D.lean` it never
+touches (which is what the box does today, and what
+`tools/fuzz/regress/textgate_local_vs_remote.sh` reported as item 1); with
+`scope written` that landing is accepted, and a bad file the change *does*
+write is still refused.
+
+The script honours the same setting: `tools/no_sorry_text.py --change WS spec`
+reads `.mochi/textgate` (looking upward, so it works from the store or from
+inside the workspace) and, when it says `scope written`, checks only the files
+`mochi workspace status WS --json` reports as changed or added -- four files
+instead of 941 on a typical landing. Without `--change` it is the full scan,
+byte for byte the old output. If the status cannot be had, it says so on stderr
+and reads everything.
+
+**The box is not scoped yet.** `mochid`'s gate runs at request admission, where
+the base view is not in hand, so it keeps the full check whatever the setting
+says -- sound, and the behaviour that has always been there. Scoping it means
+running the same comparison as a guard over the computed plan, where the
+change's write ops name exactly the files it writes (`TextGate.guard` and
+`guard_rejected` already give a refusal with no batch and no server actions).
 
 `Mochi.Search.TextGate.fileCheck_eq_scriptFileRule` proves equality to the
 recursive transcription of the script's rule. Supporting proofs are
@@ -30,6 +120,9 @@ Validation after `cd spec && lake build mochi mochid`:
 python3 tools/unicode16_classes.py
 python3 tools/no_sorry_text_test.py
 python3 tools/no_sorry_text_server_test.py
+tools/textgate_local_test.sh
+tools/textgate_scope_test.sh
+tools/fuzz/regress/textgate_local_vs_remote.sh
 ```
 
 The differential test checks all 1,114,112 Unicode code points for each

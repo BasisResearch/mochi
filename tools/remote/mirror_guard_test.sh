@@ -15,13 +15,17 @@
 #   7. end to end, through the whole script with a stub environment and a local
 #      `origin`: an empty store pushes nothing, a destructive export pushes nothing
 #      and fails the unit, and an ordinary change does push
+#   8. a run whose store has not moved since the last mirror does nothing at all, a
+#      landing makes the next run mirror it, and a REFUSED run leaves the stamp alone
+#      so the next run tries again (the export is this unit's whole cost)
 # Usage: tools/remote/mirror_guard_test.sh   (after `lake build mochi mogi`)
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd); B=$R/spec/.lake/build/bin
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "FAIL: $1"; exit 1; }
 SY=$R/tools/site/mochid/mochi-github-sync
-export MOCHI_ALLOW_SHRINK_DIR=$T/allow NAME=cove
+export MOCHI_ALLOW_SHRINK_DIR=$T/allow MOCHI_MIRROR_STAMP_DIR=$T/stamps NAME=cove
+export MOCHI_MIRROR_HOLD_DIR=$T/holds
 
 cd "$T"; git init -q r; cd r
 git config user.email t@t; git config user.name t
@@ -89,7 +93,11 @@ git clone -q "$T/origin.git" mirror
 cat > env.sh <<STUB
 BIN=$B
 project() { NAME=cove PORT=7879 STORE=\$STORE MIRROR=$T/mirror REPO=local BRANCH=cove; }
-snapshot() { mkdir -p "\$1"; cp -R "\$STORE/.mochi" "\$1/.mochi"; : > "\$1/.mochi/lock"; }
+snapshot() {
+  echo snapshot >> "$T/snapshots"
+  if [ "\${MAKE_HOLD_DURING_SNAPSHOT:-}" = 1 ]; then : > "$MOCHI_MIRROR_HOLD_DIR/cove"; fi
+  mkdir -p "\$1"; cp -R "\$STORE/.mochi" "\$1/.mochi"; : > "\$1/.mochi/lock"
+}
 STUB
 run() { STORE=$1 MOCHI_ENV=$T/env.sh sh "$SY" cove 2>"$T/e7"; }
 tip() { git -C "$T/origin.git" rev-parse refs/heads/cove; }
@@ -120,5 +128,78 @@ run "$T/ok" || fail "an ordinary change was refused: $(tr -d '\n' < "$T/e7")"
   fail "the pushed commit is not a fast-forward of the old tip"
 [ "$(git -C "$T/origin.git" show "$(tip):f2.txt")" = "edited by mochi" ] ||
   fail "the pushed commit does not carry the edit"
+
+
+# ---- 8. nothing to mirror when nothing has landed ------------------------------
+# The export costs about 21 CPU-minutes and 5.3 GB on the cove store, which is what
+# killed cove's hourly run at TimeoutStartSec=30min. A run whose store has not moved
+# since the last run that reached GitHub does nothing at all.
+nocommits() { git -C "$T/origin.git" rev-list --count refs/heads/cove; }
+n8=$(nocommits); tip8=$(tip)
+run "$T/ok" || fail "the repeat run failed: $(tr -d '\n' < "$T/e7")"
+case "$(tr -d '\n' < "$T/e7")" in *"nothing has landed"*) ;;
+  *) fail "the repeat run did not skip: $(tr -d '\n' < "$T/e7")" ;; esac
+[ "$(tip)" = "$tip8" ] || fail "the repeat run pushed a commit"
+[ "$(nocommits)" = "$n8" ] || fail "the repeat run added a commit"
+[ -s "$MOCHI_MIRROR_STAMP_DIR/cove.at" ] || fail "the pushing run wrote no stamp"
+
+# a landing moves the log, so the next run mirrors it
+printf 'landed after the mirror\n' > "$T/ok/src/f3.txt"
+(cd "$T/ok" && "$B/mochi" snapshot --agent t src >/dev/null)
+run "$T/ok" || fail "the run after a landing failed: $(tr -d '\n' < "$T/e7")"
+[ "$(tip)" != "$tip8" ] || fail "the run after a landing pushed nothing"
+[ "$(git -C "$T/origin.git" show "$(tip):f3.txt")" = "landed after the mirror" ] ||
+  fail "the run after a landing did not carry the new content"
+
+# a REFUSED run leaves the stamp alone, so the next run tries again rather than
+# reporting success for a state GitHub never got
+if run "$T/small"; then fail "the destructive export was allowed on the retry"; fi
+case "$(tr -d '\n' < "$T/e7")" in *"REFUSED to push"*) ;;
+  *) fail "a refused run skipped instead of refusing again: $(tr -d '\n' < "$T/e7")" ;; esac
+
+# A held project exits before even the unchanged-log shortcut or snapshot.
+mkdir -p "$MOCHI_MIRROR_HOLD_DIR"; : > "$MOCHI_MIRROR_HOLD_DIR/cove"
+held_tip=$(tip); held_stamp=$(cat "$MOCHI_MIRROR_STAMP_DIR/cove.at")
+held_snapshots=$(wc -l < "$T/snapshots")
+run "$T/ok" || fail "a held mirror failed"
+case "$(cat "$T/e7")" in *"mirror held by"*"nothing was pushed"*) ;;
+  *) fail "a held mirror did not log the hold" ;; esac
+[ "$(tip)" = "$held_tip" ] || fail "a held mirror pushed"
+[ "$(cat "$MOCHI_MIRROR_STAMP_DIR/cove.at")" = "$held_stamp" ] || fail "a held mirror advanced its stamp"
+[ "$(wc -l < "$T/snapshots")" = "$held_snapshots" ] || fail "a held mirror took a snapshot"
+
+# A hold created after the early check must still stop a completed export.
+rm "$MOCHI_MIRROR_HOLD_DIR/cove"
+STORE=$T/ok MOCHI_ENV=$T/env.sh MOCHI_MIRROR_STAMP_DIR=$T/late-stamps \
+  MAKE_HOLD_DURING_SNAPSHOT=1 sh "$SY" cove 2>"$T/e7" || fail "a late hold failed"
+case "$(cat "$T/e7")" in *"mirror held by"*) ;; *) fail "the late hold was ignored" ;; esac
+[ "$(tip)" = "$held_tip" ] || fail "a late hold pushed"
+[ ! -e "$T/late-stamps/cove.at" ] || fail "a late hold marked the store mirrored"
+
+# A hold arriving during fetch must also stop an unchanged-tree run marking it.
+rm "$MOCHI_MIRROR_HOLD_DIR/cove"; mkdir "$T/git-wrapper"
+real_hold_git=$(command -v git)
+cat > "$T/git-wrapper/git" <<'WRAPPER'
+#!/bin/sh
+"$REAL_HOLD_GIT" "$@"; code=$?
+if [ "$code" = 0 ] && [ "${1:-}" = -C ] && [ "${3:-}" = fetch ]; then
+  : > "$MOCHI_MIRROR_HOLD_DIR/cove"
+fi
+exit "$code"
+WRAPPER
+chmod +x "$T/git-wrapper/git"
+PATH=$T/git-wrapper:$PATH REAL_HOLD_GIT=$real_hold_git STORE=$T/ok MOCHI_ENV=$T/env.sh \
+  MOCHI_MIRROR_STAMP_DIR=$T/fetch-stamps sh "$SY" cove 2>"$T/e7" || fail "a fetch-time hold failed"
+case "$(cat "$T/e7")" in *"mirror held by"*) ;; *) fail "the fetch-time hold was ignored" ;; esac
+[ "$(tip)" = "$held_tip" ] || fail "a fetch-time hold pushed"
+[ ! -e "$T/fetch-stamps/cove.at" ] || fail "a fetch-time hold advanced the stamp"
+
+# Releasing this project's hold allows its next real change to mirror normally.
+rm "$MOCHI_MIRROR_HOLD_DIR/cove"
+printf 'after release\n' > "$T/ok/src/f4.txt"
+(cd "$T/ok" && "$B/mochi" snapshot --agent t src >/dev/null)
+run "$T/ok" || fail "releasing the hold did not restore the mirror"
+[ "$(tip)" != "$held_tip" ] || fail "the released mirror pushed nothing"
+[ "$(git -C "$T/origin.git" show "$(tip):f4.txt")" = 'after release' ] || fail "the released mirror lost the new content"
 
 echo PASS

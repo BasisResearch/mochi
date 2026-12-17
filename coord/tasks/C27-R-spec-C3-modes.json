@@ -1,0 +1,21 @@
+[
+ {
+  "id": "C27-R-spec-C3-modes",
+  "group": "C27",
+  "dep": [
+   "C27-R-spec-family",
+   "C27-R-refresh-drops-modes"
+  ],
+  "owner": "codex-s4p2",
+  "state": "done",
+  "ord": 2330,
+  "crit": true,
+  "blocked_on": "",
+  "title": "C3 over modes: state and check refresh preservation of workspace mode edits",
+  "done_when": "The handed-off C3 mode claim is proved for the whole current refresh, or a concrete counterexample is published without weakening it; any revised statement and five-file metadata rule are proposed to Kiran on the board.",
+  "detail": "codex-s4p2 2026-12-16, assigned by lead. Working in p2-c3-modes at head 1749. Planned helper statements are refreshMark_names_mode (exe/link) and refresh_writes_modes, reusing CheckoutModes and refresh_modes_is_checkout_modes. These assert the new BASE modes and cannot by themselves establish preservation of the workspace’s own mode edits. Reproduce current whole-command behavior first; no existing statement/spec definition will change. Default for the metadata question: base and modes move with the base; reads, start and created retain workspace/session identity until a rule is approved. This is a proposal, not a silently adopted specification. || RESULT 2026-12-16: C3 intent REFUTED, not weakened. Current native local and private hot-daemon whole commands both undo own chmod -x and link-to-plain while main changes only other.txt; exit 0, keeping its edits, all tested bytes unchanged, no recovery copies. Report states the necessary preservation special case and gives exact trace. Five handed-off/base/current-behavior lemmas in RefreshModes.lean are proved separately, not called C3. Full statement gate 11,033 existing theorems, no old statement/spec-definition/approved/meaning changes, meaning_exact true; all five only standard axioms; no_sorry_text 0; TCB 94/124; default build and three existing mode refresh fixtures pass. Mandatory pre-landing gate 18 passed / 2 expected / 0 failed, including this newly named mode-loss failure and pre-existing textgate scope. Fresh head 1751, incoming board only, all own edits byte-identical. Kiran decision C27-R-refresh-local-mode-loss proposes preservation policy plus base/modes moving and reads/start/created retained; no product fix or policy change implemented. || KIRAN APPROVAL 2026-12-16, direct instruction: C3 keeps the workspace’s own mode edits; land A adds only the condition that the state was loaded from this store and drops the refusalUnproved exclusion. Both recorded in spec/pinned. Checker1798 finished first, clean; now proving in p2-approved-c3-land-a at1799. No extra final premises, weakened conclusion, or other metadata policy change authorized. Inherited main conflict coord/tasks/C27-R-mapped-refresh-p5-base.json belongs to P5; left untouched. || APPROVED ADOPTION: Kiran2026-12-16 approves exactly RefreshModePolicy.proposed_C3, with no premise/conclusion changes. Existing proof plus finishFast_eq and mode/byte-edit corollaries cover the implemented controller; protected paths are scheduled. Recorded in spec/pinned. Only modesFile metadata is in scope; other four roles remain open. Exact approval-boundary type ascriptions added in tools/approved_c3_land_a_types.lean. Final gates pending. || FINAL1799: approved types checked explicitly;11213/173 full audit has only approved A delta, all other statement/Spec/meaning deltas empty.37 standard-axiom reports, no_sorry_text0, build/TCB/board pass; state-separation5/5; current checker real fixture mismatches0. fuzz regressions: 23 passed, 1 still failing as expected, 0 failed. Both approvals in spec/pinned, Kiran2026-12-16; C3 type unchanged, A only adds load and drops refusalUnproved. No other metadata policy adopted.",
+  "evidence": "coord/C27-R-approved-C3-land-A.md; coord/C27-R-approved-C3-land-A-evidence.json; tools/approved_c3_land_a_types.lean",
+  "accepted_by": "Kiran",
+  "accepted_at": "2026-12-16"
+ }
+]

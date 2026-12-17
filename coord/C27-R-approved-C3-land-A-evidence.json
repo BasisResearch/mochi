@@ -1,0 +1,326 @@
+{
+ "base": 1799,
+ "checks": [
+  {
+   "check": "default-build",
+   "exit": 0,
+   "wall_s": 190.453
+  },
+  {
+   "check": "native-build",
+   "exit": 0,
+   "wall_s": 35.455
+  },
+  {
+   "check": "exact-approved-types",
+   "exit": 0,
+   "wall_s": 1.759
+  },
+  {
+   "check": "no-sorry",
+   "exit": 0,
+   "wall_s": 3.031
+  },
+  {
+   "check": "tcb",
+   "exit": 0,
+   "wall_s": 0.141
+  },
+  {
+   "check": "board",
+   "exit": 0,
+   "wall_s": 0.344
+  },
+  {
+   "check": "cache-put",
+   "exit": 0,
+   "wall_s": 33.072
+  },
+  {
+   "check": "baseline-cache",
+   "exit": 0,
+   "wall_s": 21.445
+  },
+  {
+   "check": "statements",
+   "exit": 0,
+   "wall_s": 188.917
+  },
+  {
+   "check": "axioms",
+   "exit": 0,
+   "wall_s": 3.878
+  },
+  {
+   "check": "state-separation",
+   "exit": 0,
+   "wall_s": 0.785
+  },
+  {
+   "check": "checker-real-integration",
+   "exit": 0,
+   "wall_s": 21.695
+  },
+  {
+   "check": "regress",
+   "exit": 0,
+   "wall_s": 215.987
+  }
+ ],
+ "statements": {
+  "theorems_added": [
+   "Mochi.Impl.Agent.landWith_refusal_loaded",
+   "Mochi.Impl.Agent.landChecked_refusal_loaded",
+   "Mochi.Impl.Agent.land_refusal_no_effect",
+   "Mochi.Impl.Agent.LoadedOrder.replay",
+   "Mochi.Impl.Agent.LoadedOrder.land",
+   "Mochi.Impl.Agent.LoadedOrder.empty",
+   "Mochi.Impl.Agent.LoadedOrder.Meta.before",
+   "Mochi.Impl.Agent.LoadedOrder.stored",
+   "Mochi.Impl.Agent.LoadedOrder.of_member",
+   "Mochi.Impl.Agent.LoadedOrder.fold",
+   "Mochi.Impl.Agent.LoadedOrder.before_split",
+   "Mochi.Impl.Agent.LoadedOrder.Meta.bound",
+   "Mochi.Impl.Agent.LoadedOrder.main_stored",
+   "Mochi.Impl.Agent.LoadedOrder.Meta.ordMem",
+   "Mochi.Impl.Agent.LoadedOrder.store_ids",
+   "Mochi.Impl.Agent.LoadedOrder.load",
+   "Mochi.Impl.Agent.LoadedOrder.Meta.mainSet",
+   "Mochi.Impl.Agent.LoadedOrder.Meta.mainReg",
+   "Mochi.Impl.Agent.LoadedOrder.report",
+   "Mochi.Impl.Agent.LoadedOrder.withLog",
+   "Mochi.Impl.Agent.LoadedOrder.Meta.chgId",
+   "Mochi.Impl.Agent.LoadedOrder.submit",
+   "Mochi.Impl.Agent.LoadedOrder.withObjs",
+   "Mochi.Impl.Agent.LoadedOrder.Meta.mainNodup",
+   "Mochi.Impl.Agent.LoadedOrder.Meta.ordNodup",
+   "Mochi.Impl.Agent.refusal_has_no_effect_of_unproved",
+   "Mochi.Impl.Agent.landStore_report",
+   "Mochi.Impl.Agent.snapshot_run_cases",
+   "Mochi.Impl.Agent.land_performAll_append",
+   "Mochi.Impl.Agent.merge_load",
+   "Mochi.Impl.Agent.snapshot_load",
+   "Mochi.Impl.Agent.snapshot_main_none",
+   "Mochi.Impl.Agent.snapshot_some_ready"
+  ],
+  "theorems": 11213,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": [
+   "Mochi.Impl.Agent.refusal_has_no_effect"
+  ]
+ },
+ "axioms": {
+  "Mochi.Impl.Agent.landWith_refusal_loaded": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.landChecked_refusal_loaded": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.land_refusal_no_effect": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.replay": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.land": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.empty": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.Meta.before": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.stored": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.of_member": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.fold": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.before_split": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.Meta.bound": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.main_stored": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.Meta.ordMem": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.store_ids": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.load": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.Meta.mainSet": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.Meta.mainReg": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.report": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.withLog": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.Meta.chgId": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.submit": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.withObjs": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.Meta.mainNodup": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.LoadedOrder.Meta.ordNodup": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.refusal_has_no_effect_of_unproved": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.landStore_report": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.snapshot_run_cases": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.land_performAll_append": [
+   "propext",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.merge_load": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.snapshot_load": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.snapshot_main_none": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.snapshot_some_ready": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.refusal_has_no_effect": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.RefreshModePolicy.proposed_C3": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.RefreshModePolicy.proposed_C3_mode_edit": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "Mochi.Impl.Agent.RefreshModePolicy.proposed_C3_byte_edit": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ]
+ },
+ "regressions": "fuzz regressions: 23 passed, 1 still failing as expected, 0 failed",
+ "approved_by": "Kiran",
+ "approved_at": "2026-12-16",
+ "checker_landed": 1798,
+ "exact_type_fixture": "tools/approved_c3_land_a_types.lean",
+ "new_c3_type_change": false,
+ "only_existing_type_change": "Mochi.Impl.Agent.refusal_has_no_effect",
+ "no_sorry_text": 0,
+ "tcb_check": "ok: 98 entries, 128 files",
+ "state_separation_checks": 5,
+ "checker_private_fixture": {
+  "private_only": true,
+  "real_cli_daemon_leanfacts": true,
+  "initial": 1,
+  "concurrent": 3,
+  "red": 5,
+  "restored": 6,
+  "approved": 7,
+  "mismatches": 0
+ },
+ "metadata_scope": "modesFile only; other four roles open",
+ "new_axioms": 0,
+ "production_writes_by_fixtures": 0
+}

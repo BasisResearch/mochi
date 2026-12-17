@@ -63,6 +63,10 @@ def runAOnG (hot : Bool) (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) 
     if !validWsName n then failA json s!"invalid workspace name {n}" else
     if !inp.files.isEmpty || !inp.base.isEmpty then failA json s!"workspace {n} already exists" else
     headWorkspaceOn inp json n o l st
+  | .wsView n _ =>
+    if !validWsName n then failA json s!"invalid workspace name {n}" else
+    if !inp.files.isEmpty || !inp.base.isEmpty then failA json s!"workspace {n} already exists" else
+    headViewOn inp json n o l st
   | .refresh ws _ => refreshActsOn (if hot then hotRep else reportDataOn) inp json ws o l st
   | .land .. => if hot then runAOnH cmd inp o l st else runAOnF cmd inp o l st
   | cmd => runAOnF cmd inp o l st
@@ -75,6 +79,7 @@ theorem runAOnG_eq (hF : NoCollisionF) (hR : NoCollisionR) {o l : Bytes} {st : F
     cases at_ with
     | none => simp only [runAOnG, runAOnF, runAOn, headWorkspaceOn_eq h]
     | some i => rfl
+  | wsView n j => simp only [runAOnG, runAOnF, runAOn, headViewOn_eq h]
   | refresh ws j =>
     cases hot with
     | false => simp only [runAOnG, runAOnF, runAOn, Bool.false_eq_true, ↓reduceIte, refreshActsOn_hist h]

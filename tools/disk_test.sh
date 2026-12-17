@@ -118,7 +118,10 @@ $M workspace list --json | grep -q '"workspace":"c3"' && fail "list shows a remo
 $M workspace list --idle 0 --json | grep -q '"stale":\[.*"keep"' || fail "idle 0 should make every workspace stale"
 # the server's list, as the forge site publishes it (`workspaces.json`), read with --remote
 mkdir -p "$T/site/mochi" && $M workspace list --json > "$T/site/mochi/workspaces.json"
-PORT=$((20000 + $$ % 20000))
+# C27-R-daemon-crash-flake: a port from `$$ % 20000` can already be in use, and a
+# daemon that fails to bind is not noticed -- the client then talks to whatever else
+# holds the port. Ask the kernel for a free one instead.
+PORT=$(python3 "$B/../../../../tools/remote/free_port.py")
 (cd "$T/site" && exec python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1) & SRV=$!
 sleep 1
 got=$($M workspace list --idle 0 --json --remote "http://127.0.0.1:$PORT"); kill $SRV

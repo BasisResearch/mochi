@@ -1,0 +1,17 @@
+[
+ {
+  "id": "C27-R-cross-project-test-private-ports",
+  "group": "C27",
+  "owner": "codex-s4p3",
+  "state": "done",
+  "crit": false,
+  "ord": 2302,
+  "dep": [
+   "C27-R-project-id"
+  ],
+  "title": "Use private ports and own-daemon readiness in the cross-project gate",
+  "detail": "Mergedhead1638 cross-project gate hit HTTP404 on override; all8 unchanged checks passed on identical binaries with ephemeral ports. Original fixture discarded its logs, so a bind collision is inferred, not proved. Its $$-derived ports can repeat across fleet PID namespaces sharing networking. Default fix: select two simultaneously bound ephemeral ports, check both own daemon PIDs and own ready logs, and reap both children. Keep all8 refusal/override/same-identity assertions; do not weaken production guards. This is a test-fixture repair alongside L1637, not a new serving policy.",
+  "done_when": "All8 cross-project assertions pass with private ports; normal combined build/proof/runtime/text/fuzz gates pass and fixture repair lands clean from head.",
+  "evidence": "coord/C27-S4-P0-search-owner-memo.json; all8 assertionsPASS, all898modules/native/default,13runtime,10305oldstatements/173Specdefs unchanged+meaningexact,text0/TCB/fuzz11pass3expected0unexpected. IncludedinL1637resolutionfromhead1638."
+ }
+]

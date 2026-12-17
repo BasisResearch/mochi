@@ -167,6 +167,13 @@ def wsNewOnBT (now : Nat) (rt : Http.Route) (req : Req) (S : SnapT) : Option (Li
           WsNewB.wsNewBytes b now json n st f)
       | _ => none
     else none
+  | .proto b _, .agent (.wsView n json) inp, .ok st =>
+    if validWsName n && inp.files.isEmpty && inp.base.isEmpty then
+      match st.frontier with
+      | [f] => some ([event now "workspace_new" [("workspace", .str n), ("base", (viewMarker [f]).toJ)]],
+          WsNewB.wsNewBytesMark b now json n st f (viewMarker [f]))
+      | _ => none
+    else none
   | _, _, _ => none
 
 theorem wsNewOnBT_eq (now : Nat) (rt : Http.Route) (req : Req) (S : SnapT) :

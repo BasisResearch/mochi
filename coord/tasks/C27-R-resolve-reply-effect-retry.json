@@ -1,0 +1,17 @@
+[
+ {
+  "id": "C27-R-resolve-reply-effect-retry",
+  "group": "C27",
+  "owner": "codex-s4p2",
+  "state": "done",
+  "ord": 27313,
+  "dep": [
+   "C27-R-resolve-refusal-outer",
+   "C27-D-resolve-reply-effect-retry"
+  ],
+  "title": "Make successful resolve JSON describe this attempt and name a replay separately",
+  "done_when": "Kiran approval dated2026-12-17 recorded on decision and pinned; actual Plan commitment/change/write/remove fields, separate replayed_change; old statements and all other effects/replies preserved with proofs; 39-check witness, compiled fresh/replay routes, all gates, land after A and clean status.",
+  "detail": "Kiran approved B on2026-12-17; approval recorded on decision and spec/pinned. Built after A change1841. Successful JSON resolve now reports actual Plan committed/change/wrote/removed, with committed:false/change:null on a replay; earlier landing separately replayed_change. Errors/text/other commands retain exact old Plans; complete effect traces byte-exact. Packed tag/path shadows preserve file/event/store arrays. Every existing theorem statement, Spec definition and approval directive unchanged. docs/agent-skill.md documents the field.",
+  "evidence": "54 new standard-axiom lemmas; old statement/Spec/approved/meaning deltas all empty and meaning_exact; no_sorry_text0; native/default/TCB/board pass;39 pure checks;12 compiled fresh/replay loaded/mapped local/daemon child/in-process routes, mismatches0; fuzz regressions: 29 passed, 1 still failing as expected, 0 failed. coord/C27-R-resolve-reply-effect-retry-evidence.json"
+ }
+]

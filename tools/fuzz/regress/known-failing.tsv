@@ -2,6 +2,7 @@
 # Only exit 1 with a REPRODUCED: line is an expected failure, never a setup error.
 # Removed on head 1367: C27-R-refresh-refusal-writes is fixed (1356 refresh/claim/release, 1365
 # workspace new), so both of these now pass and an XPASS would be red.
+# Added on head 1338: fuzz's new regression confirms this already-filed bug.
 # Removed by itemsc on head 1399, not its own fix: C27-R-wsrm-unlanded is done
 # (codex-loaded-reads, head 1374, Impl/Agent/WsRemove.lean) and the entry was left behind, so
 # run_all.sh was red for everyone on the XPASS. Checked: the regression passes.
@@ -11,6 +12,8 @@ textgate_local_vs_remote.sh	C27-R-textgate-scope
 # after 1335 fixed the removed half.
 # Added on head 1371: the SILENT route into the same family -- the reply names no
 # path at all, so the 'check what it lists under also changed' mitigation misses it.
+# Removed with the fix for C27-R-refresh-drops-edit-recreated: refresh takes the paths main
+# re-created out of the view it syncs to, so this now passes and an XPASS would be red.
 # Removed with the fix for C27-R-refresh-drops-edit-recreated (itemsc, head 1399): refresh
 # takes a path whose KEY changed out of the view it syncs to, which covers all six churn
 # routes fuzz measured (new bytes, binary, same bytes, rename back, file->dir->file,
@@ -24,3 +27,28 @@ textgate_local_vs_remote.sh	C27-R-textgate-scope
 # --hot, which is the pre-1531 launcher. With the production flags the daemon survives,
 # so the fixture passes and is kept as a permanent gate; MOCHID_FLAGS= still reproduces
 # the old kill. Skips with exit 0 when the seed store is absent.
+# Added on head 1613 by fuzz: modes reach a store only through mogi import; a chmod or
+# symlink landed from a workspace was dropped with a clean reply, and a landed rename
+# dropped the mode of a file that already had one. Both halves are fixed by
+# C27-R-modes-land (itemsc): the walk reports the workspace's modes (walkModes) and a
+# landing whose modes differ from the store's tree lands a mode change after its merge
+# (modeStep, Cmd.chmods), so both fixtures pass on this head and are kept as permanent
+# gates -- an XPASS would be red.
+# Added on head 1685 by tests: a refresh did not rewrite the workspace's modes file, so the
+# next landing from a refreshed workspace reported every executable as plain and emitted a
+# mode op dropping the bit, with a clean reply. Removed with the fix (itemsc,
+# C27-R-refresh-drops-modes): every refresh branch of every twin writes `refreshMark`, the
+# base marker and the modes of the base it moved to, so refresh_drops_modes.sh passes here
+# and is kept as a permanent gate. (The entry also named the script by PATH, which the
+# validator rejects -- bare names only -- so run_all.sh was exiting before it ran anything.)
+# codex-s4p3's side of F1904495, kept: 1701 respelled this entry with a BARE script name,
+# which is the spelling the validator wants and the right correction to tests's original
+# `tools/fuzz/regress/refresh_drops_modes.sh` -- that path form is what made run_all.sh exit
+# before it ran anything, so the whole suite was red while the row sat here. The row itself is
+# gone rather than respelled, because the bug it names is fixed (1695, refreshMark across all
+# 52 refresh branches) and the fixture passes on both halves, exec bit and symlink, so keeping
+# it would make the gate red on an XPASS. The spelling rule is now enforced with its own
+# message: run_all.sh says "unknown script name" for a path entry, not "invalid/duplicate".
+
+# Removed with C27-R-refresh-local-mode-loss: the 1752 C3-over-modes
+# counterexample now passes on local loaded/mapped and private-daemon routes.

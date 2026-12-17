@@ -1,0 +1,663 @@
+{
+  "source_base": 1761,
+  "behavior_authorized_by": "lead after 1752",
+  "new_C3_statement": "proposal; pending Kiran",
+  "metadata_in_scope": "modesFile only; other four roles remain open",
+  "runtime": {
+    "client_sha256": "d818fc90765f59fd19cd2dc5b4718b8e86cba7bcacadc3281a8609852d2320da",
+    "daemon_sha256": "f6b784c811352375a607ad15cc18e5f87e0acf5c8929bebc833229a55c778952",
+    "arms": [
+      {
+        "arm": "local",
+        "preserved": {
+          "drop.sh": [
+            "drop.sh"
+          ],
+          "add.sh": [
+            "add.sh"
+          ],
+          "to-plain": [
+            "to-plain"
+          ],
+          "to-link": [
+            "to-link"
+          ],
+          "byte-exe": [
+            "byte-exe"
+          ],
+          "byte-plain": [
+            "byte-plain"
+          ],
+          "byte-link": [
+            "byte-link"
+          ],
+          "byte-unlink": [
+            "byte-unlink"
+          ],
+          "removed": [
+            "removed"
+          ]
+        },
+        "untouched_main": {
+          "main-exe": {
+            "mode": "exe",
+            "bytes": "echo main\n"
+          },
+          "main-plain": {
+            "mode": "plain",
+            "bytes": "echo main\n"
+          },
+          "main-link": {
+            "mode": "link",
+            "bytes": "target.txt"
+          },
+          "main-file": {
+            "mode": "plain",
+            "bytes": "target.txt"
+          },
+          "unchanged-link": {
+            "mode": "link",
+            "bytes": "target.txt"
+          },
+          "target.txt": {
+            "mode": "plain",
+            "bytes": "untouched target\n"
+          },
+          "other.txt": {
+            "mode": "plain",
+            "bytes": "new\n"
+          }
+        },
+        "repeat_pass": true,
+        "refused_preflight_unchanged": true,
+        "reply": "{\"ok\":true,\"workspace\":\"victim\",\"from\":3,\"base\":5,\"changed\":[],\"also_changed\":[\"other.txt\",\"removed\"],\"kept\":[],\"open\":[],\"conflicted\":[],\"exit\":0}\n",
+        "stderr": ""
+      },
+      {
+        "arm": "mapped",
+        "preserved": {
+          "drop.sh": [
+            "drop.sh"
+          ],
+          "add.sh": [
+            "add.sh"
+          ],
+          "to-plain": [
+            "to-plain"
+          ],
+          "to-link": [
+            "to-link"
+          ],
+          "byte-exe": [
+            "byte-exe"
+          ],
+          "byte-plain": [
+            "byte-plain"
+          ],
+          "byte-link": [
+            "byte-link"
+          ],
+          "byte-unlink": [
+            "byte-unlink"
+          ],
+          "removed": [
+            "removed"
+          ]
+        },
+        "untouched_main": {
+          "main-exe": {
+            "mode": "exe",
+            "bytes": "echo main\n"
+          },
+          "main-plain": {
+            "mode": "plain",
+            "bytes": "echo main\n"
+          },
+          "main-link": {
+            "mode": "link",
+            "bytes": "target.txt"
+          },
+          "main-file": {
+            "mode": "plain",
+            "bytes": "target.txt"
+          },
+          "unchanged-link": {
+            "mode": "link",
+            "bytes": "target.txt"
+          },
+          "target.txt": {
+            "mode": "plain",
+            "bytes": "untouched target\n"
+          },
+          "other.txt": {
+            "mode": "plain",
+            "bytes": "new\n"
+          }
+        },
+        "repeat_pass": true,
+        "refused_preflight_unchanged": true,
+        "reply": "{\"ok\":true,\"workspace\":\"victim\",\"from\":3,\"base\":5,\"changed\":[],\"also_changed\":[\"other.txt\",\"removed\"],\"kept\":[],\"open\":[],\"conflicted\":[],\"exit\":0}\n",
+        "stderr": ""
+      },
+      {
+        "arm": "remote",
+        "preserved": {
+          "drop.sh": [
+            "drop.sh"
+          ],
+          "add.sh": [
+            "add.sh"
+          ],
+          "to-plain": [
+            "to-plain"
+          ],
+          "to-link": [
+            "to-link"
+          ],
+          "byte-exe": [
+            "byte-exe"
+          ],
+          "byte-plain": [
+            "byte-plain"
+          ],
+          "byte-link": [
+            "byte-link"
+          ],
+          "byte-unlink": [
+            "byte-unlink"
+          ],
+          "removed": [
+            "removed"
+          ]
+        },
+        "untouched_main": {
+          "main-exe": {
+            "mode": "exe",
+            "bytes": "echo main\n"
+          },
+          "main-plain": {
+            "mode": "plain",
+            "bytes": "echo main\n"
+          },
+          "main-link": {
+            "mode": "link",
+            "bytes": "target.txt"
+          },
+          "main-file": {
+            "mode": "plain",
+            "bytes": "target.txt"
+          },
+          "unchanged-link": {
+            "mode": "link",
+            "bytes": "target.txt"
+          },
+          "target.txt": {
+            "mode": "plain",
+            "bytes": "untouched target\n"
+          },
+          "other.txt": {
+            "mode": "plain",
+            "bytes": "new\n"
+          }
+        },
+        "repeat_pass": true,
+        "refused_preflight_unchanged": true,
+        "reply": "{\"ok\":true,\"workspace\":\"victim\",\"from\":3,\"base\":5,\"changed\":[],\"also_changed\":[\"other.txt\",\"removed\"],\"kept\":[],\"open\":[],\"conflicted\":[],\"exit\":0}\n",
+        "stderr": ""
+      }
+    ],
+    "private_stores_only": true
+  },
+  "native_mode_application": {
+    "source_sha256": "83111b3cee23dbf5ef383ee36329e3797da2b7f6222c8be04c8860af3af25564",
+    "driver_changes": "rename entry point and append fixture entry only; all apply/capture code identical",
+    "cases": [
+      "directory obstruction",
+      "ancestor obstruction",
+      "absent restoration",
+      "unrepresentable link target recovery"
+    ],
+    "pass": true
+  },
+  "structural_executor_existing_failure": [
+    {
+      "binary": "old1747",
+      "direction": "file-dir",
+      "exit": 1,
+      "stderr": "note: refresh lands a merge change if main has multiple heads, then moves your workspace while keeping its edits.\nuncaught exception: already exists (error code: 17, file already exists)\n  file: ws/victim/structure\n"
+    },
+    {
+      "binary": "old1747",
+      "direction": "dir-file",
+      "exit": 1,
+      "stderr": "note: refresh lands a merge change if main has multiple heads, then moves your workspace while keeping its edits.\nuncaught exception: inappropriate type (error code: 21, illegal operation on a directory)\n  file: ws/victim/structure\n"
+    },
+    {
+      "binary": "new",
+      "direction": "file-dir",
+      "exit": 1,
+      "stderr": "note: refresh lands a merge change if main has multiple heads, then moves your workspace while keeping its edits.\nuncaught exception: already exists (error code: 17, file already exists)\n  file: ws/victim/structure\n"
+    },
+    {
+      "binary": "new",
+      "direction": "dir-file",
+      "exit": 1,
+      "stderr": "note: refresh lands a merge change if main has multiple heads, then moves your workspace while keeping its edits.\nuncaught exception: inappropriate type (error code: 21, illegal operation on a directory)\n  file: ws/victim/structure\n"
+    }
+  ],
+  "gates": [
+    {
+      "check": "native-build",
+      "exit": 0,
+      "wall_s": 6.543
+    },
+    {
+      "check": "default-build",
+      "exit": 0,
+      "wall_s": 12.208
+    },
+    {
+      "check": "leanfacts-build",
+      "exit": 0,
+      "wall_s": 2.032
+    },
+    {
+      "check": "statements",
+      "exit": 0,
+      "wall_s": 207.265
+    },
+    {
+      "check": "no-sorry",
+      "exit": 0,
+      "wall_s": 3.9
+    },
+    {
+      "check": "tcb",
+      "exit": 0,
+      "wall_s": 0.178
+    },
+    {
+      "check": "board",
+      "exit": 0,
+      "wall_s": 0.354
+    },
+    {
+      "check": "axioms",
+      "exit": 0,
+      "wall_s": 12.95
+    },
+    {
+      "check": "refresh_loses_local_modes",
+      "exit": 0,
+      "wall_s": 1.471
+    },
+    {
+      "check": "refresh_drops_modes",
+      "exit": 0,
+      "wall_s": 1.777
+    },
+    {
+      "check": "refresh_keeps_dropped_mode",
+      "exit": 0,
+      "wall_s": 1.13
+    },
+    {
+      "check": "refresh_writes_through_symlink",
+      "exit": 0,
+      "wall_s": 0.796
+    },
+    {
+      "check": "structural-known-separate",
+      "exit": 0,
+      "wall_s": 2.37
+    }
+  ],
+  "mandatory": {
+    "exit": 0,
+    "wall_s": 100.78,
+    "summary": [
+      "fuzz regressions: building current mochi and mochid (6 Lean threads)",
+      "fuzz regressions: 20 passed, 1 still failing as expected, 0 failed"
+    ]
+  },
+  "standard_axioms": {
+    "captureFast_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "capture_lookup": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "mode_edit_touched": [
+      "propext"
+    ],
+    "byte_edit_touched": [
+      "propext"
+    ],
+    "paths_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "captured_path_scheduled": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "plan_some_irrelevant": [],
+    "plan_keeps": [
+      "propext",
+      "Quot.sound"
+    ],
+    "untouched_main": [],
+    "mode_application_preserves_bytes": [],
+    "proposed_C3": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "finishFast_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "proposed_C3_mode_edit": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "proposed_C3_byte_edit": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "fixture_drop": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "dirtyPaths_value": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "RefreshModeStatus.withBasis_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "RefreshModeStatus.basis_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "RefreshModeStatus.actions_eq": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Remote.LoadedFlags.fromState_eq_bootRows",
+      "Mochi.Remote.LoadedFlags.withFallback_eq",
+      "Mochi.Remote.LoadedFlags.reader_eq",
+      "Mochi.Remote.LoadedFlags.fromState_sound",
+      "Mochi.Remote.ReplanDeadline.retryBudget_bounded",
+      "Mochi.Remote.ReplanDeadline.unavailable_no_step",
+      "Mochi.Remote.ReplanDeadline.expired_no_step",
+      "Mochi.Remote.ReplanDeadline.retryBudget_le",
+      "Mochi.Remote.ReplanDeadline.constant_request_eq",
+      "Mochi.Remote.ReplanDeadline.accepted_eq",
+      "Mochi.Remote.ReplanDeadline.remaining_le",
+      "Mochi.Remote.ReplanDeadline.expired",
+      "Mochi.Impl.Agent.RefreshModePolicy.captured_path_scheduled",
+      "Mochi.Impl.Agent.RefreshModePolicy.capture_lookup",
+      "Mochi.Impl.Agent.RefreshModePolicy.dirtyPaths_value",
+      "Mochi.Impl.Agent.RefreshModePolicy.paths_eq",
+      "Mochi.Impl.Agent.RefreshModePolicy.fixture_drop",
+      "Mochi.Impl.Agent.RefreshModePolicy.proposed_C3_mode_edit",
+      "Mochi.Impl.Agent.RefreshModePolicy.plan_some_irrelevant",
+      "Mochi.Impl.Agent.RefreshModePolicy.proposed_C3_byte_edit",
+      "Mochi.Impl.Agent.RefreshModePolicy.byte_edit_touched",
+      "Mochi.Impl.Agent.RefreshModePolicy.untouched_main",
+      "Mochi.Impl.Agent.RefreshModePolicy.finishFast_eq",
+      "Mochi.Impl.Agent.RefreshModePolicy.captureFast_eq",
+      "Mochi.Impl.Agent.RefreshModePolicy.plan_keeps",
+      "Mochi.Impl.Agent.RefreshModePolicy.mode_edit_touched",
+      "Mochi.Impl.Agent.RefreshModePolicy.proposed_C3",
+      "Mochi.Impl.Agent.RefreshModePolicy.mode_application_preserves_bytes",
+      "Mochi.Impl.Agent.refresh_ignores_workspace_modes",
+      "Mochi.Impl.Agent.refreshMark_actions",
+      "Mochi.Impl.Agent.refreshMark_names_link",
+      "Mochi.Impl.Agent.refreshMark_names_exe",
+      "Mochi.Impl.Agent.refresh_writes_modes",
+      "Mochi.Foot.RefreshModeStatus.actions_eq",
+      "Mochi.Foot.RefreshModeStatus.withBasis_eq",
+      "Mochi.Foot.RefreshModeStatus.basis_eq",
+      "Mochi.Foot.RefreshFlat.tryPlanTab_eq_of",
+      "Mochi.Foot.RefreshFlat.rrPlanTab_eq_of",
+      "Mochi.Foot.RefreshFlat.baseTabOf_exact",
+      "Mochi.Foot.RefreshFlat.planRefreshFramedTab_eq",
+      "Mochi.Foot.RefreshFlat.plan_sound",
+      "Mochi.Foot.RefreshFlat.plan_eq",
+      "Mochi.Foot.RefreshFlat.everyday_refresh_route",
+      "Mochi.Foot.RefreshFlat.baseTabOf_c",
+      "Mochi.Foot.RefreshFlat.tryPlanTab_none_eq",
+      "Mochi.Foot.RefreshFlat.planRefreshTab_eq",
+      "Mochi.Foot.RefreshFlat.exact_of_OK",
+      "Mochi.Foot.RefreshFlat.route_tryPlan",
+      "Mochi.Foot.RefreshFlat.planRefreshRowsTab_eq",
+      "Mochi.Foot.RefreshFlat.planRRFTab_eq_of",
+      "Mochi.Foot.RefreshFlat.tryPlanTab_eq",
+      "Mochi.Foot.RefreshFlat.flat_tryPlan"
+    ],
+    "theorems": 11033,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "source_audit": {
+    "changed_existing_lean": [
+      "Main.lean",
+      "Mochid.lean",
+      "Mochi.lean",
+      "Mochi/Shell/Store.lean"
+    ],
+    "incoming_lean": [
+      "Mochi.lean",
+      "Mochi/Foot/RefreshFlatPlan.lean",
+      "Mochi/Remote/LoadedFlags.lean",
+      "Mochid.lean"
+    ],
+    "existing_spec_definition_changes": 0,
+    "existing_theorem_statement_changes": 0,
+    "unchanged_1752_RefreshModes_module": true
+  },
+  "refresh_integration": {
+    "reply": {
+      "ok": true,
+      "workspace": "p2-c3-modes",
+      "from": 1754,
+      "base": 1761,
+      "changed": [],
+      "also_changed": [
+        "spec/Mochi.lean",
+        "coord/tasks/C27-R-mapped-refresh.json",
+        "tools/diag/c31-mapped-refresh/replay_modes.py",
+        "spec/Mochid.lean",
+        "coord/tasks/C31-G7-loaded-boot-flags.json",
+        "coord/tasks/C27-R-mapped-refresh-p5-base.json",
+        "coord/C27-R-lane-deadline-concurrency-evidence.json",
+        "coord/C27-R-lane-deadline-concurrency.md",
+        "coord/tasks/C27-R-view-first-plan-lane.json",
+        "coord/C27-R-mapped-refresh-p6b-evidence.json",
+        "spec/Mochi/Foot/RefreshFlatPlan.lean",
+        "coord/C31-G7-loaded-boot-flags-evidence.json",
+        "coord/C31-G7-loaded-boot-flags.md",
+        "tools/loaded_flags_test.sh",
+        "spec/Mochi/Remote/LoadedFlags.lean",
+        "tools/diag/c31-loaded-flags/Main.lean",
+        "tools/diag/c31-loaded-flags/README.md",
+        "tools/diag/c31-loaded-flags/lake-manifest.json",
+        "tools/diag/c31-loaded-flags/lakefile.lean",
+        "tools/diag/c31-loaded-flags/lean-toolchain"
+      ],
+      "kept": [],
+      "open": [],
+      "conflicted": [],
+      "exit": 0
+    },
+    "owned_deltas": [
+      "spec/Mochi.lean"
+    ],
+    "all_other_owned_files_byte_identical": true
+  },
+  "full_clone": {
+    "before": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/p2-rr-api-head/spec/.lake/build/bin/mochi",
+      "binary_sha256": "7af28ec5817890906fb5c2c7aa9c1e8d04b0703c0f97cac3386f90906928d5c1",
+      "input_sha256": {
+        "objects": "5c88c37732ba6129e684b440951751674b8d8ab62fb4143ec22bea8df6d7add0",
+        "log": "f2ee63653e91afd534fab79f347187adce30affd487f218e7ac12797a3d2e37f"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 180.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        11.7978515625,
+        12.07373046875,
+        12.98291015625
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 43.561049519106746,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 1133300,
+      "address_mib": 24576,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "43.52",
+        "34.84",
+        "9.84",
+        "1134708",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        10.0341796875,
+        11.599609375,
+        12.7763671875
+      ],
+      "output_sha256": {
+        "objects": "5c88c37732ba6129e684b440951751674b8d8ab62fb4143ec22bea8df6d7add0",
+        "log": "f2ee63653e91afd534fab79f347187adce30affd487f218e7ac12797a3d2e37f"
+      }
+    },
+    "after": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/p2-c3-modes/spec/.lake/build/bin/mochi",
+      "binary_sha256": "d818fc90765f59fd19cd2dc5b4718b8e86cba7bcacadc3281a8609852d2320da",
+      "input_sha256": {
+        "objects": "5c88c37732ba6129e684b440951751674b8d8ab62fb4143ec22bea8df6d7add0",
+        "log": "f2ee63653e91afd534fab79f347187adce30affd487f218e7ac12797a3d2e37f"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 180.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        17.08251953125,
+        15.56201171875,
+        13.51416015625
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 64.97135527525097,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 1135116,
+      "address_mib": 24576,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "64.95",
+        "52.68",
+        "10.20",
+        "1141364",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        16.92626953125,
+        15.58203125,
+        13.65380859375
+      ],
+      "output_sha256": {
+        "objects": "5c88c37732ba6129e684b440951751674b8d8ab62fb4143ec22bea8df6d7add0",
+        "log": "f2ee63653e91afd534fab79f347187adce30affd487f218e7ac12797a3d2e37f"
+      }
+    },
+    "comparison": {
+      "files": 3826,
+      "workspace_bytes_and_kinds_mismatches": 0,
+      "five_metadata_byte_equal": {
+        "base": true,
+        "modes": true,
+        "reads": true,
+        "start": true,
+        "created": true
+      },
+      "objects_log_equal": true,
+      "reply_byte_equal": true,
+      "client_sha256": "d818fc90765f59fd19cd2dc5b4718b8e86cba7bcacadc3281a8609852d2320da"
+    },
+    "prior_daemon_s": 36.45,
+    "after_to_prior_daemon_ratio": 1.7824788827229345
+  },
+  "cold_status_debug": {
+    "key_reader_profile": "PROFILE arrays 482 ms\nPROFILE tables 5544 ms\nPROFILE texts 9267 ms\nmain count 1739\nPROFILE prepared 13580 ms\nPROFILE input 13719 ms\ntops count 12505\nPROFILE snapshot 20785 ms\nflat (some 3979)\nPROFILE flatten 21283 ms\nCommand exited with non-zero status 124\nPROFILE_TIME 180.10 159.43 21.77 3108084\n",
+    "direct_full_tree_candidate_s": 63.5527226626873,
+    "direct_full_tree_candidate_peak_kib": 3036772,
+    "final_basis": "reuse existing BasisTree.readerAt; basis_eq and actions_eq preserve reference reply"
+  },
+  "client_sha256": "d818fc90765f59fd19cd2dc5b4718b8e86cba7bcacadc3281a8609852d2320da",
+  "daemon_sha256": "f6b784c811352375a607ad15cc18e5f87e0acf5c8929bebc833229a55c778952",
+  "landing_base": 1763,
+  "final_board_only_refresh": {
+    "reply": {
+      "ok": true,
+      "workspace": "p2-c3-modes",
+      "from": 1761,
+      "base": 1763,
+      "changed": [],
+      "also_changed": [
+        "coord/tasks/C27-R-mapped-refresh-p5-base.json",
+        "coord/C27-R-mapped-refresh-p5-verification.json",
+        "coord/C27-R-mapped-refresh-p5-verification.md"
+      ],
+      "kept": [],
+      "open": [],
+      "conflicted": [],
+      "exit": 0
+    },
+    "all_owned_files_byte_identical": true
+  }
+}

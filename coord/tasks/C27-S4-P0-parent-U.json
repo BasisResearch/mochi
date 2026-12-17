@@ -4,7 +4,7 @@
   "group": "C27",
   "owner": "codex-s4p3",
   "title": "Cut the mapped parent below 1 GB across Cove U and its preceding multihead checkout",
-  "state": "active",
+  "state": "done",
   "dep": [
    "C27-S4-P0-U-table"
   ],
@@ -28,7 +28,7 @@
    "post_refusal_read_caps": 13,
    "missing_resolve_commit_base_objects_log": 3
   },
-  "next": "Mandatoryfuzz then landthisgated opt-in tailcode step; immediatestatus. Next quietoriginal51Covepair frozenbinaries, originalcaps, no ownbuilds/tests/prodrequestsduringpair; confirmwholeparent<976562 and9157mismatches0. Defaultloadedunchanged; itemactiveuntilfullresultlanded.",
+  "next": "Correctness/memory/U task complete. Publish final evidence cleanly; loaded default stays until broader speed bar and lead direction. P7 retains active resolve/read routes and P6/gates their claimed tasks; do not duplicate.",
   "claim_gates": "Fresh head1467 builds mochi/mochid; mandatory fuzz 7 passed,1 documented expected C27-R-textgate-scope,0 unexpected; board352items valid. Board-only claim; code/proof/runtime gates will accompany implementation.",
   "phase_attribution_in_progress": {
    "source": 1467,
@@ -196,6 +196,29 @@
   "ready1575": "ALLPASS:104Std3reports+bootstrap,protectedstatements/meaningexact173Specdefs,oldMochifilesunchanged,namespace/default/native,runtime13,focused+crossproject,text0/TCB/board. MandatoryfuzzwithrealCovefixture9passed,2documentedexpected,0unexpected. Daemonbyte-identicaltoquietsamebinCove9157checks,mismatches0,parent924248kB,U25.079vsloaded25.770. LatestclientguardpassesunchangedforsameURLand13runtime/crossprojectpass. coord/C27-S4-P0-parent-U-ready1575.json",
   "mandatory_fuzz_current": "PASS 9passed,2documentedexpected(C27-R-cove-concurrent-oom,C27-R-textgate-scope),0unexpected; realCovefixture; no waivedcases.",
   "urgent_fourway_head1607": "Leadpriority: originalmemoryfix1584clean, parent924248kB/9157m0. FinalfourFresolutionfromfresh1607 s4p0-fourway-land-175828 keeps1584ThunkPackedKeys/FlatPacketRefs,1586LandTreeMemo/LandTextCache keys.getinsidechild,1595wsView journalbranches. Latest1607all3modebridgesandP6refreshmemo preservedVERBATIM. Mathsourcesuntouched; finalheadgatesbeforeoneatomicresolve+immediatestatus. Fuzz2exactprovidedfiles SHA303a209a/99ecfa1e,oneallowlistrowtextscope. --mappedholderflagretainedwithmode-specificenv1andpositivefootprintmetadataassertion; newunverifiedbaseguardnegativeassertionandprivateadoptedclonecleanup. Defaultloadedunchanged. FullCoveonmergedbinaryresumesAFTERunblockingmain.",
-  "fourway_head1607_ready": "coord/C27-R-fourway-resolve-1607.json: all895MochicorefilesVERBATIMhead1607; allnamespace/native/default1707jobs inclExitsKnown PASS;13runtime+focused PASS;10297existingtheoremstatements/173Specdefs unchanged and exact;145standardaxiomreports;text0;TCB;mandatoryfuzz10passed,1documentedexpected,0failed. ResolvefourF+attachedL1586/L1588/L1595 oneatomicrequest, immediatelyawaitstatus, confirmF0. Originalmemorycode1584clean924248kB/9157m0; repeatCoveonmergedbinaryafterurgentfleetunblock, defaultloaded."
+  "fourway_head1607_ready": "coord/C27-R-fourway-resolve-1607.json: all895MochicorefilesVERBATIMhead1607; allnamespace/native/default1707jobs inclExitsKnown PASS;13runtime+focused PASS;10297existingtheoremstatements/173Specdefs unchanged and exact;145standardaxiomreports;text0;TCB;mandatoryfuzz10passed,1documentedexpected,0failed. ResolvefourF+attachedL1586/L1588/L1595 oneatomicrequest, immediatelyawaitstatus, confirmF0. Originalmemorycode1584clean924248kB/9157m0; repeatCoveonmergedbinaryafterurgentfleetunblock, defaultloaded.",
+  "full1610": {
+   "report": "coord/C27-S4-P0-parent-U-full1610.json",
+   "parent_before_kB": 2018876,
+   "parent_after_kB": 911700,
+   "loaded_parent_kB": 6435988,
+   "budget_kB": 976562,
+   "checks": 9164,
+   "mismatches": 2,
+   "wrong_bytes": 0,
+   "cause": "forge-search/result,out are30s deadline refusal; all original19 fixed",
+   "U_mapped_s": 20.167,
+   "U_loaded_s": 24.924,
+   "code_landed": [
+    1501,
+    1538,
+    1584,
+    1610
+   ],
+   "gates": "1610 clean, allnamespace/native/default,13runtime/focused,10297statements+173Specdefs exact,145stdaxioms,text0,TCB,fuzz10+1known0unexpected,F0"
+  },
+  "full1648": "coord/C27-S4-P0-full1648.json:9170checks,mismatches0,all51expectedbothmodes,original64fixed64/remaining0/wrongbytes0,all19fixed,parent932128kB<976562, U28.848/25.419=1.135x; whole646.929/428.696=1.509x, loadeddefaultheld. Searchsource1637/cleanresolve1648; allcombinedbuild/proof/runtime/text/fuzz gatesPASS; mappedhead-viewPASS andmodulemainbyte-readbackPASS.",
+  "evidence": "coord/C27-S4-P0-full1648.json",
+  "final_compatibility": "Refreshedhead1652:all903modules/native/default1717jobs,five standarddaemon suites,sixStd3searchproofs,fuzz11pass3expected0unexpected,text0/TCB/boardPASS. Measuredfull1648 remains9170checks,mismatches0,parent932128kB,U1.135x; whole1.509x,loadeddefaultheld."
  }
 ]

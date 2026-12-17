@@ -3,6 +3,7 @@ import Mochi.Crash.Cli
 import Mochi.Crash.Ckpt
 import Mochi.Shell.Cas
 import Mochi.Shell.Retry
+import Mochi.Impl.Agent.RefreshStructure
 
 /-!
 # The store shell shared by `mochi` and `mochid`
@@ -29,14 +30,143 @@ def writeFileR (f : System.FilePath) (b : ByteArray) (how : UInt8) : IO Unit := 
 def readArr (p : System.FilePath) : IO ByteArray := do
   if ← pathExistsR p then retryIntr (IO.FS.readBinFile p) else return ByteArray.empty
 
+/-- The kind of the file at `p` WITHOUT following a link (lstat), or `none` when there is
+nothing there. -/
+def symlinkKind (p : String) : IO (Option IO.FS.FileType) := do
+  try
+    let m ← retryIntr (System.FilePath.symlinkMetadata p)
+    pure (some m.type)
+  catch _ => pure none
+
+/-- **A symlink's target**, read with `readlink` (C27-R-modes-land). A symlink's content IS
+its target: what git's 120000 blob holds, what `mogi import` stores, and what the checkout's
+`applyModes` passes to `ln -s`. `none` when `readlink` cannot say, which the walk reads as
+"not a link it can record" and leaves the path out. Reading a link is no more in the `Action`
+vocabulary than making one (docs/TCB.md, next to `applyModes`). -/
+def readLinkTarget (p : String) : IO (Option String) := do
+  let out ← IO.Process.output { cmd := "readlink", args := #["--", p], stdin := .null }
+  if out.exitCode != 0 then return none
+  match (out.stdout.splitOn "\n").head? with
+  | some t => pure (if t.isEmpty then none else some t)
+  | none => pure none
+
+/-- Enabled only after refresh's read-only preflight. The unchanged planner
+writes its new files before removing obsolete ones; remember produced paths so
+those later removals cannot erase a newly created replacement directory. -/
+structure RefreshStructureContext where
+  root : String
+  produced : Std.HashSet (List String) := {}
+
+initialize refreshStructureContext : IO.Ref (Option RefreshStructureContext) ← IO.mkRef none
+
+def beginRefreshStructure (root : String) : IO Unit :=
+  refreshStructureContext.set (some ⟨root, {}⟩)
+
+/-- Only ordinary workspace paths, never store or workspace metadata. Component
+checking prevents textual-prefix aliases and traversal outside the workspace. -/
+def refreshStructureRel (root p : String) : Option (List String) :=
+  Mochi.Impl.Agent.RefreshStructure.relative root p
+
+def refreshProduced (rel : List String) : IO Unit :=
+  refreshStructureContext.modify fun c => c.map fun c => {c with produced := Mochi.Impl.Agent.RefreshStructure.remember c.produced rel}
+
+/-- Atomically retain the entire obstructing entry. A fresh root for EVERY move
+also handles repeated displacements at the same relative path without overwrite.
+No symlink is followed, including in the recovery directory itself. -/
+def recoverRefreshStructure (root : String) (rel : List String) : IO Unit := do
+  let metadataDir := root ++ "/.mochi"
+  unless (← symlinkKind metadataDir) == some .dir do
+    throw (IO.userError s!"refresh recovery metadata is not a directory: {metadataDir}")
+  let conflicts := metadataDir ++ "/conflicts"
+  match ← symlinkKind conflicts with
+  | none => retryIntr (IO.FS.createDir conflicts)
+  | some .dir => pure ()
+  | _ => throw (IO.userError s!"refresh recovery path is obstructed: {conflicts}")
+  let stem := conflicts ++ "/workspace-structure-" ++ toString (← IO.monoMsNow)
+  let mut dest := stem
+  let mut n := 0
+  while (← symlinkKind dest).isSome do
+    n := n + 1
+    dest := stem ++ "-" ++ toString n
+  retryIntr (IO.FS.createDir dest)
+  let source := root ++ "/" ++ String.intercalate "/" rel
+  let copy := dest ++ "/" ++ String.intercalate "/" rel
+  if let some parent := (copy : System.FilePath).parent then retryIntr (IO.FS.createDirAll parent)
+  retryIntr (IO.FS.rename source copy)
+  (← IO.getStderr).putStr s!"kept displaced workspace entry: {copy}\n"
+
+def refreshStructureKind (k : Option IO.FS.FileType) : Option Mochi.Impl.Agent.RefreshStructure.Kind :=
+  k.map fun k => if k == .dir then .directory else .leaf
+
+/-- Materialize parents from the workspace root, inspecting each with lstat.
+An obstructing file or symlink is recovered before making the directory. -/
+def refreshDirectory (root : String) (rel : List String) : IO Unit := do
+  let mut parts := []
+  for part in rel do
+    parts := parts ++ [part]
+    let p := root ++ "/" ++ String.intercalate "/" parts
+    let k ← symlinkKind p
+    if Mochi.Impl.Agent.RefreshStructure.mustMove true (refreshStructureKind k) then
+      recoverRefreshStructure root parts
+    if k != some .dir then retryIntr (IO.FS.createDir p)
+    refreshProduced parts
+
+def refreshMkdir (p : String) : IO Bool := do
+  let some c ← refreshStructureContext.get | return false
+  let some rel := refreshStructureRel c.root p | return false
+  refreshDirectory c.root rel
+  return true
+
+/-- A directory at a file destination is moved intact before the ordinary write.
+Leaf writes retain the old byte/mode policy, including unlink-before-write links. -/
+def refreshBeforeWrite (p : String) : IO Unit := do
+  let some c ← refreshStructureContext.get | return
+  let some rel := refreshStructureRel c.root p | return
+  refreshDirectory c.root rel.dropLast
+  if Mochi.Impl.Agent.RefreshStructure.mustMove false (refreshStructureKind (← symlinkKind p)) then
+    recoverRefreshStructure c.root rel
+  refreshProduced rel
+
+/-- Missing paths below a newly written file are already removed. Never follow
+an ancestor symlink to remove anything outside this workspace. -/
+def refreshRemoval (p : String) : IO Bool := do
+  let some c ← refreshStructureContext.get | return false
+  let some rel := refreshStructureRel c.root p | return false
+  if c.produced.contains rel then return true
+  let mut parent := c.root
+  for part in rel.dropLast do
+    parent := parent ++ "/" ++ part
+    match ← symlinkKind parent with
+    | some .dir => pure ()
+    | _ => return true
+  match ← symlinkKind p with
+  | none => pure ()
+  | some .dir => recoverRefreshStructure c.root rel
+  | _ => retryIntr (IO.FS.removeFile p)
+  return true
+
 /-- Every regular file under `root`, as (path components, bytes). Directories
-for which `skipDir` holds are not entered. -/
+for which `skipDir` holds are not entered.
+
+**A symlink is recorded as its own target and never read through** (C27-R-modes-land, the
+walk half). `symlinkMetadata` is the lstat, so a link is seen as a link before anything opens
+it: a link to a DIRECTORY is recorded rather than entered, which is what kept its files from
+landing twice, once under each path; a DANGLING link is recorded rather than failing the
+walk, which used to abort the whole command (`uncaught exception: no such file or directory`);
+and a link to a file carries the target rather than the bytes at the other end, which is what
+`mogi import` and the checkout already agree on. A link whose name `skipDir` holds is skipped
+like the directory it stands for (a `.lake` symlink is still not landed). -/
 partial def walk (root : System.FilePath) (rel : List String) : IO (List (List String × Bytes)) := do
   let dir := rel.foldl (· / ·) root
   let mut out := []
   for e in ← retryIntr dir.readDir do
-    match (← retryIntr e.path.metadata).type with
+    match (← retryIntr e.path.symlinkMetadata).type with
     | .dir => if !skipDir e.fileName then out := out ++ (← walk root (rel ++ [e.fileName]))
+    | .symlink =>
+      if skipDir e.fileName then pure () else
+      match ← readLinkTarget e.path.toString with
+      | some t => out := out ++ [(rel ++ [e.fileName], t.toUTF8.toList)]
+      | none => pure ()
     | .file => out := out ++ [(rel ++ [e.fileName], (← retryIntr (IO.FS.readBinFile e.path)).toList)]
     | _ => pure ()
   return out
@@ -45,18 +175,30 @@ partial def walk (root : System.FilePath) (rel : List String) : IO (List (List S
 def perform : Action → IO Bool
   | .out b => do (← IO.getStdout).write b.toByteArray; return true
   | .err m => do (← IO.getStderr).putStr m; return false
-  | .mkdir d => do retryIntr (IO.FS.createDirAll d); return true
+  | .mkdir d => do
+    unless ← refreshMkdir d do retryIntr (IO.FS.createDirAll d)
+    return true
   | .append f b => do writeFileR f b.toByteArray 3; return true
   -- a workspace file: a clone from the per-machine object cache, holding
-  -- exactly these bytes (`Cas.materialize`); store files are written as before
+  -- exactly these bytes (`Cas.materialize`); store files are written as before.
+  -- A SYMLINK at the path is removed first (C27-R-refresh-cannot-drop-modes): writing
+  -- through a stale link would put the bytes in the file it points AT, outside the
+  -- workspace if it points outside, and leave the path still a link.
   | .write f b => do
+    refreshBeforeWrite f
+    match ← symlinkKind f with
+    | some .symlink => retryIntr (IO.FS.removeFile f)
+    | _ => pure ()
     if (f.splitOn "/").contains ".mochi" then writeFileR f b.toByteArray 2
     else Mochi.Shell.Cas.materialize f b.toByteArray
     return true
   | .appendAfter f b => do writeFileR f b.toByteArray 3; return true
   | .rmtree d => do
-    if ← isDirR d then retryIntr (IO.FS.removeDirAll d)
-    else if ← pathExistsR d then retryIntr (IO.FS.removeFile d)
+    if ← refreshRemoval d then return true
+    match ← symlinkKind d with
+    | some .dir => retryIntr (IO.FS.removeDirAll d)
+    | none => pure ()
+    | _ => retryIntr (IO.FS.removeFile d)
     return true
   | .exit _ => return true
 

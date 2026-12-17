@@ -1,0 +1,109 @@
+{
+ "owner": "codex-s4p5",
+ "restoration": {
+  "1783": "producer gates passed vs1777",
+  "1784": "raw refresh auto-published joined tree before a combined gate; my workflow ordering error",
+  "1785": "board-only acknowledgement and claim, did not restore source",
+  "1786": "actual compatibility restoration; landed clean"
+ },
+ "direct_main_check": {
+  "baseline": 1781,
+  "head_when_captured": 1787,
+  "command": "leanfacts tree-check at1781.nodes at1787.nodes ws/p5-statements1787/spec/pinned",
+  "exit": 0,
+  "full_result": "coord/C27-R-refresh-merge-1781-to-1787.json"
+ },
+ "fix_candidate_check": {
+  "base": 1788,
+  "baseline": 1781,
+  "full_result": "coord/C27-R-refresh-merge-statements.json",
+  "verdict": {
+   "theorems_added": [
+    "Mochi.Foot.LandTextCache.fillRows_eq",
+    "Mochi.Foot.LandTextCache.make_eq_rows",
+    "Mochi.Foot.LandTextCache.makeRows_eq",
+    "Mochi.Foot.retreat_sound",
+    "Mochi.Foot.dropWhile_head_false",
+    "Mochi.Foot.retreatTab_ok",
+    "Mochi.Foot.not_writesOf_of_not_wrtOf",
+    "Mochi.Foot.frozen_foldl_other",
+    "Mochi.Foot.retreatL_ok",
+    "Mochi.Foot.depChainRd_sound",
+    "Mochi.Foot.retreat_chain",
+    "Mochi.Foot.snapshot_parent_no_write_mid",
+    "Mochi.Foot.flatOf_of_snap_eq",
+    "Mochi.Foot.RefreshRetreat.everyday_refresh_route",
+    "Mochi.Foot.RefreshRetreat.plan_eq_original",
+    "Mochi.Foot.RefreshRetreat.flat_tryPlan",
+    "Mochi.Foot.RefreshRetreat.tryPlanTab_eq",
+    "Mochi.Foot.RefreshRetreat.planRRFTab_eq_of",
+    "Mochi.Foot.RefreshRetreat.baseTabOf_exact",
+    "Mochi.Foot.RefreshRetreat.planRefreshFramedTab_eq",
+    "Mochi.Foot.RefreshRetreat.planRefreshRowsTab_eq",
+    "Mochi.Foot.RefreshRetreat.exact_of_OK",
+    "Mochi.Foot.RefreshRetreat.planRefreshTab_eq",
+    "Mochi.Foot.RefreshRetreat.baseTabOf_c",
+    "Mochi.Foot.RefreshRetreat.tryPlanTab_none_eq",
+    "Mochi.Foot.RefreshRetreat.route_tryPlan",
+    "Mochi.Foot.RefreshRetreat.plan_eq",
+    "Mochi.Foot.RefreshRetreat.plan_sound",
+    "Mochi.Foot.RefreshRetreat.rrPlanTab_eq_of",
+    "Mochi.Foot.RefreshRetreat.tryPlanTab_eq_of",
+    "Mochi.Impl.Agent.doSnapshot_batch_frames",
+    "Mochi.Impl.Agent.doSnapshot_batch_load",
+    "Mochi.Impl.Agent.landWith_refusal_no_effect_of_report",
+    "Mochi.Impl.Agent.appendedTo_of_noEffect",
+    "Mochi.Impl.Agent.landChecked_refusal_no_effect_of_report",
+    "Mochi.Impl.Agent.retryActs_refusal_no_effect",
+    "Mochi.Remote.CheckedMerge.guard_matching",
+    "Mochi.Remote.CheckedMerge.guard_eq_old",
+    "Mochi.Remote.CheckedMerge.guard_moved",
+    "Mochi.Remote.CheckedMerge.guard_unchecked"
+   ],
+   "theorems": 11155,
+   "statements_changed": [],
+   "spec_defs_changed": [],
+   "spec_defs": 173,
+   "ok": true,
+   "meaning_exact": true,
+   "meaning_changed": [],
+   "approved_changed": []
+  }
+ },
+ "box_checker": {
+  "old": "promoted last.nodes even on rc3/4; repeated check could become green against a bad tree",
+  "new": "only rc0 advances last GOOD baseline; rc4 is false/incomparable, never automatically rebaselined",
+  "regression": "PASS: 5 box-checker cases; repeated red, incomparable and failed build keep 1781; restored1786 alone advances"
+ },
+ "merge_workflow": {
+  "prepublication": "tools/checked_refresh.py reads --view, builds both trees, runs same leanfacts tree-check, requires exact empty statements/spec/approved/meaning delta, then sends refresh",
+  "atomicity": "captured ordered head frontier is checked in the commit lane before effects; moved/unavailable heads refuse without WAL, audit or target workspace writes",
+  "capability": "driver refuses unsupported client or daemon before any checkout",
+  "policy": "This is a checked workflow with a commit witness, not daemon-side elaboration. Raw refresh remains the ordinary CLI behavior; the repository skill now requires the checked driver for spec integrations.",
+  "proofs": [
+   "Mochi.Remote.CheckedMerge.guard_eq_old",
+   "Mochi.Remote.CheckedMerge.guard_matching",
+   "Mochi.Remote.CheckedMerge.guard_unchecked",
+   "Mochi.Remote.CheckedMerge.guard_moved"
+  ],
+  "axioms": "propext only for new nontrivial guards; unchecked is axiom-free. No new axiom or Spec contract."
+ },
+ "checks": {
+  "no_sorry": "no_sorry_text: 0 found",
+  "tcb": "ok: 94 entries, 124 files",
+  "all_modules_build": "Build completed successfully (1179 jobs).",
+  "install": "install-statements.sh refuses a stale install: ok (fresh installs; a stale leanfacts and a stale mochi-statement-check are each refused with a reason)",
+  "mandatory_fuzz": "fuzz regressions: 22 passed, 1 still failing as expected, 0 failed",
+  "checked_refresh_regression": "PASS in mandatory suite: unsupported client/server; loaded+mapped negative/positive/moved/malformed/duplicate; exact core/target and refusal audit"
+ },
+ "source_sha256": {
+  "spec/Main.lean": "f1dc8da28a9173ec18fa8467637fee75cb11de3283ecf9baf26a22d1ebb4bd74",
+  "spec/Mochid.lean": "539bfa56ce1a33b26da19eb71b51bf5f89c155ea0bd5e7c82399c1f6ed48c65a",
+  "spec/Mochi.lean": "346cf71bbd1eb61c913abb38a9a15257b19e301d46a53ba0b94ca420718edef8",
+  "spec/Mochi/Remote/CheckedMerge.lean": "88c4aa37954d641a488855643b95a884b32abe558ec0b059bc66b7e63fd74457",
+  "tools/checked_refresh.py": "792e131bb5e7aa9d25b5b84465f30c9ed79b8a8130609d93d35d11d41b0db21b",
+  "tools/checked_refresh_test.py": "2b49212ca6f845ad5c535f4ed66cec10c0ec5860f5cf882d314917bafeb354b0",
+  "tools/site/mochid/mochi-statement-check": "70c69e829f749969706a0054359fb7abae9d571aba841e9b71ad3e78b9249153",
+  "tools/site/mochid/statement_baseline_test.py": "f52572b37883c66bdb48770de4828e0fb5361a8b9780c58c377f0b9d5091caeb"
+ }
+}

@@ -144,6 +144,8 @@ static void reap(pid_t pid, int *st) {
 }
 
 LEAN_EXPORT lean_obj_res mochid_plan_child(lean_obj_arg f, uint64_t cap, uint32_t ms, lean_obj_arg w) {
+  /* Include fork, closure release and pipe setup in the caller's remaining budget. */
+  uint64_t deadline = mono_ms() + ms;
   int fds[2];
   if (pipe(fds) != 0) { lean_dec(f); return result(3, lean_alloc_sarray(1, 0, 0)); }
   fcntl(fds[0], F_SETFD, FD_CLOEXEC);
@@ -167,7 +169,6 @@ LEAN_EXPORT lean_obj_res mochid_plan_child(lean_obj_arg f, uint64_t cap, uint32_
   }
   close(fds[1]);
   lean_dec(f);
-  uint64_t deadline = mono_ms() + ms;
   size_t cap_buf = 1 << 16, len = 0;
   uint8_t *buf = malloc(cap_buf);
   int timed_out = 0, read_err = 0, over_mem = 0;

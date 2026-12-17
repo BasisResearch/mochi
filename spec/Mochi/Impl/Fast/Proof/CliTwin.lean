@@ -517,6 +517,239 @@ theorem mhStep {fd rd : Disk} {fst : FState} {cs : State}
         rw [F.texts, List.nil_append, htx]
         rfl
 
+/-! ## A mode change (C27-R-modes-land) -/
+
+open FState in
+/-- **The ancestors' tree ids are the head's.** For a change submitted on `main`'s frontier,
+the base `expandEdits` uses at the tree path is the ids of the head's own tree ops.
+`sim_snapshot_core` establishes exactly this inside its proof for a snapshot; a mode change
+needs the same fact and nothing else about the change, so here it is on its own. -/
+theorem base_tree_head {st st' : FState} {o : CObj} (I : st.Inv)
+    (hoid : o.id = st.nextChange) (hodeps : o.deps = st.frontier)
+    (hsub : st.submit o = some st') :
+    st'.base o.id [] = sortIds (((st.head.get []).treeOps.toList).map (·.id)) := by
+  have F := submit_facts hsub
+  have hdeps : ∀ d ∈ o.deps, st.changes.contains d = true := by
+    rw [hodeps]; intro d hd; exact I.mainReg d ((mem_frontier st d).1 hd).1
+  have hanc : ∀ a, a ∈ st'.env.anc.getD o.id {} ↔ ∃ d ∈ o.deps, a = d ∨ a ∈ st.env.anc.getD d {} :=
+    fun a => F.mem_anc_new a
+  have hreg : ∀ a ∈ (st'.env.anc.getD o.id {}).toList, st.changes.contains a = true :=
+    fun a ha => F.anc_new_reg I hdeps (Std.TreeSet.mem_toList.1 ha)
+  have hmem : ∀ x, x ∈ ((st.head.get []).treeOps.toList).map (·.id) ↔
+      ∃ a ∈ st'.env.anc.getD o.id {}, x ∈ st.idsAt a [] := by
+    intro x
+    rw [show (((st.head.get []).treeOps.toList).map (·.id)) = frcIds [] (st.head.get []) from rfl,
+      I.headIds [] x]
+    constructor
+    · rintro ⟨c, hc, hx⟩
+      obtain ⟨f, hf, hcf⟩ := I.cover c hc
+      exact ⟨c, (hanc c).2 ⟨f, by rw [hodeps]; exact hf, hcf⟩, hx⟩
+    · rintro ⟨a, ha, hx⟩
+      obtain ⟨d, hd, had⟩ := (hanc a).1 ha
+      rw [hodeps] at hd
+      have hdm := ((mem_frontier st d).1 hd).1
+      rcases had with rfl | had
+      · exact ⟨a, hdm, hx⟩
+      · exact ⟨a, I.mainAnc d hdm a had, hx⟩
+  have hperm : (frcIds [] (st.head.get [])).Perm
+      ((st'.env.anc.getD o.id {}).toList.flatMap (st.idsAt · [])) := by
+    refine (List.perm_ext_iff_of_nodup (I.head_fok []).1.2
+      (I.idsAt_flat_nodup _ (treeSet_nodup _) hreg [])).2 fun x => ?_
+    rw [hmem, List.mem_flatMap]
+    simp only [Std.TreeSet.mem_toList]
+  rw [← F.ancTree_eq I hdeps]
+  unfold ancTreeOf
+  rw [← F.anc]
+  rw [flatMap_congr' fun a ha => I.treeIds_idsAt (hreg a ha)]
+  exact (sortIds_perm hperm).symm
+
+/-- The fast change a mode command makes: one tree edit per entry, at ids from `nextId`. -/
+def fchObj (st : FState) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
+    (ag it : String) : CObj :=
+  ⟨st.nextChange, st.frontier, [], ⟨ag, it⟩,
+    ops.zipIdx.map fun ((f, p, n, k), j) => .tree (st.nextId + j) (.chmod f p n k), []⟩
+
+theorem fdoCH (st : FState) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
+    (ag it : String) {h : Hash} {objs : FObjs} {st1 st2 : FState}
+    (hput : FObjs.putObj cobjC (fchObj st ops ag it) st.objs = some (h, objs))
+    (hsub : st.submit (fchObj st ops ag it) = some st1)
+    (hland : st1.land st.nextChange = some st2) :
+    st.doChmods ops ag it = .ok ({ ({ st2 with objs := objs } : FState) with
+        log := st.log ++ [.submit h, .land st.nextChange] },
+      [.append objFile (frame (cobjC.enc (fchObj st ops ag it))),
+       .append logFile (writeRecords Codec.bytes [.submit h, .land st.nextChange]),
+       say s!"change {st.nextChange} landed\n"]) := by
+  unfold FState.doChmods
+  simp only [bind, Except.bind, pure, Except.pure]
+  rw [show (⟨st.nextChange, st.frontier, [], ⟨ag, it⟩,
+    ops.zipIdx.map (fun x => CEdit.tree (st.nextId + x.2) (.chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2)),
+    []⟩ : CObj) = fchObj st ops ag it from rfl, hput]
+  simp only [FState.submit_objs, hsub, Option.map_some, FState.land_objs, hland]
+
+theorem fdoCH_col (st : FState) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
+    (ag it : String) (hput : FObjs.putObj cobjC (fchObj st ops ag it) st.objs = none) :
+    st.doChmods ops ag it = .error "hash collision" := by
+  unfold FState.doChmods
+  simp only [bind, Except.bind, pure, Except.pure]
+  rw [show (⟨st.nextChange, st.frontier, [], ⟨ag, it⟩,
+    ops.zipIdx.map (fun x => CEdit.tree (st.nextId + x.2) (.chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2)),
+    []⟩ : CObj) = fchObj st ops ag it from rfl, hput]; rfl
+
+theorem rdoCH (cs : State) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
+    (ag it : String) {h : Hash} {objs : ObjStore Hash} {s1 s2 : EStore}
+    (hput : ObjStore.putObj objHash changeObjC (BuiltMain.chObj cs ops ag it) cs.objs = some (h, objs))
+    (hsub : cs.store.submit (BuiltMain.chObj cs ops ag it).change = some s1)
+    (hland : s1.land cs.nextChange = some s2) :
+    doChmods cs ops ag it = .ok (⟨objs, cs.log ++ [.submit h, .land cs.nextChange], s2, [] ++ cs.texts⟩,
+      [.append objFile (frame (changeObjC.enc (BuiltMain.chObj cs ops ag it))),
+       .append logFile (writeRecords Codec.bytes [.submit h, .land cs.nextChange]),
+       say s!"change {cs.nextChange} landed\n"]) := by
+  unfold doChmods
+  simp only [bind, Except.bind, pure, Except.pure]
+  rw [show (⟨⟨cs.nextChange, cs.frontier, ops.zipIdx.map (fun x =>
+      (⟨[], (⟨cs.nextId + x.2, .chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2,
+        sortIds (((cs.headView.get treePath).asTree.ops).map (·.id)) ++
+          (List.range x.2).map (cs.nextId + ·)⟩ : Tree.Op)⟩ : Edit repoRegistry)),
+      [], ⟨ag, it⟩⟩, []⟩ : ChangeObj) = BuiltMain.chObj cs ops ag it from rfl, hput]
+  simp only [BuiltMain.chObj] at hsub
+  simp only [hsub, hland]
+
+theorem rdoCH_col (cs : State) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
+    (ag it : String)
+    (hput : ObjStore.putObj objHash changeObjC (BuiltMain.chObj cs ops ag it) cs.objs = none) :
+    doChmods cs ops ag it = .error "hash collision" := by
+  unfold doChmods
+  simp only [bind, Except.bind, pure, Except.pure]
+  rw [show (⟨⟨cs.nextChange, cs.frontier, ops.zipIdx.map (fun x =>
+      (⟨[], (⟨cs.nextId + x.2, .chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2,
+        sortIds (((cs.headView.get treePath).asTree.ops).map (·.id)) ++
+          (List.range x.2).map (cs.nextId + ·)⟩ : Tree.Op)⟩ : Edit repoRegistry)),
+      [], ⟨ag, it⟩⟩, []⟩ : ChangeObj) = BuiltMain.chObj cs ops ag it from rfl, hput]; rfl
+
+/-- **What the expansion makes of a mode change's edits**: each op keeps its id and raw, and
+gets the view's op ids followed by the ids of this change's earlier ops -- which is exactly the
+past the reference writes (C27-R-modes-land). Stated with the accumulator general, since
+`expandEdits` threads one. -/
+theorem expand_chmods (E : Path → List Nat) (o : CObj) (nid : Nat) :
+    ∀ (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) (pre : List CEdit) (j0 : Nat),
+      ((pre.filter (·.key == [])).map (·.id)) = (List.range j0).map (nid + ·) →
+      o.expandEdits E pre ((ops.zipIdx j0).map fun x =>
+          .tree (nid + x.2) (.chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2))
+        = (ops.zipIdx j0).map fun x =>
+            (⟨[], (⟨nid + x.2, .chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2,
+              E [] ++ (List.range x.2).map (nid + ·)⟩ : Tree.Op)⟩ : Edit repoRegistry)
+  | [], _, _, _ => rfl
+  | x :: r, pre, j0, hpre => by
+    simp only [List.zipIdx_cons, List.map_cons, CObj.expandEdits, List.cons.injEq]
+    constructor
+    · have hk : (CEdit.tree (nid + j0)
+          (Tree.Raw.chmod x.1 x.2.1 x.2.2.1 x.2.2.2)).key = ([] : Path) := rfl
+      rw [hk, hpre]
+    · have hnext : (((pre ++ [CEdit.tree (nid + j0)
+          (.chmod x.1 x.2.1 x.2.2.1 x.2.2.2)]).filter (·.key == [])).map (·.id))
+          = (List.range (j0 + 1)).map (nid + ·) := by
+        rw [List.filter_append, List.map_append, hpre]
+        simp [CEdit.key, CEdit.id, List.range_succ]
+      exact expand_chmods E o nid r _ (j0 + 1) hnext
+
+/-- **The twin step for a mode change** (C27-R-modes-land), `mhStep`'s shape: the fast and the
+reference command make the same change and leave the twin invariant standing. The edits are
+tree ops at ids from `nextId`, so `sim_submit_core`'s freshness and distinctness are
+arithmetic, and the pasts the fast expansion derives are the ones the reference writes
+(`expand_chmods` with `base_tree_head`). -/
+theorem chStep {fd rd : Disk} {fst : FState} {cs : State}
+    (hl : FState.load fd.objs fd.log = .ok fst) (hlr : Cli.load rd.objs rd.log = .ok cs)
+    (hb : Built cs) (I : fst.Inv) (hr : fst.SRel cs.store)
+    (htx : ∀ x, cs.texts.lookup x = fst.texts[x]?.map (·.toList))
+    (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) (ag it : String)
+    (hf : fst.doChmods ops ag it ≠ .error "hash collision")
+    (hrr : doChmods cs ops ag it ≠ .error "hash collision") :
+    ∃ fst' cs' af ar m, fst.doChmods ops ag it = .ok (fst', af) ∧
+      doChmods cs ops ag it = .ok (cs', ar) ∧
+      (∃ x y, af = [.append objFile x, .append logFile y, say m]) ∧
+      (∃ x y, ar = [.append objFile x, .append logFile y, say m]) ∧
+      TwinInv (fd.performAll af) (rd.performAll ar) := by
+  have hnc : cs.nextChange = fst.nextChange := by unfold State.nextChange; exact I.nextChange_ref hr
+  have hni : cs.nextId = fst.nextId := by rw [BuiltBase.nextId_eq]; exact I.nextId_ref hr
+  have hfr : cs.frontier = fst.frontier := I.frontier_ref hr
+  have hrun := built_run hb
+  have hdisk : ∀ (x y : Bytes) (m : String), Disk.performAll fd [.append objFile x, .append logFile y, say m] =
+      { objs := fd.objs ++ x, log := fd.log ++ y } := fun x y m => performAll_snap fd x y m
+  have hhead : ((cs.headView.get treePath).asTree.ops) = (fst.head.get []).treeOps.toList := by
+    show ((cs.store.head.get []).asTree.ops) = _
+    rw [hr.head []]
+    rfl
+  have hcont : fst.changes.contains (fchObj fst ops ag it).id = false := by
+    cases hc : fst.changes.contains (fchObj fst ops ag it).id with
+    | false => rfl
+    | true => exact absurd (I.chg_lt hc) (Nat.lt_irrefl _)
+  have hdeps : ∀ d ∈ (fchObj fst ops ag it).deps, fst.changes.contains d = true :=
+    fun d hd => I.mainReg d ((FState.mem_frontier fst d).1 hd).1
+  have hfresh : ∀ e ∈ (fchObj fst ops ag it).edits, fst.nextId ≤ e.id := by
+    intro e he
+    obtain ⟨x, -, hx⟩ := List.mem_map.1 he
+    subst hx
+    exact Nat.le_add_right _ _
+  have hnd : ((fchObj fst ops ag it).edits.map CEdit.id).Nodup := by
+    have he : (fchObj fst ops ag it).edits.map CEdit.id
+        = (ops.zipIdx.map Prod.snd).map (fst.nextId + ·) := by
+      simp only [fchObj, List.map_map, Function.comp_def, CEdit.id]
+    rw [he, List.zipIdx_map_snd]
+    unfold List.Nodup
+    rw [List.pairwise_map]
+    exact (List.nodup_range' (s := 0) (n := ops.length)).imp fun h => by omega
+  obtain ⟨st1, hsub⟩ := FState.submit_some hcont
+  have F := submit_facts hsub
+  obtain ⟨I1, s1, hs1, hr1⟩ := sim_submit_core (o := fchObj fst ops ag it) I hr hfresh hnd hdeps hsub
+  have hchg : st1.expandChange (fchObj fst ops ag it) = (BuiltMain.chObj cs ops ag it).change := by
+    have hb0 : st1.base fst.nextChange []
+        = sortIds (((fst.head.get []).treeOps.toList).map (·.id)) :=
+      base_tree_head I rfl rfl hsub
+    show ((fchObj fst ops ag it).expand (st1.base (fchObj fst ops ag it).id)).change = _
+    unfold CObj.expand BuiltMain.chObj
+    simp only [fchObj, hnc, hfr, hni, hhead, hb0, List.zipIdx]
+    rw [expand_chmods _ _ _ ops [] 0 (by simp), hb0]
+  rw [hchg] at hs1
+  have hrun1 : EStore.Run EStore.init s1 := run_snoc hrun (EStore.Step.submit _ hs1)
+  have hc1 := F.chg_new
+  have hnm : st1.mainSet.contains fst.nextChange = false := by
+    rw [F.mainSet]
+    cases h : fst.mainSet.contains fst.nextChange with
+    | false => rfl
+    | true => exact absurd (I.chg_lt (I.mainReg _ ((I.mainSet _).1 h))) (Nat.lt_irrefl _)
+  obtain ⟨st2, hland⟩ := FState.land_some hc1 hnm (fun d hd => by
+    rw [F.mainSet]; exact (I.mainSet d).2 ((FState.mem_frontier fst d).1 hd).1)
+  have hland' : st1.land fst.nextChange = some st2 := hland
+  obtain ⟨I2, s2, hs2, hr2⟩ := FState.sim_land_core I1 hr1 hrun1 hland
+  rw [show (fchObj fst ops ag it).id = fst.nextChange from rfl, ← hnc] at hs2
+  cases hput : FObjs.putObj cobjC (fchObj fst ops ag it) fst.objs with
+  | none => exact absurd (fdoCH_col fst ops ag it hput) hf
+  | some p =>
+    obtain ⟨h, objs⟩ := p
+    cases hputr : ObjStore.putObj objHash changeObjC (BuiltMain.chObj cs ops ag it) cs.objs with
+    | none => exact absurd (rdoCH_col cs ops ag it hputr) hrr
+    | some q =>
+      obtain ⟨h', objs'⟩ := q
+      have feq := fdoCH fst ops ag it hput hsub hland'
+      have req := rdoCH cs ops ag it hputr hs1 hs2
+      refine ⟨_, _, _, _, _, feq, req, ⟨_, _, rfl⟩, ⟨_, _, by rw [hnc]⟩, ?_⟩
+      have hrep : [Record.submit h, Record.land fst.nextChange].foldlM FState.replay
+          ({ fst with objs := objs } : FState) =
+          .ok ({ ({ st2 with objs := objs } : FState) with
+            log := fst.log ++ [Record.submit h, Record.land fst.nextChange] }) := by
+        simp only [List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
+          Except.bind, pure, Except.pure, FObjs.getObj_putObj cobjC hput, FState.submit_objs, hsub,
+          Option.map_some, FState.land_ol, hland', List.append_assoc, List.singleton_append]
+      refine ⟨_, _, ?_, load_chmods hlr req, .chmods hb req,
+        I2.with_ol objs (fst.log ++ [Record.submit h, Record.land fst.nextChange]),
+        hr2.with_ol objs (fst.log ++ [Record.submit h, Record.land fst.nextChange]), fun x => ?_⟩
+      · rw [hdisk]
+        exact FState.load_extend hl hput hrep
+      · obtain ⟨_, _, _, _, rfl⟩ := FState.land_facts hland
+        show List.lookup x ([] ++ cs.texts) = st1.texts[x]?.map (·.toList)
+        rw [F.texts, List.nil_append, htx]
+        rfl
+
 /-! ## Every command -/
 
 /-- What a command prints (as `outputs` in `Fast/CliRefine.lean`). -/
@@ -628,6 +861,27 @@ theorem twinStep {fd rd : Disk} (h : TwinInv fd rd) (c : Cmd) (files : List (Lis
     have hr' : doMergeHeads cs ag it ≠ .error "hash collision" := by
       intro he; rw [he] at hr; exact hr (List.mem_singleton.2 rfl)
     obtain ⟨fst', cs', af, ar, m, h1, h2, ⟨x, y, rfl⟩, ⟨x', y', rfl⟩, htw⟩ := mhStep hl hlr hb I hsr htx ag it hf' hr'
+    rw [h1, h2]
+    exact ⟨rfl, htw⟩
+  | chmods ag it ops =>
+    have ef : Fast.run (.chmods ag it ops) fd.objs fd.log files =
+        match fst.doChmods ops ag it with
+        | .ok (_, acts) => acts
+        | .error e => [.err (e ++ "\n")] := by
+      simp only [Fast.run, hl]; try rfl
+    have er : Cli.run (.chmods ag it ops) rd.objs rd.log files =
+        match doChmods cs ops ag it with
+        | .ok (_, acts) => acts
+        | .error e => [.err (e ++ "\n")] := by
+      simp only [Cli.run, hlr]; try rfl
+    rw [ef] at hf ⊢
+    rw [er] at hr ⊢
+    have hf' : fst.doChmods ops ag it ≠ .error "hash collision" := by
+      intro he; rw [he] at hf; exact hf (List.mem_singleton.2 rfl)
+    have hr' : doChmods cs ops ag it ≠ .error "hash collision" := by
+      intro he; rw [he] at hr; exact hr (List.mem_singleton.2 rfl)
+    obtain ⟨fst', cs', af, ar, m, h1, h2, ⟨x, y, rfl⟩, ⟨x', y', rfl⟩, htw⟩ :=
+      chStep hl hlr hb I hsr htx ops ag it hf' hr'
     rw [h1, h2]
     exact ⟨rfl, htw⟩
   | log =>

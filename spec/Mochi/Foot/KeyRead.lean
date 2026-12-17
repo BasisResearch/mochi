@@ -103,7 +103,13 @@ def planWsKey (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now 
           if !validWsName n then failA j s!"invalid workspace name {n}" else
           if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
           checkoutVMark now j n (readSides R) (readViewKey R f) (wsDir n) (viewMarker [f]))
-      | _ => reloadPlan prov rows now req ⟨S.bytes,S.l,.ok default⟩
+      | _ =>
+          if R.hasObj (MergedReader.hash R (readFrontier R) n) then
+            reloadPlan prov rows now req ⟨S.bytes,S.l,.ok default⟩
+          else actionsPlan (
+            if !validWsName n then failA j s!"invalid workspace name {n}" else
+            if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
+            readMergedCheckout now j n R)
   | .agent (.wsNew n (some i) j) inp => actionsPlan (
       if !validWsName n then failA j s!"invalid workspace name {n}" else
       if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else

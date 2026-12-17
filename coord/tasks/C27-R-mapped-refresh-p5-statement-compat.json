@@ -1,0 +1,15 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-mapped-refresh-p5-statement-compat",
+  "title": "Restore original RefreshFlat statements while retaining the retreat planner",
+  "owner": "codex-s4p5",
+  "state": "done",
+  "ord": 27224,
+  "dep": [
+   "C27-R-mapped-refresh"
+  ],
+  "detail": "P5 integration audit after1783/refresh1784: the frozen1777->1784 gate exits3 with seven changed public RefreshFlat statements and five meaning changes, all from incoming retreat API changes; Spec173 unchanged and P5 producer source exact. Evidence coord/C27-R-mapped-refresh-p5-compat-before.json. DEFAULT/ownership coordination @P6b @P7: P5 takes compatibility restoration only, leaves RetreatTab.lean algorithm and P6b next non-chain proof untouched. Restore the original RefreshFlatPlan public definitions/theorems byte-exact; retain current P6b optimized implementation verbatim in NEW RefreshRetreatPlan.lean/namespace RefreshRetreat, add whole-plan equality to original, route daemon/probes to RefreshRetreat.plan. P7 outer wrapper should compose with RefreshRetreat.plan to retain retreat; RefreshFlat.plan remains the stable original API. No parent text residency or flags changes. Proceeding under this disjoint compatibility default; please record any adjustment on your own items. This claim precedes compatibility source edits; it changes board/evidence only, so current1784->claim statement delta is empty while the older violation remains explicitly open. || FIX COMPLETE: originalRefreshFlatPlan sourceSHA176d restored byte-exact; P6b fast module exact after namespace-only move to RefreshRetreatPlan plus plan_eq_original. All11134 old statements/173Spec meanings restored, zero changed/approved exceptions; standard3axioms/text0/TCB94/124/build1177/fuzz21+1expected+0/remotebothPASS. Freshcopy3cases0mismatches including exactaudit/metadata. Clean loaded47.767s versus mapped192.401s; mappedlocal175.275s, childrefreshHWM7.429/7.478GiB. Dependencygateaccepts andretreatcert41keys, but wholeG7 stillopen(3.78xclient). Details coord/C27-R-mapped-refresh-p5-compat.md/.json. New runtime entry RefreshRetreat.plan, old APIstable. This is a compatibility repair, no algorithm speedup claimed.",
+  "done_when": "Old11134 theorem statements and173Spec definitions meaning-exact to frozen1777; retreat algorithm preserved under new names with equality to original full plan, standard axioms/text0/TCB/build/fuzz and private copy evidence; landed clean."
+ }
+]

@@ -17,3 +17,54 @@ approve Mochi.Impl.Agent.refreshMergeOn_eq
 approve Mochi.Impl.Agent.noteWith_store
 approve Mochi.Foot.RefreshRd.route_multi
 approve Mochi.Foot.RefreshRd.routeAll_multi
+
+# Approved by Kiran, 2026-12-16: C3 over modes keeps the workspace's own mode edits,
+# exactly the proposed guarantee (including recovery when structurally displaced).
+# No other workspace metadata policy is approved here.
+approve Mochi.Impl.Agent.RefreshModePolicy.proposed_C3
+
+# Approved by Kiran, 2026-12-16: land's A adds only FState.load o l = .ok st
+# and drops only the refusalUnproved exclusion. All other conditions and the
+# complete NoEffect conclusion remain unchanged.
+approve Mochi.Impl.Agent.refusal_has_no_effect
+
+# C27-R-clone-ckpt, option B1 -- approved by Kiran 2026-12-16, C27-R-clone-ckpt B1.
+# A checkpoint shipped `st.texts` WHOLE: 207.8 MB of Cove's 222.4 MB payload, and on a
+# production copy the checkpoint came out 10 percent BIGGER than the entire objects file,
+# because `Api.answer` reads `src.text` at lines that are no longer live. B1 ships only
+# main's texts (`ckptTextIds`) and reads the rest off the objects the client fetches. That
+# forces ONE binder to move: the fetch is `ChangeId -> Option CObj`, not
+# `ChangeId -> Option (Change R)`, since `Change R` carries no texts -- they live on
+# `CObj.texts` and `Thin.expandT` drops them -- and `Ckpt.text` becomes
+# `Nat -> Option (Option Bytes)`, so "this checkpoint does not carry that id" stays
+# distinguishable from "the store has no text there", the distinction `CkptB.docs` already
+# draws between a conflicted key and a key the head never heard of.
+#
+# EVERY CONCLUSION IS UNCHANGED, word for word: for every query the client's answer is still
+# the server's, a checked fetch still agrees on no new assumption, the offline refusal still
+# names both routes out. What these eleven statements gain is hypotheses that are DISCHARGED,
+# not assumed -- `TextsOK st` (every text the store holds is one a change it holds carries;
+# `textsOK_load` proves it of every state `mochi` loads) and `TextsOwned ck` (the checkpoint
+# carries a text for every line id its documents name; `textsOwned_checkpointOf` proves it of
+# the server's own checkpoint) -- plus, in four of them, only the moved binder type.
+# `pullReply_spec`, `pull_eq` and `pullApply_batch` are untouched and still govern `pull` and
+# `clone --full`. docs/TCB.md gains no entry.
+approve Mochi.Remote.CkptClone.srcOfCkpt_eq
+approve Mochi.Remote.CkptClone.ckpt_observes
+approve Mochi.Remote.CkptClone.headOnly_indep
+approve Mochi.Remote.CkptClone.answerOffline_sound
+approve Mochi.Remote.CkptClone.ckptB_observes
+approve Mochi.Remote.CkptClone.raws_indep
+approve Mochi.Remote.CkptClone.ckptBodyOn_observes
+approve Mochi.Remote.CkptClone.files_indep
+approve Mochi.Remote.CkptClone.ckptFileBytes
+approve Mochi.Remote.CkptClone.payloadsOn_texts
+approve Mochi.Remote.CkptClone.hdr_commits
+
+# Approved by Kiran, 2026-12-17, C27-D-resolve-reply-effect-retry (B):
+# a successful retried resolve reports this attempt's committed/change/wrote/removed
+# from its actual Plan (committed:false and change:null on replay), with the
+# earlier landing named separately as replayed_change. This approval changes no
+# other reply behavior and weakens no statement. Existing theorem types and
+# Spec definitions are retained; new equality/soundness statements are pinned
+# automatically under the policy above, so no blanket approve entry is needed.

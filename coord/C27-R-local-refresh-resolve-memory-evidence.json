@@ -1,0 +1,3911 @@
+{
+  "status": "implemented, proved, measured and final1742checks passed; publishing this snapshot",
+  "source_base": 1742,
+  "whole_plan": "Mochi.Foot.LocalRRSelected.prepared_cold_eq",
+  "profile_gdb_phase_boundaries": {
+    "refresh": [
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_LocalRefreshResolve_prepare",
+        "t": 18.4871,
+        "VmHWM": "570368 kB",
+        "VmRSS": "507776 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_LocalRefreshResolve_prepare",
+        "t": 26.5389,
+        "VmHWM": "2981728 kB",
+        "VmRSS": "2981728 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_ConflictsCold_cold",
+        "t": 26.5601,
+        "VmHWM": "2998116 kB",
+        "VmRSS": "2998116 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_ColdRows_mainOK",
+        "t": 26.5606,
+        "VmHWM": "2998116 kB",
+        "VmRSS": "2998116 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_ColdRows_mainOK",
+        "t": 26.5619,
+        "VmHWM": "2998116 kB",
+        "VmRSS": "2998116 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_ConflictsCold_cold",
+        "t": 47.2707,
+        "VmHWM": "5191540 kB",
+        "VmRSS": "2959812 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_LocalRefreshResolve_fromPrepared",
+        "t": 47.271,
+        "VmHWM": "5191540 kB",
+        "VmRSS": "2959812 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_RefreshRd_routeAll",
+        "t": 53.3425,
+        "VmHWM": "5405756 kB",
+        "VmRSS": "5307316 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_undecidedRd",
+        "t": 54.6734,
+        "VmHWM": "5405756 kB",
+        "VmRSS": "3421192 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_undecidedRd",
+        "t": 69.6448,
+        "VmHWM": "5927100 kB",
+        "VmRSS": "5927100 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_undecidedRd",
+        "t": 69.6452,
+        "VmHWM": "5927100 kB",
+        "VmRSS": "5927100 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_undecidedRd",
+        "t": 86.0431,
+        "VmHWM": "6270120 kB",
+        "VmRSS": "6270120 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_snapshotObjRd",
+        "t": 86.0496,
+        "VmHWM": "6270120 kB",
+        "VmRSS": "6270120 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_snapshotObjRd",
+        "t": 92.4672,
+        "VmHWM": "6453760 kB",
+        "VmRSS": "6315588 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_PreviewRd_result",
+        "t": 92.4675,
+        "VmHWM": "6453760 kB",
+        "VmRSS": "6315588 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_PreviewRd_result",
+        "t": 95.5926,
+        "VmHWM": "6453760 kB",
+        "VmRSS": "6419192 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_RefreshRd_readResultM",
+        "t": 97.7556,
+        "VmHWM": "6508680 kB",
+        "VmRSS": "6293544 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_RefreshRd_filesAnyB",
+        "t": 97.7561,
+        "VmHWM": "6508680 kB",
+        "VmRSS": "6293544 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_RefreshRd_filesAnyB",
+        "t": 99.9045,
+        "VmHWM": "6621868 kB",
+        "VmRSS": "6621868 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_RefreshRd_readResultM",
+        "t": 149.3613,
+        "VmHWM": "9084272 kB",
+        "VmRSS": "4686464 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_undecidedRd",
+        "t": 149.3616,
+        "VmHWM": "9084272 kB",
+        "VmRSS": "4686464 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_undecidedRd",
+        "t": 156.2405,
+        "VmHWM": "9084272 kB",
+        "VmRSS": "6591252 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_RefreshRd_routeAll",
+        "t": 156.2478,
+        "VmHWM": "9084272 kB",
+        "VmRSS": "6591252 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_LocalRefreshResolve_fromPrepared",
+        "t": 160.6422,
+        "VmHWM": "9084272 kB",
+        "VmRSS": "2884740 kB"
+      }
+    ],
+    "resolve": [
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_LocalRefreshResolve_prepare",
+        "t": 17.2663,
+        "VmHWM": "575184 kB",
+        "VmRSS": "551592 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_LocalRefreshResolve_prepare",
+        "t": 24.3057,
+        "VmHWM": "2980332 kB",
+        "VmRSS": "2980332 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_ConflictsCold_cold",
+        "t": 35.7585,
+        "VmHWM": "5285180 kB",
+        "VmRSS": "4679988 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_ColdRows_mainOK",
+        "t": 35.759,
+        "VmHWM": "5285180 kB",
+        "VmRSS": "4679988 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_ColdRows_mainOK",
+        "t": 35.7603,
+        "VmHWM": "5285180 kB",
+        "VmRSS": "4679988 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_ConflictsCold_cold",
+        "t": 56.7029,
+        "VmHWM": "5285180 kB",
+        "VmRSS": "2959224 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_LocalRefreshResolve_fromPrepared",
+        "t": 56.7033,
+        "VmHWM": "5285180 kB",
+        "VmRSS": "2959224 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Remote_RdMachine_resolveSharedRootStore",
+        "t": 56.7038,
+        "VmHWM": "5285180 kB",
+        "VmRSS": "2959224 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Remote_RdMachine_resolveSharedRootStore",
+        "t": 67.1103,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3856972 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_ResolveRd_tryResolve",
+        "t": 67.1405,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "4172260 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_RetryRd_find",
+        "t": 67.1544,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "4172260 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_RetryRd_find",
+        "t": 68.8417,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3319216 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_fieldStatusRd",
+        "t": 89.2835,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3791832 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_fieldStatusRd",
+        "t": 91.5037,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3808620 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_undecidedRd",
+        "t": 91.504,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3808620 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_undecidedRd",
+        "t": 98.7066,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3924724 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_PreviewRd_checked",
+        "t": 98.7069,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3924724 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_snapshotObjRd",
+        "t": 101.7666,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3937876 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_snapshotObjRd",
+        "t": 105.2493,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3987380 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_snapshotObjRd",
+        "t": 105.2542,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3987380 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_snapshotObjRd",
+        "t": 108.8499,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3963544 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_PreviewRd_result",
+        "t": 108.8502,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3963544 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_PreviewRd_result",
+        "t": 109.8527,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "4083388 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_PreviewRd_result",
+        "t": 144.0341,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3927116 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_PreviewRd_result",
+        "t": 145.3216,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3930924 kB"
+      },
+      {
+        "kind": "enter",
+        "symbol": "lp_mochi_Mochi_Foot_RetryRd_find",
+        "t": 145.3218,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3930924 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_RetryRd_find",
+        "t": 148.3555,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3997028 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_PreviewRd_checked",
+        "t": 148.3558,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3997028 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_ResolveRd_tryResolve",
+        "t": 148.356,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "3997028 kB"
+      },
+      {
+        "kind": "return",
+        "symbol": "lp_mochi_Mochi_Foot_LocalRefreshResolve_fromPrepared",
+        "t": 153.0197,
+        "VmHWM": "5419132 kB",
+        "VmRSS": "2642344 kB"
+      }
+    ]
+  },
+  "full_fixture_reference": "coord/C27-R-local-refresh-resolve-evidence.json",
+  "assumptions": "Existing NoCollisionF/NoCollisionR, successful load, Inv, Written, TextIndexWritten, and asserted-hot Twin. No new axiom/trust entry. Compact reader query helpers require Keeps/Valid; they are proof foundations and are not installed as an Rd.Agrees reader.",
+  "gates": {
+    "default_build": "pass",
+    "mandatory_fuzzer": "11 passed / 3 documented expected / 0 failed",
+    "new_small_cases": "17, mismatches0",
+    "no_sorry_text": 0,
+    "tcb": "94 entries /123 files",
+    "old_source_census": "903 old modules byte-identical to pristine1650",
+    "integration": "in progress",
+    "statements": "in progress"
+  },
+  "legacy_source1650_measurements": {
+    "stream-refresh": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-mem2/spec/.lake/build/bin/mochi",
+      "binary_sha256": "dce8d183916408471cf0c7d5e7b289ad24c9005ae071afea1f73e37be0528ef3",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        8.67578125,
+        8.98193359375,
+        8.46875
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 104.43443898390979,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 5279864,
+      "address_mib": 24000,
+      "rss_mib": 11000,
+      "gnu_time": [
+        "104.34",
+        "98.86",
+        "4.84",
+        "5276736",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        5.876953125,
+        7.91015625,
+        8.134765625
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "comparison": "mismatches 0"
+    },
+    "stream-resolve": {
+      "command": [
+        "resolve",
+        "F1904527",
+        "L1614",
+        "--workspace",
+        "resolve-bob",
+        "--intent",
+        "private cold local resolve",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-mem2/spec/.lake/build/bin/mochi",
+      "binary_sha256": "dce8d183916408471cf0c7d5e7b289ad24c9005ae071afea1f73e37be0528ef3",
+      "input_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        11.16162109375,
+        8.61669921875,
+        8.24462890625
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 143.96508758328855,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 5288208,
+      "address_mib": 24000,
+      "rss_mib": 11000,
+      "gnu_time": [
+        "143.89",
+        "128.31",
+        "14.62",
+        "5285676",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "real_resolve_checked": true,
+      "loadavg_end": [
+        8.67578125,
+        8.98193359375,
+        8.46875
+      ],
+      "output_sha256": {
+        "objects": "6fd7c3dd65eb9d3aa6f5ba4c60d05995179765b4f3f0010f749a7462a05972de",
+        "log": "1f07b0668959c6157466785f919f66f164ee87edae013c42ddf6aff0f8a15a82"
+      },
+      "comparison": "mismatches 0"
+    },
+    "byte-refresh": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-mem2/spec/.lake/build/bin/mochi",
+      "binary_sha256": "c62f893adc40a49188c9e8280918bea430d7bad6691d4a7a4f0cf9b398cfe90b",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        6.9423828125,
+        7.55712890625,
+        7.9599609375
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 95.87372217373922,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 5276844,
+      "address_mib": 24000,
+      "rss_mib": 11000,
+      "gnu_time": [
+        "95.80",
+        "90.94",
+        "4.25",
+        "5275696",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        4.49658203125,
+        6.5673828125,
+        7.56494140625
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "comparison": "mismatches 0"
+    },
+    "keys-resolve": {
+      "command": [
+        "resolve",
+        "F1904527",
+        "L1614",
+        "--workspace",
+        "resolve-bob",
+        "--intent",
+        "private cold local resolve",
+        "--json"
+      ],
+      "binary": "/home/kirancodes/Documents/code/mochi-ws/ws/p7-local-rf-rs-mem2/spec/.lake/build/bin/mochi",
+      "binary_sha256": "327f36d68f7327a7ca1223b7f61bb30452b2a8e92b6b99ea4dad97b0de9b0797",
+      "input_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        4.6025390625,
+        6.09228515625,
+        7.3212890625
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 103.31947142397985,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 5322508,
+      "address_mib": 24000,
+      "rss_mib": 11000,
+      "gnu_time": [
+        "103.27",
+        "95.68",
+        "6.93",
+        "5320948",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "real_resolve_checked": true,
+      "loadavg_end": [
+        7.966796875,
+        6.79638671875,
+        7.4423828125
+      ],
+      "output_sha256": {
+        "objects": "6fd7c3dd65eb9d3aa6f5ba4c60d05995179765b4f3f0010f749a7462a05972de",
+        "log": "1f07b0668959c6157466785f919f66f164ee87edae013c42ddf6aff0f8a15a82"
+      },
+      "comparison": "mismatches 0"
+    }
+  },
+  "coordination_change": 1700,
+  "measurements": {
+    "1699-flat-resolve-local": {
+      "command": [
+        "resolve",
+        "F1904527",
+        "L1614",
+        "--workspace",
+        "resolve-bob",
+        "--intent",
+        "private cold local resolve",
+        "--json"
+      ],
+      "binary": "/tmp/c27-local-mem2-head1699-flat-bin/mochi",
+      "binary_sha256": "e79e4021ee17ef39a142497c2e92c284c4f38b36553963689649957ba0370856",
+      "input_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        1.6201171875,
+        1.54248046875,
+        3.10400390625
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 67.33413835801184,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 1837748,
+      "address_mib": 24000,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "67.30",
+        "66.36",
+        "0.45",
+        "1836708",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "real_resolve_checked": true,
+      "loadavg_end": [
+        1.46875,
+        1.5107421875,
+        2.984375
+      ],
+      "output_sha256": {
+        "objects": "6fd7c3dd65eb9d3aa6f5ba4c60d05995179765b4f3f0010f749a7462a05972de",
+        "log": "1f07b0668959c6157466785f919f66f164ee87edae013c42ddf6aff0f8a15a82"
+      }
+    },
+    "1699-flat-refresh-local": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/tmp/c27-local-mem2-head1699-flat-bin/mochi",
+      "binary_sha256": "e79e4021ee17ef39a142497c2e92c284c4f38b36553963689649957ba0370856",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        1.46875,
+        1.5107421875,
+        2.984375
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 69.05470716301352,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 1376060,
+      "address_mib": 24000,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "68.99",
+        "68.10",
+        "0.38",
+        "1375068",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        1.63818359375,
+        1.5400390625,
+        2.884765625
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      }
+    },
+    "1699-resolve-loaded": {
+      "command": [
+        "resolve",
+        "F1904527",
+        "L1614",
+        "--workspace",
+        "resolve-bob",
+        "--intent",
+        "private cold local resolve",
+        "--json"
+      ],
+      "binary": "/tmp/c27-local-mem2-head1699-flat-bin/mochi",
+      "binary_sha256": "e79e4021ee17ef39a142497c2e92c284c4f38b36553963689649957ba0370856",
+      "input_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      },
+      "fresh_footprint": true,
+      "local": false,
+      "daemon_running": true,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        1.63818359375,
+        1.5400390625,
+        2.884765625
+      ],
+      "daemon": {
+        "boot_s": 54.817804041318595,
+        "ready_rss_kib": 6750440,
+        "mapped": false,
+        "pid": 30,
+        "argv": [
+          "serve",
+          "--hot",
+          "--plan-in-process",
+          "--port",
+          "60515",
+          "--no-mapped"
+        ],
+        "sampled_request_peak_kib": 7483620
+      },
+      "daemon_binary_sha256": "9d6cc43496edea078964275dbd67ce74dfc74abecf1c1f91370f1ab96787f94c",
+      "same_project_url_override": true,
+      "elapsed_s": 23.521552690304816,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 181988,
+      "address_mib": 24000,
+      "rss_mib": 11000,
+      "gnu_time": [
+        "23.51",
+        "0.51",
+        "0.20",
+        "180748",
+        "0"
+      ],
+      "daemon_stopped_reaped": true,
+      "backup_diff_exit": 1,
+      "real_resolve_checked": true,
+      "loadavg_end": [
+        1.88525390625,
+        1.63525390625,
+        2.80517578125
+      ],
+      "output_sha256": {
+        "objects": "6fd7c3dd65eb9d3aa6f5ba4c60d05995179765b4f3f0010f749a7462a05972de",
+        "log": "1f07b0668959c6157466785f919f66f164ee87edae013c42ddf6aff0f8a15a82"
+      }
+    },
+    "1699-refresh-loaded": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/tmp/c27-local-mem2-head1699-flat-bin/mochi",
+      "binary_sha256": "e79e4021ee17ef39a142497c2e92c284c4f38b36553963689649957ba0370856",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": false,
+      "daemon_running": true,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        1.88525390625,
+        1.63525390625,
+        2.80517578125
+      ],
+      "daemon": {
+        "boot_s": 58.31559749087319,
+        "ready_rss_kib": 6737036,
+        "mapped": false,
+        "pid": 60,
+        "argv": [
+          "serve",
+          "--hot",
+          "--plan-in-process",
+          "--port",
+          "49115",
+          "--no-mapped"
+        ],
+        "sampled_request_peak_kib": 7159128
+      },
+      "daemon_binary_sha256": "9d6cc43496edea078964275dbd67ce74dfc74abecf1c1f91370f1ab96787f94c",
+      "same_project_url_override": true,
+      "elapsed_s": 18.186357916798443,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 196656,
+      "address_mib": 24000,
+      "rss_mib": 11000,
+      "gnu_time": [
+        "18.11",
+        "0.43",
+        "0.10",
+        "196088",
+        "0"
+      ],
+      "daemon_stopped_reaped": true,
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        2.0654296875,
+        1.79833984375,
+        2.76708984375
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      }
+    },
+    "1699-postflat-resolve-local": {
+      "command": [
+        "resolve",
+        "F1904527",
+        "L1614",
+        "--workspace",
+        "resolve-bob",
+        "--intent",
+        "private cold local resolve",
+        "--json"
+      ],
+      "binary": "/tmp/c27-local-mem2-head1699-postflat-bin/mochi",
+      "binary_sha256": "57b3b6c924de18fc4d2c88f111171a01212a1d0b01e2fa59bc4aadeaa8b63197",
+      "input_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        1.9775390625,
+        1.93994140625,
+        2.36376953125
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 67.81632935581729,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 1853000,
+      "address_mib": 24000,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "67.72",
+        "66.72",
+        "0.48",
+        "1851756",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "real_resolve_checked": true,
+      "loadavg_end": [
+        2.5185546875,
+        2.0537109375,
+        2.3720703125
+      ],
+      "output_sha256": {
+        "objects": "6fd7c3dd65eb9d3aa6f5ba4c60d05995179765b4f3f0010f749a7462a05972de",
+        "log": "1f07b0668959c6157466785f919f66f164ee87edae013c42ddf6aff0f8a15a82"
+      }
+    },
+    "1699-postflat-refresh-local": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/tmp/c27-local-mem2-head1699-postflat-bin/mochi",
+      "binary_sha256": "57b3b6c924de18fc4d2c88f111171a01212a1d0b01e2fa59bc4aadeaa8b63197",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        2.87744140625,
+        2.13623046875,
+        2.39697265625
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 62.62121589388698,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 1639220,
+      "address_mib": 24000,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "62.54",
+        "61.69",
+        "0.37",
+        "1638056",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        4.5947265625,
+        2.7177734375,
+        2.5791015625
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      }
+    },
+    "1699-refreshflat-refresh-local": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/tmp/c27-local-mem2-head1699-refreshflat-bin/mochi",
+      "binary_sha256": "2e72ef0cef33f0ab7d041c4ba2e4c8a05640465a613600599531f50d1e2dce3c",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        2.63671875,
+        3.4599609375,
+        2.9775390625
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 46.23352701589465,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 1652636,
+      "address_mib": 24000,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "46.17",
+        "45.38",
+        "0.37",
+        "1654916",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        2.1171875,
+        3.21923828125,
+        2.9189453125
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      }
+    }
+  },
+  "interpretation": {
+    "flat": "Shared baseline line IDs for resolve; array snapshots for refresh. Both complete comparisons against source1699 loaded oracle report0 mismatches.",
+    "postflat": "No demonstrated resolve win from a separate candidate flat table:67.816 vs67.334s. That runtime change was removed. Refresh arm includes historical frontier FRC cache and skips inner/post clean checks:62.621s,0 mismatches. This is not the latest staged refresh-table code.",
+    "current_changes": "Latest staged refresh-table client2e72ef0c... completes46.234s/1654916KiB(maxRSS),exit0,cappedfalse,complete0mismatches vs1699loaded18.186s. Resolve runtime uses retained shared-base table67.334s/1837748KiB vs23.522s. No claimwithin2x.",
+    "goals": "Each local<2097152KiB and<2x matched ready-daemon time, no serving daemon and fresh footprint. Current completed best67.334/23.522s resolve=2.86x,46.234/18.186s refresh=2.54x; time goal OPEN."
+  },
+  "diagnostic_profiles": {
+    "source1699": "/tmp/c27-local-mem2-head1699-flat-profile",
+    "resolve_seconds": {
+      "input_before_prepare": 12.4411,
+      "shared_prepare": 4.6953,
+      "cold_flags": 13.2903,
+      "initial_validation": 5.8527,
+      "baseline_flat": 7.1145,
+      "callback": 5.376,
+      "post_reply_window": 7.3917,
+      "strict_retry_window": 3.3264
+    },
+    "refresh_seconds": {
+      "shared_prepare": 4.6558,
+      "outer_base_clean": 7.1944,
+      "outer_target_clean": 6.7743,
+      "duplicate_inner_base_clean": 2.2544,
+      "duplicate_inner_target_clean": 6.5574,
+      "duplicate_post_target_clean": 6.6407,
+      "changed_views": 9.2317
+    }
+  },
+  "checkpoint_1705": {
+    "status": "active; final time target open",
+    "workspace": "p7-local-rr-head1704",
+    "source_1702_stream_client_sha256": "99c5a010c4259f9375a6ae07bcc0fc43d19fdfa6304c9ae6ae724ab09b4d6705",
+    "source_1702_daemon_sha256": "19438e304987648f8f5e9cfc44e347ff5024c137dcd9fe8b489108f428008e8b",
+    "samples": [
+      {
+        "variant": "stream",
+        "operation": "resolve",
+        "wall_seconds": 81.289,
+        "peak_kib": 1836084,
+        "mismatches": 0
+      },
+      {
+        "variant": "stream",
+        "operation": "refresh",
+        "wall_seconds": 47.109,
+        "peak_kib": 1416912,
+        "mismatches": 0
+      },
+      {
+        "variant": "ready loaded",
+        "operation": "resolve",
+        "wall_seconds": 22.419822,
+        "peak_client_kib": 199524
+      },
+      {
+        "variant": "ready loaded",
+        "operation": "refresh",
+        "wall_seconds": 19.097926,
+        "peak_client_kib": 187940
+      },
+      {
+        "variant": "rejected early cache",
+        "operation": "resolve",
+        "wall_seconds": 107.388,
+        "peak_kib": 1830672,
+        "mismatches": 0
+      },
+      {
+        "variant": "rejected early cache",
+        "operation": "refresh",
+        "wall_seconds": 59.935,
+        "peak_kib": 1403260,
+        "mismatches": 0
+      },
+      {
+        "variant": "rejected indexed paths",
+        "operation": "resolve",
+        "wall_seconds": 117.238,
+        "peak_kib": 1827696,
+        "mismatches": 0
+      },
+      {
+        "variant": "rejected indexed paths",
+        "operation": "refresh",
+        "wall_seconds": 75.14,
+        "peak_kib": 1412904,
+        "mismatches": 0
+      }
+    ],
+    "comparability": "Single full native samples, fresh footprint, serialized local requests; host load varied. Prior diagnostic/build work overlapped some experiments. No isolated speed claim between variants. Early cache and indexed paths removed.",
+    "profile_seconds": {
+      "refresh_historical_tables": 18.696,
+      "refresh_sync_plus_kept": 0.114,
+      "resolve_cold_flags": 13.379,
+      "resolve_initial_items": 6.045,
+      "resolve_callback": 5.645
+    }
+  },
+  "checkpoint_1709_p2api": {
+    "resolve_local": {
+      "command": [
+        "resolve",
+        "F1904527",
+        "L1614",
+        "--workspace",
+        "resolve-bob",
+        "--intent",
+        "private cold local resolve",
+        "--json"
+      ],
+      "binary": "/tmp/c27-local-mem2-head1709-p2-bin/mochi",
+      "binary_sha256": "16381546bb416369d37bd08b4d572dd651b634e7253ac5e4d895619a69cc1629",
+      "input_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        3.806640625,
+        3.78271484375,
+        5.005859375
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 85.36545987101272,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 2046316,
+      "address_mib": 24000,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "85.28",
+        "84.08",
+        "0.62",
+        "2048964",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "real_resolve_checked": true,
+      "loadavg_end": [
+        3.27685546875,
+        3.6728515625,
+        4.86279296875
+      ],
+      "output_sha256": {
+        "objects": "6fd7c3dd65eb9d3aa6f5ba4c60d05995179765b4f3f0010f749a7462a05972de",
+        "log": "1f07b0668959c6157466785f919f66f164ee87edae013c42ddf6aff0f8a15a82"
+      }
+    },
+    "resolve_loaded": {
+      "command": [
+        "resolve",
+        "F1904527",
+        "L1614",
+        "--workspace",
+        "resolve-bob",
+        "--intent",
+        "private cold local resolve",
+        "--json"
+      ],
+      "binary": "/tmp/c27-local-mem2-head1709-p2-bin/mochi",
+      "binary_sha256": "16381546bb416369d37bd08b4d572dd651b634e7253ac5e4d895619a69cc1629",
+      "input_sha256": {
+        "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+        "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+      },
+      "fresh_footprint": true,
+      "local": false,
+      "daemon_running": true,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        3.27685546875,
+        3.6728515625,
+        4.86279296875
+      ],
+      "daemon": {
+        "boot_s": 74.6660323641263,
+        "ready_rss_kib": 6751156,
+        "mapped": false,
+        "pid": 21,
+        "argv": [
+          "serve",
+          "--hot",
+          "--plan-in-process",
+          "--port",
+          "47589",
+          "--no-mapped"
+        ],
+        "sampled_request_peak_kib": 7474672
+      },
+      "daemon_binary_sha256": "3d0ba61826a715ccd4fb9316dd7856ad9280198e7b3665d281192bf5e3549b1e",
+      "same_project_url_override": true,
+      "elapsed_s": 30.483981640078127,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 198248,
+      "address_mib": 24000,
+      "rss_mib": 11000,
+      "gnu_time": [
+        "30.38",
+        "0.52",
+        "0.14",
+        "197892",
+        "0"
+      ],
+      "daemon_stopped_reaped": true,
+      "backup_diff_exit": 1,
+      "real_resolve_checked": true,
+      "loadavg_end": [
+        3.59814453125,
+        3.7265625,
+        4.755859375
+      ],
+      "output_sha256": {
+        "objects": "6fd7c3dd65eb9d3aa6f5ba4c60d05995179765b4f3f0010f749a7462a05972de",
+        "log": "1f07b0668959c6157466785f919f66f164ee87edae013c42ddf6aff0f8a15a82"
+      }
+    },
+    "refresh_local": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/tmp/c27-local-mem2-head1709-p2-bin/mochi",
+      "binary_sha256": "16381546bb416369d37bd08b4d572dd651b634e7253ac5e4d895619a69cc1629",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": true,
+      "daemon_running": false,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        3.59814453125,
+        3.7265625,
+        4.755859375
+      ],
+      "same_project_url_override": false,
+      "elapsed_s": 52.783902344759554,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 1694932,
+      "address_mib": 24000,
+      "rss_mib": 2048,
+      "gnu_time": [
+        "52.74",
+        "51.90",
+        "0.39",
+        "1693536",
+        "0"
+      ],
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        3.2353515625,
+        3.615234375,
+        4.65771484375
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      }
+    },
+    "refresh_loaded": {
+      "command": [
+        "refresh",
+        "lr-work",
+        "--json"
+      ],
+      "binary": "/tmp/c27-local-mem2-head1709-p2-bin/mochi",
+      "binary_sha256": "16381546bb416369d37bd08b4d572dd651b634e7253ac5e4d895619a69cc1629",
+      "input_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      },
+      "fresh_footprint": true,
+      "local": false,
+      "daemon_running": true,
+      "timeout_s": 240.0,
+      "local_rr_override": null,
+      "loadavg_start": [
+        3.2353515625,
+        3.615234375,
+        4.65771484375
+      ],
+      "daemon": {
+        "boot_s": 71.04945235094056,
+        "ready_rss_kib": 6738064,
+        "mapped": false,
+        "pid": 60,
+        "argv": [
+          "serve",
+          "--hot",
+          "--plan-in-process",
+          "--port",
+          "49657",
+          "--no-mapped"
+        ],
+        "sampled_request_peak_kib": 7156444
+      },
+      "daemon_binary_sha256": "3d0ba61826a715ccd4fb9316dd7856ad9280198e7b3665d281192bf5e3549b1e",
+      "same_project_url_override": true,
+      "elapsed_s": 22.326968248933554,
+      "exit": 0,
+      "capped": false,
+      "sampled_peak_kib": 192760,
+      "address_mib": 24000,
+      "rss_mib": 11000,
+      "gnu_time": [
+        "22.28",
+        "0.51",
+        "0.12",
+        "192136",
+        "0"
+      ],
+      "daemon_stopped_reaped": true,
+      "backup_diff_exit": 1,
+      "loadavg_end": [
+        2.72509765625,
+        3.3076171875,
+        4.44140625
+      ],
+      "output_sha256": {
+        "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+        "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+      }
+    },
+    "status": "Full matched pilot0mismatches; memory met; time target still open. Pre-tip/sparse variant."
+  },
+  "excluded_tips_sparse_1709": {
+    "status": "excluded; no convincing time win",
+    "client_sha256": "8b6bc00810b79b03be67eeaeaea52d9ffc7bcb58f6af5a0cb27f7bc648331004",
+    "runs": {
+      "resolve": {
+        "command": [
+          "resolve",
+          "F1904527",
+          "L1614",
+          "--workspace",
+          "resolve-bob",
+          "--intent",
+          "private cold local resolve",
+          "--json"
+        ],
+        "binary": "/tmp/c27-local-mem2-head1709-tipsparse-bin/mochi",
+        "binary_sha256": "8b6bc00810b79b03be67eeaeaea52d9ffc7bcb58f6af5a0cb27f7bc648331004",
+        "input_sha256": {
+          "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+          "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+        },
+        "fresh_footprint": true,
+        "local": true,
+        "daemon_running": false,
+        "timeout_s": 240.0,
+        "local_rr_override": null,
+        "loadavg_start": [
+          2.2236328125,
+          2.8857421875,
+          4.14892578125
+        ],
+        "same_project_url_override": false,
+        "elapsed_s": 84.44833157490939,
+        "exit": 0,
+        "capped": false,
+        "sampled_peak_kib": 2030040,
+        "address_mib": 24000,
+        "rss_mib": 2048,
+        "gnu_time": [
+          "84.39",
+          "82.74",
+          "1.11",
+          "2029120",
+          "0"
+        ],
+        "backup_diff_exit": 1,
+        "real_resolve_checked": true,
+        "loadavg_end": [
+          4.6259765625,
+          3.41015625,
+          4.21875
+        ],
+        "output_sha256": {
+          "objects": "6fd7c3dd65eb9d3aa6f5ba4c60d05995179765b4f3f0010f749a7462a05972de",
+          "log": "1f07b0668959c6157466785f919f66f164ee87edae013c42ddf6aff0f8a15a82"
+        }
+      },
+      "refresh": {
+        "command": [
+          "refresh",
+          "lr-work",
+          "--json"
+        ],
+        "binary": "/tmp/c27-local-mem2-head1709-tipsparse-bin/mochi",
+        "binary_sha256": "8b6bc00810b79b03be67eeaeaea52d9ffc7bcb58f6af5a0cb27f7bc648331004",
+        "input_sha256": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        },
+        "fresh_footprint": true,
+        "local": true,
+        "daemon_running": false,
+        "timeout_s": 240.0,
+        "local_rr_override": null,
+        "loadavg_start": [
+          4.6259765625,
+          3.41015625,
+          4.21875
+        ],
+        "same_project_url_override": false,
+        "elapsed_s": 64.05807437608019,
+        "exit": 0,
+        "capped": false,
+        "sampled_peak_kib": 1684164,
+        "address_mib": 24000,
+        "rss_mib": 2048,
+        "gnu_time": [
+          "63.95",
+          "60.29",
+          "3.13",
+          "1683044",
+          "0"
+        ],
+        "backup_diff_exit": 1,
+        "loadavg_end": [
+          8.8359375,
+          4.7802734375,
+          4.6318359375
+        ],
+        "output_sha256": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        }
+      }
+    }
+  },
+  "final_1709_gates": {
+    "results": [
+      {
+        "name": "fuzz",
+        "exit": 0
+      },
+      {
+        "name": "local17",
+        "exit": 0
+      },
+      {
+        "name": "cross",
+        "exit": 0
+      },
+      {
+        "name": "remote-socket",
+        "exit": 0
+      },
+      {
+        "name": "remote-serve",
+        "exit": 0
+      },
+      {
+        "name": "retry",
+        "exit": 0
+      },
+      {
+        "name": "limits",
+        "exit": 0
+      },
+      {
+        "name": "crash",
+        "exit": 0
+      },
+      {
+        "name": "daemon-crash",
+        "exit": 0
+      },
+      {
+        "name": "workflow",
+        "exit": 0
+      },
+      {
+        "name": "no-sorry",
+        "exit": 0
+      },
+      {
+        "name": "tcb",
+        "exit": 0
+      },
+      {
+        "name": "board",
+        "exit": 0
+      },
+      {
+        "name": "statements",
+        "exit": 0
+      }
+    ],
+    "fuzz": {
+      "passed": 18,
+      "expected": 1,
+      "unexpected": 0
+    },
+    "small_cli_mismatches": 0,
+    "no_sorry_text": 0,
+    "tcb_entries": 94,
+    "tcb_files": 124,
+    "board_items": 393,
+    "old_theorems": 10582,
+    "spec_definitions": 173,
+    "changed_statements": [],
+    "changed_spec_definitions": [],
+    "meaning_changed": [],
+    "meaning_exact": true,
+    "default_build": "PASS",
+    "native_build": "PASS",
+    "client_sha256": "16381546bb416369d37bd08b4d572dd651b634e7253ac5e4d895619a69cc1629"
+  },
+  "staged_1721": {
+    "status": "native/default/kernel/17-small pass; full pilot and final gates pending",
+    "baseline_client_sha256": "88e87a3fb057a57929a6169a6171d2b86b92ac2a76d9cb344a2c6510ab05f755",
+    "new_client_sha256": "fd52812340d5e9642ab4221c064fb78179da074c966854b56da74d47c4e20916",
+    "loaded_daemon_sha256": "f0fdb22cee9a6d181b1ac04fdb5b5a76865a178bf6512ccc402d1a6d4",
+    "whole_plan": "LocalRRPair.prepared_cold_eq",
+    "assumptions": "Original NoCollisionF/R, load/Inv/Written/TextIndexWritten, conditional known-origin Twin, nonland; derived key-cache and observations; no compact Agrees",
+    "small_cli_mismatches": 0
+  },
+  "component_landing": {
+    "change": 1716,
+    "mode_companion": 1717,
+    "stale_closed_by": 1718,
+    "status": "committed; no own open flag in inspected server report"
+  },
+  "next_variant": {
+    "status": "staged, time bar open",
+    "capstone": "LocalRRPair.prepared_cold_eq",
+    "rows": "ColdRowsAnc.rows_eq",
+    "selected": "LocalResolveSparse.items_eq / callback_eq",
+    "excluded": [
+      "ResolveStreamItems selected/callback",
+      "TreeQueryFast.tops in cold prefix scan"
+    ],
+    "pruned_screening": {
+      "resolve": {
+        "elapsed_s": 100.60104497894645,
+        "sampled_peak_kib": 1761916,
+        "gnu_time": [
+          "100.50",
+          "98.88",
+          "0.93",
+          "1761424",
+          "0"
+        ],
+        "capped": false,
+        "exit": 0
+      },
+      "refresh": {
+        "elapsed_s": 53.82962476881221,
+        "sampled_peak_kib": 1147820,
+        "gnu_time": [
+          "53.82",
+          "52.75",
+          "0.55",
+          "1146372",
+          "0"
+        ],
+        "capped": false,
+        "exit": 0
+      }
+    },
+    "gates": {
+      "results": [
+        {
+          "name": "fuzz",
+          "exit": 0
+        },
+        {
+          "name": "head-view",
+          "exit": 0
+        },
+        {
+          "name": "head-view-mapped",
+          "exit": 0
+        },
+        {
+          "name": "local17",
+          "exit": 0
+        },
+        {
+          "name": "cross",
+          "exit": 0
+        },
+        {
+          "name": "remote-socket",
+          "exit": 0
+        },
+        {
+          "name": "remote-serve",
+          "exit": 0
+        },
+        {
+          "name": "retry",
+          "exit": 0
+        },
+        {
+          "name": "limits",
+          "exit": 0
+        },
+        {
+          "name": "crash",
+          "exit": 0
+        },
+        {
+          "name": "daemon-crash",
+          "exit": 0
+        },
+        {
+          "name": "workflow",
+          "exit": 0
+        },
+        {
+          "name": "no-sorry",
+          "exit": 0
+        },
+        {
+          "name": "tcb",
+          "exit": 0
+        },
+        {
+          "name": "board",
+          "exit": 0
+        },
+        {
+          "name": "statements",
+          "exit": 0
+        }
+      ],
+      "statement_audit": {
+        "theorems_added": [
+          "Mochi.Foot.LocalRefreshViews.changed_self",
+          "Mochi.Foot.LocalRefreshViews.changed_version_eq",
+          "Mochi.Foot.LocalResolveFlat.sparse_thin",
+          "Mochi.Foot.LocalRefreshPair.materialShared_eq",
+          "Mochi.Foot.LocalRRPair.plan_cold_eq",
+          "Mochi.Foot.LocalRRPair.prepared_cold_eq",
+          "Mochi.Foot.LocalRefreshPair.build_exact",
+          "Mochi.Foot.LocalRRPair.fileReader_eq",
+          "Mochi.Foot.LocalRRPair.inner_eq",
+          "Mochi.Foot.LocalRRPair.plan_eq",
+          "Mochi.Foot.LocalRefreshPair.tables_exact",
+          "Mochi.Foot.LocalRefreshPair.material_eq",
+          "Mochi.Foot.LocalRRPair.files_eq",
+          "Mochi.Foot.LocalRefreshPair.refreshWith_eq",
+          "Mochi.Foot.LocalRRPair.prepare_eq",
+          "Mochi.Foot.LocalRRPair.entry_eq",
+          "Mochi.Foot.ColdRowsAnc.has_eq",
+          "Mochi.Foot.ColdRowsAnc.stale_eq",
+          "Mochi.Foot.ColdRowsAnc.rows_eq",
+          "Mochi.Foot.ColdRowsAnc.fastRows_eq",
+          "Mochi.Foot.LocalResolveSparse.filter_absorb",
+          "Mochi.Foot.LocalResolveSparse.landing_filter",
+          "Mochi.Foot.LocalResolveSparse.extra_eq",
+          "Mochi.Foot.LocalResolveSparse.filterMap_congr",
+          "Mochi.Foot.LocalResolveSparse.selected_filter",
+          "Mochi.Foot.LocalResolveSparse.any_absorb",
+          "Mochi.Foot.LocalResolveSparse.wanted_needed",
+          "Mochi.Foot.LocalResolveSparse.query_eq",
+          "Mochi.Foot.LocalResolveSparse.items_eq",
+          "Mochi.Foot.LocalResolveSparse.callback_eq",
+          "Mochi.Foot.LocalResolveSparse.path_filter",
+          "Mochi.Foot.LocalResolveSparse.conflicts_eq",
+          "Mochi.Foot.LocalResolveSparse.files_eq"
+        ],
+        "theorems": 10906,
+        "statements_changed": [],
+        "spec_defs_changed": [],
+        "spec_defs": 173,
+        "ok": true,
+        "meaning_exact": true,
+        "meaning_changed": [
+          "Mochi.Foot.LocalQueryRR.plan_eq",
+          "Mochi.Foot.LocalQueryRR.plan_prepare_eq",
+          "Mochi.Foot.LocalQueryRR.entry_eq",
+          "Mochi.Foot.LocalQueryRefresh.flatPlan_eq",
+          "Mochi.Foot.LocalQueryRefresh.refresh_eq",
+          "Mochi.Foot.LocalQueryResolve.plan_eq",
+          "Mochi.Foot.LocalQueryResolve.resolve_eq",
+          "Mochi.Foot.LocalRefreshViews.singleClean_eq",
+          "Mochi.Foot.LocalRefreshViews.result_eq",
+          "Mochi.Foot.LocalRefreshViews.readResult_eq",
+          "Mochi.Foot.LocalResolveFlat.acts_eq",
+          "Mochi.Foot.LocalResolveFlat.actsWith_eq",
+          "Mochi.Foot.TreeQueryCold.cold_eq"
+        ],
+        "approved_changed": []
+      },
+      "native_build_jobs": 1742,
+      "default_build_jobs": 811,
+      "fuzz": {
+        "passed": 18,
+        "known_expected": 1,
+        "unexpected": 0
+      },
+      "small_complete_comparisons": {
+        "cases": 17,
+        "mismatches": 0
+      },
+      "client_sha256": "d70c75ce274fb6dfa63cbf7e8712f7aca359f1402c38a6a8861e855460bc95ac"
+    },
+    "current_candidate": {
+      "client_sha256": "33595b5be8dcb8ed8dd85df410236c44c5914f173fe65cdfb6b6b9ae9dafc18e",
+      "source_base": 1721,
+      "gates": [
+        {
+          "name": "fuzz",
+          "exit": 0
+        },
+        {
+          "name": "head-view",
+          "exit": 0
+        },
+        {
+          "name": "head-view-mapped",
+          "exit": 0
+        },
+        {
+          "name": "local17",
+          "exit": 0
+        },
+        {
+          "name": "cross",
+          "exit": 0
+        },
+        {
+          "name": "remote-socket",
+          "exit": 0
+        },
+        {
+          "name": "remote-serve",
+          "exit": 0
+        },
+        {
+          "name": "retry",
+          "exit": 0
+        },
+        {
+          "name": "limits",
+          "exit": 0
+        },
+        {
+          "name": "crash",
+          "exit": 0
+        },
+        {
+          "name": "daemon-crash",
+          "exit": 0
+        },
+        {
+          "name": "workflow",
+          "exit": 0
+        },
+        {
+          "name": "no-sorry",
+          "exit": 0
+        },
+        {
+          "name": "tcb",
+          "exit": 0
+        },
+        {
+          "name": "board",
+          "exit": 0
+        },
+        {
+          "name": "statements",
+          "exit": 0
+        }
+      ],
+      "statement_audit": {
+        "theorems_added": [
+          "Mochi.Foot.LocalRefreshViews.changed_self",
+          "Mochi.Foot.LocalRefreshViews.changed_version_eq",
+          "Mochi.Foot.LocalResolveFlat.sparse_thin",
+          "Mochi.Foot.LocalRefreshPair.materialShared_eq",
+          "Mochi.Foot.LocalRRPair.plan_cold_eq",
+          "Mochi.Foot.LocalRRPair.prepared_cold_eq",
+          "Mochi.Foot.LocalRefreshPair.build_exact",
+          "Mochi.Foot.LocalRRPair.fileReader_eq",
+          "Mochi.Foot.LocalRRPair.inner_eq",
+          "Mochi.Foot.LocalRRPair.plan_eq",
+          "Mochi.Foot.LocalRefreshPair.tables_exact",
+          "Mochi.Foot.LocalRefreshPair.material_eq",
+          "Mochi.Foot.LocalRRPair.files_eq",
+          "Mochi.Foot.LocalRefreshPair.refreshWith_eq",
+          "Mochi.Foot.LocalRRPair.prepare_eq",
+          "Mochi.Foot.LocalRRPair.entry_eq",
+          "Mochi.Foot.ColdRowsAnc.has_eq",
+          "Mochi.Foot.ColdRowsAnc.stale_eq",
+          "Mochi.Foot.ColdRowsAnc.rows_eq",
+          "Mochi.Foot.ColdRowsAnc.fastRows_eq",
+          "Mochi.Foot.LocalResolveSparse.landingLazy_eq",
+          "Mochi.Foot.LocalResolveSparse.landing_filter",
+          "Mochi.Foot.LocalResolveSparse.filter_absorb",
+          "Mochi.Foot.LocalResolveSparse.extra_eq",
+          "Mochi.Foot.LocalResolveSparse.filterMap_congr",
+          "Mochi.Foot.LocalResolveSparse.landing_dropped_filter",
+          "Mochi.Foot.LocalResolveSparse.selected_filter",
+          "Mochi.Foot.LocalResolveSparse.dropped_eq",
+          "Mochi.Foot.LocalResolveSparse.selected_dropped_filter",
+          "Mochi.Foot.LocalResolveSparse.any_absorb",
+          "Mochi.Foot.LocalResolveSparse.wanted_needed",
+          "Mochi.Foot.LocalResolveSparse.stale_empty",
+          "Mochi.Foot.LocalResolveSparse.query_eq",
+          "Mochi.Foot.LocalResolveSparse.items_eq",
+          "Mochi.Foot.LocalResolveSparse.callback_eq",
+          "Mochi.Foot.LocalResolveSparse.path_filter",
+          "Mochi.Foot.LocalResolveSparse.filterMap_guard",
+          "Mochi.Foot.LocalResolveSparse.staleLazy_eq",
+          "Mochi.Foot.LocalResolveSparse.conflicts_eq",
+          "Mochi.Foot.LocalResolveSparse.files_eq",
+          "Mochi.Foot.LocalResolveReply.replyIndexed_eq",
+          "Mochi.Foot.LocalResolveReply.touches_eq",
+          "Mochi.Foot.LocalResolveReply.reads_eq",
+          "Mochi.Foot.LocalResolveReply.replyDirect_eq",
+          "Mochi.Foot.LocalResolveReply.landCertified_eq"
+        ],
+        "theorems": 10906,
+        "statements_changed": [],
+        "spec_defs_changed": [],
+        "spec_defs": 173,
+        "ok": true,
+        "meaning_exact": true,
+        "meaning_changed": [
+          "Mochi.Foot.LocalQueryRR.plan_eq",
+          "Mochi.Foot.LocalQueryRR.plan_prepare_eq",
+          "Mochi.Foot.LocalQueryRR.entry_eq",
+          "Mochi.Foot.LocalQueryRefresh.flatPlan_eq",
+          "Mochi.Foot.LocalQueryRefresh.refresh_eq",
+          "Mochi.Foot.LocalQueryResolve.plan_eq",
+          "Mochi.Foot.LocalQueryResolve.resolve_eq",
+          "Mochi.Foot.LocalRefreshViews.singleClean_eq",
+          "Mochi.Foot.LocalRefreshViews.result_eq",
+          "Mochi.Foot.LocalRefreshViews.readResult_eq",
+          "Mochi.Foot.LocalResolveFlat.acts_eq",
+          "Mochi.Foot.LocalResolveFlat.checked_eq",
+          "Mochi.Foot.LocalResolveFlat.actsWith_eq",
+          "Mochi.Foot.TreeQueryCold.cold_eq"
+        ],
+        "approved_changed": []
+      },
+      "native_build_jobs": 1744,
+      "default_build_jobs": 812,
+      "proofs": [
+        "LocalRRPair.prepared_cold_eq",
+        "ColdRowsAnc.rows_eq",
+        "LocalResolveSparse.items_eq",
+        "LocalResolveSparse.callback_eq",
+        "LocalResolveReply.landCertified_eq"
+      ],
+      "status": "all gates pass; full-clone timings queued; head refresh refused by unrelated F1900527"
+    }
+  },
+  "prior_component_1709_old_modules_byte_identical": 917,
+  "selected_final": {
+    "measurement_source_base": 1721,
+    "measurement_patch": "selected consumer in this landing",
+    "integration_source_base": 1737,
+    "integration_status": "current1737 native/default/kernel/gates and matched check pass",
+    "summary": {
+      "resolve": {
+        "local_median_s": 73.15635897498578,
+        "loaded_median_s": 51.001471165101975,
+        "local_max_peak_kib": 1709488,
+        "pair_ratios": [
+          1.4343970341201333,
+          1.4468523646588114,
+          1.0809841977112642,
+          1.7133602931533631,
+          1.406150956733795
+        ],
+        "complete_mismatches": 0
+      },
+      "refresh": {
+        "local_median_s": 69.73889151774347,
+        "loaded_median_s": 45.916195204947144,
+        "local_max_peak_kib": 1145096,
+        "pair_ratios": [
+          1.8258904542043597,
+          1.3385308909700506,
+          1.534375169385684,
+          1.0971070247958898,
+          1.6260745824572742
+        ],
+        "complete_mismatches": 0
+      }
+    },
+    "runs": [
+      {
+        "operation": "resolve",
+        "pair": 0,
+        "arm": "loaded",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 51.001471165101975,
+        "peak_kib": 193256,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/resolve-0-loaded",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+          "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+        },
+        "daemon_running": true,
+        "loadavg_start": [
+          6.02783203125,
+          6.8525390625,
+          7.13671875
+        ],
+        "loadavg_end": [
+          6.3583984375,
+          6.7783203125,
+          7.06201171875
+        ],
+        "gnu_time": [
+          "50.98",
+          "0.74",
+          "0.20",
+          "192872",
+          "0"
+        ],
+        "daemon": {
+          "boot_s": 116.77228488307446,
+          "ready_rss_kib": 6743872,
+          "mapped": false,
+          "pid": 8,
+          "argv": [
+            "serve",
+            "--hot",
+            "--plan-in-process",
+            "--port",
+            "55827",
+            "--no-mapped"
+          ],
+          "sampled_request_peak_kib": 7480524
+        }
+      },
+      {
+        "operation": "resolve",
+        "pair": 0,
+        "arm": "local",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 73.15635897498578,
+        "peak_kib": 1707620,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/resolve-0-local",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+          "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+        },
+        "daemon_running": false,
+        "loadavg_start": [
+          6.3583984375,
+          6.7783203125,
+          7.06201171875
+        ],
+        "loadavg_end": [
+          7.8857421875,
+          7.17626953125,
+          7.1806640625
+        ],
+        "gnu_time": [
+          "73.10",
+          "71.17",
+          "1.27",
+          "1706136",
+          "0"
+        ],
+        "daemon": null
+      },
+      {
+        "operation": "refresh",
+        "pair": 0,
+        "arm": "local",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 69.73889151774347,
+        "peak_kib": 1139548,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/refresh-0-local",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        },
+        "daemon_running": false,
+        "loadavg_start": [
+          7.8857421875,
+          7.17626953125,
+          7.1806640625
+        ],
+        "loadavg_end": [
+          7.69287109375,
+          7.224609375,
+          7.19482421875
+        ],
+        "gnu_time": [
+          "69.69",
+          "67.79",
+          "1.20",
+          "1138220",
+          "0"
+        ],
+        "daemon": null
+      },
+      {
+        "operation": "refresh",
+        "pair": 0,
+        "arm": "loaded",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 38.19445539964363,
+        "peak_kib": 192068,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/refresh-0-loaded",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        },
+        "daemon_running": true,
+        "loadavg_start": [
+          7.69287109375,
+          7.224609375,
+          7.19482421875
+        ],
+        "loadavg_end": [
+          6.96728515625,
+          7.22216796875,
+          7.2021484375
+        ],
+        "gnu_time": [
+          "38.11",
+          "0.79",
+          "0.18",
+          "191652",
+          "0"
+        ],
+        "daemon": {
+          "boot_s": 144.98333748383448,
+          "ready_rss_kib": 6734120,
+          "mapped": false,
+          "pid": 60,
+          "argv": [
+            "serve",
+            "--hot",
+            "--plan-in-process",
+            "--port",
+            "48743",
+            "--no-mapped"
+          ],
+          "sampled_request_peak_kib": 7172100
+        }
+      },
+      {
+        "operation": "resolve",
+        "pair": 1,
+        "arm": "local",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 72.62202002899721,
+        "peak_kib": 1709488,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/resolve-1-local",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+          "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+        },
+        "daemon_running": false,
+        "loadavg_start": [
+          7.29052734375,
+          7.28515625,
+          7.22265625
+        ],
+        "loadavg_end": [
+          6.7666015625,
+          7.14404296875,
+          7.17724609375
+        ],
+        "gnu_time": [
+          "72.60",
+          "70.74",
+          "1.25",
+          "1708632",
+          "0"
+        ],
+        "daemon": null
+      },
+      {
+        "operation": "resolve",
+        "pair": 1,
+        "arm": "loaded",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 50.19311009394005,
+        "peak_kib": 192044,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/resolve-1-loaded",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+          "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+        },
+        "daemon_running": true,
+        "loadavg_start": [
+          6.7666015625,
+          7.14404296875,
+          7.17724609375
+        ],
+        "loadavg_end": [
+          6.1650390625,
+          6.79443359375,
+          7.04248046875
+        ],
+        "gnu_time": [
+          "50.14",
+          "0.89",
+          "0.20",
+          "191648",
+          "0"
+        ],
+        "daemon": {
+          "boot_s": 133.14394347602502,
+          "ready_rss_kib": 6747636,
+          "mapped": false,
+          "pid": 100,
+          "argv": [
+            "serve",
+            "--hot",
+            "--plan-in-process",
+            "--port",
+            "42211",
+            "--no-mapped"
+          ],
+          "sampled_request_peak_kib": 7480128
+        }
+      },
+      {
+        "operation": "refresh",
+        "pair": 1,
+        "arm": "loaded",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 69.32349991379306,
+        "peak_kib": 195040,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/refresh-1-loaded",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        },
+        "daemon_running": true,
+        "loadavg_start": [
+          6.23193359375,
+          6.7978515625,
+          7.0419921875
+        ],
+        "loadavg_end": [
+          7.1767578125,
+          6.931640625,
+          7.029296875
+        ],
+        "gnu_time": [
+          "69.25",
+          "1.40",
+          "0.22",
+          "194420",
+          "0"
+        ],
+        "daemon": {
+          "boot_s": 144.28731149295345,
+          "ready_rss_kib": 6737128,
+          "mapped": false,
+          "pid": 130,
+          "argv": [
+            "serve",
+            "--hot",
+            "--plan-in-process",
+            "--port",
+            "52181",
+            "--no-mapped"
+          ],
+          "sampled_request_peak_kib": 7136156
+        }
+      },
+      {
+        "operation": "refresh",
+        "pair": 1,
+        "arm": "local",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 92.79164610477164,
+        "peak_kib": 1144160,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/refresh-1-local",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        },
+        "daemon_running": false,
+        "loadavg_start": [
+          7.3232421875,
+          6.96630859375,
+          7.0400390625
+        ],
+        "loadavg_end": [
+          6.6259765625,
+          6.8603515625,
+          6.99609375
+        ],
+        "gnu_time": [
+          "92.69",
+          "90.21",
+          "1.32",
+          "1143492",
+          "0"
+        ],
+        "daemon": null
+      },
+      {
+        "operation": "resolve",
+        "pair": 2,
+        "arm": "loaded",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 77.83982417918742,
+        "peak_kib": 184344,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/resolve-2-loaded",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+          "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+        },
+        "daemon_running": true,
+        "loadavg_start": [
+          6.57568359375,
+          6.845703125,
+          6.99072265625
+        ],
+        "loadavg_end": [
+          9.123046875,
+          7.62939453125,
+          7.2392578125
+        ],
+        "gnu_time": [
+          "77.74",
+          "1.61",
+          "0.61",
+          "182664",
+          "0"
+        ],
+        "daemon": {
+          "boot_s": 200.7351938970387,
+          "ready_rss_kib": 6723916,
+          "mapped": false,
+          "pid": 165,
+          "argv": [
+            "serve",
+            "--hot",
+            "--plan-in-process",
+            "--port",
+            "36531",
+            "--no-mapped"
+          ],
+          "sampled_request_peak_kib": 7457728
+        }
+      },
+      {
+        "operation": "resolve",
+        "pair": 2,
+        "arm": "local",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 84.14361989032477,
+        "peak_kib": 1707848,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/resolve-2-local",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+          "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+        },
+        "daemon_running": false,
+        "loadavg_start": [
+          9.123046875,
+          7.62939453125,
+          7.2392578125
+        ],
+        "loadavg_end": [
+          7.2822265625,
+          7.3857421875,
+          7.1845703125
+        ],
+        "gnu_time": [
+          "84.08",
+          "81.84",
+          "1.41",
+          "1706128",
+          "0"
+        ],
+        "daemon": null
+      },
+      {
+        "operation": "refresh",
+        "pair": 2,
+        "arm": "local",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 70.4526697951369,
+        "peak_kib": 1145096,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/refresh-2-local",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        },
+        "daemon_running": false,
+        "loadavg_start": [
+          7.2822265625,
+          7.3857421875,
+          7.1845703125
+        ],
+        "loadavg_end": [
+          7.748046875,
+          7.48876953125,
+          7.2333984375
+        ],
+        "gnu_time": [
+          "70.40",
+          "67.62",
+          "2.08",
+          "1143280",
+          "0"
+        ],
+        "daemon": null
+      },
+      {
+        "operation": "refresh",
+        "pair": 2,
+        "arm": "loaded",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 45.916195204947144,
+        "peak_kib": 193152,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/refresh-2-loaded",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        },
+        "daemon_running": true,
+        "loadavg_start": [
+          7.748046875,
+          7.48876953125,
+          7.2333984375
+        ],
+        "loadavg_end": [
+          7.85302734375,
+          7.923828125,
+          7.49951171875
+        ],
+        "gnu_time": [
+          "45.82",
+          "0.92",
+          "0.24",
+          "192856",
+          "0"
+        ],
+        "daemon": {
+          "boot_s": 216.48568574292585,
+          "ready_rss_kib": 6695072,
+          "mapped": false,
+          "pid": 217,
+          "argv": [
+            "serve",
+            "--hot",
+            "--plan-in-process",
+            "--port",
+            "53811",
+            "--no-mapped"
+          ],
+          "sampled_request_peak_kib": 7103004
+        }
+      },
+      {
+        "operation": "resolve",
+        "pair": 3,
+        "arm": "local",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 103.7255871151574,
+        "peak_kib": 1585236,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/resolve-3-local",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+          "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+        },
+        "daemon_running": false,
+        "loadavg_start": [
+          8.10546875,
+          7.97509765625,
+          7.5185546875
+        ],
+        "loadavg_end": [
+          8.26806640625,
+          8.05517578125,
+          7.59423828125
+        ],
+        "gnu_time": [
+          "103.66",
+          "100.60",
+          "1.78",
+          "1584384",
+          "0"
+        ],
+        "daemon": null
+      },
+      {
+        "operation": "resolve",
+        "pair": 3,
+        "arm": "loaded",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 60.53927333885804,
+        "peak_kib": 193040,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/resolve-3-loaded",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+          "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+        },
+        "daemon_running": true,
+        "loadavg_start": [
+          8.16650390625,
+          8.03759765625,
+          7.5908203125
+        ],
+        "loadavg_end": [
+          6.97216796875,
+          7.3818359375,
+          7.41552734375
+        ],
+        "gnu_time": [
+          "60.50",
+          "1.38",
+          "0.27",
+          "192812",
+          "0"
+        ],
+        "daemon": {
+          "boot_s": 211.6439712489955,
+          "ready_rss_kib": 6734052,
+          "mapped": false,
+          "pid": 256,
+          "argv": [
+            "serve",
+            "--hot",
+            "--plan-in-process",
+            "--port",
+            "52433",
+            "--no-mapped"
+          ],
+          "sampled_request_peak_kib": 7478236
+        }
+      },
+      {
+        "operation": "refresh",
+        "pair": 3,
+        "arm": "loaded",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 63.35059809591621,
+        "peak_kib": 193052,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/refresh-3-loaded",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        },
+        "daemon_running": true,
+        "loadavg_start": [
+          7.0546875,
+          7.392578125,
+          7.4189453125
+        ],
+        "loadavg_end": [
+          7.0439453125,
+          7.48583984375,
+          7.47021484375
+        ],
+        "gnu_time": [
+          "63.24",
+          "1.46",
+          "0.22",
+          "192664",
+          "0"
+        ],
+        "daemon": {
+          "boot_s": 207.85890488699079,
+          "ready_rss_kib": 6736756,
+          "mapped": false,
+          "pid": 286,
+          "argv": [
+            "serve",
+            "--hot",
+            "--plan-in-process",
+            "--port",
+            "57191",
+            "--no-mapped"
+          ],
+          "sampled_request_peak_kib": 7156040
+        }
+      },
+      {
+        "operation": "refresh",
+        "pair": 3,
+        "arm": "local",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 69.5023861960508,
+        "peak_kib": 1144024,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/refresh-3-local",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        },
+        "daemon_running": false,
+        "loadavg_start": [
+          7.0439453125,
+          7.48583984375,
+          7.47021484375
+        ],
+        "loadavg_end": [
+          8.72802734375,
+          7.8740234375,
+          7.60546875
+        ],
+        "gnu_time": [
+          "69.44",
+          "67.56",
+          "1.16",
+          "1142104",
+          "0"
+        ],
+        "daemon": null
+      },
+      {
+        "operation": "resolve",
+        "pair": 4,
+        "arm": "loaded",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 50.29183864593506,
+        "peak_kib": 190564,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/resolve-4-loaded",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+          "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+        },
+        "daemon_running": true,
+        "loadavg_start": [
+          8.50927734375,
+          7.8427734375,
+          7.5966796875
+        ],
+        "loadavg_end": [
+          6.015625,
+          7.03857421875,
+          7.32861328125
+        ],
+        "gnu_time": [
+          "50.28",
+          "0.80",
+          "0.19",
+          "190088",
+          "0"
+        ],
+        "daemon": {
+          "boot_s": 141.06050498783588,
+          "ready_rss_kib": 6737904,
+          "mapped": false,
+          "pid": 321,
+          "argv": [
+            "serve",
+            "--hot",
+            "--plan-in-process",
+            "--port",
+            "54927",
+            "--no-mapped"
+          ],
+          "sampled_request_peak_kib": 7472100
+        }
+      },
+      {
+        "operation": "resolve",
+        "pair": 4,
+        "arm": "local",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 70.71791702788323,
+        "peak_kib": 1705688,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/resolve-4-local",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+          "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+        },
+        "daemon_running": false,
+        "loadavg_start": [
+          6.015625,
+          7.03857421875,
+          7.32861328125
+        ],
+        "loadavg_end": [
+          5.79345703125,
+          6.7470703125,
+          7.2041015625
+        ],
+        "gnu_time": [
+          "70.66",
+          "68.88",
+          "1.15",
+          "1704928",
+          "0"
+        ],
+        "daemon": null
+      },
+      {
+        "operation": "refresh",
+        "pair": 4,
+        "arm": "local",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 65.8841258478351,
+        "peak_kib": 1142248,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/refresh-4-local",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        },
+        "daemon_running": false,
+        "loadavg_start": [
+          5.7294921875,
+          6.7177734375,
+          7.19189453125
+        ],
+        "loadavg_end": [
+          6.06982421875,
+          6.62060546875,
+          7.125
+        ],
+        "gnu_time": [
+          "65.83",
+          "64.12",
+          "1.13",
+          "1140896",
+          "0"
+        ],
+        "daemon": null
+      },
+      {
+        "operation": "refresh",
+        "pair": 4,
+        "arm": "loaded",
+        "harness_exit": 0,
+        "exit": 0,
+        "capped": false,
+        "seconds": 40.517284113913774,
+        "peak_kib": 193176,
+        "path": "/tmp/c27-local-mem2-head1721-selected-five/refresh-4-loaded",
+        "client_sha256": "cbe43ebac3ed8bf873034e34e030658d320d7706d6f66c7facb5bafb301579c8",
+        "input_sha256": {
+          "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+          "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+        },
+        "daemon_running": true,
+        "loadavg_start": [
+          6.06982421875,
+          6.62060546875,
+          7.125
+        ],
+        "loadavg_end": [
+          7.04296875,
+          7.00146484375,
+          7.19189453125
+        ],
+        "gnu_time": [
+          "40.47",
+          "1.03",
+          "0.20",
+          "193096",
+          "0"
+        ],
+        "daemon": {
+          "boot_s": 161.33285189699382,
+          "ready_rss_kib": 6732428,
+          "mapped": false,
+          "pid": 373,
+          "argv": [
+            "serve",
+            "--hot",
+            "--plan-in-process",
+            "--port",
+            "49327",
+            "--no-mapped"
+          ],
+          "sampled_request_peak_kib": 7137960
+        }
+      }
+    ],
+    "gates_1721": [
+      {
+        "name": "fuzz",
+        "exit": 0
+      },
+      {
+        "name": "head-view",
+        "exit": 0
+      },
+      {
+        "name": "head-view-mapped",
+        "exit": 0
+      },
+      {
+        "name": "local17",
+        "exit": 0
+      },
+      {
+        "name": "cross",
+        "exit": 0
+      },
+      {
+        "name": "remote-socket",
+        "exit": 0
+      },
+      {
+        "name": "remote-serve",
+        "exit": 0
+      },
+      {
+        "name": "retry",
+        "exit": 0
+      },
+      {
+        "name": "limits",
+        "exit": 0
+      },
+      {
+        "name": "crash",
+        "exit": 0
+      },
+      {
+        "name": "daemon-crash",
+        "exit": 0
+      },
+      {
+        "name": "workflow",
+        "exit": 0
+      },
+      {
+        "name": "no-sorry",
+        "exit": 0
+      },
+      {
+        "name": "tcb",
+        "exit": 0
+      },
+      {
+        "name": "board",
+        "exit": 0
+      },
+      {
+        "name": "statements",
+        "exit": 0
+      }
+    ],
+    "artifacts": "/tmp/c27-local-mem2-head1721-selected-five",
+    "input_scope": "full frozen1611 production prefix; fresh global footprint; no daemon serving local stores",
+    "same_client_both_arms": true,
+    "daemon_boot_excluded": true,
+    "daemon_argv": [
+      "serve",
+      "--no-mapped",
+      "--hot",
+      "--plan-in-process"
+    ],
+    "local_rss_cap_kib": 2097152,
+    "complete_comparisons": 10,
+    "mismatches": 0,
+    "excluded_slow_samples": 0,
+    "original_25_31_second_daemon_references_are_not_matched_controls": true,
+    "build_1733": [
+      {
+        "name": "cache-audit",
+        "exit": 0
+      },
+      {
+        "name": "cache-candidate",
+        "exit": 0
+      },
+      {
+        "name": "native",
+        "exit": 0
+      },
+      {
+        "name": "default",
+        "exit": 0
+      }
+    ],
+    "gates_1733": [
+      {
+        "name": "fuzz",
+        "exit": 0
+      },
+      {
+        "name": "head-view",
+        "exit": 0
+      },
+      {
+        "name": "head-view-mapped",
+        "exit": 0
+      },
+      {
+        "name": "local17",
+        "exit": 0
+      },
+      {
+        "name": "cross",
+        "exit": 0
+      },
+      {
+        "name": "remote-socket",
+        "exit": 0
+      },
+      {
+        "name": "remote-serve",
+        "exit": 0
+      },
+      {
+        "name": "retry",
+        "exit": 0
+      },
+      {
+        "name": "limits",
+        "exit": 0
+      },
+      {
+        "name": "crash",
+        "exit": 0
+      },
+      {
+        "name": "daemon-crash",
+        "exit": 0
+      },
+      {
+        "name": "workflow",
+        "exit": 0
+      },
+      {
+        "name": "no-sorry",
+        "exit": 0
+      },
+      {
+        "name": "tcb",
+        "exit": 0
+      },
+      {
+        "name": "board",
+        "exit": 0
+      },
+      {
+        "name": "statements",
+        "exit": 0,
+        "initial_exit": 4,
+        "initial_reason": "leanfacts executable not built by the default target; built it and reran only the audit"
+      }
+    ],
+    "audit_1733": {
+      "theorems_added": [
+        "Mochi.Foot.LocalRefreshViews.changed_self",
+        "Mochi.Foot.LocalRefreshViews.changed_version_eq",
+        "Mochi.Foot.LocalResolveFlat.sparse_thin",
+        "Mochi.Foot.ColdRowsAnc.has_eq",
+        "Mochi.Foot.ColdRowsAnc.stale_eq",
+        "Mochi.Foot.ColdRowsAnc.rows_eq",
+        "Mochi.Foot.ColdRowsAnc.fastRows_eq",
+        "Mochi.Foot.LocalRRSelected.tryResolve_sound",
+        "Mochi.Foot.LocalRRSelected.finish_resolve",
+        "Mochi.Foot.LocalRRSelected.tryResolve_project",
+        "Mochi.Foot.LocalRRSelected.prepared_cold_eq",
+        "Mochi.Foot.LocalRRSelected.canonical_entry_ref",
+        "Mochi.Foot.LocalRRSelected.cached_eq",
+        "Mochi.Foot.LocalRefreshPair.materialShared_eq",
+        "Mochi.Foot.LocalRRPair.plan_cold_eq",
+        "Mochi.Foot.LocalRRPair.prepared_cold_eq",
+        "Mochi.Foot.LocalRefreshPair.build_exact",
+        "Mochi.Foot.LocalRRPair.fileReader_eq",
+        "Mochi.Foot.LocalRRPair.inner_eq",
+        "Mochi.Foot.LocalRRPair.plan_eq",
+        "Mochi.Foot.LocalRefreshPair.tables_exact",
+        "Mochi.Foot.LocalRefreshPair.material_eq",
+        "Mochi.Foot.LocalRRPair.files_eq",
+        "Mochi.Foot.LocalRefreshPair.refreshWith_eq",
+        "Mochi.Foot.LocalRRPair.prepare_eq",
+        "Mochi.Foot.LocalRRPair.entry_eq",
+        "Mochi.Foot.LocalResolveProjection.changes_eq",
+        "Mochi.Foot.LocalResolveProjection.prepare_eq",
+        "Mochi.Foot.LocalResolveProjection.items_eq",
+        "Mochi.Foot.LocalResolveProjection.callback_eq",
+        "Mochi.Foot.LocalResolveProjection.extra_append",
+        "Mochi.Foot.LocalResolveProjection.project_append",
+        "Mochi.Foot.LocalResolveProjection.actsWith_eq",
+        "Mochi.Foot.LocalResolveProjection.acts_eq",
+        "Mochi.Foot.LocalResolveReply.replyIndexed_eq",
+        "Mochi.Foot.LocalResolveReply.touches_eq",
+        "Mochi.Foot.LocalResolveReply.reads_eq",
+        "Mochi.Foot.LocalResolveReply.replyDirect_eq",
+        "Mochi.Foot.LocalResolveReply.landCertified_eq",
+        "Mochi.Foot.LocalResolveSparse.landingLazy_eq",
+        "Mochi.Foot.LocalResolveSparse.landing_filter",
+        "Mochi.Foot.LocalResolveSparse.filter_absorb",
+        "Mochi.Foot.LocalResolveSparse.extra_eq",
+        "Mochi.Foot.LocalResolveSparse.filterMap_congr",
+        "Mochi.Foot.LocalResolveSparse.landing_dropped_filter",
+        "Mochi.Foot.LocalResolveSparse.selected_filter",
+        "Mochi.Foot.LocalResolveSparse.dropped_eq",
+        "Mochi.Foot.LocalResolveSparse.selected_dropped_filter",
+        "Mochi.Foot.LocalResolveSparse.any_absorb",
+        "Mochi.Foot.LocalResolveSparse.wanted_needed",
+        "Mochi.Foot.LocalResolveSparse.stale_empty",
+        "Mochi.Foot.LocalResolveSparse.query_eq",
+        "Mochi.Foot.LocalResolveSparse.items_eq",
+        "Mochi.Foot.LocalResolveSparse.callback_eq",
+        "Mochi.Foot.LocalResolveSparse.path_filter",
+        "Mochi.Foot.LocalResolveSparse.filterMap_guard",
+        "Mochi.Foot.LocalResolveSparse.staleLazy_eq",
+        "Mochi.Foot.LocalResolveSparse.conflicts_eq",
+        "Mochi.Foot.LocalResolveSparse.files_eq",
+        "Mochi.Foot.SelectedColdRows.collect_conflicted",
+        "Mochi.Foot.SelectedColdRows.key_mem",
+        "Mochi.Foot.SelectedColdRows.cold_sound",
+        "Mochi.Foot.SelectedColdRows.rows_eq",
+        "Mochi.Foot.SelectedColdRows.filter_row",
+        "Mochi.Foot.SelectedColdRows.canonical_ok"
+      ],
+      "theorems": 10908,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [
+        "Mochi.Foot.LocalQueryRR.plan_eq",
+        "Mochi.Foot.LocalQueryRR.plan_prepare_eq",
+        "Mochi.Foot.LocalQueryRR.entry_eq",
+        "Mochi.Foot.LocalQueryRefresh.flatPlan_eq",
+        "Mochi.Foot.LocalQueryRefresh.refresh_eq",
+        "Mochi.Foot.LocalQueryResolve.plan_eq",
+        "Mochi.Foot.LocalQueryResolve.resolve_eq",
+        "Mochi.Foot.LocalRefreshViews.singleClean_eq",
+        "Mochi.Foot.LocalRefreshViews.result_eq",
+        "Mochi.Foot.LocalRefreshViews.readResult_eq",
+        "Mochi.Foot.LocalResolveFlat.acts_eq",
+        "Mochi.Foot.LocalResolveFlat.checked_eq",
+        "Mochi.Foot.LocalResolveFlat.actsWith_eq",
+        "Mochi.Foot.TreeQueryCold.cold_eq"
+      ],
+      "approved_changed": []
+    },
+    "binary_manifest_1733": {
+      "source_base": 1733,
+      "source_patch": "selected local refresh/resolve consumers",
+      "binaries": {
+        "mochi": "7050293bf799fa3ed0db2551d19ab59b1877e06e673fcab09b468d64e666b863",
+        "mochid": "702d6c878af21d27f970ca153c919f0f5a798c87b69185573bca6f9d0ca972e9",
+        "mogi": "7969f4b1e75bf03b73ddee57572900f1d79b4f1afaded72f96603c623db48f39"
+      },
+      "debug_phase_env_present": {
+        "MOCHID_PLAN_PHASES": false,
+        "MOCHID_PLAN_PHASES_DEEP": false
+      }
+    },
+    "matched_check_1733": {
+      "summary": {
+        "resolve": {
+          "local_median_s": 74.76348499115556,
+          "loaded_median_s": 64.5775123341009,
+          "local_max_peak_kib": 1710876,
+          "pair_ratios": [
+            1.1577325029858085
+          ],
+          "complete_mismatches": 0
+        },
+        "refresh": {
+          "local_median_s": 94.10404502786696,
+          "loaded_median_s": 74.06662077084184,
+          "local_max_peak_kib": 1135180,
+          "pair_ratios": [
+            1.2705324483348557
+          ],
+          "complete_mismatches": 0
+        }
+      },
+      "runs": [
+        {
+          "operation": "resolve",
+          "pair": 0,
+          "arm": "loaded",
+          "harness_exit": 0,
+          "exit": 0,
+          "capped": false,
+          "seconds": 64.5775123341009,
+          "peak_kib": 191476,
+          "path": "/tmp/c27-local-mem2-head1733-selected-pilot/resolve-0-loaded",
+          "client_sha256": "7050293bf799fa3ed0db2551d19ab59b1877e06e673fcab09b468d64e666b863",
+          "input_sha256": {
+            "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+            "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+          },
+          "daemon_running": true,
+          "loadavg_start": [
+            10.59765625,
+            12.103515625,
+            10.9365234375
+          ],
+          "loadavg_end": [
+            9.240234375,
+            10.458984375,
+            10.5263671875
+          ],
+          "gnu_time": [
+            "64.56",
+            "0.74",
+            "0.26",
+            "191196",
+            "0"
+          ],
+          "daemon": {
+            "boot_s": 185.76948389178142,
+            "ready_rss_kib": 6705044,
+            "mapped": false,
+            "pid": 7,
+            "argv": [
+              "serve",
+              "--hot",
+              "--plan-in-process",
+              "--port",
+              "35817",
+              "--no-mapped"
+            ],
+            "sampled_request_peak_kib": 7456188
+          }
+        },
+        {
+          "operation": "resolve",
+          "pair": 0,
+          "arm": "local",
+          "harness_exit": 0,
+          "exit": 0,
+          "capped": false,
+          "seconds": 74.76348499115556,
+          "peak_kib": 1710876,
+          "path": "/tmp/c27-local-mem2-head1733-selected-pilot/resolve-0-local",
+          "client_sha256": "7050293bf799fa3ed0db2551d19ab59b1877e06e673fcab09b468d64e666b863",
+          "input_sha256": {
+            "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+            "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+          },
+          "daemon_running": false,
+          "loadavg_start": [
+            9.240234375,
+            10.458984375,
+            10.5263671875
+          ],
+          "loadavg_end": [
+            7.3125,
+            9.59521484375,
+            10.2177734375
+          ],
+          "gnu_time": [
+            "74.66",
+            "72.23",
+            "1.77",
+            "1709216",
+            "0"
+          ],
+          "daemon": null
+        },
+        {
+          "operation": "refresh",
+          "pair": 0,
+          "arm": "local",
+          "harness_exit": 0,
+          "exit": 0,
+          "capped": false,
+          "seconds": 94.10404502786696,
+          "peak_kib": 1135180,
+          "path": "/tmp/c27-local-mem2-head1733-selected-pilot/refresh-0-local",
+          "client_sha256": "7050293bf799fa3ed0db2551d19ab59b1877e06e673fcab09b468d64e666b863",
+          "input_sha256": {
+            "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+            "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+          },
+          "daemon_running": false,
+          "loadavg_start": [
+            7.3125,
+            9.59521484375,
+            10.2177734375
+          ],
+          "loadavg_end": [
+            15.0146484375,
+            11.5234375,
+            10.83935546875
+          ],
+          "gnu_time": [
+            "94.00",
+            "91.40",
+            "1.41",
+            "1135072",
+            "0"
+          ],
+          "daemon": null
+        },
+        {
+          "operation": "refresh",
+          "pair": 0,
+          "arm": "loaded",
+          "harness_exit": 0,
+          "exit": 0,
+          "capped": false,
+          "seconds": 74.06662077084184,
+          "peak_kib": 172816,
+          "path": "/tmp/c27-local-mem2-head1733-selected-pilot/refresh-0-loaded",
+          "client_sha256": "7050293bf799fa3ed0db2551d19ab59b1877e06e673fcab09b468d64e666b863",
+          "input_sha256": {
+            "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+            "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+          },
+          "daemon_running": true,
+          "loadavg_start": [
+            15.734375,
+            11.73095703125,
+            10.91015625
+          ],
+          "loadavg_end": [
+            16.70458984375,
+            14.8779296875,
+            12.47314453125
+          ],
+          "gnu_time": [
+            "73.98",
+            "1.13",
+            "0.62",
+            "170560",
+            "0"
+          ],
+          "daemon": {
+            "boot_s": 201.7372068357654,
+            "ready_rss_kib": 6719076,
+            "mapped": false,
+            "pid": 59,
+            "argv": [
+              "serve",
+              "--hot",
+              "--plan-in-process",
+              "--port",
+              "45281",
+              "--no-mapped"
+            ],
+            "sampled_request_peak_kib": 7128464
+          }
+        }
+      ]
+    },
+    "build_1737": [
+      {
+        "name": "cache",
+        "exit": 0
+      },
+      {
+        "name": "native",
+        "exit": 0
+      },
+      {
+        "name": "default",
+        "exit": 0
+      }
+    ],
+    "gates_1737": [
+      {
+        "name": "fuzz",
+        "exit": 0
+      },
+      {
+        "name": "head-view",
+        "exit": 0
+      },
+      {
+        "name": "head-view-mapped",
+        "exit": 0
+      },
+      {
+        "name": "local17",
+        "exit": 0
+      },
+      {
+        "name": "cross",
+        "exit": 0
+      },
+      {
+        "name": "remote-socket",
+        "exit": 0
+      },
+      {
+        "name": "remote-serve",
+        "exit": 0
+      },
+      {
+        "name": "retry",
+        "exit": 0
+      },
+      {
+        "name": "limits",
+        "exit": 0
+      },
+      {
+        "name": "crash",
+        "exit": 0
+      },
+      {
+        "name": "daemon-crash",
+        "exit": 0
+      },
+      {
+        "name": "workflow",
+        "exit": 0
+      },
+      {
+        "name": "no-sorry",
+        "exit": 0
+      },
+      {
+        "name": "tcb",
+        "exit": 0
+      },
+      {
+        "name": "board",
+        "exit": 0,
+        "initial_exit": 1,
+        "initial_reason": "incoming P2 board JSON formatting; parsed data preserved by canonical formatting"
+      },
+      {
+        "name": "statements",
+        "exit": 0
+      }
+    ],
+    "audit_1737": {
+      "theorems_added": [
+        "Mochi.Disk.LocatedTasks.frames_eq",
+        "Mochi.Disk.LocatedTasks.collect_jobs",
+        "Mochi.Disk.LocatedTasks.frames_eq_dense",
+        "Mochi.Foot.CheckoutNumbered.query_eq",
+        "Mochi.Foot.LocalRefreshViews.changed_self",
+        "Mochi.Foot.LocalRefreshViews.changed_version_eq",
+        "Mochi.Foot.LocalResolveFlat.sparse_thin",
+        "Mochi.Foot.ColdRowsAnc.has_eq",
+        "Mochi.Foot.ColdRowsAnc.stale_eq",
+        "Mochi.Foot.ColdRowsAnc.rows_eq",
+        "Mochi.Foot.ColdRowsAnc.fastRows_eq",
+        "Mochi.Foot.LocalRRSelected.tryResolve_sound",
+        "Mochi.Foot.LocalRRSelected.finish_resolve",
+        "Mochi.Foot.LocalRRSelected.tryResolve_project",
+        "Mochi.Foot.LocalRRSelected.prepared_cold_eq",
+        "Mochi.Foot.LocalRRSelected.canonical_entry_ref",
+        "Mochi.Foot.LocalRRSelected.cached_eq",
+        "Mochi.Foot.LocalRefreshPair.materialShared_eq",
+        "Mochi.Foot.LocalRRPair.plan_cold_eq",
+        "Mochi.Foot.LocalRRPair.prepared_cold_eq",
+        "Mochi.Foot.LocalRefreshPair.build_exact",
+        "Mochi.Foot.LocalRRPair.fileReader_eq",
+        "Mochi.Foot.LocalRRPair.inner_eq",
+        "Mochi.Foot.LocalRRPair.plan_eq",
+        "Mochi.Foot.LocalRefreshPair.tables_exact",
+        "Mochi.Foot.LocalRefreshPair.material_eq",
+        "Mochi.Foot.LocalRRPair.files_eq",
+        "Mochi.Foot.LocalRefreshPair.refreshWith_eq",
+        "Mochi.Foot.LocalRRPair.prepare_eq",
+        "Mochi.Foot.LocalRRPair.entry_eq",
+        "Mochi.Foot.LocalResolveProjection.changes_eq",
+        "Mochi.Foot.LocalResolveProjection.prepare_eq",
+        "Mochi.Foot.LocalResolveProjection.items_eq",
+        "Mochi.Foot.LocalResolveProjection.callback_eq",
+        "Mochi.Foot.LocalResolveProjection.extra_append",
+        "Mochi.Foot.LocalResolveProjection.project_append",
+        "Mochi.Foot.LocalResolveProjection.actsWith_eq",
+        "Mochi.Foot.LocalResolveProjection.acts_eq",
+        "Mochi.Foot.LocalResolveReply.replyIndexed_eq",
+        "Mochi.Foot.LocalResolveReply.touches_eq",
+        "Mochi.Foot.LocalResolveReply.reads_eq",
+        "Mochi.Foot.LocalResolveReply.replyDirect_eq",
+        "Mochi.Foot.LocalResolveReply.landCertified_eq",
+        "Mochi.Foot.LocalResolveSparse.landingLazy_eq",
+        "Mochi.Foot.LocalResolveSparse.landing_filter",
+        "Mochi.Foot.LocalResolveSparse.filter_absorb",
+        "Mochi.Foot.LocalResolveSparse.extra_eq",
+        "Mochi.Foot.LocalResolveSparse.filterMap_congr",
+        "Mochi.Foot.LocalResolveSparse.landing_dropped_filter",
+        "Mochi.Foot.LocalResolveSparse.selected_filter",
+        "Mochi.Foot.LocalResolveSparse.dropped_eq",
+        "Mochi.Foot.LocalResolveSparse.selected_dropped_filter",
+        "Mochi.Foot.LocalResolveSparse.any_absorb",
+        "Mochi.Foot.LocalResolveSparse.wanted_needed",
+        "Mochi.Foot.LocalResolveSparse.stale_empty",
+        "Mochi.Foot.LocalResolveSparse.query_eq",
+        "Mochi.Foot.LocalResolveSparse.items_eq",
+        "Mochi.Foot.LocalResolveSparse.callback_eq",
+        "Mochi.Foot.LocalResolveSparse.path_filter",
+        "Mochi.Foot.LocalResolveSparse.filterMap_guard",
+        "Mochi.Foot.LocalResolveSparse.staleLazy_eq",
+        "Mochi.Foot.LocalResolveSparse.conflicts_eq",
+        "Mochi.Foot.LocalResolveSparse.files_eq",
+        "Mochi.Foot.SelectedColdRows.collect_conflicted",
+        "Mochi.Foot.SelectedColdRows.key_mem",
+        "Mochi.Foot.SelectedColdRows.cold_sound",
+        "Mochi.Foot.SelectedColdRows.rows_eq",
+        "Mochi.Foot.SelectedColdRows.filter_row",
+        "Mochi.Foot.SelectedColdRows.canonical_ok",
+        "Mochi.Foot.BasisTree.reader_eq",
+        "Mochi.Foot.BasisTree.basisAt_map",
+        "Mochi.Foot.BasisTree.basisTab_map",
+        "Mochi.Foot.BasisTree.snap_keeps",
+        "Mochi.Foot.BasisTree.readerAt_eq",
+        "Mochi.Foot.BasisTree.snap_known",
+        "Mochi.Foot.BasisTree.saved_map",
+        "Mochi.Foot.BasisTree.saved_known",
+        "Mochi.Foot.BasisTree.saved_eq",
+        "Mochi.Foot.CheckoutTree.sides_map",
+        "Mochi.Foot.CheckoutTree.actions_eq",
+        "Mochi.Foot.CheckoutTree.rows_map",
+        "Mochi.Foot.CheckoutTree.saved_map",
+        "Mochi.Foot.CheckoutTree.modes_map",
+        "Mochi.Foot.CheckoutTree.texts_map",
+        "Mochi.Foot.CheckoutTree.tab_map",
+        "Mochi.Foot.CheckoutTree.saved_known",
+        "Mochi.Foot.CheckoutTree.acts_map",
+        "Mochi.Foot.CheckoutTree.items_eq",
+        "Mochi.Foot.ColdRowsShared.stale_eq",
+        "Mochi.Foot.ColdRowsShared.get_eq",
+        "Mochi.Foot.ColdRowsShared.edges_eq",
+        "Mochi.Foot.ColdRowsShared.rows_eq_shared",
+        "Mochi.Foot.ColdRowsShared.rows_eq",
+        "Mochi.Foot.LocalLand.fusedDataKeys_eq",
+        "Mochi.Foot.LocalLand.fusedData_eq_keys",
+        "Mochi.Foot.LocalLand.depsWithKeys_eq",
+        "Mochi.Foot.LocalTableMeta.owners_eq",
+        "Mochi.Foot.LocalTableMeta.scan_eq",
+        "Mochi.Foot.LocalTableMeta.writers_eq",
+        "Mochi.Foot.LocalTableMeta.mono_eq",
+        "Mochi.Foot.SnapshotDense.prepare_eq",
+        "Mochi.Foot.SnapshotDense.step_size",
+        "Mochi.Foot.SnapshotDense.fold_rel",
+        "Mochi.Foot.SnapshotDense.step_rel",
+        "Mochi.Foot.SnapshotDense.run_schedule_eq",
+        "Mochi.Foot.TreePastGroupsUse.expand_eq_groups",
+        "Mochi.Foot.TreeQueryRecent.reader_eq",
+        "Mochi.Foot.TreeQueryRecent.lookup_eq",
+        "Mochi.Foot.TreeQueryRecent.reader_eq_recent",
+        "Mochi.Shell.FootRead.buildMeta_eq",
+        "Mochi.Shell.FootRead.tablesTasks_eq",
+        "Mochi.Shell.FootRead.tables_eq_tasks",
+        "Mochi.Shell.FootRead.build_eq_meta"
+      ],
+      "theorems": 10908,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [
+        "Mochi.Foot.CheckoutMerge.plan_sound",
+        "Mochi.Foot.CheckoutMerge.plan_eq",
+        "Mochi.Foot.CheckoutMergeTab.multi_eq",
+        "Mochi.Foot.CheckoutMergeTab.route_eq",
+        "Mochi.Foot.CheckoutNumbered.plan_sound",
+        "Mochi.Foot.CheckoutNumbered.nativePlan_eq",
+        "Mochi.Foot.CheckoutNumbered.plan_eq",
+        "Mochi.Foot.CheckoutNumbered.numbered_eq",
+        "Mochi.Foot.CheckoutNumbered.nativePlan_sound",
+        "Mochi.Foot.EverydayBasis.produce_eq",
+        "Mochi.Foot.EverydayIndexed.plan_eq",
+        "Mochi.Foot.EverydayIndexed.plan_sound",
+        "Mochi.Foot.EverydayPlan.plan_eq",
+        "Mochi.Foot.EverydayPlan.plan_sound",
+        "Mochi.Foot.ResolveEveryday.plan_sound",
+        "Mochi.Foot.ResolveEveryday.plan_eq",
+        "Mochi.Foot.LocalQueryRR.plan_eq",
+        "Mochi.Foot.LocalQueryRR.plan_prepare_eq",
+        "Mochi.Foot.LocalQueryRR.entry_eq",
+        "Mochi.Foot.LocalQueryRefresh.flatPlan_eq",
+        "Mochi.Foot.LocalQueryRefresh.refresh_eq",
+        "Mochi.Foot.LocalQueryResolve.plan_eq",
+        "Mochi.Foot.LocalQueryResolve.resolve_eq",
+        "Mochi.Foot.LocalRefreshViews.singleClean_eq",
+        "Mochi.Foot.LocalRefreshViews.result_eq",
+        "Mochi.Foot.LocalRefreshViews.readResult_eq",
+        "Mochi.Foot.LocalResolveFlat.acts_eq",
+        "Mochi.Foot.LocalResolveFlat.checked_eq",
+        "Mochi.Foot.LocalResolveFlat.actsWith_eq",
+        "Mochi.Foot.TreeQueryCold.cold_eq"
+      ],
+      "approved_changed": []
+    },
+    "binary_manifest_1737": {
+      "source_base": 1737,
+      "source_patch": "P7 bounded paired-file and selected-row consumers",
+      "binaries": {
+        "mochi": "dd1bff89f2df1ee7f73dd3577a3a7e6e98509c45083bdc72ac042e1ebadb8179",
+        "mochid": "6fcd96868a391b97db9a35ab984a5ac2c02efb3538da1d90e6f6ba126d4039cf",
+        "mogi": "7969f4b1e75bf03b73ddee57572900f1d79b4f1afaded72f96603c623db48f39"
+      }
+    },
+    "incoming_lean_hashes": {
+      "spec/Mochid.lean": "2eebc11e0ec83e4f5c916e719a9f637052bb6e8e6a26c7438a17bf830e466ba1",
+      "spec/Mochi/Disk/LocatedTasks.lean": "36bb16d9b901a55b7d01cac120ecec91abb8cb33b8bfbbe8b231ce782306c4a8",
+      "spec/Mochi/Foot/LocalRRQueries.lean": "73dafded59a535cc2f9bf9b62642b4f9ef931b3e093a63580ddd7556eee28445",
+      "spec/Mochi/Foot/CheckoutMergeTab.lean": "eaee22416f30c460938267d9ac7d5f1f848c57f5bafebb4f607469559d133213",
+      "spec/Mochi/Foot/CheckoutNumbered.lean": "883001240ffe403571459851fb458b38ed7a5cc65c697f986a4b10b349664758",
+      "spec/Mochi/Foot/EverydayBasis.lean": "628354bcfa0076649207b0eac100b98bd29a88532b03e73f3d26894ea7a827f6",
+      "spec/Mochi/Foot/BasisTree.lean": "d36feec7bffc865b0533694a4af8613ee2007b5b612e2b983470d6241b53513a",
+      "spec/Mochi/Foot/CheckoutTree.lean": "88b5054d44b2bbd18e6fadd964e77edf3ff665517720a0ed17d53ac36f6e8ae8",
+      "spec/Mochi/Foot/ColdRowsShared.lean": "39960f105cf9bdf71a47884c02a0c996a33cfed926406f7da78e83b04748071b",
+      "spec/Mochi/Foot/LocalLandDeps.lean": "b658af60692adff44b67a8de8f162c9ea19913b2bd6b1ab9a954aba7168e6186",
+      "spec/Mochi/Foot/LocalTableMeta.lean": "daac7466b3a31df8fab4809113482ca4034c700735b88b5c7d511ca347e238a0",
+      "spec/Mochi/Foot/SnapshotDense.lean": "f40cc2d31599e722cf505904011dd41ab7a6fb2613a7725c1838a4caf8c14152",
+      "spec/Mochi/Foot/TreePastGroupsUse.lean": "978ca2ad9a7468b06488a23fd28ece095c8d312ea52f67a221bb825facf1af79",
+      "spec/Mochi/Foot/TreeQueryReader.lean": "5fc4aea0a4778a65541cc6990066e4312462506837d62b406c0862433baca445",
+      "spec/Mochi/Foot/TreeQueryRecent.lean": "fc658cfbee43d9c357d864787ebdd1cafb7a2f1e8e75d5b7ec33b0721c81a23b",
+      "spec/Mochi/Shell/FootRead.lean": "b9e56c64bf85c820dd4609dc8cbce86c23e9b567b371ab266eba9357b15438a5",
+      "spec/Mochi/Foot/Check/LocalRR.lean": "bafa149160e8ea12b50a0618bf2ea7ac0375a2c36ceeb988bc36e67287187f47"
+    },
+    "board_format_only": {
+      "path": "coord/tasks/C27-R-local-rr-readers.json",
+      "parsed_data_unchanged": true,
+      "before_sha256": "257db793d59451d16d9f03169ae13f676d6347da22353f03586dbb3957abc228",
+      "after_sha256": "6584fe5314e251dfbae5b99e1ed811ff35aaacab34d0833e44e579b3b3d4e029"
+    },
+    "own_new_theorems": 65,
+    "combined_public_and_own_added_theorems": 113,
+    "generated_prepare_calls_fusedDataKeys": true,
+    "matched_check_1737": {
+      "summary": {
+        "resolve": {
+          "local_median_s": 65.8719601300545,
+          "loaded_median_s": 58.11823716387153,
+          "local_max_peak_kib": 1722388,
+          "pair_ratios": [
+            1.1334129069386671
+          ],
+          "complete_mismatches": 0
+        },
+        "refresh": {
+          "local_median_s": 74.4324027011171,
+          "loaded_median_s": 41.12841709097847,
+          "local_max_peak_kib": 1144072,
+          "pair_ratios": [
+            1.8097560753789346
+          ],
+          "complete_mismatches": 0
+        }
+      },
+      "runs": [
+        {
+          "operation": "resolve",
+          "pair": 0,
+          "arm": "loaded",
+          "harness_exit": 0,
+          "exit": 0,
+          "capped": false,
+          "seconds": 58.11823716387153,
+          "peak_kib": 168120,
+          "path": "/tmp/c27-local-mem2-head1737-selected-pilot/resolve-0-loaded",
+          "client_sha256": "dd1bff89f2df1ee7f73dd3577a3a7e6e98509c45083bdc72ac042e1ebadb8179",
+          "input_sha256": {
+            "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+            "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+          },
+          "daemon_running": true,
+          "loadavg_start": [
+            5.06787109375,
+            7.4521484375,
+            9.8212890625
+          ],
+          "loadavg_end": [
+            9.27294921875,
+            7.99169921875,
+            9.52783203125
+          ],
+          "gnu_time": [
+            "58.07",
+            "1.11",
+            "0.52",
+            "166424",
+            "0"
+          ],
+          "daemon": {
+            "boot_s": 146.4936331231147,
+            "ready_rss_kib": 6686672,
+            "mapped": false,
+            "pid": 8,
+            "argv": [
+              "serve",
+              "--hot",
+              "--plan-in-process",
+              "--port",
+              "41943",
+              "--no-mapped"
+            ],
+            "sampled_request_peak_kib": 7431108
+          }
+        },
+        {
+          "operation": "resolve",
+          "pair": 0,
+          "arm": "local",
+          "harness_exit": 0,
+          "exit": 0,
+          "capped": false,
+          "seconds": 65.8719601300545,
+          "peak_kib": 1722388,
+          "path": "/tmp/c27-local-mem2-head1737-selected-pilot/resolve-0-local",
+          "client_sha256": "dd1bff89f2df1ee7f73dd3577a3a7e6e98509c45083bdc72ac042e1ebadb8179",
+          "input_sha256": {
+            "objects": "0202439e3d7fa3de604257b7f904c4f4f4d2e8dfab5a98750b522f98665f9337",
+            "log": "5b4f31052bb752fe6e6182f73ecc179e13f223bdc34add3e25e5008769beb3f5"
+          },
+          "daemon_running": false,
+          "loadavg_start": [
+            9.0908203125,
+            7.97509765625,
+            9.51416015625
+          ],
+          "loadavg_end": [
+            9.98388671875,
+            8.33935546875,
+            9.5283203125
+          ],
+          "gnu_time": [
+            "65.82",
+            "66.31",
+            "0.93",
+            "1721856",
+            "0"
+          ],
+          "daemon": null
+        },
+        {
+          "operation": "refresh",
+          "pair": 0,
+          "arm": "local",
+          "harness_exit": 0,
+          "exit": 0,
+          "capped": false,
+          "seconds": 74.4324027011171,
+          "peak_kib": 1144072,
+          "path": "/tmp/c27-local-mem2-head1737-selected-pilot/refresh-0-local",
+          "client_sha256": "dd1bff89f2df1ee7f73dd3577a3a7e6e98509c45083bdc72ac042e1ebadb8179",
+          "input_sha256": {
+            "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+            "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+          },
+          "daemon_running": false,
+          "loadavg_start": [
+            9.98388671875,
+            8.33935546875,
+            9.5283203125
+          ],
+          "loadavg_end": [
+            14.08642578125,
+            10.197265625,
+            10.1005859375
+          ],
+          "gnu_time": [
+            "74.32",
+            "75.08",
+            "1.41",
+            "1143368",
+            "0"
+          ],
+          "daemon": null
+        },
+        {
+          "operation": "refresh",
+          "pair": 0,
+          "arm": "loaded",
+          "harness_exit": 0,
+          "exit": 0,
+          "capped": false,
+          "seconds": 41.12841709097847,
+          "peak_kib": 185932,
+          "path": "/tmp/c27-local-mem2-head1737-selected-pilot/refresh-0-loaded",
+          "client_sha256": "dd1bff89f2df1ee7f73dd3577a3a7e6e98509c45083bdc72ac042e1ebadb8179",
+          "input_sha256": {
+            "objects": "19d7c31635f21d84d963146b85af4dafcf4cd63d7402b8879f6ea7bb0931ba63",
+            "log": "43477d3a06565b6d0e99267833bffbfdbc3902966689c1449cc35bccdf9b2245"
+          },
+          "daemon_running": true,
+          "loadavg_start": [
+            14.0791015625,
+            10.2607421875,
+            10.12158203125
+          ],
+          "loadavg_end": [
+            8.57861328125,
+            9.876953125,
+            10.0517578125
+          ],
+          "gnu_time": [
+            "41.02",
+            "0.94",
+            "0.32",
+            "184976",
+            "0"
+          ],
+          "daemon": {
+            "boot_s": 193.60857911594212,
+            "ready_rss_kib": 6729988,
+            "mapped": false,
+            "pid": 72,
+            "argv": [
+              "serve",
+              "--hot",
+              "--plan-in-process",
+              "--port",
+              "35509",
+              "--no-mapped"
+            ],
+            "sampled_request_peak_kib": 7132224
+          }
+        }
+      ],
+      "pair_count_per_operation": 1,
+      "artifacts": "/tmp/c27-local-mem2-head1737-selected-pilot"
+    },
+    "current_mismatches": 0,
+    "old_theorem_statements_changed": [],
+    "old_spec_definitions_changed": [],
+    "publication_base": 1742,
+    "incoming_after_measurement": [
+      [
+        "changed",
+        "spec/Mochid.lean"
+      ],
+      [
+        "changed",
+        "spec/Mochi/Foot/Reads.lean"
+      ],
+      [
+        "changed",
+        "spec/Mochi/Remote/WsNewB.lean"
+      ],
+      [
+        "changed",
+        "coord/tasks/C27-R-local-rr-readers.json"
+      ],
+      [
+        "changed",
+        "coord/tasks/C27-R-mapped-refresh.json"
+      ],
+      [
+        "changed",
+        "coord/tasks/C27-R-view-mapped-merged.json"
+      ],
+      [
+        "added",
+        "coord/tasks/C27-R-lane-deadline.json"
+      ],
+      [
+        "changed",
+        "coord/tasks/C27-R-spec-family.json"
+      ]
+    ],
+    "runtime_delta_after_measurement": "Only unreferenced workspace-view helpers and mapped diagnostics behind an absent debug flag; existing local RR bodies unchanged",
+    "duplicate_format_fix": "P5 landed the same P2 board normalization in1740; our redundant local format delta was restored to exact1737baseline SHA257db793... then1742owner content arrived through refresh",
+    "publication_checks": [
+      {
+        "name": "native",
+        "exit": 0
+      },
+      {
+        "name": "default",
+        "exit": 0
+      },
+      {
+        "name": "local17",
+        "exit": 0
+      },
+      {
+        "name": "head-view",
+        "exit": 0,
+        "initial_exit": 127,
+        "initial_reason": "incremental runner PATH lacked python3; added its directory"
+      },
+      {
+        "name": "head-view-mapped",
+        "exit": 0
+      },
+      {
+        "name": "no-sorry",
+        "exit": 0
+      },
+      {
+        "name": "tcb",
+        "exit": 0
+      },
+      {
+        "name": "board",
+        "exit": 0
+      },
+      {
+        "name": "statements",
+        "exit": 0
+      }
+    ],
+    "publication_audit": {
+      "theorems_added": [
+        "Mochi.Disk.LocatedTasks.frames_eq",
+        "Mochi.Disk.LocatedTasks.collect_jobs",
+        "Mochi.Disk.LocatedTasks.frames_eq_dense",
+        "Mochi.Foot.CheckoutNumbered.query_eq",
+        "Mochi.Foot.LocalRefreshViews.changed_self",
+        "Mochi.Foot.LocalRefreshViews.changed_version_eq",
+        "Mochi.Foot.LocalResolveFlat.sparse_thin",
+        "Mochi.Foot.ColdRowsAnc.has_eq",
+        "Mochi.Foot.ColdRowsAnc.stale_eq",
+        "Mochi.Foot.ColdRowsAnc.rows_eq",
+        "Mochi.Foot.ColdRowsAnc.fastRows_eq",
+        "Mochi.Foot.LocalRRSelected.tryResolve_sound",
+        "Mochi.Foot.LocalRRSelected.finish_resolve",
+        "Mochi.Foot.LocalRRSelected.tryResolve_project",
+        "Mochi.Foot.LocalRRSelected.prepared_cold_eq",
+        "Mochi.Foot.LocalRRSelected.canonical_entry_ref",
+        "Mochi.Foot.LocalRRSelected.cached_eq",
+        "Mochi.Foot.LocalRefreshPair.materialShared_eq",
+        "Mochi.Foot.LocalRRPair.plan_cold_eq",
+        "Mochi.Foot.LocalRRPair.prepared_cold_eq",
+        "Mochi.Foot.LocalRefreshPair.build_exact",
+        "Mochi.Foot.LocalRRPair.fileReader_eq",
+        "Mochi.Foot.LocalRRPair.inner_eq",
+        "Mochi.Foot.LocalRRPair.plan_eq",
+        "Mochi.Foot.LocalRefreshPair.tables_exact",
+        "Mochi.Foot.LocalRefreshPair.material_eq",
+        "Mochi.Foot.LocalRRPair.files_eq",
+        "Mochi.Foot.LocalRefreshPair.refreshWith_eq",
+        "Mochi.Foot.LocalRRPair.prepare_eq",
+        "Mochi.Foot.LocalRRPair.entry_eq",
+        "Mochi.Foot.LocalResolveProjection.changes_eq",
+        "Mochi.Foot.LocalResolveProjection.prepare_eq",
+        "Mochi.Foot.LocalResolveProjection.items_eq",
+        "Mochi.Foot.LocalResolveProjection.callback_eq",
+        "Mochi.Foot.LocalResolveProjection.extra_append",
+        "Mochi.Foot.LocalResolveProjection.project_append",
+        "Mochi.Foot.LocalResolveProjection.actsWith_eq",
+        "Mochi.Foot.LocalResolveProjection.acts_eq",
+        "Mochi.Foot.LocalResolveReply.replyIndexed_eq",
+        "Mochi.Foot.LocalResolveReply.touches_eq",
+        "Mochi.Foot.LocalResolveReply.reads_eq",
+        "Mochi.Foot.LocalResolveReply.replyDirect_eq",
+        "Mochi.Foot.LocalResolveReply.landCertified_eq",
+        "Mochi.Foot.LocalResolveSparse.landingLazy_eq",
+        "Mochi.Foot.LocalResolveSparse.landing_filter",
+        "Mochi.Foot.LocalResolveSparse.filter_absorb",
+        "Mochi.Foot.LocalResolveSparse.extra_eq",
+        "Mochi.Foot.LocalResolveSparse.filterMap_congr",
+        "Mochi.Foot.LocalResolveSparse.landing_dropped_filter",
+        "Mochi.Foot.LocalResolveSparse.selected_filter",
+        "Mochi.Foot.LocalResolveSparse.dropped_eq",
+        "Mochi.Foot.LocalResolveSparse.selected_dropped_filter",
+        "Mochi.Foot.LocalResolveSparse.any_absorb",
+        "Mochi.Foot.LocalResolveSparse.wanted_needed",
+        "Mochi.Foot.LocalResolveSparse.stale_empty",
+        "Mochi.Foot.LocalResolveSparse.query_eq",
+        "Mochi.Foot.LocalResolveSparse.items_eq",
+        "Mochi.Foot.LocalResolveSparse.callback_eq",
+        "Mochi.Foot.LocalResolveSparse.path_filter",
+        "Mochi.Foot.LocalResolveSparse.filterMap_guard",
+        "Mochi.Foot.LocalResolveSparse.staleLazy_eq",
+        "Mochi.Foot.LocalResolveSparse.conflicts_eq",
+        "Mochi.Foot.LocalResolveSparse.files_eq",
+        "Mochi.Foot.SelectedColdRows.collect_conflicted",
+        "Mochi.Foot.SelectedColdRows.key_mem",
+        "Mochi.Foot.SelectedColdRows.cold_sound",
+        "Mochi.Foot.SelectedColdRows.rows_eq",
+        "Mochi.Foot.SelectedColdRows.filter_row",
+        "Mochi.Foot.SelectedColdRows.canonical_ok",
+        "Mochi.Foot.BasisTree.reader_eq",
+        "Mochi.Foot.BasisTree.basisAt_map",
+        "Mochi.Foot.BasisTree.basisTab_map",
+        "Mochi.Foot.BasisTree.snap_keeps",
+        "Mochi.Foot.BasisTree.readerAt_eq",
+        "Mochi.Foot.BasisTree.snap_known",
+        "Mochi.Foot.BasisTree.saved_map",
+        "Mochi.Foot.BasisTree.saved_known",
+        "Mochi.Foot.BasisTree.saved_eq",
+        "Mochi.Foot.CheckoutTree.sides_map",
+        "Mochi.Foot.CheckoutTree.actions_eq",
+        "Mochi.Foot.CheckoutTree.rows_map",
+        "Mochi.Foot.CheckoutTree.saved_map",
+        "Mochi.Foot.CheckoutTree.modes_map",
+        "Mochi.Foot.CheckoutTree.texts_map",
+        "Mochi.Foot.CheckoutTree.tab_map",
+        "Mochi.Foot.CheckoutTree.saved_known",
+        "Mochi.Foot.CheckoutTree.acts_map",
+        "Mochi.Foot.CheckoutTree.items_eq",
+        "Mochi.Foot.ColdRowsShared.stale_eq",
+        "Mochi.Foot.ColdRowsShared.get_eq",
+        "Mochi.Foot.ColdRowsShared.edges_eq",
+        "Mochi.Foot.ColdRowsShared.rows_eq_shared",
+        "Mochi.Foot.ColdRowsShared.rows_eq",
+        "Mochi.Foot.LocalLand.fusedDataKeys_eq",
+        "Mochi.Foot.LocalLand.fusedData_eq_keys",
+        "Mochi.Foot.LocalLand.depsWithKeys_eq",
+        "Mochi.Foot.LocalTableMeta.owners_eq",
+        "Mochi.Foot.LocalTableMeta.scan_eq",
+        "Mochi.Foot.LocalTableMeta.writers_eq",
+        "Mochi.Foot.LocalTableMeta.mono_eq",
+        "Mochi.Foot.SnapshotDense.prepare_eq",
+        "Mochi.Foot.SnapshotDense.step_size",
+        "Mochi.Foot.SnapshotDense.fold_rel",
+        "Mochi.Foot.SnapshotDense.step_rel",
+        "Mochi.Foot.SnapshotDense.run_schedule_eq",
+        "Mochi.Foot.TreePastGroupsUse.expand_eq_groups",
+        "Mochi.Foot.TreeQueryRecent.reader_eq",
+        "Mochi.Foot.TreeQueryRecent.lookup_eq",
+        "Mochi.Foot.TreeQueryRecent.reader_eq_recent",
+        "Mochi.Foot.readHeadView_eq",
+        "Mochi.Shell.FootRead.buildMeta_eq",
+        "Mochi.Shell.FootRead.tablesTasks_eq",
+        "Mochi.Shell.FootRead.tables_eq_tasks",
+        "Mochi.Shell.FootRead.build_eq_meta"
+      ],
+      "theorems": 10908,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "spec_defs": 173,
+      "ok": true,
+      "meaning_exact": true,
+      "meaning_changed": [
+        "Mochi.Foot.CheckoutMerge.plan_sound",
+        "Mochi.Foot.CheckoutMerge.plan_eq",
+        "Mochi.Foot.CheckoutMergeTab.multi_eq",
+        "Mochi.Foot.CheckoutMergeTab.route_eq",
+        "Mochi.Foot.CheckoutNumbered.plan_sound",
+        "Mochi.Foot.CheckoutNumbered.nativePlan_eq",
+        "Mochi.Foot.CheckoutNumbered.plan_eq",
+        "Mochi.Foot.CheckoutNumbered.numbered_eq",
+        "Mochi.Foot.CheckoutNumbered.nativePlan_sound",
+        "Mochi.Foot.EverydayBasis.produce_eq",
+        "Mochi.Foot.EverydayIndexed.plan_eq",
+        "Mochi.Foot.EverydayIndexed.plan_sound",
+        "Mochi.Foot.EverydayPlan.plan_eq",
+        "Mochi.Foot.EverydayPlan.plan_sound",
+        "Mochi.Foot.ResolveEveryday.plan_sound",
+        "Mochi.Foot.ResolveEveryday.plan_eq",
+        "Mochi.Foot.LocalQueryRR.plan_eq",
+        "Mochi.Foot.LocalQueryRR.plan_prepare_eq",
+        "Mochi.Foot.LocalQueryRR.entry_eq",
+        "Mochi.Foot.LocalQueryRefresh.flatPlan_eq",
+        "Mochi.Foot.LocalQueryRefresh.refresh_eq",
+        "Mochi.Foot.LocalQueryResolve.plan_eq",
+        "Mochi.Foot.LocalQueryResolve.resolve_eq",
+        "Mochi.Foot.LocalRefreshViews.singleClean_eq",
+        "Mochi.Foot.LocalRefreshViews.result_eq",
+        "Mochi.Foot.LocalRefreshViews.readResult_eq",
+        "Mochi.Foot.LocalResolveFlat.acts_eq",
+        "Mochi.Foot.LocalResolveFlat.checked_eq",
+        "Mochi.Foot.LocalResolveFlat.actsWith_eq",
+        "Mochi.Foot.TreeQueryCold.cold_eq"
+      ],
+      "approved_changed": []
+    },
+    "publication_binary_manifest": {
+      "source_base": 1742,
+      "timed_source_base": 1737,
+      "binaries": {
+        "mochi": "0b680e3f3f84218b2a9e0ddbb2ff1bcaf631dca445dbe1c011773bb968d2dafa",
+        "mochid": "5c3958cd7f12ba22e604646e414618a0ea8be6721d60fcf39ce5f69198326104"
+      }
+    }
+  },
+  "measurement_source_base": 1737
+}

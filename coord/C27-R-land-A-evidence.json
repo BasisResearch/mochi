@@ -1,0 +1,137 @@
+{
+ "base": 1786,
+ "proofs": {
+  "doSnapshot_batch_frames": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "doSnapshot_batch_load": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "appendedTo_of_noEffect": [
+   "propext",
+   "Quot.sound"
+  ],
+  "landWith_refusal_no_effect_of_report": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "landChecked_refusal_no_effect_of_report": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "retryActs_refusal_no_effect": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ]
+ },
+ "statement_gate": {
+  "theorems_added": [
+   "Mochi.Impl.Agent.doSnapshot_batch_frames",
+   "Mochi.Impl.Agent.doSnapshot_batch_load",
+   "Mochi.Impl.Agent.landWith_refusal_no_effect_of_report",
+   "Mochi.Impl.Agent.appendedTo_of_noEffect",
+   "Mochi.Impl.Agent.landChecked_refusal_no_effect_of_report",
+   "Mochi.Impl.Agent.retryActs_refusal_no_effect"
+  ],
+  "theorems": 11185,
+  "statements_changed": [],
+  "spec_defs_changed": [],
+  "spec_defs": 173,
+  "ok": true,
+  "meaning_exact": true,
+  "meaning_changed": [],
+  "approved_changed": []
+ },
+ "baseline": {
+  "base": 1786,
+  "workspace": "p2-land-a-base1786",
+  "path": "/data/home/kirancodes/Documents/code/mochi-ws/ws/p2-land-a-base1786/spec",
+  "unmodified_snapshot": true
+ },
+ "historical_incoming_gate": {
+  "from_base": 1781,
+  "to_base": 1785,
+  "ok": false,
+  "statements_changed": [
+   "Mochi.Foot.RefreshFlat.tryPlanTab_eq_of",
+   "Mochi.Foot.RefreshFlat.rrPlanTab_eq_of",
+   "Mochi.Foot.RefreshFlat.baseTabOf_exact",
+   "Mochi.Foot.RefreshFlat.baseTabOf_c",
+   "Mochi.Foot.RefreshFlat.tryPlanTab_none_eq",
+   "Mochi.Foot.RefreshFlat.planRRFTab_eq_of",
+   "Mochi.Foot.RefreshFlat.tryPlanTab_eq"
+  ],
+  "spec_defs_changed": [],
+  "owner": "codex-s4p5",
+  "item": "C27-R-mapped-refresh-p5-statement-compat",
+  "scope": "Incoming main changes; this patch edits neither RefreshFlatPlan nor RetreatTab."
+ },
+ "gates": [
+  {
+   "check": "native-build",
+   "exit": 0,
+   "wall_s": 37.202
+  },
+  {
+   "check": "default-build",
+   "exit": 0,
+   "wall_s": 4.195
+  },
+  {
+   "check": "leanfacts-build",
+   "exit": 0,
+   "wall_s": 0.486
+  },
+  {
+   "check": "statements",
+   "exit": 0,
+   "wall_s": 195.719
+  },
+  {
+   "check": "fixture",
+   "exit": 0,
+   "wall_s": 1.245
+  },
+  {
+   "check": "no-sorry",
+   "exit": 0,
+   "wall_s": 3.8
+  },
+  {
+   "check": "tcb",
+   "exit": 0,
+   "wall_s": 0.144
+  },
+  {
+   "check": "board",
+   "exit": 0,
+   "wall_s": 0.337
+  },
+  {
+   "check": "axioms",
+   "exit": 0,
+   "wall_s": 1.174
+  }
+ ],
+ "regress": {
+  "exit": 0,
+  "wall_s": 96.594,
+  "summary": [
+   "fuzz regressions: building current mochi and mochid (6 Lean threads)",
+   "fuzz regressions: 21 passed, 1 still failing as expected, 0 failed"
+  ]
+ },
+ "fixture_checks": 5,
+ "no_sorry_text": 0,
+ "existing_statements_unchanged": true,
+ "land_A_closed": false,
+ "reason": "Unrestricted runAOn permits independently supplied incoherent state; executable witness refuses while retaining two appends.",
+ "default": "Keep refusalUnproved unchanged; proposed coherent-entry boundary awaits review."
+}

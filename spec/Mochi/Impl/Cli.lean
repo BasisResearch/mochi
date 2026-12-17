@@ -102,6 +102,13 @@ inductive Cmd where
   /-- Land a change with no content of its own on every head of `main`
   (`deps` = the frontier), so later work has one change to build on. -/
   | mergeHeads (agent intent : String)
+  /-- Land a change whose only edits are MODE changes (C27-R-modes-land): each entry is an
+  inode, the place the author saw it at and the kind it should have. A store mutation has to be
+  a command, because that is the alphabet crash recovery replays (`RunsAs`), and a mode change
+  is no more a snapshot than `mergeHeads` is. Not reachable from `parse`: `mogi import` and a
+  landing with modes build it directly. -/
+  | chmods (agent intent : String)
+      (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
 
 /-- A path argument, split at `/` (empty components dropped). -/
 def splitPath (p : String) : List String := (p.splitOn "/").filter (· != "")
@@ -204,6 +211,25 @@ def doMergeHeads (st : State) (agent intent : String) : Except String (State × 
   pure (⟨objs, st.log ++ recs, s, o.texts ++ st.texts⟩, [.append objFile (frame (changeObjC.enc o)),
     .append logFile (writeRecords Codec.bytes recs), say s!"change {cid} landed\n"])
 
+/-- **A change whose only edits are mode changes** (C27-R-modes-land), the reference's own: the
+same shape as `merge-heads` -- deps are `main`'s frontier, submitted and landed at once -- with
+one tree op per entry at a fresh id, carrying the past the fast expansion derives (the view's
+tree op ids, then this change's earlier ops: `expand_chmods`). -/
+def doChmods (st : State) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
+    (agent intent : String) : Except String (State × List Action) := do
+  let cid := st.nextChange
+  let seen := sortIds (((st.headView.get treePath).asTree.ops).map (·.id))
+  let es : List (Edit repoRegistry) := ops.zipIdx.map fun ((f, p, n, k), j) =>
+    ⟨[], (⟨st.nextId + j, .chmod f p n k,
+      seen ++ (List.range j).map (st.nextId + ·)⟩ : Tree.Op)⟩
+  let o : ChangeObj := ⟨⟨cid, st.frontier, es, [], ⟨agent, intent⟩⟩, []⟩
+  let some (h, objs) := ObjStore.putObj objHash changeObjC o st.objs | throw "hash collision"
+  let some s := st.store.submit o.change | throw "duplicate change id"
+  let some s := s.land cid | throw "cannot land"
+  let recs : List (Record Hash) := [.submit h, .land cid]
+  pure (⟨objs, st.log ++ recs, s, o.texts ++ st.texts⟩, [.append objFile (frame (changeObjC.enc o)),
+    .append logFile (writeRecords Codec.bytes recs), say s!"change {cid} landed\n"])
+
 def showView (v : View) (path : Option String) : List Action :=
   let tops := (v.get treePath).asTree.ops
   match TreeK.flatten ⟨tops⟩ with
@@ -259,6 +285,9 @@ def run (cmd : Cmd) (objBytes logBytes : Bytes) (files : List (List String × By
         | some _ => [.append logFile (writeRecords Codec.bytes [.land c]), say s!"change {c} landed\n"]
         | none => [.err s!"cannot land change {c}\n"]
       | .mergeHeads ag it => match doMergeHeads st ag it with
+        | .ok (_, acts) => acts
+        | .error e => [.err (e ++ "\n")]
+      | .chmods ag it ops => match doChmods st ops ag it with
         | .ok (_, acts) => acts
         | .error e => [.err (e ++ "\n")]
       | _ => []

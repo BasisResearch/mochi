@@ -2680,6 +2680,8 @@ REPORTS += ['text_latin_flush_complete_loaded', 'text_latin_flush_safe_loaded', 
 REPORTS += ['text_latin_complete_loaded_world', 'text_latin_complete_loaded_safe', 'text_latin_complete_loaded_witness']
 REPORTS += ['text_latin_prefix_loaded_world', 'text_latin_prefix_loaded_safe', 'text_latin_prefix_loaded_witness', 'text_latin_span_loaded_world', 'text_latin_span_loaded_safe', 'text_latin_span_loaded_witness']
 REPORTS += ['text_packed_latin_loaded_world', 'text_packed_latin_loaded_safe', 'text_packed_latin_loaded_witness', 'text_escaped_loaded_codes', 'text_escaped_encoding_loaded_world', 'text_escaped_encoding_loaded_safe', 'text_escaped_encoding_loaded_witness', 'text_escaped_latin_loaded_world', 'text_escaped_latin_loaded_safe', 'text_escaped_latin_loaded_witness']
+REPORTS += ['text_packed_raw_positive_loaded_world', 'text_packed_raw_positive_loaded_safe', 'text_packed_raw_positive_loaded_witness', 'text_packed_raw_chunks_loaded_world', 'text_packed_raw_chunks_loaded_safe', 'text_packed_raw_chunks_loaded_witness', 'text_packed_raw_zero_loaded_world', 'text_packed_raw_zero_loaded_safe', 'text_packed_raw_zero_loaded_witness', 'text_escaped_raw_prefix_loaded_world', 'text_escaped_raw_prefix_loaded_safe', 'text_escaped_raw_prefix_loaded_witness', 'text_escaped_raw_zero_loaded_world', 'text_escaped_raw_zero_loaded_safe', 'text_escaped_raw_zero_loaded_witness', 'text_escaped_raw_positive_loaded_world', 'text_escaped_raw_positive_loaded_safe', 'text_escaped_raw_positive_loaded_witness', 'text_escaped_raw_chunks_loaded_world', 'text_escaped_raw_chunks_loaded_safe', 'text_escaped_raw_chunks_loaded_witness']
+REPORTS += ['text_escaped_decode_loaded_world', 'text_escaped_decode_loaded_safe', 'text_escaped_decode_loaded_witness', 'text_packed_latin_rejected_loaded_world', 'text_packed_latin_rejected_loaded_safe', 'text_packed_latin_rejected_loaded_witness', 'text_escaped_latin_rejected_loaded_world', 'text_escaped_latin_rejected_loaded_safe', 'text_escaped_latin_rejected_loaded_witness', 'text_slice_loaded_code', 'text_packed_raw_rejected_loaded_world', 'text_packed_raw_rejected_loaded_safe', 'text_packed_raw_rejected_loaded_witness', 'text_escaped_raw_rejected_loaded_world', 'text_escaped_raw_rejected_loaded_safe', 'text_escaped_raw_rejected_loaded_witness']
 
 
 def text_certificate_lines(hints):
@@ -3682,6 +3684,1668 @@ theorem text_escaped_latin_loaded_witness (retained spanOwned bodyOwned errorOwn
   text_eventually_witness _ _ (text_escaped_latin_loaded_world retained spanOwned bodyOwned errorOwned tables payload data bias pending initial text codeOwned savesSeparate slots
     callSlot escaped callSeparate spanRetained wordRetained spanInputs countValid rowValid textOwned
     stop size pointer counter count offset length bytes retainedSubset heap logicalSpan objectSize objectBytes)
+
+
+theorem text_packed_raw_positive_loaded_world (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (tables : Mochi.Disk.R2.Read.T) (size payload counter : UInt64)
+    (pending : ByteArray) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (payload.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (subset : ∀ address, retained address → owned address)
+    (inputs : PutSliceAdvisedBufferedInputs retained owned (textPackedRawData data size payload)
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter ∨
+      PutSliceAdvisedLargeInputs retained owned (textPackedRawData data size payload)
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter)
+    (separate : PutSliceSourceCountSeparate (textPackedRawData data size payload)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) tables.obj)
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt (putSlicePrologueData (textPackedRawData data size payload)).dmem
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119552).toBitVec 8
+        ((textPackedRawData data size payload).regs.rcx+counter).toBitVec.toInt)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) count)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat,
+      offset∈[209,419,707,729,751,793,828] → ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    Eventually textMachine
+      (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables
+        (textPackedWordsData data).regs.rdx.toNat (textPackedWordsData data).regs.r9.toNat initial pending)
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  have entry : TextPackedRawEntryInputs owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size payload :=
+    ⟨code,codeOwned,sizeWord,pointerWord,sizeOwned,pointerOwned,savesSeparate,slots,localsSeparate,offsetWritable,lengthWritable,packed,raw⟩
+  exact text_packed_raw_positive_world retained owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop tables size payload counter pending initial count
+    entry subset inputs separate maps admission
+
+theorem text_packed_raw_positive_loaded_safe (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (tables : Mochi.Disk.R2.Read.T) (size payload counter : UInt64)
+    (pending : ByteArray) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (payload.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (subset : ∀ address, retained address → owned address)
+    (inputs : PutSliceAdvisedBufferedInputs retained owned (textPackedRawData data size payload)
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter ∨
+      PutSliceAdvisedLargeInputs retained owned (textPackedRawData data size payload)
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter)
+    (separate : PutSliceSourceCountSeparate (textPackedRawData data size payload)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) tables.obj)
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt (putSlicePrologueData (textPackedRawData data size payload)).dmem
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119552).toBitVec 8
+        ((textPackedRawData data size payload).regs.rcx+counter).toBitVec.toInt)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) count)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat,
+      offset∈[209,419,707,729,751,793,828] → ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∀ steps, safePrefix textMachine (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables
+        (textPackedWordsData data).regs.rdx.toNat (textPackedWordsData data).regs.r9.toNat initial pending) steps
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_packed_raw_positive_loaded_world retained owned data bias stop tables size payload counter pending initial count
+    text codeOwned sizeWord pointerWord sizeOwned pointerOwned savesSeparate slots localsSeparate offsetWritable lengthWritable packed raw
+    subset inputs separate maps admission)
+
+theorem text_packed_raw_positive_loaded_witness (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (tables : Mochi.Disk.R2.Read.T) (size payload counter : UInt64)
+    (pending : ByteArray) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (payload.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (subset : ∀ address, retained address → owned address)
+    (inputs : PutSliceAdvisedBufferedInputs retained owned (textPackedRawData data size payload)
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter ∨
+      PutSliceAdvisedLargeInputs retained owned (textPackedRawData data size payload)
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter)
+    (separate : PutSliceSourceCountSeparate (textPackedRawData data size payload)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) tables.obj)
+    (maps : PutSliceAdviceMaps
+      (Mem.storeInt (putSlicePrologueData (textPackedRawData data size payload)).dmem
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119552).toBitVec 8
+        ((textPackedRawData data size payload).regs.rcx+counter).toBitVec.toInt)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) count)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat,
+      offset∈[209,419,707,729,751,793,828] → ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∃ final : WorldState ProcessWorld, (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables
+        (textPackedWordsData data).regs.rdx.toNat (textPackedWordsData data).regs.r9.toNat initial pending) final :=
+  text_eventually_witness _ _ (text_packed_raw_positive_loaded_world retained owned data bias stop tables size payload counter pending initial count
+    text codeOwned sizeWord pointerWord sizeOwned pointerOwned savesSeparate slots localsSeparate offsetWritable lengthWritable packed raw
+    subset inputs separate maps admission)
+
+theorem text_packed_raw_chunks_loaded_world (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (tables : Mochi.Disk.R2.Read.T) (size payload counter : UInt64)
+    (pending : ByteArray) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (payload.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (subset : ∀ address, retained address → owned address)
+    (inputs : PutSliceChunkOriginalInputs retained owned (textPackedRawData data size payload)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter)
+    (separate : PutSliceSourceCountSeparate (textPackedRawData data size payload)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) tables.obj)
+    (maps : ∀ value : Int, PutSliceAdviceMaps
+      (Mem.storeInt (Mem.storeInt (putSlicePrologueData (textPackedRawData data size payload)).dmem
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec 8 0)
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119552).toBitVec 8 value)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) count)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat,
+      offset∈[95,117,509,593,653] → ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    Eventually textMachine
+      (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables
+        (textPackedWordsData data).regs.rdx.toNat (textPackedWordsData data).regs.r9.toNat initial pending)
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  have entry : TextPackedRawEntryInputs owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size payload :=
+    ⟨code,codeOwned,sizeWord,pointerWord,sizeOwned,pointerOwned,savesSeparate,slots,localsSeparate,offsetWritable,lengthWritable,packed,raw⟩
+  exact text_packed_raw_chunks_world retained owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop tables size payload counter pending initial count
+    entry subset inputs separate maps admission
+
+theorem text_packed_raw_chunks_loaded_safe (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (tables : Mochi.Disk.R2.Read.T) (size payload counter : UInt64)
+    (pending : ByteArray) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (payload.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (subset : ∀ address, retained address → owned address)
+    (inputs : PutSliceChunkOriginalInputs retained owned (textPackedRawData data size payload)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter)
+    (separate : PutSliceSourceCountSeparate (textPackedRawData data size payload)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) tables.obj)
+    (maps : ∀ value : Int, PutSliceAdviceMaps
+      (Mem.storeInt (Mem.storeInt (putSlicePrologueData (textPackedRawData data size payload)).dmem
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec 8 0)
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119552).toBitVec 8 value)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) count)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat,
+      offset∈[95,117,509,593,653] → ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∀ steps, safePrefix textMachine (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables
+        (textPackedWordsData data).regs.rdx.toNat (textPackedWordsData data).regs.r9.toNat initial pending) steps
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_packed_raw_chunks_loaded_world retained owned data bias stop tables size payload counter pending initial count
+    text codeOwned sizeWord pointerWord sizeOwned pointerOwned savesSeparate slots localsSeparate offsetWritable lengthWritable packed raw
+    subset inputs separate maps admission)
+
+theorem text_packed_raw_chunks_loaded_witness (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (tables : Mochi.Disk.R2.Read.T) (size payload counter : UInt64)
+    (pending : ByteArray) (initial : OutputWorld) (count : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (payload.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (subset : ∀ address, retained address → owned address)
+    (inputs : PutSliceChunkOriginalInputs retained owned (textPackedRawData data size payload)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter)
+    (separate : PutSliceSourceCountSeparate (textPackedRawData data size payload)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) tables.obj)
+    (maps : ∀ value : Int, PutSliceAdviceMaps
+      (Mem.storeInt (Mem.storeInt (putSlicePrologueData (textPackedRawData data size payload)).dmem
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec 8 0)
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119552).toBitVec 8 value)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) count)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ offset : Nat,
+      offset∈[95,117,509,593,653] → ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+Int64.ofNat offset⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∃ final : WorldState ProcessWorld, (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables
+        (textPackedWordsData data).regs.rdx.toNat (textPackedWordsData data).regs.r9.toNat initial pending) final :=
+  text_eventually_witness _ _ (text_packed_raw_chunks_loaded_world retained owned data bias stop tables size payload counter pending initial count
+    text codeOwned sizeWord pointerWord sizeOwned pointerOwned savesSeparate slots localsSeparate offsetWritable lengthWritable packed raw
+    subset inputs separate maps admission)
+
+theorem text_packed_raw_zero_loaded_world (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (tables : Mochi.Disk.R2.Read.T) (size payload counter : UInt64)
+    (pending : ByteArray) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (payload.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (subset : ∀ address, retained address → owned address)
+    (inputs : PutSliceZeroInputs owned (textPackedRawData data size payload)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop counter)
+    (sizeEq : tables.obj.size=(textPackedRawData data size payload).regs.rsi.toNat)
+    (countOwned : ∀ index, index<8 →
+      owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec+BitVec.ofNat 64 index))
+    (bufferOwned : ∀ index, index<pending.size →
+      owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119808).toBitVec+BitVec.ofNat 64 index))
+    (countWord : Mem.loadInt (textPackedRawData data size payload).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec 8=some (pending.size : Int))
+    (pendingAt : BytesAt (textPackedRawData data size payload).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119808).toBitVec pending.toList)
+    (pendingBound : pending.size≤65536) :
+    Eventually textMachine
+      (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables
+        (textPackedWordsData data).regs.rdx.toNat (textPackedWordsData data).regs.r9.toNat initial pending)
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  have entry : TextPackedRawEntryInputs owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size payload :=
+    ⟨code,codeOwned,sizeWord,pointerWord,sizeOwned,pointerOwned,savesSeparate,slots,localsSeparate,offsetWritable,lengthWritable,packed,raw⟩
+  exact text_packed_raw_zero_world retained owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop tables size payload counter pending initial
+    entry subset inputs sizeEq countOwned bufferOwned countWord pendingAt pendingBound
+
+theorem text_packed_raw_zero_loaded_safe (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (tables : Mochi.Disk.R2.Read.T) (size payload counter : UInt64)
+    (pending : ByteArray) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (payload.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (subset : ∀ address, retained address → owned address)
+    (inputs : PutSliceZeroInputs owned (textPackedRawData data size payload)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop counter)
+    (sizeEq : tables.obj.size=(textPackedRawData data size payload).regs.rsi.toNat)
+    (countOwned : ∀ index, index<8 →
+      owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec+BitVec.ofNat 64 index))
+    (bufferOwned : ∀ index, index<pending.size →
+      owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119808).toBitVec+BitVec.ofNat 64 index))
+    (countWord : Mem.loadInt (textPackedRawData data size payload).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec 8=some (pending.size : Int))
+    (pendingAt : BytesAt (textPackedRawData data size payload).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119808).toBitVec pending.toList)
+    (pendingBound : pending.size≤65536) :
+    ∀ steps, safePrefix textMachine (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables
+        (textPackedWordsData data).regs.rdx.toNat (textPackedWordsData data).regs.r9.toNat initial pending) steps
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_packed_raw_zero_loaded_world retained owned data bias stop tables size payload counter pending initial
+    text codeOwned sizeWord pointerWord sizeOwned pointerOwned savesSeparate slots localsSeparate offsetWritable lengthWritable packed raw
+    subset inputs sizeEq countOwned bufferOwned countWord pendingAt pendingBound)
+
+theorem text_packed_raw_zero_loaded_witness (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (stop : Int64) (tables : Mochi.Disk.R2.Read.T) (size payload counter : UInt64)
+    (pending : ByteArray) (initial : OutputWorld)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → owned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (payload.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, owned address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (subset : ∀ address, retained address → owned address)
+    (inputs : PutSliceZeroInputs owned (textPackedRawData data size payload)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop counter)
+    (sizeEq : tables.obj.size=(textPackedRawData data size payload).regs.rsi.toNat)
+    (countOwned : ∀ index, index<8 →
+      owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec+BitVec.ofNat 64 index))
+    (bufferOwned : ∀ index, index<pending.size →
+      owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119808).toBitVec+BitVec.ofNat 64 index))
+    (countWord : Mem.loadInt (textPackedRawData data size payload).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec 8=some (pending.size : Int))
+    (pendingAt : BytesAt (textPackedRawData data size payload).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119808).toBitVec pending.toList)
+    (pendingBound : pending.size≤65536) :
+    ∃ final : WorldState ProcessWorld, (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables
+        (textPackedWordsData data).regs.rdx.toNat (textPackedWordsData data).regs.r9.toNat initial pending) final :=
+  text_eventually_witness _ _ (text_packed_raw_zero_loaded_world retained owned data bias stop tables size payload counter pending initial
+    text codeOwned sizeWord pointerWord sizeOwned pointerOwned savesSeparate slots localsSeparate offsetWritable lengthWritable packed raw
+    subset inputs sizeEq countOwned bufferOwned countWord pendingAt pendingBound)
+
+theorem text_escaped_raw_prefix_loaded_world (retained spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat)
+    (pending : ByteArray) (initial : OutputWorld) (size pointer : UInt64) (offset length : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (subset : ∀ address, retained address → spanOwned address)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (raw : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output)) :
+    Eventually textMachine (fun final => final.cpu.pc=(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568) ∧
+      final.world=⟨initial,none⟩ ∧ StringFrame retained data final.cpu.data ∧
+      final.cpu.data.regs.rdi=pointer ∧ final.cpu.data.regs.rsi=size ∧
+      final.cpu.data.regs.rdx=UInt64.ofNat offset ∧ final.cpu.data.regs.rcx=UInt64.ofNat length ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat=
+        Mochi.Disk.R2.Read.putSlice tables.obj offset length) ∧
+      offset<2^64 ∧ length<2^64 ∧
+      ∃ encoded : MachineData,
+        SpanReturn spanOwned (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))) offset length 0 ⟨encoded,(Int64.ofNat (bias+@TEXT_ADDRESS@))+414⟩ ∧
+        TextRawTransferReady encoded size pointer data.regs.rbx data.regs.rbp final.cpu)
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  obtain ⟨code,spanCode,wordCode⟩ := text_escaped_loaded_codes retained data bias text savesSeparate
+    callSeparate spanRetained wordRetained
+  have entry : TextEscapedEntryInputs retained data (Int64.ofNat (bias+@TEXT_ADDRESS@)) :=
+    ⟨code,codeOwned,savesSeparate,slots,callSlot,escaped⟩
+  exact text_escaped_raw_prefix_world retained spanOwned errorOwned tables payload data
+    (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending initial size pointer offset length entry
+    {inputs with code := spanCode,helper := wordCode} countValid rowValid callSeparate subset textOwned
+    rbxOwned rbpOwned sizeOwned pointerOwned sizeWord pointerWord raw
+
+theorem text_escaped_raw_prefix_loaded_safe (retained spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat)
+    (pending : ByteArray) (initial : OutputWorld) (size pointer : UInt64) (offset length : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (subset : ∀ address, retained address → spanOwned address)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (raw : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output)) :
+    ∀ steps, safePrefix textMachine (fun final => final.cpu.pc=(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568) ∧
+      final.world=⟨initial,none⟩ ∧ StringFrame retained data final.cpu.data ∧
+      final.cpu.data.regs.rdi=pointer ∧ final.cpu.data.regs.rsi=size ∧
+      final.cpu.data.regs.rdx=UInt64.ofNat offset ∧ final.cpu.data.regs.rcx=UInt64.ofNat length ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat=
+        Mochi.Disk.R2.Read.putSlice tables.obj offset length) ∧
+      offset<2^64 ∧ length<2^64 ∧
+      ∃ encoded : MachineData,
+        SpanReturn spanOwned (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))) offset length 0 ⟨encoded,(Int64.ofNat (bias+@TEXT_ADDRESS@))+414⟩ ∧
+        TextRawTransferReady encoded size pointer data.regs.rbx data.regs.rbp final.cpu) steps
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_escaped_raw_prefix_loaded_world retained spanOwned errorOwned tables payload data bias pending initial size pointer offset length
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained
+    inputs countValid rowValid callSeparate subset textOwned rbxOwned rbpOwned sizeOwned pointerOwned
+    sizeWord pointerWord raw)
+
+theorem text_escaped_raw_prefix_loaded_witness (retained spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat)
+    (pending : ByteArray) (initial : OutputWorld) (size pointer : UInt64) (offset length : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (subset : ∀ address, retained address → spanOwned address)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (raw : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output)) :
+    ∃ final : WorldState ProcessWorld, (fun final => final.cpu.pc=(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568) ∧
+      final.world=⟨initial,none⟩ ∧ StringFrame retained data final.cpu.data ∧
+      final.cpu.data.regs.rdi=pointer ∧ final.cpu.data.regs.rsi=size ∧
+      final.cpu.data.regs.rdx=UInt64.ofNat offset ∧ final.cpu.data.regs.rcx=UInt64.ofNat length ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat=
+        Mochi.Disk.R2.Read.putSlice tables.obj offset length) ∧
+      offset<2^64 ∧ length<2^64 ∧
+      ∃ encoded : MachineData,
+        SpanReturn spanOwned (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))) offset length 0 ⟨encoded,(Int64.ofNat (bias+@TEXT_ADDRESS@))+414⟩ ∧
+        TextRawTransferReady encoded size pointer data.regs.rbx data.regs.rbp final.cpu) final :=
+  text_eventually_witness _ _ (text_escaped_raw_prefix_loaded_world retained spanOwned errorOwned tables payload data bias pending initial size pointer offset length
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained
+    inputs countValid rowValid callSeparate subset textOwned rbxOwned rbpOwned sizeOwned pointerOwned
+    sizeWord pointerWord raw)
+
+theorem text_escaped_raw_zero_loaded_world (retained owned spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat) (stop : Int64)
+    (pending : ByteArray) (initial : OutputWorld) (size pointer counter : UInt64) (offset length : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (spanInputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (subset : ∀ address, retained address → spanOwned address)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (raw : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output))
+    (retainedOwned : ∀ address, retained address → owned address)
+    (heapOwned : ∀ address, owned address → spanOwned address)
+    (sliceInputs : PutSliceZeroInputs owned (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop counter)
+    (sizeEq : tables.obj.size=size.toNat)
+    (countOwned : ∀ index, index<8 →
+      owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec+BitVec.ofNat 64 index))
+    (bufferOwned : ∀ index, index<pending.size →
+      owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119808).toBitVec+BitVec.ofNat 64 index))
+    (countWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec 8=some (pending.size : Int))
+    (pendingAt : BytesAt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119808).toBitVec pending.toList)
+    (pendingBound : pending.size≤65536) :
+    Eventually textMachine
+      (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables offset length initial pending)
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  obtain ⟨code,spanCode,wordCode⟩ := text_escaped_loaded_codes retained data bias text savesSeparate
+    callSeparate spanRetained wordRetained
+  have entry : TextEscapedEntryInputs retained data (Int64.ofNat (bias+@TEXT_ADDRESS@)) :=
+    ⟨code,codeOwned,savesSeparate,slots,callSlot,escaped⟩
+  exact text_escaped_raw_zero_world retained owned spanOwned errorOwned tables payload data (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop pending initial size pointer counter offset length
+    entry {spanInputs with code := spanCode,helper := wordCode} countValid rowValid callSeparate subset textOwned rbxOwned rbpOwned sizeOwned pointerOwned
+    sizeWord pointerWord raw retainedOwned heapOwned sliceInputs sizeEq countOwned bufferOwned countWord pendingAt pendingBound
+
+theorem text_escaped_raw_zero_loaded_safe (retained owned spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat) (stop : Int64)
+    (pending : ByteArray) (initial : OutputWorld) (size pointer counter : UInt64) (offset length : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (spanInputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (subset : ∀ address, retained address → spanOwned address)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (raw : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output))
+    (retainedOwned : ∀ address, retained address → owned address)
+    (heapOwned : ∀ address, owned address → spanOwned address)
+    (sliceInputs : PutSliceZeroInputs owned (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop counter)
+    (sizeEq : tables.obj.size=size.toNat)
+    (countOwned : ∀ index, index<8 →
+      owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec+BitVec.ofNat 64 index))
+    (bufferOwned : ∀ index, index<pending.size →
+      owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119808).toBitVec+BitVec.ofNat 64 index))
+    (countWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec 8=some (pending.size : Int))
+    (pendingAt : BytesAt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119808).toBitVec pending.toList)
+    (pendingBound : pending.size≤65536) :
+    ∀ steps, safePrefix textMachine (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables offset length initial pending) steps
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_escaped_raw_zero_loaded_world retained owned spanOwned errorOwned tables payload data bias stop pending initial size pointer counter offset length
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained spanInputs countValid rowValid callSeparate subset textOwned rbxOwned rbpOwned sizeOwned pointerOwned
+    sizeWord pointerWord raw retainedOwned heapOwned sliceInputs sizeEq countOwned bufferOwned countWord pendingAt pendingBound)
+
+theorem text_escaped_raw_zero_loaded_witness (retained owned spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat) (stop : Int64)
+    (pending : ByteArray) (initial : OutputWorld) (size pointer counter : UInt64) (offset length : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (spanInputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (subset : ∀ address, retained address → spanOwned address)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (raw : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output))
+    (retainedOwned : ∀ address, retained address → owned address)
+    (heapOwned : ∀ address, owned address → spanOwned address)
+    (sliceInputs : PutSliceZeroInputs owned (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop counter)
+    (sizeEq : tables.obj.size=size.toNat)
+    (countOwned : ∀ index, index<8 →
+      owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec+BitVec.ofNat 64 index))
+    (bufferOwned : ∀ index, index<pending.size →
+      owned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119808).toBitVec+BitVec.ofNat 64 index))
+    (countWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119776).toBitVec 8=some (pending.size : Int))
+    (pendingAt : BytesAt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+2119808).toBitVec pending.toList)
+    (pendingBound : pending.size≤65536) :
+    ∃ final : WorldState ProcessWorld, (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables offset length initial pending) final :=
+  text_eventually_witness _ _ (text_escaped_raw_zero_loaded_world retained owned spanOwned errorOwned tables payload data bias stop pending initial size pointer counter offset length
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained spanInputs countValid rowValid callSeparate subset textOwned rbxOwned rbpOwned sizeOwned pointerOwned
+    sizeWord pointerWord raw retainedOwned heapOwned sliceInputs sizeEq countOwned bufferOwned countWord pendingAt pendingBound)
+
+theorem text_escaped_raw_positive_loaded_world (retained owned spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat) (stop : Int64)
+    (pending : ByteArray) (initial : OutputWorld) (size pointer counter : UInt64) (offset length count : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (spanInputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (subset : ∀ address, retained address → spanOwned address)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (raw : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output))
+    (heapOwned : ∀ address, PutSlicePreOwned owned ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) address → spanOwned address)
+    (sliceInputs : PutSliceAdvisedBufferedInputs retained owned
+        (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter ∨
+      PutSliceAdvisedLargeInputs retained owned (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter)
+    (separate : PutSliceSourceCountSeparate (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) tables.obj)
+    (advice : TextAdviceReadResources spanOwned
+      (Mem.storeInt (putSlicePrologueData (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)).dmem
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2117984).toBitVec 8 (UInt64.ofNat length+counter).toBitVec.toInt) (Int64.ofNat (bias+@TEXT_ADDRESS@)) count)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ position : Nat,
+      position∈[209,419,707,729,751,793,828] → ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+Int64.ofNat position⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    Eventually textMachine
+      (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables offset length initial pending)
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  obtain ⟨code,spanCode,wordCode⟩ := text_escaped_loaded_codes retained data bias text savesSeparate
+    callSeparate spanRetained wordRetained
+  have entry : TextEscapedEntryInputs retained data (Int64.ofNat (bias+@TEXT_ADDRESS@)) :=
+    ⟨code,codeOwned,savesSeparate,slots,callSlot,escaped⟩
+  exact text_escaped_raw_positive_world retained owned spanOwned errorOwned tables payload data (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop pending initial size pointer counter offset length count
+    entry {spanInputs with code := spanCode,helper := wordCode} countValid rowValid callSeparate subset textOwned rbxOwned rbpOwned sizeOwned pointerOwned
+    sizeWord pointerWord raw heapOwned sliceInputs separate advice admission
+
+theorem text_escaped_raw_positive_loaded_safe (retained owned spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat) (stop : Int64)
+    (pending : ByteArray) (initial : OutputWorld) (size pointer counter : UInt64) (offset length count : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (spanInputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (subset : ∀ address, retained address → spanOwned address)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (raw : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output))
+    (heapOwned : ∀ address, PutSlicePreOwned owned ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) address → spanOwned address)
+    (sliceInputs : PutSliceAdvisedBufferedInputs retained owned
+        (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter ∨
+      PutSliceAdvisedLargeInputs retained owned (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter)
+    (separate : PutSliceSourceCountSeparate (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) tables.obj)
+    (advice : TextAdviceReadResources spanOwned
+      (Mem.storeInt (putSlicePrologueData (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)).dmem
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2117984).toBitVec 8 (UInt64.ofNat length+counter).toBitVec.toInt) (Int64.ofNat (bias+@TEXT_ADDRESS@)) count)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ position : Nat,
+      position∈[209,419,707,729,751,793,828] → ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+Int64.ofNat position⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∀ steps, safePrefix textMachine (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables offset length initial pending) steps
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_escaped_raw_positive_loaded_world retained owned spanOwned errorOwned tables payload data bias stop pending initial size pointer counter offset length count
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained spanInputs countValid rowValid callSeparate subset textOwned rbxOwned rbpOwned sizeOwned pointerOwned
+    sizeWord pointerWord raw heapOwned sliceInputs separate advice admission)
+
+theorem text_escaped_raw_positive_loaded_witness (retained owned spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat) (stop : Int64)
+    (pending : ByteArray) (initial : OutputWorld) (size pointer counter : UInt64) (offset length count : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (spanInputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (subset : ∀ address, retained address → spanOwned address)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (raw : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output))
+    (heapOwned : ∀ address, PutSlicePreOwned owned ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) address → spanOwned address)
+    (sliceInputs : PutSliceAdvisedBufferedInputs retained owned
+        (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter ∨
+      PutSliceAdvisedLargeInputs retained owned (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter)
+    (separate : PutSliceSourceCountSeparate (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) tables.obj)
+    (advice : TextAdviceReadResources spanOwned
+      (Mem.storeInt (putSlicePrologueData (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)).dmem
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2117984).toBitVec 8 (UInt64.ofNat length+counter).toBitVec.toInt) (Int64.ofNat (bias+@TEXT_ADDRESS@)) count)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ position : Nat,
+      position∈[209,419,707,729,751,793,828] → ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+Int64.ofNat position⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∃ final : WorldState ProcessWorld, (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables offset length initial pending) final :=
+  text_eventually_witness _ _ (text_escaped_raw_positive_loaded_world retained owned spanOwned errorOwned tables payload data bias stop pending initial size pointer counter offset length count
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained spanInputs countValid rowValid callSeparate subset textOwned rbxOwned rbpOwned sizeOwned pointerOwned
+    sizeWord pointerWord raw heapOwned sliceInputs separate advice admission)
+
+theorem text_escaped_raw_chunks_loaded_world (retained owned spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat) (stop : Int64)
+    (pending : ByteArray) (initial : OutputWorld) (size pointer counter : UInt64) (offset length count : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (spanInputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (subset : ∀ address, retained address → spanOwned address)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (raw : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output))
+    (heapOwned : ∀ address, PutSlicePreOwned owned ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) address → spanOwned address)
+    (sliceInputs : PutSliceChunkOriginalInputs retained owned
+      (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter)
+    (separate : PutSliceSourceCountSeparate (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) tables.obj)
+    (advice : ∀ value : Int, TextAdviceReadResources spanOwned
+      (Mem.storeInt (Mem.storeInt
+        (putSlicePrologueData (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)).dmem
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec 8 0) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2117984).toBitVec 8 value) (Int64.ofNat (bias+@TEXT_ADDRESS@)) count)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ position : Nat,
+      position∈[95,117,509,593,653] → ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+Int64.ofNat position⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    Eventually textMachine
+      (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables offset length initial pending)
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  obtain ⟨code,spanCode,wordCode⟩ := text_escaped_loaded_codes retained data bias text savesSeparate
+    callSeparate spanRetained wordRetained
+  have entry : TextEscapedEntryInputs retained data (Int64.ofNat (bias+@TEXT_ADDRESS@)) :=
+    ⟨code,codeOwned,savesSeparate,slots,callSlot,escaped⟩
+  exact text_escaped_raw_chunks_world retained owned spanOwned errorOwned tables payload data (Int64.ofNat (bias+@TEXT_ADDRESS@)) stop pending initial size pointer counter offset length count
+    entry {spanInputs with code := spanCode,helper := wordCode} countValid rowValid callSeparate subset textOwned rbxOwned rbpOwned sizeOwned pointerOwned
+    sizeWord pointerWord raw heapOwned sliceInputs separate advice admission
+
+theorem text_escaped_raw_chunks_loaded_safe (retained owned spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat) (stop : Int64)
+    (pending : ByteArray) (initial : OutputWorld) (size pointer counter : UInt64) (offset length count : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (spanInputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (subset : ∀ address, retained address → spanOwned address)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (raw : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output))
+    (heapOwned : ∀ address, PutSlicePreOwned owned ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) address → spanOwned address)
+    (sliceInputs : PutSliceChunkOriginalInputs retained owned
+      (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter)
+    (separate : PutSliceSourceCountSeparate (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) tables.obj)
+    (advice : ∀ value : Int, TextAdviceReadResources spanOwned
+      (Mem.storeInt (Mem.storeInt
+        (putSlicePrologueData (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)).dmem
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec 8 0) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2117984).toBitVec 8 value) (Int64.ofNat (bias+@TEXT_ADDRESS@)) count)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ position : Nat,
+      position∈[95,117,509,593,653] → ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+Int64.ofNat position⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∀ steps, safePrefix textMachine (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables offset length initial pending) steps
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_escaped_raw_chunks_loaded_world retained owned spanOwned errorOwned tables payload data bias stop pending initial size pointer counter offset length count
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained spanInputs countValid rowValid callSeparate subset textOwned rbxOwned rbpOwned sizeOwned pointerOwned
+    sizeWord pointerWord raw heapOwned sliceInputs separate advice admission)
+
+theorem text_escaped_raw_chunks_loaded_witness (retained owned spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat) (stop : Int64)
+    (pending : ByteArray) (initial : OutputWorld) (size pointer counter : UInt64) (offset length count : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (spanInputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (subset : ∀ address, retained address → spanOwned address)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (raw : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output))
+    (heapOwned : ∀ address, PutSlicePreOwned owned ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) address → spanOwned address)
+    (sliceInputs : PutSliceChunkOriginalInputs retained owned
+      (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables.obj pending counter)
+    (separate : PutSliceSourceCountSeparate (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) tables.obj)
+    (advice : ∀ value : Int, TextAdviceReadResources spanOwned
+      (Mem.storeInt (Mem.storeInt
+        (putSlicePrologueData (textEscapedRawData data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length)).dmem
+        ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2118208).toBitVec 8 0) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2117984).toBitVec 8 value) (Int64.ofNat (bias+@TEXT_ADDRESS@)) count)
+    (admission : ∀ cpu : MachineData, ∀ output : OutputWorld, ∀ position : Nat,
+      position∈[95,117,509,593,653] → ∃ input : Input OutputWorld,
+        input.state=⟨cpu,(Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)+Int64.ofNat position⟩ ∧
+        input.pending=output ∧ Admitted input) :
+    ∃ final : WorldState ProcessWorld, (TextRawResult retained data ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) stop tables offset length initial pending) final :=
+  text_eventually_witness _ _ (text_escaped_raw_chunks_loaded_world retained owned spanOwned errorOwned tables payload data bias stop pending initial size pointer counter offset length count
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained spanInputs countValid rowValid callSeparate subset textOwned rbxOwned rbpOwned sizeOwned pointerOwned
+    sizeWord pointerWord raw heapOwned sliceInputs separate advice admission)
+
+
+theorem text_escaped_decode_loaded_world (retained spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat)
+    (pending : ByteArray) (initial : OutputWorld) 
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending) :
+    Eventually textMachine (TextEscapedDecodeResult spanOwned tables data (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending initial)
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  obtain ⟨code,spanCode,wordCode⟩ := text_escaped_loaded_codes retained data bias text savesSeparate
+    callSeparate spanRetained wordRetained
+  have entry : TextEscapedEntryInputs retained data (Int64.ofNat (bias+@TEXT_ADDRESS@)) :=
+    ⟨code,codeOwned,savesSeparate,slots,callSlot,escaped⟩
+  exact text_escaped_decode_world retained spanOwned errorOwned tables payload data
+    (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending initial entry {inputs with code := spanCode,helper := wordCode}
+
+theorem text_escaped_decode_loaded_safe (retained spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat)
+    (pending : ByteArray) (initial : OutputWorld) 
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending) :
+    ∀ steps, safePrefix textMachine (TextEscapedDecodeResult spanOwned tables data (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending initial) steps
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_escaped_decode_loaded_world retained spanOwned errorOwned tables payload data bias pending initial
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained callSeparate inputs)
+
+theorem text_escaped_decode_loaded_witness (retained spanOwned errorOwned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat)
+    (pending : ByteArray) (initial : OutputWorld) 
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending) :
+    ∃ final : WorldState ProcessWorld, (TextEscapedDecodeResult spanOwned tables data (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending initial) final :=
+  text_eventually_witness _ _ (text_escaped_decode_loaded_world retained spanOwned errorOwned tables payload data bias pending initial
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained callSeparate inputs)
+
+theorem text_packed_latin_rejected_loaded_world (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (size : UInt64) (pending : ByteArray) (initial : OutputWorld)
+    (tables : Mochi.Disk.R2.Read.T) 
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (latin : data.regs.rdi.toBitVec.msb=true)
+    (resources : TextDamageResources owned (textPackedData (textPrologueData data)) (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending)
+    (sizeWord : Mem.loadInt (textPackedData (textPrologueData data)).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (objectSize : tables.obj.size=size.toNat)
+    (invalid : size.toNat<(textPackedWordsData data).regs.r9.toNat ∨
+      size.toNat-(textPackedWordsData data).regs.r9.toNat<(textPackedWordsData data).regs.rdx.toNat) :
+    Eventually textMachine (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending))
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  have entry : TextPackedLatinEntryInputs retained data (Int64.ofNat (bias+@TEXT_ADDRESS@)) :=
+    ⟨code,codeOwned,savesSeparate,slots,localsSeparate,offsetWritable,lengthWritable,packed,latin⟩
+  have afterCode : BytesAt (textPackedData (textPrologueData data)).dmem
+      (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes :=
+    bytesAt_frame (text_packed_entry_frame retained data savesSeparate localsSeparate) codeOwned code
+  exact text_packed_latin_rejected_world retained owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size
+    pending initial tables entry {resources with code := afterCode} sizeWord objectSize invalid
+
+theorem text_packed_latin_rejected_loaded_safe (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (size : UInt64) (pending : ByteArray) (initial : OutputWorld)
+    (tables : Mochi.Disk.R2.Read.T) 
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (latin : data.regs.rdi.toBitVec.msb=true)
+    (resources : TextDamageResources owned (textPackedData (textPrologueData data)) (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending)
+    (sizeWord : Mem.loadInt (textPackedData (textPrologueData data)).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (objectSize : tables.obj.size=size.toNat)
+    (invalid : size.toNat<(textPackedWordsData data).regs.r9.toNat ∨
+      size.toNat-(textPackedWordsData data).regs.r9.toNat<(textPackedWordsData data).regs.rdx.toNat) :
+    ∀ steps, safePrefix textMachine (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending)) steps
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_packed_latin_rejected_loaded_world retained owned data bias size pending initial tables text codeOwned savesSeparate slots localsSeparate offsetWritable lengthWritable packed latin
+    resources sizeWord objectSize invalid)
+
+theorem text_packed_latin_rejected_loaded_witness (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (size : UInt64) (pending : ByteArray) (initial : OutputWorld)
+    (tables : Mochi.Disk.R2.Read.T) 
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (latin : data.regs.rdi.toBitVec.msb=true)
+    (resources : TextDamageResources owned (textPackedData (textPrologueData data)) (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending)
+    (sizeWord : Mem.loadInt (textPackedData (textPrologueData data)).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (objectSize : tables.obj.size=size.toNat)
+    (invalid : size.toNat<(textPackedWordsData data).regs.r9.toNat ∨
+      size.toNat-(textPackedWordsData data).regs.r9.toNat<(textPackedWordsData data).regs.rdx.toNat) :
+    ∃ final : WorldState ProcessWorld, (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending)) final :=
+  text_eventually_witness _ _ (text_packed_latin_rejected_loaded_world retained owned data bias size pending initial tables text codeOwned savesSeparate slots localsSeparate offsetWritable lengthWritable packed latin
+    resources sizeWord objectSize invalid)
+
+theorem text_escaped_latin_rejected_loaded_world (retained spanOwned errorOwned owned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat)
+    (size : UInt64) (offset length : Nat) (pending : ByteArray) (initial : OutputWorld)
+    
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (heap : TextEscapedDamageHeap spanOwned owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending)
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (objectSize : tables.obj.size=size.toNat)
+    (decoded : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,true),output))
+    (invalid : size.toNat<length ∨ size.toNat-length<offset) :
+    Eventually textMachine (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending))
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  obtain ⟨code,spanCode,wordCode⟩ := text_escaped_loaded_codes retained data bias text savesSeparate
+    callSeparate spanRetained wordRetained
+  have entry : TextEscapedEntryInputs retained data (Int64.ofNat (bias+@TEXT_ADDRESS@)) :=
+    ⟨code,codeOwned,savesSeparate,slots,callSlot,escaped⟩
+  have afterCode : BytesAt (textEscapedReturnData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem
+      (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := entry.callCode callSeparate
+  exact text_escaped_latin_rejected_world retained spanOwned errorOwned owned tables payload data
+    (Int64.ofNat (bias+@TEXT_ADDRESS@)) size offset length pending initial entry
+    {inputs with code := spanCode,helper := wordCode} countValid rowValid callSeparate textOwned
+    {heap with resources := {heap.resources with code := afterCode}} sizeOwned sizeWord objectSize decoded invalid
+
+theorem text_escaped_latin_rejected_loaded_safe (retained spanOwned errorOwned owned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat)
+    (size : UInt64) (offset length : Nat) (pending : ByteArray) (initial : OutputWorld)
+    
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (heap : TextEscapedDamageHeap spanOwned owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending)
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (objectSize : tables.obj.size=size.toNat)
+    (decoded : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,true),output))
+    (invalid : size.toNat<length ∨ size.toNat-length<offset) :
+    ∀ steps, safePrefix textMachine (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending)) steps
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_escaped_latin_rejected_loaded_world retained spanOwned errorOwned owned tables payload data bias size offset length pending initial
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained inputs countValid rowValid callSeparate textOwned
+    heap sizeOwned sizeWord objectSize decoded invalid)
+
+theorem text_escaped_latin_rejected_loaded_witness (retained spanOwned errorOwned owned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat)
+    (size : UInt64) (offset length : Nat) (pending : ByteArray) (initial : OutputWorld)
+    
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (heap : TextEscapedDamageHeap spanOwned owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending)
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (objectSize : tables.obj.size=size.toNat)
+    (decoded : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,true),output))
+    (invalid : size.toNat<length ∨ size.toNat-length<offset) :
+    ∃ final : WorldState ProcessWorld, (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending)) final :=
+  text_eventually_witness _ _ (text_escaped_latin_rejected_loaded_world retained spanOwned errorOwned owned tables payload data bias size offset length pending initial
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained inputs countValid rowValid callSeparate textOwned
+    heap sizeOwned sizeWord objectSize decoded invalid)
+
+theorem text_slice_loaded_code (data : MachineData) (bias : Nat)
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem) :
+    BytesAt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec readerPutSliceBytes := by
+  have bytes := symbol_prefix_loaded image _ _ _ _ _ bias 837 data.dmem slice_placement text (by decide)
+  have quoted : BytesAt data.dmem (BitVec.ofNat 64 (bias+(@TEXT_ADDRESS@-1568))) readerPutSliceBytes := by
+    simpa only [Int64.toBitVec_ofNat',slice_code] using bytes
+  have address : BitVec.ofNat 64 (bias+(@TEXT_ADDRESS@-1568))=
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec := by
+    simp only [BitVec.ofNat_add,Int64.toBitVec_add,Int64.toBitVec_ofNat',BitVec.add_assoc]
+    rfl
+  rw [←address]
+  exact quoted
+
+theorem text_packed_raw_rejected_loaded_world (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (tables : Mochi.Disk.R2.Read.T) (size pointer : UInt64)
+    (pending : ByteArray) (initial : OutputWorld)
+    
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (pointer.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (inputs : PutSliceDamageInputs retained owned (textPackedRawData data size pointer)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) pending)
+    (objectSize : tables.obj.size=size.toNat) :
+    Eventually textMachine (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending))
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  have loaded := symbol_prefix_loaded image @TEXT_INDEXES@
+    @TEXT_PLACEMENT@ bias 447
+    data.dmem text_placement text (by decide)
+  have code : BytesAt data.dmem (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := by
+    simpa only [Int64.toBitVec_ofNat',text_code] using loaded
+  have entry : TextPackedRawEntryInputs retained data (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer :=
+    ⟨code,codeOwned,sizeWord,pointerWord,sizeOwned,pointerOwned,savesSeparate,slots,localsSeparate,
+      offsetWritable,lengthWritable,packed,raw⟩
+  have afterSlice : BytesAt (textPackedRawData data size pointer).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec readerPutSliceBytes :=
+    bytesAt_frame (text_packed_entry_frame retained data savesSeparate localsSeparate)
+      inputs.codeOwned (text_slice_loaded_code data bias text)
+  exact text_packed_raw_rejected_world retained owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) tables size pointer
+    pending initial entry {inputs with code := afterSlice} objectSize
+
+theorem text_packed_raw_rejected_loaded_safe (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (tables : Mochi.Disk.R2.Read.T) (size pointer : UInt64)
+    (pending : ByteArray) (initial : OutputWorld)
+    
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (pointer.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (inputs : PutSliceDamageInputs retained owned (textPackedRawData data size pointer)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) pending)
+    (objectSize : tables.obj.size=size.toNat) :
+    ∀ steps, safePrefix textMachine (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending)) steps
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_packed_raw_rejected_loaded_world retained owned data bias tables size pointer pending initial
+    text codeOwned sizeWord pointerWord sizeOwned pointerOwned savesSeparate slots localsSeparate offsetWritable lengthWritable packed raw inputs objectSize)
+
+theorem text_packed_raw_rejected_loaded_witness (retained owned : BitVec 64 → Prop) (data : MachineData)
+    (bias : Nat) (tables : Mochi.Disk.R2.Read.T) (size pointer : UInt64)
+    (pending : ByteArray) (initial : OutputWorld)
+    
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=some (size.toNat : Int))
+    (pointerWord : Mem.loadInt data.dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=some (pointer.toNat : Int))
+    (sizeOwned : ∀ index, index<8 → retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (localsSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[0,8] →
+      ∀ index, index<8 → address≠(textPrologueData data).regs.rsp.toBitVec+
+        BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (offsetWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem (textPrologueData data).regs.rsp.toBitVec 8=some old)
+    (lengthWritable : ∃ old : Int,
+      Mem.loadInt (textPrologueData data).dmem ((textPrologueData data).regs.rsp+8).toBitVec 8=some old)
+    (packed : data.regs.rdi.toBitVec.getLsbD 62=false)
+    (raw : data.regs.rdi.toBitVec.msb=false)
+    (inputs : PutSliceDamageInputs retained owned (textPackedRawData data size pointer)
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)) pending)
+    (objectSize : tables.obj.size=size.toNat) :
+    ∃ final : WorldState ProcessWorld, (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending)) final :=
+  text_eventually_witness _ _ (text_packed_raw_rejected_loaded_world retained owned data bias tables size pointer pending initial
+    text codeOwned sizeWord pointerWord sizeOwned pointerOwned savesSeparate slots localsSeparate offsetWritable lengthWritable packed raw inputs objectSize)
+
+theorem text_escaped_raw_rejected_loaded_world (retained spanOwned errorOwned sliceRetained owned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat)
+    (size pointer : UInt64) (offset length : Nat) (pending : ByteArray) (initial : OutputWorld)
+    
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (sliceRetainedAtCall : ∀ index, index<readerPutSliceBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec+BitVec.ofNat 64 index))
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (heap : TextEscapedDamageHeap spanOwned owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending)
+    (sliceSpanOwned : ∀ index, index<readerPutSliceBytes.length →
+      spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec+BitVec.ofNat 64 index))
+    (sliceCodeOwned : ∀ index, index<readerPutSliceBytes.length →
+      sliceRetained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec+BitVec.ofNat 64 index))
+    (handlerOwned : ∀ address, DamagedInitialRead owned (putSliceDamageProjection data)
+      (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568))-1104) address → sliceRetained address)
+    (separate : ∀ address, sliceRetained address → ∀ position : Nat, position∈[8,16,24,32,40] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 position+BitVec.ofNat 64 index)
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (objectSize : tables.obj.size=size.toNat)
+    (decoded : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output))
+    (invalid : size.toNat<length ∨ size.toNat-length<offset) :
+    Eventually textMachine (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending))
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ := by
+  obtain ⟨code,spanCode,wordCode⟩ := text_escaped_loaded_codes retained data bias text savesSeparate
+    callSeparate spanRetained wordRetained
+  have entry : TextEscapedEntryInputs retained data (Int64.ofNat (bias+@TEXT_ADDRESS@)) :=
+    ⟨code,codeOwned,savesSeparate,slots,callSlot,escaped⟩
+  have calledSlice : BytesAt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec readerPutSliceBytes :=
+    bytesAt_frame (text_escaped_call_memory retained data (Int64.ofNat (bias+@TEXT_ADDRESS@)) savesSeparate callSeparate)
+      sliceRetainedAtCall (text_slice_loaded_code data bias text)
+  have afterCode : BytesAt (textEscapedReturnData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem
+      (Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec readerPutTextBytes := entry.callCode callSeparate
+  exact text_escaped_raw_rejected_world retained spanOwned errorOwned sliceRetained owned tables payload data
+    (Int64.ofNat (bias+@TEXT_ADDRESS@)) size pointer offset length pending initial entry
+    {inputs with code := spanCode,helper := wordCode} countValid rowValid callSeparate textOwned rbxOwned rbpOwned
+    {heap with resources := {heap.resources with code := afterCode}} calledSlice sliceSpanOwned sliceCodeOwned
+    handlerOwned separate sizeOwned pointerOwned sizeWord pointerWord objectSize decoded invalid
+
+theorem text_escaped_raw_rejected_loaded_safe (retained spanOwned errorOwned sliceRetained owned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat)
+    (size pointer : UInt64) (offset length : Nat) (pending : ByteArray) (initial : OutputWorld)
+    
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (sliceRetainedAtCall : ∀ index, index<readerPutSliceBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec+BitVec.ofNat 64 index))
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (heap : TextEscapedDamageHeap spanOwned owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending)
+    (sliceSpanOwned : ∀ index, index<readerPutSliceBytes.length →
+      spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec+BitVec.ofNat 64 index))
+    (sliceCodeOwned : ∀ index, index<readerPutSliceBytes.length →
+      sliceRetained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec+BitVec.ofNat 64 index))
+    (handlerOwned : ∀ address, DamagedInitialRead owned (putSliceDamageProjection data)
+      (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568))-1104) address → sliceRetained address)
+    (separate : ∀ address, sliceRetained address → ∀ position : Nat, position∈[8,16,24,32,40] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 position+BitVec.ofNat 64 index)
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (objectSize : tables.obj.size=size.toNat)
+    (decoded : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output))
+    (invalid : size.toNat<length ∨ size.toNat-length<offset) :
+    ∀ steps, safePrefix textMachine (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending)) steps
+      ⟨⟨data,(Int64.ofNat (bias+@TEXT_ADDRESS@))⟩,⟨initial,none⟩⟩ :=
+  eventually_safe_prefixes (text_escaped_raw_rejected_loaded_world retained spanOwned errorOwned sliceRetained owned tables payload data bias size pointer offset length pending initial
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained sliceRetainedAtCall inputs countValid rowValid
+    callSeparate textOwned rbxOwned rbpOwned heap sliceSpanOwned sliceCodeOwned handlerOwned separate
+    sizeOwned pointerOwned sizeWord pointerWord objectSize decoded invalid)
+
+theorem text_escaped_raw_rejected_loaded_witness (retained spanOwned errorOwned sliceRetained owned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (bias : Nat)
+    (size pointer : UInt64) (offset length : Nat) (pending : ByteArray) (initial : OutputWorld)
+    
+    (text : TextLoaded image @TEXT_SEGMENT@ bias data.dmem)
+    (codeOwned : ∀ index, index<readerPutTextBytes.length → retained ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (savesSeparate : ∀ address, retained address → ∀ offset : Nat, offset∈[8,16] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 offset+BitVec.ofNat 64 index)
+    (slots : PutSliceStackWords data 2)
+    (callSlot : ∃ old : Int, Mem.loadInt (textPrologueData data).dmem
+      ((textPrologueData data).regs.rsp.toBitVec-8#64) 8=some old)
+    (escaped : data.regs.rdi.toBitVec.getLsbD 62=true)
+    (spanRetained : ∀ index, index<readerSpanBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)).toBitVec+BitVec.ofNat 64 index))
+    (wordRetained : ∀ index, index<readWordBytes.length →
+      retained ((((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968))-1504).toBitVec+BitVec.ofNat 64 index))
+    (sliceRetainedAtCall : ∀ index, index<readerPutSliceBytes.length →
+      retained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec+BitVec.ofNat 64 index))
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@)))
+      ((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1968)) ((Int64.ofNat (bias+@TEXT_ADDRESS@))+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned ((Int64.ofNat (bias+@TEXT_ADDRESS@)).toBitVec+BitVec.ofNat 64 index))
+    (rbxOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+16).toBitVec+BitVec.ofNat 64 index))
+    (rbpOwned : ∀ index, index<8 →
+      spanOwned (((textPrologueData data).regs.rsp+24).toBitVec+BitVec.ofNat 64 index))
+    (heap : TextEscapedDamageHeap spanOwned owned data (Int64.ofNat (bias+@TEXT_ADDRESS@)) pending)
+    (sliceSpanOwned : ∀ index, index<readerPutSliceBytes.length →
+      spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec+BitVec.ofNat 64 index))
+    (sliceCodeOwned : ∀ index, index<readerPutSliceBytes.length →
+      sliceRetained (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568)).toBitVec+BitVec.ofNat 64 index))
+    (handlerOwned : ∀ address, DamagedInitialRead owned (putSliceDamageProjection data)
+      (((Int64.ofNat (bias+@TEXT_ADDRESS@))+Int64.ofInt (-1568))-1104) address → sliceRetained address)
+    (separate : ∀ address, sliceRetained address → ∀ position : Nat, position∈[8,16,24,32,40] →
+      ∀ index, index<8 → address≠data.regs.rsp.toBitVec-BitVec.ofNat 64 position+BitVec.ofNat 64 index)
+    (sizeOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec+BitVec.ofNat 64 index))
+    (pointerOwned : ∀ index, index<8 → spanOwned (((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (pointerWord : Mem.loadInt (textEscapedCallData data (Int64.ofNat (bias+@TEXT_ADDRESS@))).dmem ((Int64.ofNat (bias+@TEXT_ADDRESS@))+2113872).toBitVec 8=
+      some (pointer.toNat : Int))
+    (objectSize : tables.obj.size=size.toNat)
+    (decoded : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,false),output))
+    (invalid : size.toNat<length ∨ size.toNat-length<offset) :
+    ∃ final : WorldState ProcessWorld, (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending)) final :=
+  text_eventually_witness _ _ (text_escaped_raw_rejected_loaded_world retained spanOwned errorOwned sliceRetained owned tables payload data bias size pointer offset length pending initial
+    text codeOwned savesSeparate slots callSlot escaped spanRetained wordRetained sliceRetainedAtCall inputs countValid rowValid
+    callSeparate textOwned rbxOwned rbpOwned heap sliceSpanOwned sliceCodeOwned handlerOwned separate
+    sizeOwned pointerOwned sizeWord pointerWord objectSize decoded invalid)
 
 
 """

@@ -1,0 +1,513 @@
+{
+  "source_change": 1821,
+  "published_binary": false,
+  "build_info_number": 0,
+  "fixture": {
+    "production_prefix": 1745,
+    "checkout_files": 3833,
+    "sha256": {
+      "objects": "8b39bca49d36bc6cd47799b4a8a11d548e6ab1c20c5c48989e83c6a68aca334d",
+      "log": "2ff8c79b52c2fe25fcac35f42cedca99cc865e4dca42061c56d6c8c6af6d6776"
+    },
+    "unchanged": true
+  },
+  "method": {
+    "pairs": 5,
+    "order": "AB/BA alternating, no removed samples",
+    "clock": "monotonic_ns around full completed CLI call",
+    "only_active_arm_sampled": true,
+    "parent_modes_resident_together": true,
+    "threads": 6,
+    "pool": 1,
+    "default_memory_bytes": 8589934592,
+    "default_time_ms": 600000,
+    "cap_overrides": [],
+    "serve_args": {
+      "loaded": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "56237",
+        "--no-mapped"
+      ],
+      "mapped": [
+        "serve",
+        "--hot",
+        "--plan-pool",
+        "1",
+        "--port",
+        "60013",
+        "--footprint"
+      ]
+    },
+    "caps_refusals": 0,
+    "land_retries": 0,
+    "observed_replans": 0
+  },
+  "binaries_sha256": {
+    "mochi": "c96ebda1be3855f42ce94d049f38f2985262faaa5377e92371b37912402b9e15",
+    "mochid": "ffc8dbbc4933007f65e585be43c381bc75292574c4bba7fc43583da4e892d48e"
+  },
+  "summary": {
+    "client_seconds": {
+      "loaded": 23.870752482,
+      "mapped": 20.411594946,
+      "ratio": 0.8550880397001136
+    },
+    "ms": {
+      "loaded": 20724,
+      "mapped": 17680,
+      "ratio": 0.8531171588496429
+    },
+    "plan_ms": {
+      "loaded": 19550,
+      "mapped": 14687,
+      "ratio": 0.7512531969309463
+    }
+  },
+  "pairs": [
+    {
+      "pair": 1,
+      "order": [
+        "loaded",
+        "mapped"
+      ],
+      "checks": 3845,
+      "mismatches": 0,
+      "loaded": {
+        "client_s": 22.114547493,
+        "server_ms": 19833,
+        "plan_ms": 18781,
+        "change": 1746
+      },
+      "mapped": {
+        "client_s": 17.153581459,
+        "server_ms": 14530,
+        "plan_ms": 12063,
+        "change": 1746
+      }
+    },
+    {
+      "pair": 2,
+      "order": [
+        "mapped",
+        "loaded"
+      ],
+      "checks": 3845,
+      "mismatches": 0,
+      "loaded": {
+        "client_s": 22.963266012,
+        "server_ms": 20724,
+        "plan_ms": 19550,
+        "change": 1747
+      },
+      "mapped": {
+        "client_s": 20.411594946,
+        "server_ms": 17757,
+        "plan_ms": 15241,
+        "change": 1747
+      }
+    },
+    {
+      "pair": 3,
+      "order": [
+        "loaded",
+        "mapped"
+      ],
+      "checks": 3845,
+      "mismatches": 0,
+      "loaded": {
+        "client_s": 23.870752482,
+        "server_ms": 20653,
+        "plan_ms": 19494,
+        "change": 1748
+      },
+      "mapped": {
+        "client_s": 20.463442506,
+        "server_ms": 17680,
+        "plan_ms": 14687,
+        "change": 1748
+      }
+    },
+    {
+      "pair": 4,
+      "order": [
+        "mapped",
+        "loaded"
+      ],
+      "checks": 3845,
+      "mismatches": 0,
+      "loaded": {
+        "client_s": 24.373479307,
+        "server_ms": 21103,
+        "plan_ms": 19860,
+        "change": 1749
+      },
+      "mapped": {
+        "client_s": 19.261697323,
+        "server_ms": 15884,
+        "plan_ms": 13485,
+        "change": 1749
+      }
+    },
+    {
+      "pair": 5,
+      "order": [
+        "loaded",
+        "mapped"
+      ],
+      "checks": 3845,
+      "mismatches": 0,
+      "loaded": {
+        "client_s": 24.426494163,
+        "server_ms": 20914,
+        "plan_ms": 19628,
+        "change": 1750
+      },
+      "mapped": {
+        "client_s": 21.818097002,
+        "server_ms": 18449,
+        "plan_ms": 15095,
+        "change": 1750
+      }
+    }
+  ],
+  "checks": 19225,
+  "mismatches": 0,
+  "peak_kB": {
+    "loaded": {
+      "parent_VmRSS_kB": 7459536,
+      "parent_VmHWM_kB": 7480972,
+      "child_VmHWM_kB": 7503956,
+      "child_Private_kB": 1306400,
+      "aggregate_RSS_kB": 14821776,
+      "aggregate_PSS_kB": 8614556
+    },
+    "mapped": {
+      "parent_VmRSS_kB": 900616,
+      "parent_VmHWM_kB": 3234124,
+      "child_VmHWM_kB": 3416316,
+      "child_Private_kB": 3019680,
+      "aggregate_RSS_kB": 4172612,
+      "aggregate_PSS_kB": 3745452
+    }
+  },
+  "profile": {
+    "binary_sha256": "ffc8dbbc4933007f65e585be43c381bc75292574c4bba7fc43583da4e892d48e",
+    "seed_sha256": {
+      "objects": "8b39bca49d36bc6cd47799b4a8a11d548e6ab1c20c5c48989e83c6a68aca334d",
+      "log": "2ff8c79b52c2fe25fcac35f42cedca99cc865e4dca42061c56d6c8c6af6d6776"
+    },
+    "seed_unchanged": true,
+    "kind": "inclusive native task/process counters; nested scopes overlap",
+    "instrumented": true,
+    "excluded_from_speed_claim": true,
+    "unmatched_enters": 0,
+    "scopes": [
+      {
+        "symbol": "lp_mochi_Mochi_Foot_LandTreeMemo_head",
+        "pid": 314166,
+        "wall_s": 1.483507867,
+        "cpu_s": 1.47,
+        "task_s": 1.473417684,
+        "wait_s": 0.000597575
+      },
+      {
+        "symbol": "lp_mochi_Mochi_Foot_memoHeads",
+        "pid": 314166,
+        "wall_s": 1.690913419,
+        "cpu_s": 1.67,
+        "task_s": 1.67745326,
+        "wait_s": 0.001545542
+      },
+      {
+        "symbol": "lp_mochi_Mochi_Foot_LandTextCache_fillRows",
+        "pid": 314166,
+        "wall_s": 0.566502163,
+        "cpu_s": 0.56,
+        "task_s": 0.562278924,
+        "wait_s": 0.001394369
+      },
+      {
+        "symbol": "lp_mochi_Mochi_Foot_WriteReadCache_graphA",
+        "pid": 314166,
+        "wall_s": 1.636891584,
+        "cpu_s": 1.63,
+        "task_s": 1.617067753,
+        "wait_s": 0.003070881
+      },
+      {
+        "symbol": "lp_mochi_Mochi_Foot_WriteReadCache_fields",
+        "pid": 314166,
+        "wall_s": 0.865124605,
+        "cpu_s": 0.85,
+        "task_s": 0.859364428,
+        "wait_s": 0.000497415
+      },
+      {
+        "symbol": "lp_mochi_Mochi_Foot_P4TabRead_on",
+        "pid": 314166,
+        "wall_s": 1.562864315,
+        "cpu_s": 1.56,
+        "task_s": 1.553151288,
+        "wait_s": 0.000978355
+      },
+      {
+        "symbol": "lp_mochi_Mochi_Foot_SnapshotArrays_snapshot",
+        "pid": 314166,
+        "wall_s": 1.035300133,
+        "cpu_s": 1.03,
+        "task_s": 1.028350694,
+        "wait_s": 0.000197339
+      },
+      {
+        "symbol": "lp_mochi_Mochi_Foot_DeclNativeSkip_reads",
+        "pid": 314166,
+        "wall_s": 0.49019878,
+        "cpu_s": 0.48,
+        "task_s": 0.487298037,
+        "wait_s": 4.0946e-05
+      },
+      {
+        "symbol": "lp_mochi_Mochi_Foot_ReplyTabPlan_replyIndexed",
+        "pid": 314166,
+        "wall_s": 1.097734346,
+        "cpu_s": 1.09,
+        "task_s": 1.090726818,
+        "wait_s": 0.000494074
+      },
+      {
+        "symbol": "lp_mochi_Mochi_Foot_UFlatRetry_retry",
+        "pid": 314166,
+        "wall_s": 0.428357057,
+        "cpu_s": 0.42,
+        "task_s": 0.426105904,
+        "wait_s": 9.145e-05
+      },
+      {
+        "symbol": "lp_mochi_Mochi_Foot_admitRd",
+        "pid": 314166,
+        "wall_s": 0.354951774,
+        "cpu_s": 0.36,
+        "task_s": 0.353086299,
+        "wait_s": 4.1908e-05
+      },
+      {
+        "symbol": "lp_mochi_planFoot___lam__0",
+        "pid": 314166,
+        "wall_s": 11.322117595,
+        "cpu_s": 11.23,
+        "task_s": 11.237137731,
+        "wait_s": 0.007799274
+      }
+    ],
+    "nesting": {
+      "memoHeads": [
+        "LandTreeMemo.head"
+      ],
+      "WriteReadCache.graphA": [
+        "LandTextCache.fillRows"
+      ],
+      "ReplyTabPlan.replyIndexed": [
+        "DeclNativeSkip.reads"
+      ]
+    }
+  },
+  "proofs": {
+    "new_Lean_functions": 0,
+    "changed_Lean_files": 0,
+    "changed_existing_statements_or_specs": 0,
+    "existing_proofs": [
+      "Mochi.Foot.ReplyTabPlan.plan_sound",
+      "Mochi.Foot.LandTreeMemo.reader_eq",
+      "Mochi.Foot.LandTreeMemo.plan_eq",
+      "Mochi.Foot.LandTreeMemo.plan_sound",
+      "Mochi.Foot.LandTextCache.reader_eq",
+      "Mochi.Foot.LandTextCache.plan_eq",
+      "Mochi.Foot.LandTextCache.plan_sound"
+    ],
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "premises": "Existing successful load, state invariant, canonical read agreement, key-cache validity and flat-table certificate; positive text reader identity is unconditional."
+  },
+  "verification": {
+    "default_build_jobs": 900,
+    "native_build_jobs": 1833,
+    "no_sorry_text": 0,
+    "tcb_files_check": "98 entries,129 files",
+    "board_check": "431 items,0 errors",
+    "fuzz": {
+      "source": 1827,
+      "passed": 25,
+      "documented_expected": 1,
+      "unexpected": 0,
+      "expected_item": "C27-R-textgate-scope"
+    },
+    "runtime_gates_source1821": [
+      {
+        "test": "fuzz",
+        "exit": 0,
+        "seconds": 184.218
+      },
+      {
+        "test": "remote-socket",
+        "exit": 0,
+        "seconds": 44.314
+      },
+      {
+        "test": "remote-loaded",
+        "exit": 0,
+        "seconds": 16.15
+      },
+      {
+        "test": "remote-mapped",
+        "exit": 0,
+        "seconds": 16.25
+      },
+      {
+        "test": "workflow",
+        "exit": 0,
+        "seconds": 36.543
+      }
+    ],
+    "runtime_gates_source1826": [
+      {
+        "test": "fuzz",
+        "exit": 0,
+        "seconds": 187.717
+      },
+      {
+        "test": "remote-socket",
+        "exit": 0,
+        "seconds": 41.655
+      },
+      {
+        "test": "remote-loaded",
+        "exit": 0,
+        "seconds": 15.497
+      },
+      {
+        "test": "remote-mapped",
+        "exit": 0,
+        "seconds": 15.247
+      },
+      {
+        "test": "workflow",
+        "exit": 0,
+        "seconds": 34.488
+      }
+    ],
+    "runtime_gates_source1827": [
+      {
+        "test": "fuzz",
+        "exit": 0,
+        "seconds": 192.131
+      }
+    ]
+  },
+  "controls": {
+    "initial1817_sequential_cli_ratio": 0.7114953432218005,
+    "initial1817_checks": 15415,
+    "initial1817_mismatches": 0,
+    "continuous_idle_sampling1817_cli_ratio": 1.1666164703576103,
+    "continuous_idle_sampling1817_checks": 19225,
+    "continuous_idle_sampling1817_mismatches": 0,
+    "continuous_idle_sampling1817_pair_ratios": [
+      1.2323197037537583,
+      1.2487109824098737,
+      1.169683506220713,
+      1.149380621032454,
+      1.1666164703576103
+    ],
+    "causal_claim": "No isolated runtime speedup claimed. Observer policy and setup differ; all old samples retained."
+  },
+  "artifacts": {
+    "primary": "/tmp/c31-land-p7-five-pairs1821",
+    "native_profile": "/tmp/c31-land-p7-profile1821",
+    "notes": "/home/kirancodes/Documents/code/mochi-ws/.worker/p7-mapped-land/NOTES.md",
+    "generated_private_stores_removed": true,
+    "final_primary_store_hashes": {
+      "loaded": {
+        "objects": {
+          "size": 163929001,
+          "sha256": "3485829e51a588a05a498d8e33886d4f2df3ed472d5a9fe459703909f6a6aa39"
+        },
+        "log": {
+          "size": 96123,
+          "sha256": "3f7463284f5bc8eda8b7354964ad16601b7a964c342823a66ed1883937c4abfb"
+        }
+      },
+      "mapped": {
+        "objects": {
+          "size": 163929001,
+          "sha256": "3485829e51a588a05a498d8e33886d4f2df3ed472d5a9fe459703909f6a6aa39"
+        },
+        "log": {
+          "size": 96123,
+          "sha256": "3f7463284f5bc8eda8b7354964ad16601b7a964c342823a66ed1883937c4abfb"
+        }
+      }
+    }
+  },
+  "head_check": {
+    "measurement_source": 1821,
+    "workspace_base": 1827,
+    "canonical_join_check": {
+      "baseline": 1817,
+      "heads": [
+        1822,
+        1823,
+        1824,
+        1825
+      ],
+      "independently_checked_each_parent": true,
+      "ok": true,
+      "meaning_exact": true,
+      "statements_changed": [],
+      "spec_defs_changed": [],
+      "approved_changed": [],
+      "meaning_changed": [],
+      "receipt": ".worker/p7-mapped-land/copy-check1825.json.receipt.json",
+      "method": "Canonical checked_merge.py against an authenticated full production copy; authentic Mochi checkouts, official local build cache and kernel checks. Private test join was never pushed."
+    },
+    "production_join": {
+      "change": 1826,
+      "agent": "p5-join-four1825",
+      "deps": [
+        1822,
+        1823,
+        1824,
+        1825
+      ]
+    },
+    "refreshes": [
+      {
+        "exit": 0,
+        "full_diff_exit": 1,
+        "own_six_unchanged": true,
+        "base": "1826",
+        "preflight_single_head": [
+          1826
+        ],
+        "backup": "/tmp/p7-mapped-land-before-refresh1826.bak"
+      },
+      {
+        "exit": 0,
+        "full_diff_exit": 1,
+        "own_six_unchanged": true,
+        "base": "1827",
+        "preflight_single_head": [
+          1827
+        ],
+        "backup": "/tmp/p7-mapped-land-before-refresh1827.bak"
+      }
+    ],
+    "integration_runtime_delta": "1821 to1826 adds ResolveEffect theorems/import only;1826 to1827 deployment tooling/docs only. Timings remain explicitly1821, not published binaries.",
+    "source_files_copied_between_workspaces": false
+  }
+}

@@ -82,11 +82,14 @@ def docsC : Codec (List (Path × Option Lines.Doc)) := Codec.list docC
 def docsB : BCodec docsC := BCodec.list docB
 
 def chunkC : Codec (List (Nat × Option ByteArray)) := Codec.list textC
+
 def chunkB : BCodec chunkC := BCodec.list textB
 
-/-- The texts a checkpoint carries, as the single-body path tabulates them. -/
+/-- The texts a checkpoint carries, as the single-body path tabulates them: **main's
+texts only** (`ckptTextIds`), since B1 -- the rest are on the objects the client
+fetches. -/
 def textsOf (st : FState) : List (Nat × Option ByteArray) :=
-  tab st.texts.keys fun x => st.texts[x]?
+  tab (ckptTextIds st) fun x => st.texts[x]?
 
 def hdrOn (st : FState) (hs : List (ChangeId × Option Hash))
     (ds : List (Path × Option Lines.Doc)) (n : Nat) : Hdr :=
@@ -157,7 +160,7 @@ theorem contentHashB_fields (ck ck' : Ckpt) (ho : ck.order = ck'.order)
 forged checkpoint before it receives the other two hundred megabytes. The doc, tree and
 text fields can be anything. -/
 theorem hdr_commits (ck : Ckpt) (doc : Nat → Option Lines.Doc) (tr : List Tree.Op)
-    (tx : Nat → Option Bytes) :
+    (tx : Nat → Option (Option Bytes)) :
     contentHashB ck = contentHashB ⟨ck.order, ck.main, doc, tr, tx, ck.hashes⟩ :=
   contentHashB_fields _ _ rfl rfl rfl
 
@@ -291,11 +294,11 @@ def textsFrame (st : FState) (ks : List Nat) : List (Nat × Option ByteArray) :=
   tab ks fun x => st.texts[x]?
 
 /-- **The text payloads are the per-chunk frames**, so the daemon can build them one at a
-time from `chunk n st.texts.keys` without ever holding the whole table. -/
+time from `chunk n (ckptTextIds st)` without ever holding the whole table. -/
 theorem payloadsOn_texts (st : FState) (hs : List (ChangeId × Option Hash))
     (ds : List (Path × Option Lines.Doc)) (n : Nat) :
     (payloadsOn st hs ds n).drop 3
-      = (chunk n st.texts.keys).map fun ks =>
+      = (chunk n (ckptTextIds st)).map fun ks =>
           chunkB.enc (textsFrame st ks) (ByteArray.emptyWithCapacity 0) := by
   unfold payloadsOn textsOf textsFrame tab
   simp only [List.drop_succ_cons, List.drop_zero, chunk_map, List.map_map, Function.comp_def]
@@ -305,7 +308,7 @@ does not build the text table. -/
 def hdrFast (st : FState) (hs : List (ChangeId × Option Hash)) (n : Nat) : Hdr :=
   ⟨contentHashB ⟨st.storeOrder.toList, st.main.toList, fun _ => none, [], fun _ => none,
       lookupD hs none⟩,
-    st.storeOrder.toList, st.main.toList, hs, (chunk n st.texts.keys).length⟩
+    st.storeOrder.toList, st.main.toList, hs, (chunk n (ckptTextIds st)).length⟩
 
 theorem hdrFast_eq (st : FState) (hs : List (ChangeId × Option Hash))
     (ds : List (Path × Option Lines.Doc)) (n : Nat) : hdrFast st hs n = hdrOn st hs ds n := by
@@ -313,10 +316,25 @@ theorem hdrFast_eq (st : FState) (hs : List (ChangeId × Option Hash))
   have hc : contentHashB (⟨st.storeOrder.toList, st.main.toList, fun _ => none, [],
       fun _ => none, lookupD hs none⟩ : Ckpt) = contentHashB (toCkpt (ckptBOn st hs ds)) :=
     contentHashB_fields _ _ rfl rfl rfl
-  have hl : (chunk n st.texts.keys).length = (chunk n (textsOf st)).length := by
+  have hl : (chunk n (ckptTextIds st)).length = (chunk n (textsOf st)).length := by
     unfold textsOf tab
     rw [chunk_map, List.length_map]
   rw [hc, hl]
+
+/-- The header with the number of text frames handed in. B1 makes the text ids a
+flatten of main's head (`ckptTextIds`), so a daemon that reads them twice -- once
+for the count and once for the frames -- pays that flatten twice; this lets it
+build them once. -/
+def hdrCount (st : FState) (hs : List (ChangeId × Option Hash)) (cnt : Nat) : Hdr :=
+  ⟨contentHashB ⟨st.storeOrder.toList, st.main.toList, fun _ => none, [], fun _ => none,
+      lookupD hs none⟩,
+    st.storeOrder.toList, st.main.toList, hs, cnt⟩
+
+/-- **It is the header**, when the count handed in is the number of text frames. -/
+theorem hdrCount_eq (st : FState) (hs : List (ChangeId × Option Hash))
+    (ds : List (Path × Option Lines.Doc)) (n : Nat) :
+    hdrCount st hs (chunk n (ckptTextIds st)).length = hdrOn st hs ds n :=
+  hdrFast_eq st hs ds n
 
 /-- `responseB`'s head for a body of `len` bytes, so a reply can be sent in pieces. -/
 def responseHeadB (code : Nat) (ctype : String) (len : Nat) : ByteArray :=
@@ -387,14 +405,14 @@ theorem files_roundtrip (ps : List (Nat × List String)) :
   rw [BCodec.decode_eq, filesB.enc_ok, emptyCap_toList, List.nil_append, Codec.decode_encode]
 
 /-- The live files do not depend on the history either. -/
-theorem files_indep (ck : Ckpt) (f g : ChangeId → Option (Change R)) :
+theorem files_indep (ck : Ckpt) (f g : ChangeId → Option CObj) :
     Repo.files (srcOfCkpt ck f) = Repo.files (srcOfCkpt ck g) := rfl
 
 /-- **The paths the server sends are main's live files**, as its own source has them. -/
 theorem filesOf_eq (st : FState) : filesOf st = (Repo.files (Thin.srcOfT st)).getD [] := by
   unfold filesOf
-  rw [files_indep _ _ (fun i => (st.changes[i]?).map Thin.expandT),
-    srcOfCkpt_eq st _ (fun i => rfl)]
+  rw [show Repo.files (srcOfCkpt (checkpointOf st) (fun _ => none))
+      = Repo.files (Thin.srcOfT st) from rfl]
 
 /-- The files a client writes from the paths it was sent, with no tree in sight. -/
 def filesFromPaths (ps : List (Nat × List String)) (b : CkptB) :

@@ -1,0 +1,16 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-R-local-rr-readers",
+  "title": "P2: shared compact historical snapshots and preparation for local refresh/resolve",
+  "owner": "codex-s4p2",
+  "state": "done",
+  "crit": false,
+  "dep": [
+   "C27-R-local-land-memory"
+  ],
+  "ord": 2314,
+  "done_when": "Shared historical/preparation readers preserve old results with standard-axiom proofs; integrated cold local refresh/resolve each below2GiB and within2x matched ready-daemon times, complete zero-mismatch comparisons and usual gates.",
+  "detail": "codex-s4p2 completed the lead's full-clone follow-up, integrating P7's1743. Fresh full clone at1737 includes1735:3474records,3825/3826files. Final streamed adapter has11 unconditional standard-axiom equality lemmas. Only two imports in existing LocalRRQueries plus3new pure modules; no old statements/specdefs or P7/Main bodies changed. No new assumptions/axioms/sorry/native_decide/own extern/implemented_by. Existing load/Inv/Written/text/collision/Twin contracts retained.\n\nrefresh: local 42.67s/1.085GiB vs matched ready daemon 36.45s/7.088GiB (1.171x).\nresolve: local 47.90s/1.675GiB vs matched ready daemon 40.12s/7.452GiB (1.194x).\nrefresh with prior agent history: local 81.51s/1.570GiB vs matched ready daemon 49.19s/7.151GiB (1.657x).\n\nAll three time/memory bars pass. Complete canonical/reply/workspace-byte/mode/events0;41RC0;allOptionflagrows0 incl699/705;all persisted footprint files identical. No daemon for local arms, fresh footprints; boot excluded from ready references; every daemon reaped. Daemon binary byte-identical, no pool/protocol/default change.\n\n@P7 your1743 supplies most resolve improvement and is fully integrated. Your Anc.rows, selected flags, paired materialShared, TreeQueryFast/tree policy and Main are untouched. P2's generic SnapshotJoinMemo.reader bridge uses P5 dense schedules,8cached targets,exact checked fallback. Full-cold checks run6at-a-time, folding/releasing each batch before the next; no history-by-files result matrix. Final own-history refresh exercises this non-fresh branch; control84.57s, final measured above. Primary1743controls48.81/43.89s; paired differences small, no precise speedup claim. Earlier13-equality pre-P7 and rolling-list prototypes are superseded, clearly labelled in evidence.\n\nNative/default/kernel/source audit PASS,11Std3, no_sorry_text0,TCB94/124,board PASS; full flags/snapshots and5integrations PASS; fuzz regressions: 18 passed, 1 still failing as expected, 0 failed. Measured native/source hashes unchanged through gates. Report coord/C27-R-local-rr-readers.md and evidence JSON. Prior1735 clean, L1708 already resolved1716; no old resolve needed. Published with this completed component; all replays private, no box/Cove production writes."
+ }
+]

@@ -1,0 +1,19 @@
+[
+ {
+  "id": "C27-R-refresh-mode-check-diagnosis",
+  "group": "C27",
+  "dep": [
+   "C27-R-modes"
+  ],
+  "owner": "itemsc",
+  "state": "active",
+  "ord": 2312,
+  "crit": false,
+  "title": "a refresh refused because the server did not answer said 'cannot verify workspace byte edits for mode preservation'",
+  "done_when": "Each of the refresh mode pre-check's refusals names its own cause and passes the status command's diagnosis through, the fail-closed behaviour is unchanged, and a fixture holds the down-server case.",
+  "detail": "itemsc 2026-12-17, the lead's job, from a refusal I hit myself and MISREPORTED: I recorded it on C27-R-mirror-export-cost as a defect in the modes code, and it is not one. THE CAUSE, reproduced on a scratch daemon rather than reasoned about: `captureRefreshModes` (spec/Main.lean) classifies a workspace's byte edits BEFORE refresh writes anything, so an edited file keeps its mode (C3 over modes), and it gets that classification by running `mochi workspace status WS --json` against the remote as a subprocess. It then requires exit 0, parseable JSON, ok:true, a matching workspace name, a numeric base equal to the marker, and string arrays for changed and added. ALL SIX of those failure paths printed the same line -- 'cannot verify workspace byte edits for mode preservation; run workspace status and retry' -- INCLUDING the case where the status could not be obtained at all, which is what the daemon being down or restarting looks like from a client, and the subprocess's own diagnosis was discarded. On a workspace whose edits are all plain text that reads as a mode-preservation defect in the workspace, which is how it cost this investigation a day. VERIFICATION ITSELF IS HEALTHY, checked two ways: a workspace behind head with plain edits (one modified, one added) refreshes on a scratch daemon, keeping the edit and moving the base 1 -> 4; and against live production the same subprocess for the very workspace that was refused returns {ok:true, workspace:itemsc-mirror1819, base:1819, changed:[6], added:[3]}. The refusal had landed mid-redeploy and `workspace status`, which the message tells you to run, returned 502 seconds later. THE FIX: spec/Main.lean only -- the shell/TCB, no proved function and no statement -- each refusal names its case and repeats the status command's first line, while the behaviour is identical: refresh still refuses, before any write, whenever the classification is not in hand. The mode-relevant case (a base marker the status cannot confirm) keeps the 'run workspace status and retry' advice, which is now given only when retrying is the right move. FIXTURE tools/fuzz/regress/refresh_mode_check_names_the_server.sh: plain edits still refresh; with the daemon stopped the refusal names the server and carries its diagnosis and is not the old sentence; that refusal writes nothing (base marker and edit untouched); and the mismatch refusal still points at `workspace status`. The fixture caught my own first wording, which still led with modes. SEE ALSO C27-R-snapshot-drops-exe-bit, found in the same fixture work, and kraken's memory-cap refusal (a lagging flags table), which is what my second refresh attempt hit and may be why the status subprocess failed in some runs.",
+  "evidence": "",
+  "accepted_by": "",
+  "accepted_at": ""
+ }
+]

@@ -55,7 +55,7 @@ def readConflicted (R : Rd) (inp : Input) (files : WorkspaceB) (json : Bool) (ws
     failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
   else
     syncActsB dir files (viewFilesAnyB R (some h)) ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((baseGetRd R (some h)) treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok",.bool true),("workspace",.str (wsId ws)),("from",.num n),
       ("base",.num h),("conflicted",.arr (uh.map fun (_,p) => .str (pathStr p))),("exit",.num exitOk)])]
      else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -76,7 +76,7 @@ def stateConflicted (st : FState) (inp : Input) (json : Bool) (ws : String)
     failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
   else
     syncActs dir inp.files (Agent.viewFilesAny st (st.changeView h)) ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok",.bool true),("workspace",.str (wsId ws)),("from",.num n),
       ("base",.num h),("conflicted",.arr (uh.map fun (_,p) => .str (pathStr p))),("exit",.num exitOk)])]
      else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -100,7 +100,7 @@ def stateConflictedM (st : FState) (inp : Input) (json : Bool) (ws : String)
     failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
   else
     syncActs dir inp.files (Agent.viewFilesAny st (st.changeView h)) ++
-    [safeWrite (baseFile dir) (Base.change h).render.toUTF8.toList] ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok",.bool true),("workspace",.str (wsId ws)),("from",.num n),
       ("base",.num h),("conflicted",.arr (uh.map fun (_,p) => .str (pathStr p))),("exit",.num exitOk)])]
      else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
@@ -118,7 +118,10 @@ theorem readConflicted_eq {R : Rd} {st : FState} (hR : R.Agrees st) (I : st.Inv)
     (json : Bool) (ws : String) (n h : Nat) (us uh : List (Nat × List String)) :
     readConflicted R inp files json ws n h us uh = stateConflicted st inp json ws n h us uh := by
   simp only [readConflicted, stateConflicted, eqFiles_eq, mkWorkspaceB_toW, toW_filterPath,
-    viewFilesAnyB_eq hR I, syncActsB_eq, moved_eq hR I, hfiles]
+    viewFilesAnyB_eq hR I, syncActsB_eq, moved_eq hR I, hfiles,
+    -- the refresh's own two writes are the same list on both sides: the reader answers the
+    -- base's tree as the loaded state's view does (C27-R-refresh-drops-modes)
+    baseGetRd_eq hR I]
   rfl
 
 def postSidesRd (R : Rd) (inp : Input) (files : WorkspaceB) (ws : String) (n h : Nat)

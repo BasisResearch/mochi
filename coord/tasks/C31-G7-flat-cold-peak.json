@@ -1,0 +1,14 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-G7-flat-cold-peak",
+  "title": "A clean-cache production-copy boot still peaks above 1 GB while rebuilding the flat prefix",
+  "owner": "codex-s4p3",
+  "state": "decide",
+  "crit": true,
+  "ord": 995,
+  "dep": [],
+  "detail": "Observed during C31-G7-head-view A/B at source1680 on a read-only production clone1677: a private copy containing only objects/log rebuilt all caches and peaked at2955344kB in flat-prefix production before ready. The same bytes with verified stamped caches reused boot in14.530s and peak683476kB over boot+all4requests; mismatches0 in both cases. Existing C31-G7-flat-boot work intentionally reuses/advances saved prefixes; the no-prefix producer is still a separate high-water case. No new wsView code executes before ready. DEFAULT: preserve stamped caches for the head-view deploy, keep the current daemon-mode selector, and coordinate a separate bounded cold-flat producer change with the flat-boot owner after this landing. Do not infer a clean-cache <1GB claim from the warm result.",
+  "evidence": "coord/C31-G7-head-view-prefix.json and .md; cold daemon log phase runtime peak_kB=2955344 after flat prefix rebuilt; warm flat prefix reused; identical source objects/log hashes throughout; all8requests returned exact same3725file/mode manifests, m0. Finalhead1689 warmconfirmation parent680804kB, meanview/head1.002x,11179checks/m0."
+ }
+]

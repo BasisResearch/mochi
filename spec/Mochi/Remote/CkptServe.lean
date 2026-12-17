@@ -109,7 +109,7 @@ def ckptBOfF (st : FState) : CkptB :=
     main := st.main.toList
     tree := (st.head.get treePath).treeOps.toList
     docs := tab st.head.keys fun p => FL.flatten st.env (st.head.get p).asLines
-    texts := tab st.texts.keys fun x => st.texts[x]?
+    texts := tab (ckptTextIds st) fun x => st.texts[x]?
     hashes := hashesF st }
 
 /-- **It is the same checkpoint.** -/
@@ -164,7 +164,7 @@ def ckptBOn (st : FState) (hs : List (ChangeId × Option Hash))
     main := st.main.toList
     tree := (st.head.get treePath).treeOps.toList
     docs := ds
-    texts := tab st.texts.keys fun x => st.texts[x]?
+    texts := tab (ckptTextIds st) fun x => st.texts[x]?
     hashes := hs }
 
 theorem ckptBOn_eq (st : FState) {hs : List (ChangeId × Option Hash)}
@@ -485,8 +485,12 @@ theorem ckptBOn_observes (st : FState) (hs : List (ChangeId × Option Hash))
   congr 1
   · funext f; exact h.2 f
   · funext x
-    exact congrArg (Option.map ByteArray.toList)
-      (lookupD_tab _ _ _ _ fun hk => by rw [getElem?_off st.texts hk])
+    show ((tab (ckptTextIds st) (fun x => st.texts[x]?)).lookup x).map (Option.map (·.toList))
+      = (if x ∈ ckptTextIds st then some (st.texts[x]?.map ByteArray.toList) else none)
+    rw [lookup_tab]
+    by_cases hx : x ∈ ckptTextIds st
+    · rw [if_pos hx, if_pos hx]; rfl
+    · rw [if_neg hx, if_neg hx]; rfl
   · funext i; exact h.1 i
 
 /-- The served body round-trips, whatever the parts are. **Byte-equality with
@@ -515,12 +519,13 @@ theorem ckptBodyOn_accepted (st : FState) (hs : List (ChangeId × Option Hash))
 theorem ckptBodyOn_observes (st : FState) (hs : List (ChangeId × Option Hash))
     (ds : List (Path × Option Lines.Doc)) (h : PartsAgree st hs ds) (claimed : Hash) (b : CkptB)
     (hb : bodyB.decode (ckptBodyOn st hs ds) = some (claimed, b))
-    (fetch : ChangeId → Option (Change R)) (hf : FetchAgrees st fetch) (q : Api.Query) :
+    (fetch : ChangeId → Option CObj) (hf : FetchAgrees st fetch) (hok : TextsOK st)
+    (q : Api.Query) :
     Api.answer (srcOfCkpt (toCkpt b) fetch) q = Api.answer (Thin.srcOfT st) q := by
   rw [ckptBodyOn_decodes] at hb
   obtain ⟨-, rfl⟩ := Prod.mk.injEq .. ▸ Option.some.inj hb
   rw [ckptBOn_observes st hs ds h]
-  exact ckpt_observes st fetch hf q
+  exact ckpt_observes st fetch hf hok q
 
 /-! ## The checkpoint route -/
 

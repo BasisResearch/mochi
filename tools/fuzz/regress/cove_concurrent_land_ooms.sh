@@ -54,7 +54,10 @@ T=$(mktemp -d); UNIT=coveoom-$$
 cleanup() { systemctl --user stop "$UNIT.scope" 2>/dev/null; rm -rf "$T"; }
 trap cleanup EXIT
 cd "$T" || exit 1
-PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
+# C27-R-daemon-crash-flake: a port from `$$ % 20000` can already be in use, and a
+# daemon that fails to bind is not noticed -- the client then talks to whatever else
+# holds the port. Ask the kernel for a free one instead.
+PORT=$(python3 "$R/tools/remote/free_port.py"); URL=http://127.0.0.1:$PORT
 fail() { echo "FAIL: $*"; exit 1; }
 
 mkdir -p S A1 A2

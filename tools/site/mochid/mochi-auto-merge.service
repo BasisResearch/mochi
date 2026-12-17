@@ -1,0 +1,19 @@
+[Unit]
+Description=Publish a checked join of independently green Mochi heads
+After=network.target
+
+[Service]
+Type=oneshot
+User=mochi
+Group=mochi
+Slice=fleet.slice
+Nice=10
+CPUWeight=10
+IOWeight=10
+MemoryMax=24G
+OOMScoreAdjust=500
+TimeoutStartSec=30min
+KillMode=control-group
+UMask=0077
+Environment=MOCHI_LEAN_THREADS=6
+ExecStart=/srv/mochid/bin/mochi-auto-merge mochi

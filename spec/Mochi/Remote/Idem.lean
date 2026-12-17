@@ -96,6 +96,26 @@ theorem batchOf_readLog {acts : List Action} {b : Crash.Batch} {msgs : List Acti
       exact ⟨rfl, rfl⟩
     · cases h
 
+/-- A refused landing appends nothing, so it has no batch. -/
+theorem not_batchOf_failA {json : Bool} {m : String} {bt : Crash.Batch} {msgs : List Action}
+    (h : Crash.batchOf (failA json m) = (some bt, msgs)) : False := by
+  have := batchOf_neutral (failA_all json m)
+  rw [h] at this; cases this
+
+/-- The landing a check on the batch's own final state found is found again on
+the store the batch leaves (C27-R-modes-land: the batch is the landing's, or the
+landing's with the mode change after it). -/
+theorem found_of_check {o l : Bytes} {acts : List Action} {st stA : FState} {ag it : String}
+    {b : Base} {files : List (List String × Bytes)} {cid : ChangeId}
+    {bt : Crash.Batch} {msgs : List Action} (hst : FState.load o l = .ok st)
+    (hb : Crash.batchOf acts = (some bt, msgs))
+    (hl : st.extend (readLog (appendedTo objFile acts)) (readLog (appendedTo logFile acts)) = .ok stA)
+    (hp : priorLanding stA ag it b files = some cid) :
+    ∃ st2, FState.load (o ++ frames bt.objs) (l ++ frames bt.recs) = .ok st2 ∧
+      priorLanding st2 ag it b files = some cid := by
+  obtain ⟨h1, h2⟩ := batchOf_readLog hb
+  exact ⟨stA, by rw [load_append hst, h1, h2]; exact hl, hp⟩
+
 /-- **A checked landing with a batch is found again** on the store with the batch
 appended, P4's included (D17). -/
 theorem checked_found_all {inp : Input} {json : Bool} {ws : String} {o l : Bytes} {dir ag it : String}
@@ -114,19 +134,14 @@ theorem checked_found_all {inp : Input} {json : Bool} {ws : String} {o l : Bytes
   · rename_i hc
     simp only [Bool.and_eq_true] at hc
     have := batchOf_empty hc; rw [h] at this; cases this
-  · split at h
-    · rename_i st2 hl
-      split at h
-      · rename_i hp
-        obtain ⟨h1, h2⟩ := batchOf_readLog h
-        refine ⟨st2, by rw [load_append hst, h1, h2]; exact hl, ?_⟩
-        rw [← priorLandingW_hint hst hl cid]
-        exact hp
-      · have := batchOf_neutral (failA_all json "internal error: a retry would not recognise this landing; nothing was changed")
-        rw [h] at this; cases this
-    · rename_i e _
-      have := batchOf_neutral (failA_all json s!"internal error: the landing does not load ({e}); nothing was changed")
-      rw [h] at this; cases this
+  · repeat' split at h
+    all_goals
+      first
+        | exact (not_batchOf_failA h).elim
+        | exact found_of_check hst h (by assumption)
+            (by rw [← priorLandingW_hint hst (by assumption) cid]; assumption)
+        | exact found_of_check hst h (by assumption)
+            (by rw [← priorLandingW_hint2 hst (by assumption) cid]; assumption)
 
 /-- A checked landing with a batch is found again on the store with the batch
 appended (unless P4 rewrote the workspace; since D17 also then: `checked_found_all`). -/

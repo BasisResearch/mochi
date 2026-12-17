@@ -1,0 +1,261 @@
+{
+  "source_base": 1749,
+  "client_sha256": "7af28ec5817890906fb5c2c7aa9c1e8d04b0703c0f97cac3386f90906928d5c1",
+  "daemon_sha256": "065c232b52055185fdd9ad10e5f58e02df7125e70e8c35be40d6d5fada635d61",
+  "arms": [
+    {
+      "arm": "local",
+      "before": {
+        "run_executable": false,
+        "run_sha256": "ab08508fdf5ca4da5c4995987bc41c56c048aaa5eeb046417ae4049b7d40286e",
+        "alias_kind": "file",
+        "alias_bytes": "target.txt",
+        "target_sha256": "b0f74e4945d5efaf8049aa274380073aba999ea7d9cd7cc278cf370632fce725",
+        "recovery_paths": [],
+        "metadata": {
+          "base": "3\n",
+          "modes": "link alias\nexe run.sh\n",
+          "reads": "run.sh\n",
+          "start": ".mochi/created\n",
+          "created": ""
+        }
+      },
+      "after": {
+        "run_executable": true,
+        "run_sha256": "ab08508fdf5ca4da5c4995987bc41c56c048aaa5eeb046417ae4049b7d40286e",
+        "alias_kind": "link",
+        "alias_bytes": "target.txt",
+        "target_sha256": "b0f74e4945d5efaf8049aa274380073aba999ea7d9cd7cc278cf370632fce725",
+        "recovery_paths": [],
+        "metadata": {
+          "base": "4\n",
+          "modes": "link alias\nexe run.sh\n",
+          "reads": "run.sh\n",
+          "start": ".mochi/created\n",
+          "created": ""
+        }
+      },
+      "reply": {
+        "ok": true,
+        "workspace": "victim",
+        "from": 3,
+        "base": 4,
+        "changed": [],
+        "also_changed": [
+          "other.txt"
+        ],
+        "kept": [],
+        "open": [],
+        "conflicted": [],
+        "exit": 0
+      },
+      "bytes_unchanged": true,
+      "lost_exec_drop": true,
+      "lost_link_to_plain": true
+    },
+    {
+      "arm": "remote",
+      "before": {
+        "run_executable": false,
+        "run_sha256": "ab08508fdf5ca4da5c4995987bc41c56c048aaa5eeb046417ae4049b7d40286e",
+        "alias_kind": "file",
+        "alias_bytes": "target.txt",
+        "target_sha256": "b0f74e4945d5efaf8049aa274380073aba999ea7d9cd7cc278cf370632fce725",
+        "recovery_paths": [],
+        "metadata": {
+          "base": "3\n",
+          "modes": "link alias\nexe run.sh\n",
+          "reads": "run.sh\n",
+          "start": ".mochi/created\n",
+          "created": ""
+        }
+      },
+      "after": {
+        "run_executable": true,
+        "run_sha256": "ab08508fdf5ca4da5c4995987bc41c56c048aaa5eeb046417ae4049b7d40286e",
+        "alias_kind": "link",
+        "alias_bytes": "target.txt",
+        "target_sha256": "b0f74e4945d5efaf8049aa274380073aba999ea7d9cd7cc278cf370632fce725",
+        "recovery_paths": [],
+        "metadata": {
+          "base": "4\n",
+          "modes": "link alias\nexe run.sh\n",
+          "reads": "run.sh\n",
+          "start": ".mochi/created\n",
+          "created": ""
+        }
+      },
+      "reply": {
+        "ok": true,
+        "workspace": "victim",
+        "from": 3,
+        "base": 4,
+        "changed": [],
+        "also_changed": [
+          "other.txt"
+        ],
+        "kept": [],
+        "open": [],
+        "conflicted": [],
+        "exit": 0
+      },
+      "bytes_unchanged": true,
+      "lost_exec_drop": true,
+      "lost_link_to_plain": true
+    }
+  ],
+  "intent_claim_proved": false,
+  "intent_claim_refuted": true,
+  "new_base_bookkeeping_only": true,
+  "source_audit": {
+    "base": 1749,
+    "old_product_sources_unchanged": true,
+    "existing_statement_changes": 0,
+    "existing_spec_definition_changes": 0,
+    "product_edits": [
+      "one proof import in Mochi.lean",
+      "new proof-only RefreshModes.lean"
+    ],
+    "native_client_behavior_changed": false,
+    "native_daemon_behavior_changed": false
+  },
+  "approval_item": "C27-R-refresh-local-mode-loss",
+  "pending_approval": "C3 mode preservation policy and five workspace metadata roles; no product change implemented",
+  "statement_gate": {
+    "theorems_added": [
+      "Mochi.Remote.ReplanDeadline.retryBudget_bounded",
+      "Mochi.Remote.ReplanDeadline.unavailable_no_step",
+      "Mochi.Remote.ReplanDeadline.expired_no_step",
+      "Mochi.Remote.ReplanDeadline.retryBudget_le",
+      "Mochi.Remote.ReplanDeadline.constant_request_eq",
+      "Mochi.Remote.ReplanDeadline.accepted_eq",
+      "Mochi.Remote.ReplanDeadline.remaining_le",
+      "Mochi.Remote.ReplanDeadline.expired",
+      "Mochi.Impl.Agent.refresh_ignores_workspace_modes",
+      "Mochi.Impl.Agent.refreshMark_actions",
+      "Mochi.Impl.Agent.refreshMark_names_link",
+      "Mochi.Impl.Agent.refreshMark_names_exe",
+      "Mochi.Impl.Agent.refresh_writes_modes"
+    ],
+    "theorems": 11033,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "statement_gate_reference_base": 1747,
+  "workspace_after_head_refresh": 1751,
+  "axioms": {
+    "refreshMark_actions": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "refresh_writes_modes": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "refreshMark_names_exe": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "refreshMark_names_link": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "refresh_ignores_workspace_modes": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "gates": [
+    {
+      "check": "default-build",
+      "exit": 0,
+      "wall_s": 25.71
+    },
+    {
+      "check": "leanfacts-build",
+      "exit": 0,
+      "wall_s": 1.142
+    },
+    {
+      "check": "statements",
+      "exit": 0,
+      "wall_s": 185.003
+    },
+    {
+      "check": "no-sorry",
+      "exit": 0,
+      "wall_s": 3.798
+    },
+    {
+      "check": "tcb",
+      "exit": 0,
+      "wall_s": 0.148
+    },
+    {
+      "check": "board",
+      "exit": 0,
+      "wall_s": 0.323
+    },
+    {
+      "check": "axioms",
+      "exit": 0,
+      "wall_s": 6.249
+    },
+    {
+      "check": "counterexample-fixture",
+      "exit": 1,
+      "expected_reproduced": true,
+      "wall_s": 1.922
+    },
+    {
+      "check": "refresh_drops_modes",
+      "exit": 0,
+      "wall_s": 1.965
+    },
+    {
+      "check": "refresh_keeps_dropped_mode",
+      "exit": 0,
+      "wall_s": 0.802
+    },
+    {
+      "check": "refresh_writes_through_symlink",
+      "exit": 0,
+      "wall_s": 0.469
+    }
+  ],
+  "no_sorry_text": 0,
+  "tcb": {
+    "entries": 94,
+    "files": 124
+  },
+  "regression_fixture": {
+    "exit": 1,
+    "expected": true,
+    "diagnostic": "  own chmod -x was lost: run.sh is executable again, with no plain recovery copy\n  own link-to-plain edit was lost: alias is a symlink again, with no plain recovery copy\nREPRODUCED: refresh exits 0 and loses uncommitted mode edits while main changes only other.txt\n"
+  },
+  "mandatory_regression": {
+    "exit": 0,
+    "wall_s": 72.328,
+    "summary": [
+      "fuzz regressions: building current mochi and mochid (6 Lean threads)",
+      "fuzz regressions: 18 passed, 2 still failing as expected, 0 failed"
+    ]
+  },
+  "mandatory_known_failures": [
+    "C27-R-refresh-local-mode-loss",
+    "C27-R-textgate-scope"
+  ],
+  "board_items": 404,
+  "gated_client_sha256": "7af28ec5817890906fb5c2c7aa9c1e8d04b0703c0f97cac3386f90906928d5c1",
+  "gated_daemon_sha256": "065c232b52055185fdd9ad10e5f58e02df7125e70e8c35be40d6d5fada635d61"
+}

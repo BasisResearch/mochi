@@ -8,14 +8,18 @@
 # runs on a snapshot of the store: the mochid daemon holds the store lock, and mogi export
 # waited for it forever before. Each project pushes with its own deploy key
 # (/var/lib/mochi/.ssh/mirror-NAME; mochi: id_ed25519), because GitHub gives a key to one repository.
-# Mochi keeps file contents, not modes, so the mirror keeps the mode the branch already
-# has at each path (keepmodes; test: tools/remote/keepmodes_test.sh). By path, not by
-# blob: an unchanged script stays executable, an import's first mirror pushes nothing,
-# AND a script Mochi has edited keeps its executable bit instead of losing it on the
-# first landing (C27-R-mirror-modes). The mode is therefore sticky per path: Mochi
-# cannot ask for a file to stop being executable, or to stop being a symlink, and a
+# Mochi's tree now records a file's mode (C27-R-modes), and `mogi export` writes it:
+# `exportModes` asks main's tree for each path's kind and `modeOfKind` turns that into
+# git's 100644, 100755 or 120000. So the mode on the branch is Mochi's own, and a store
+# imported by today's `mogi import` says what the git history said.
+# keepmodes stays as the FALLBACK, for the modes Mochi still cannot state (test:
+# tools/remote/keepmodes_test.sh). It restores the branch's own 100755 or 120000, by
+# path and not by blob, onto a path the export left as 100644 -- which is now a path
+# whose mode is undecided (no creation op in view, or two changes disputing it) or that
+# came from a store imported before modes existed. Where it applies the mode is still
+# sticky: such a path cannot stop being executable or stop being a symlink, and a
 # symlink whose Mochi content is no longer a valid target mirrors as a broken symlink.
-# A path the branch does not have is 100644, which is all Mochi can say about it.
+# A path the branch does not have and the tree has no kind for is 100644.
 #
 # Two guards stand before the commit, because a fast-forward can still destroy content
 # (C27-R-mirror-guard). A store with no changes exports to git's EMPTY tree, and the
@@ -76,10 +80,41 @@ shrink() {
 . "${MOCHI_ENV:-/srv/mochid/bin/mochi-project-env}"   # MOCHI_ENV: a stub, for the test
 project "${1:-mochi}" || exit 1
 [ "$REPO" != - ] || exit 0
+# The hold is local operator policy, independent of the store and of deploys.
+# Check again after the export and just before push: an operator may add it
+# while this run is doing the expensive work. A hold never advances the stamp.
+mirrorheld() {
+  mirror_hold=${MOCHI_MIRROR_HOLD_DIR:-/etc/mochid/mirror-hold}/$NAME
+  if [ -e "$mirror_hold" ] || [ -L "$mirror_hold" ]; then
+    echo "mochi-github-sync $NAME: mirror held by $mirror_hold; nothing was pushed" >&2
+    return 0
+  fi
+  return 1
+}
+mirrorheld && exit 0
 KEY=/var/lib/mochi/.ssh/mirror-$NAME; [ "$NAME" != mochi ] || KEY=/var/lib/mochi/.ssh/id_ed25519
 export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes"
 export GIT_AUTHOR_NAME=mochid GIT_AUTHOR_EMAIL=mochid@mochi.kirancodes.me
 export GIT_COMMITTER_NAME=mochid GIT_COMMITTER_EMAIL=mochid@mochi.kirancodes.me
+# NOTHING TO MIRROR WHEN NOTHING HAS LANDED (C27-R-cove-modes-reimport-swap). The export
+# is what this unit costs: measured on the cove store (1,295 files, 124 changes) `mogi
+# export` alone took 11,634 s (3 h 14 min) at 5.3 GB peak, so cove's hourly run was killed by
+# TimeoutStartSec=30min before it ever reached git -- every hour, whether or not anything
+# had landed. The store's log is append-only, so its size and mtime name main's state
+# exactly; when they are what the last run that agreed with GitHub saw, there is nothing
+# new to export and the whole run is skipped before the snapshot. The stamp is written
+# only by a run that got as far as GitHub holding main's tree (pushed it, or found it
+# already there): a refused, failed or timed-out run leaves the stamp alone, so the next
+# run tries again. It is taken BEFORE the snapshot, so a landing that arrives between the
+# two is exported now and still re-exported next run -- a wasted run, never a missed one.
+STAMPS=${MOCHI_MIRROR_STAMP_DIR:-/var/lib/mochi/github-sync}
+logstamp() { stat -c '%s %Y' "$STORE/.mochi/log" 2>/dev/null; }
+mark() { mkdir -p "$STAMPS" && printf '%s\n' "$1" > "$STAMPS/$NAME.at"; }
+at=$(logstamp)
+if [ -n "$at" ] && [ "$at" = "$(cat "$STAMPS/$NAME.at" 2>/dev/null)" ]; then
+  echo "mochi-github-sync $NAME: nothing has landed since the last mirror; nothing to do" >&2
+  exit 0
+fi
 snapshot "$S"
 cd "$S"
 # A store with no changes has nothing to mirror, and its export is the empty tree.
@@ -88,16 +123,22 @@ if [ ! -s .mochi/objects ]; then
   exit 0
 fi
 if out=$($BIN/mogi export "$MIRROR" --branch mochi-export); then
+  mirrorheld && exit 0
   git -C "$MIRROR" fetch -q origin "$BRANCH" || { echo "mochi-github-sync $NAME: fetch from GitHub failed" >&2; exit 1; }
   tree=$(git -C "$MIRROR" rev-parse 'mochi-export^{tree}')
   parent=$(git -C "$MIRROR" rev-parse FETCH_HEAD)
   tree=$(keepmodes "$MIRROR" "$tree" "$parent") || { echo "mochi-github-sync $NAME: keeping modes failed" >&2; exit 1; }
   shrink "$MIRROR" "$tree" "$parent" || exit 1
+  mirrorheld && exit 0
   if [ "$(git -C "$MIRROR" rev-parse "$parent^{tree}")" != "$tree" ]; then
     last=$($BIN/mochi log | tail -1)
     c=$(git -C "$MIRROR" commit-tree "$tree" -p "$parent" -m "mochi main: $last" -m "mogi export: $out")
-    git -C "$MIRROR" push -q origin "$c:refs/heads/$BRANCH" 2>&1 ||
+    mirrorheld && exit 0
+    if git -C "$MIRROR" push -q origin "$c:refs/heads/$BRANCH" 2>&1; then mark "$at"; else
       echo "mochi-github-sync $NAME: push to GitHub failed (deploy key $KEY.pub not authorised on $REPO?)" >&2
+    fi
+  else
+    mark "$at"   # GitHub already has main's tree: this state is mirrored
   fi
 else
   echo "mochi-github-sync $NAME: mogi export failed: $out" >&2

@@ -51,3 +51,6 @@ for u in mochi-statements@.path mochi-statements@.service; do install -m 644 $D/
 systemctl daemon-reload
 systemctl enable --now mochi-statements@mochi.path
 echo "statement check installed: leanfacts $(md5sum $BIN/leanfacts 2>/dev/null | cut -c1-12) built from change $(cat $SRC/.mochi/base 2>/dev/null || echo unknown), mochi-statement-check, toolchain $tc, mochi-statements@mochi.path $(systemctl is-active mochi-statements@mochi.path)"
+# Keep the separate join worker and its checked-merge helpers matched to each
+# deployment. It consumes verdicts; it cannot advance this checker's baseline.
+SRC="$SRC" MOCHI_BIN_DIR="$BIN" sh "$D/install-auto-merge.sh"

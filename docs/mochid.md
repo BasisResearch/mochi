@@ -54,6 +54,16 @@ check|list|caddy|route FILE` reads it (`Remote/Projects.lean`). Each project get
 | Forge | `/NAME/` (`mochi-mirror@NAME.path` runs `mochi-after-land NAME`: that project's pages and the project list, from the others' `summary.json`) |
 | GitHub mirror | hourly `mochi-github-sync@NAME.timer`: `mogi export` of a snapshot into `/srv/mirrors/NAME`, pushed to `GITHUB-REPO` `BRANCH` as a fast-forward with the deploy key `/var/lib/mochi/.ssh/mirror-NAME.pub` (mochi: `id_ed25519.pub`), which needs write access to that repository. Two guards stand before the commit, because a fast-forward can still delete content: a store with **no changes** mirrors nothing (its export is git's empty tree), and an export that **drops more than a fifth of the branch's paths** — or drops any path while having none of its own and the branch has 50 or more — is refused and logged, and the unit fails. `/etc/mochid/allow-shrink/NAME` overrides the second for a deletion that is meant. Tests: `tools/remote/mirror_guard_test.sh`, `tools/remote/keepmodes_test.sh` |
 
+An operator can hold one project's GitHub mirror by creating
+`/etc/mochid/mirror-hold/NAME`. Deploys preserve that marker and disable the
+project's GitHub timer instead of enabling it. `mochi-github-sync NAME` logs the
+hold and exits successfully before exporting; it checks again after export and
+before push, without advancing the mirrored-state stamp. Other projects, the
+project daemon and its forge keep running. Remove the marker and enable
+`mochi-github-sync@NAME.timer` to resume. `MOCHI_MIRROR_HOLD_DIR` changes the
+directory for both installer and sync. Tests: `tools/site/mochid/mirror_hold_test.py`
+and `tools/remote/mirror_guard_test.sh`.
+
 Each project has its own daemon, so each has its own store lock, crash recovery,
 limits and memory cap, and the daemon proofs (one daemon, one store) hold for each.
 What is proved about routing (`Remote/Projects.lean`, standard axioms):
@@ -259,15 +269,27 @@ as before.
 
 - `mochid.socket` (`Accept=yes`, inetd style) starts one `mochid@.service` process per connection. The process runs as user `mochi` in `/srv/mochi`, with `ProtectSystem=strict` and write access to the store only. The store lock serialises processes (`lockStore`), which is the protocol's one-process model.
 - `mochi-mirror@NAME.path` (was `mochi-mirror.path`) watches a project's `.mochi/log` and runs `mochi-after-land NAME` after each landing, which rebuilds that project's forge pages from a snapshot of its store. The GitHub mirror is `mochi-github-sync@NAME.timer`, hourly (see "Projects"). It exports from a snapshot too: before, `mogi export` waited for the store lock, and since the `mochid` daemon holds that lock for its whole life, the mirror hung. The old `mochi-forge.timer`, which re-imported GitHub's `main`, is disabled.
-- `deploy-from-mochi.sh` deploys the box from Mochi's head. It checks the head out read-only: a
-  `mochi clone` over `/api/v1/read`, then `workspace new --base head` in that
-  throwaway clone. Before this, `workspace new --base head --remote` on a `main` with
-  several heads landed a `merge heads` change on the canonical store
-  (`headWorkspace`: an agent's workspace needs one change as its base), which is why
-  each deploy added one (changes 13, 15, 17). Now that merge is made in the clone. It
-  then publishes the linux client and the source under `dl/` (`publish-clients.sh`,
-  "Client upgrades"). If `Wire.version` changed, it prints a notice that clients
-  must upgrade (`mochi upgrade`).
+- `deploy-from-mochi.sh` clones the canonical store read-only and checks out a
+  **numbered** revision. With a sole main head it selects that revision, refusing
+  a known red statement verdict. With several heads it selects the newest landed
+  numbered revision with a completed schema-2 green box verdict. A green verdict
+  over several heads cannot certify its largest parent's snapshot. Without an
+  eligible revision deployment refuses and names the heads; publish a checked
+  merge or wait for a numbered green verdict. Checkout never publishes a merge,
+  and the client build stamp is the selected revision rather than a synthetic or
+  partial-main ID. The script logs its selection, preserves Lake's failure exit
+  status and checks the built client's stamp before changing installed binaries.
+  The installed client reads the clone's log with `--mapped`, then checks out
+  the numbered revision with `--no-mapped`: cold mapped checkouts in older
+  installed clients can stall on a fresh clone (K8g).
+  The default verdict file is `/var/www/mochi/statements/mochi.json`, overridable
+  with `MOCHI_DEPLOY_STATEMENTS_FILE`. To pin an exact revision, run
+  `MOCHI_DEPLOY_REVISION=N sh /root/deploy-from-mochi.sh`; the same sole-head or
+  green-numbered eligibility check still applies. An ineligible pin refuses
+  before checkout rather than silently selecting another revision.
+  Install both `deploy-from-mochi.sh` and its
+  matching `head-view.py` in the same directory (including `/root`); an absent or
+  old helper refuses before cloning. No deployment grants a merge receipt.
 - `deploy.sh` (run on the MBP) runs `deploy-from-mochi.sh` on the box, then builds and
   publishes the macOS client and upgrades the MBP's `mochi`.
 - `sync-from-git.sh [REV]` lands a git revision's tree through `mochid`. It is a stopgap until agents land in Mochi directly.
@@ -279,15 +301,97 @@ weakens or is deleted unless `spec/pinned` approves it (`approve NAME`, with the
 in the landing that makes the change). A remote `mochi land` takes its gate's policy and facts from
 the client, so the server checks for itself, after each landing:
 `mochi-statements@mochi.path` runs `mochi-statement-check` as `mochi`. It checks out main's head
-from a snapshot of the store, builds every `Mochi` module of `spec/` in
+as a read-only whole-main view, builds every `Mochi` module of `spec/` in
 `/var/lib/mochi/statements/build` (kept between runs; the toolchain is a copy in `/opt/mochi-lean`),
 reads the statement nodes from the `.olean` files (`leanfacts tree-nodes`) and compares them with
-the last checked main's (`leanfacts tree-check`). The verdicts are at
+the **last green** main's (`leanfacts tree-check`), using current main's `spec/pinned` approvals.
+The log context is read before and after checkout and again after comparison.
+With exactly one frontier head, its numbered snapshot is whole main. With
+several heads, the checker copies the append-only store (log first, objects
+second) into its own temporary directory, verifies that copy's context, then
+runs the read-only `--base head --view` locally. Its view marker must name
+exactly the observed heads. This keeps an expensive synthetic merge off the
+production request lane. The live store and its lock/caches are never mutated
+by this private-copy path. A merely latest numbered landing can omit concurrent
+main changes, so it cannot replace a multi-head checkout.
+Sources are copied by checksum, including same-size edits made in the same second.
+The verdicts are at
 `https://mochi.kirancodes.me/statements/mochi.json` (the last 300): `statements_changed` and
 `spec_defs_changed` must be empty; `meaning_changed` lists theorems whose statement is the same but
 mention a definition whose body changed (a refinement proved equal shows there); `theorems_added`.
+Each record's `at` is the actual main tip, `heads` its frontier, `context` a hash
+of its landed IDs, and `from` the last green tip. `checked_at` distinguishes a
+completed source comparison from an abandoned stale checkout. A head movement
+records a non-green stale result at the newly observed tip and repeats. While a
+check runs, a non-green `checking` record prevents an older green from appearing
+to certify that head. An unreadable head records `at: null`, never an invented ID.
+
+Only exit 0 **and** `ok: true` at a stable head advance the baseline. Red checks,
+build failures, incompatible toolchains and malformed comparator output cannot
+rebaseline it. An atomic `green.json` in the statements directory names and hashes
+one immutable nodes/declarations pair. Thus a repeat of a red head stays red;
+a later head must restore the last green statements or supply pinned approvals.
+
+On upgrade, the checker ignores old `last.nodes`/`last.at`: old versions advanced
+them even on a red check. It follows connected green verdicts in the existing
+history, rejecting descendants of red or automatic toolchain rebaselines, and
+rebuilds the last green reference. The incident recovery anchor is1781, independently
+established clean by the direct1781-to1787 audit. This handles the actual truncated
+300-record box history without trusting its false post1783 greens. An operator
+can select a separately established anchor with `MOCHI_STATEMENTS_LEGACY_GREEN_AT`. Recovery additionally verifies that the
+historical main had a single head at that numbered reference. Missing or ambiguous legacy provenance (including truncated history without
+the explicit recovery anchor) fails closed with an error for review, rather
+than blessing current main. Legacy files and verdicts remain available.
+
+`python3 tools/site/mochid/statement_baseline_test.py` retains P5’s five baseline
+cases; `statement_check_test.py` covers actual-head provenance and legacy recovery.
+Both run in the mandatory fuzz gate without a daemon or toolchain. `statement_check_integration.py` uses the built CLI, daemon,
+Lean and LeanFacts on a tiny private repository, including two concurrent heads,
+a repeated statement violation and a later restoration.
+
 On the box a cold build takes about 4 minutes, a check after a landing about 30 s, in a 24 GB
 cgroup. Before landing, `tools/spec_statements.sh MAIN_SPEC YOUR_SPEC` runs the same check.
+
+`mochi-auto-merge.timer` runs a separate oneshot one minute after its previous
+attempt finishes. With several current heads, it selects a previously green
+numbered common ancestor from the box's schema-2 history. It checks out and
+builds each numbered head and compares its real LeanFacts nodes with that
+baseline. Completed independent verdicts are recorded separately in
+`/var/www/mochi/statements/mochi-heads.json`; a whole-main merged-view verdict
+cannot certify an individual parent. A latest red/unfinished numbered verdict,
+missing trusted common ancestor, conflict or failed build prevents publication.
+The main statement check and its durable last-green baseline are unchanged.
+Legacy successes never qualify. If no numbered green is available, the worker
+can establish one by checking the common ancestor against the existing
+checker's saved green nodes, first verifying both node/declaration hashes in
+`/var/lib/mochi/statements/green.json`. That comparison must preserve every
+statement and meaning of the saved green, including declarations that would
+be missing from an older ancestor. Missing/corrupt green data or a failed
+comparison refuses; there is no self-comparison or automatic rebaseline.
+The worker retains a hashed copy of a green numbered anchor it actually
+observed or checked, so trimming the public history does not erase that
+reference. A later live red verdict still takes precedence.
+
+Only after every parent is green does the worker run `tools/checked_refresh.py`.
+The driver independently checks the actual joined tree against the baseline
+and **every** parent, requires empty statement/Spec/approved/meaning deltas,
+and runs `sh tools/fuzz/regress/run_all.sh` in that joined checkout. It rereads
+the box verdict files before publishing. `--expected-heads` restricts the
+operation to the observed frontier; the server validates that same frontier
+again with the genuine version-2 receipt at commit. A landing during the
+checks or tests refuses the join; the next timer tick starts a fresh attempt.
+There is no skip-gate or force option. A regression failure writes no merge.
+
+Install with `SRC=/srv/mochid-src sh tools/site/mochid/install-auto-merge.sh`
+from that source checkout after `install-statements.sh` has succeeded. Future
+statement-check installs also update the worker and helpers. The service runs
+as `mochi` in `fleet.slice`, nice 10, with a 24 GB cap and a 30-minute service
+deadline. Failure kills only this worker group and never restarts mochid.
+It uses the existing project token through the environment, never logs it,
+and removes its temporary checkouts. Reports and the last joined receipt stay
+in `/var/lib/mochi/checked-merge`; inspect `journalctl -u mochi-auto-merge`
+and `systemctl status mochi-auto-merge.timer`. Concurrent attempts are locked
+out, and each failed publisher is attempted only once per tick.
 
 ## Gaps
 

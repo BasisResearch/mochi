@@ -141,17 +141,23 @@ def acmd : Codec ACmd where
   dec_enc a rest := by
     cases a <;> simp [List.append_assoc, decNat_encNat, Codec.dec_enc]
 
+/-- The modes the walk reported (C27-R-modes-land), version 4's addition. -/
+def modeEntry : Codec (List String × Tree.Kind) := prod (list string) Mochi.Impl.tkindC
+
 def input : Codec Input where
   enc i := (list file).enc i.files ++ bytes.enc i.base ++ bytes.enc i.reads ++
-    bytes.enc i.pinned ++ bytes.enc i.facts ++ bytes.enc i.wsFacts ++ string.enc i.mark ++
+    bytes.enc i.pinned ++ (option (list modeEntry)).enc i.modes ++
+    bytes.enc i.facts ++ bytes.enc i.wsFacts ++ string.enc i.mark ++
     bytes.enc i.imports ++ nat.enc i.now
   dec b := do
     let (fs, r) ← (list file).dec b; let (ba, r) ← bytes.dec r; let (rd, r) ← bytes.dec r
-    let (pn, r) ← bytes.dec r; let (fa, r) ← bytes.dec r; let (wf, r) ← bytes.dec r
+    let (pn, r) ← bytes.dec r
+    let (md, r) ← (option (list modeEntry)).dec r
+    let (fa, r) ← bytes.dec r; let (wf, r) ← bytes.dec r
     let (mrk, r) ← string.dec r; let (im, r) ← bytes.dec r; let (n, r) ← nat.dec r
-    pure ((⟨fs, ba, rd, pn, fa, wf, mrk, im, n⟩ : Input), r)
+    pure ((⟨fs, ba, rd, pn, md, fa, wf, mrk, im, n⟩ : Input), r)
   dec_enc i rest := by
-    obtain ⟨fs, ba, rd, pn, fa, wf, mrk, im, n⟩ := i
+    obtain ⟨fs, ba, rd, pn, md, fa, wf, mrk, im, n⟩ := i
     simp [List.append_assoc, Codec.dec_enc]
 
 def action : Codec Action where
@@ -219,8 +225,9 @@ end C
 
 /-- A version byte, so a client and a server of different protocol versions
 refuse each other instead of misreading. Version 2 added C17's gate inputs
-to `Input`; version 3 added C15b's import graph. -/
-def version : UInt8 := 3
+to `Input`; version 3 added C15b's import graph; version 4 added the walk's file modes
+(C27-R-modes-land), which a landing needs to put an executable bit or a symlink on main. -/
+def version : UInt8 := 4
 
 def encodeReq (r : Req) : Bytes := version :: C.req.enc r
 def decodeReq : Bytes → Option Req

@@ -29,7 +29,7 @@ while :; do
   S=$(mktemp -d)
   n=fill-$(date +%s)
   if headws "$S" "$n" >/dev/null 2>&1; then
-    at=$(cat "$S/ws/$n/.mochi/base")
+    at=$(cat "$S/ws/$n/.mochi/at")
     tc=$(sed 's#/#--#; s#:#---#' "$S/ws/$n/spec/lean-toolchain")
     t0=$(date +%s)
     if [ ! -x "$LEAN/$tc/bin/lake" ]; then

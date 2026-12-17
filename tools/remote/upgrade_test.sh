@@ -21,7 +21,10 @@ V=$($M version | sed -n 's/^mochi protocol \([0-9]*\)$/\1/p'); N=$((V + 1))
 [ -n "$V" ] || fail "mochi version: $($M version)"
 arch=$(uname -m); [ "$arch" = aarch64 ] && arch=arm64
 PLAT=$(uname -s | tr A-Z a-z)-$arch
-PORT=$((20000 + $$ % 20000)); URL=http://127.0.0.1:$PORT
+# C27-R-daemon-crash-flake: a port from `$$ % 20000` can already be in use, and a
+# daemon that fails to bind is not noticed -- the client then talks to whatever else
+# holds the port. Ask the kernel for a free one instead.
+PORT=$(python3 "$R/tools/remote/free_port.py"); URL=http://127.0.0.1:$PORT
 mkdir -p www/dl/v$N bin
 publish() { # publish VERSION-IT-SAYS [DIR-VERSION [BUILD-IT-SAYS]]: a stand-in client in dl/vDIR
   d=www/dl/v${2:-$N}; mkdir -p $d

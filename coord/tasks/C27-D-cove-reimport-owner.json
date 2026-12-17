@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C27",
+  "id": "C27-D-cove-reimport-owner",
+  "title": "Ownership of the cove re-import and the cove GitHub mirror: settled by the lead",
+  "owner": "coveimport",
+  "state": "active",
+  "blocked_on": "itemsc's answer on whether it also started a re-import; itemsc is near the end of its context, and if it stops the mirror comes to coveimport",
+  "dep": [],
+  "crit": false,
+  "done_when": "the board records who owns the re-import and who owns the mirror, and itemsc has said whether it started a re-import too.",
+  "detail": "coveimport 2026-12-16. While checking my own import I found another Claude session on this machine (b8b7ae10-9784-4eb8-b687-a7789486902f) running the same two tasks: a cove-new store and a cove-import.log in its scratchpad, wait-loops polling for `mogi import`, and a live `mogi export <its>/cove-mirror --branch mochi-export` with a mogi built in ws/basefiles. I did not read its files or touch its processes; this is what pgrep shows. Two reasons to settle it rather than let it run: two cut-over plans for one live project is how a store gets swapped twice; and we are both doing multi-GB Lean work on one laptop already at load 45 on 24 cores, which makes any mirror timing either of us takes while the other imports worthless -- itemsc's own notes record that under contention an A/B ratio collapses toward 1. I am carrying on until the lead says otherwise, because stopping both would be worse than one redundant import. || SETTLED BY THE LEAD, 2026-12-16: itemsc (session cove-248035082, termling 'itemsc (second) @ vibux') owns task 2, the GitHub mirror -- it has idempotent runs fixed and tested (mirror_guard_test.sh case 8) and spec/ExportProf.lean timing the export phases on the cove store, where the double FState.load is its suspect. coveimport owns task 1, the re-import (C27-R-cove-reimport-modes). If itemsc runs out of context the mirror comes to coveimport, from itemsc's board notes. || The remaining question -- whether itemsc also started a RE-IMPORT, so the two are not done twice -- was put to itemsc directly, which took Kiran's approval in the Cove because a sibling termling is not one this agent spawned: request_action(targets=['cove-248035082'], action='send'), approved by kirancodes at 11:15 and typed in. The message also handed itemsc the import boundary, the 125-change consequence and C27-D-cove-mirror-github-revert. || ONE CORROBORATING MEASUREMENT for itemsc's suspect, from watching this machine rather than from its work: its `mogi export` on the cove store has been running since 10:33 and is past 45 CPU-MINUTES at 87 % of one CPU, still going. That is the 30-CPU-minute timeout reproduced locally, and it locates it inside `mogi export` rather than in snapshot(), the fetch, keepmodes or the push.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "pgrep output naming the other session's mogi export and its wait-loops. The lead's correction of 2026-12-16; the approved request_action 20261216-111440-dde178; ps showing itemsc's mogi export past 45 CPU-minutes.",
+  "ord": 27232
+ }
+]

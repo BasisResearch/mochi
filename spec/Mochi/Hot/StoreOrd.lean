@@ -110,6 +110,14 @@ theorem built_storeOrd {cs : Cli.State} (h : Built cs) : cs.store.repo.StoreOrd 
     refine storeOrd_append he (fun d hd => ?_) ih
     obtain ⟨c', hc', hid⟩ := (built_inv hb).1.mainIn d (frontier_sub st d hd)
     exact hid ▸ List.mem_map_of_mem hc'
+  | @chmods st st' ag it ops _ hb hm ih =>
+    -- a mode change's deps are the frontier, exactly as `merge-heads` (C27-R-modes-land)
+    obtain ⟨-, -, s1, -, hs, hl, -, -⟩ := doChmods_eq hm
+    have he : st'.store.repo.store = st.store.repo.store ++ [(chObj st ops ag it).change] := by
+      rw [land_store hl, submit_store hs]
+    refine storeOrd_append he (fun d hd => ?_) ih
+    obtain ⟨c', hc', hid⟩ := (built_inv hb).1.mainIn d (frontier_sub st d hd)
+    exact hid ▸ List.mem_map_of_mem hc'
 
 /-! ## The fast store -/
 

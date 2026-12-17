@@ -1,0 +1,72 @@
+import MochiMread.TextEscapedDamageHeap
+
+namespace Mochi.Machine.Mread
+open Mochi.Machine.Mmap Encoding Syscall
+set_option maxRecDepth 8192
+set_option maxHeartbeats 1200000
+
+/-- The original escaped Latin entry, complete native span decoder and either source-bound rejection realize the unchanged text error. -/
+theorem text_escaped_latin_rejected_world (retained spanOwned errorOwned owned : BitVec 64 → Prop)
+    (tables : Mochi.Disk.R2.Read.T) (payload : UInt64) (data : MachineData) (base : Int64)
+    (size : UInt64) (offset length : Nat) (pending : ByteArray) (initial : OutputWorld)
+    (entry : TextEscapedEntryInputs retained data base)
+    (inputs : SpanWorldInputs spanOwned errorOwned tables payload (textEscapedCallData data base)
+      (base+Int64.ofInt (-1968)) (base+397) pending)
+    (countValid : Mochi.Disk.rdU64 tables.big 8≤if tables.big.size<16 then 0 else (tables.big.size-16)/8)
+    (rowValid : data.regs.rdi.toNat%Mochi.Disk.R2.Read.esc<Mochi.Disk.rdU64 tables.big 8/2)
+    (callSeparate : ∀ address, retained address → ∀ index, index<8 →
+      address≠(textPrologueData data).regs.rsp.toBitVec-8#64+BitVec.ofNat 64 index)
+    (textOwned : ∀ index, index<readerPutTextBytes.length → spanOwned (base.toBitVec+BitVec.ofNat 64 index))
+    (heap : TextEscapedDamageHeap spanOwned owned data base pending)
+    (sizeOwned : ∀ index, index<8 → spanOwned ((base+2113880).toBitVec+BitVec.ofNat 64 index))
+    (sizeWord : Mem.loadInt (textEscapedCallData data base).dmem (base+2113880).toBitVec 8=
+      some (size.toNat : Int))
+    (objectSize : tables.obj.size=size.toNat)
+    (decoded : ∀ output : ByteArray, (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+      (Except.ok (offset,length,true),output))
+    (invalid : size.toNat<length ∨ size.toNat-length<offset) :
+    Eventually textMachine (fun final => ErrorDamagedResult initial pending final ∧
+      (Mochi.Disk.R2.Read.putText tables data.regs.rdi.toNat).run (initial.stdout++pending)=
+        (Except.error (4,Mochi.Disk.R2.Read.damagedMsg),initial.stdout++pending))
+      ⟨⟨data,base⟩,⟨initial,none⟩⟩ := by
+  have entered := text_escaped_encoding_slot_world retained spanOwned errorOwned tables payload data base
+    pending initial entry inputs countValid rowValid callSeparate textOwned
+  apply eventually_trans textMachine _ _ _ entered
+  rintro ⟨⟨current,pc⟩,world⟩ ⟨actualOffset,actualLength,flag,position,sameWorld,logical,returned,
+    offsetRegister,lengthRegister,offsetBound,lengthBound,slot⟩
+  have same : (actualOffset,actualLength,flag)=(offset,length,true) :=
+    Except.ok.inj (congrArg Prod.fst (logical.symm.trans (decoded (initial.stdout++pending))))
+  cases same
+  change pc=base+62 at position
+  subst pc
+  change world=⟨initial,none⟩ at sameWorld
+  subst world
+  have offsetValue : (UInt64.ofNat offset).toNat=offset := by
+    rw [UInt64.toNat_ofNat',Nat.mod_eq_of_lt offsetBound]
+  have lengthValue : (UInt64.ofNat length).toNat=length := by
+    rw [UInt64.toNat_ofNat',Nat.mod_eq_of_lt lengthBound]
+  have currentSize : Mem.loadInt current.dmem (base+2113880).toBitVec 8=some (size.toNat : Int) := by
+    rw [loadInt_frame _ 8 returned.caller.memory sizeOwned]
+    exact sizeWord
+  have currentOffset : Mem.loadInt current.dmem current.regs.rsp.toBitVec 8=
+      some ((UInt64.ofNat offset).toNat : Int) := by
+    rw [offsetValue]
+    exact returned.textOffsetWord
+  have currentLength : current.regs.r9.toNat=length := by
+    rw [lengthRegister]
+    exact lengthValue
+  have currentInvalid : size.toNat<current.regs.r9.toNat ∨
+      size.toNat-current.regs.r9.toNat<(UInt64.ofNat offset).toNat := by
+    rw [currentLength,offsetValue]
+    exact invalid
+  have currentSpan : ∀ output : ByteArray,
+      (Mochi.Disk.R2.Read.spanAt tables data.regs.rdi.toNat).run output=
+        (Except.ok ((UInt64.ofNat offset).toNat,current.regs.r9.toNat,true),output) := by
+    rw [currentLength,offsetValue]
+    exact decoded
+  exact text_latin_rejected_refines_world owned current base size (UInt64.ofNat offset) pending initial
+    (heap.toDamage returned slot textOwned) currentSize currentOffset currentInvalid tables data.regs.rdi.toNat
+    objectSize currentSpan
+
+end Mochi.Machine.Mread
+#print axioms Mochi.Machine.Mread.text_escaped_latin_rejected_world

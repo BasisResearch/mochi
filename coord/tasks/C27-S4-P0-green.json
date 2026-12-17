@@ -3,7 +3,7 @@
   "id": "C27-S4-P0-green",
   "group": "C27",
   "owner": "codex-s4p3",
-  "state": "active",
+  "state": "done",
   "crit": true,
   "dep": [
    "C27-S4-P0-snapshotU-route"
@@ -270,7 +270,7 @@
    "resolve_progress": "coord/C27-S4-P0-resolve-green.json: local wired candidate replay all6 checks pass; helpers only landed, activation left to P7. Full51row comparison pending."
   },
   "done_when": "Complete fresh-head same-binary51row Cove pair, every expected operation succeeds including genuine unknown-obligation refusals, exact responses/workspaces/stores mismatches0, usual build/runtime/text/TCB/inventory/axiom gates pass, fixes and evidence cleanly landed. Default switch remains withheld until speed/memory bars and lead direction.",
-  "next": "P7 needs live-sequence resolve/reader-chain profile, not only cold prefix. P0 owns refresh72.579svs21.760s and integration; default held.",
+  "next": "Correctness/memory/U task complete. Publish final evidence cleanly; loaded default stays until broader speed bar and lead direction. P7 retains active resolve/read routes and P6/gates their claimed tasks; do not duplicate.",
   "scope_refinement_1237": "P7 code is present at1230; source readback confirms agentconflicts/CLIraw/log direct routes. /api/forge/raw,/raws,/conflicts still genericfallback: perlead defaultP7 keeps these extensions. P3 takes explicitlyunsupportedCLIshow-change with forge-change (3 mismatch checks shift from initial P7 grouping to P3); otherread ownership remains. P7 handoff reply posted. New proved resolve helper reuses P7 items without editing its modules; exactCove replay216.702s, all6 reply/store/base checks0, parent856432kB/child5586404kB. Full gates ongoing in s4p0-green; source notlanded yet. Head1237includes gatesHeadTab/HeadCompact additions; integrate/count peer work fromfreshhead before next fullpair.",
   "resolve_helpers": "Two additive ResolveItems/ResolveAdmit modules, no production call-site activation: fresh1253 reveals newer lead assignment giving resolve to P7, accepted. Candidate equality proofs retain old load/Inv/cache/table premises, standard axioms only. Exact failed1203 Cove prefix replay198.960s vs605.940s cap; loaded1203 reference60.567s. All6 exit/reply/err/objects/log/base checks0. Parent846664kB child3451880kB. Candidate1240 full/native/default,13runtime/text0/TCB/board/reuse/P7routes158/0/UHTTP/native2/publication18/0/tiny51x2/274checks0;8529oldtheorems/173Spec unchanged,497added standard. Evidence coord/C27-S4-P0-resolve-green.{md,json}. These are local candidate results; P7 final active route must remove the matrix resolve/downstream differences. Full51row comparison still pending; no independent wrong bytes found.",
   "ownership_1253": "Accepted newer C27-R-resolve-speed-P3-handoff: P7 owns active resolve route and speed/cap fix. P3 lands only additive general resolve helper proofs/evidence, no Mochid import/call edit, then claim/release and remaining forge/search/special reads. P7 also retains raw/log/conflicts as already agreed; gates owns head tree. Count peer landings in full same-binary comparison.",
@@ -505,33 +505,10 @@
   "tree_experiment_1417": "No activation: 5unconditionalStd3proofs/1591allnative/default;four42requestarms;0independentwrongbytes;onlyinheritedreadcaps+intentionalbinarymetadata. No reliable speedimprovement;originalMochidrestored,newmodulearchived/removed. OwnlandtaskremainsactiveforliveU profile;full1409matrixstill24caps asposted1417.",
   "tree_profile_refresh_1419": "Fullbackup24GB verified0 in215.543s afterguarding4ownreportedits androtatingpreviousownbackup toavoid/tmpquota. Refresh1417->1419 in35.971s, immediateallpathdiff11.022s/noexclusions,everyentryreviewed;onlyupstreamfuzzdocs/tool,basemetadata,twohistoricalFIFOs;all4ownreportsidentical,nosourcemissing. Allspec/toolsremotesourcehashesEXACTfrozen1417control;experimentalcaller/fileabsent. ReadyboardonlylandingthenliveU GDB diagnosticwithparent/childlabels, allprofiletimingexcluded, ownverifiedPIDcleanup. P0ownedlandtaskactive; no owneralgorithmduplication.",
   "U_table_claim": "codex-s4p3 activeC27-S4-P0-U-table infreshworkspace s4p0-u-flat-1420 base1421. Profile1420passed27childstacks/42requests/U+checkout,fixtureunchanged,allownprocessesstopped.14snapshotMapKeys/8leftAlone/7snapshotWith/16NativeThin.checked overlappingstops. LeftAlonebypassestable;nonemptySidePatchdisablestablegloballyinsnapshotTab. DefaultintegrateexistingfileLinesTabperunpatchedfile,oldreaderperpatched/missingfile. ExistingInv/Rd.Agrees/TabIFor/RelF2/KeyCache.Valid only;olddefinitions/statements unchanged,Std3proofs,newP0module/calleronly. P5/P7/gatesbodiesuntouched. No RootTreevariantactivated;parentlandtaskownsprofiling/integration.",
-  "latest_full_comparison": {
-   "implementation": 1439,
-   "flag_closure": 1446,
-   "evidence": 1460,
-   "pinned_binaries": 1440,
-   "checks": 9157,
-   "raw_differences": 19,
-   "independent_wrong_bytes": 0,
-   "original64_removed": 46,
-   "original64_remaining": 18,
-   "new_refusal_difference": 1,
-   "causes": {
-    "resolve_cap": 3,
-    "read_caps_after_refusal": 13,
-    "missing_refused_commit_base_objects_log": 3
-   },
-   "loaded_expected": "51/51",
-   "mapped_expected": "44/51",
-   "loaded_total_seconds": 419.969,
-   "mapped_total_seconds": 1265.254,
-   "U_loaded_seconds": 31.423,
-   "U_mapped_seconds": 33.882,
-   "loaded_parent_peak_kB": 6421516,
-   "mapped_parent_peak_kB": 2018876,
-   "U_mapped_child_peak_kB": 1271424,
-   "report": "coord/C27-S4-P0-Cove-U-retry-1440.json"
-  },
-  "latest_status": "Implementation1439 and closure1446 landed; full51 comparison/board evidence1460 landed flags clean. Wrong-byte count0 across differential and13runtime suites. Prefix10399checks/mismatches0. Fresh1440 full/default/23Std3/statement/spec/meaning and runtime/fuzz/text gates pass; report-only1458 gates and all23Std3 rechecks also pass. All observed differences explained and validated; loaded default retained. Overall mapped matrix remains short of speed/memory bars: resolve/read caps (P7), multihead workspace parent peak (gates), stale conflict landing67.7s versus20.555s and refresh60.034s versus47.715s. No default switch landed."
+  "latest_full_comparison": "coord/C27-S4-P0-parent-U-full1610.json",
+  "latest_status": "Full1610:9164checks,2differencesbothforge-search/result,out HTTP503unchanged30sdeadline;0independentwrongbytes. Original64now62fixed/2recurringsearchcap; original19allfixed. Parent911700<976562, U20.167vs24.924loaded. Defaultheld, whole600.279mapped/408.354loaded=1.470x. SearchcapownednewC27-S4-P0-search-readcap; P6refresh/P7raw-log-conflictsownershippreserved.",
+  "full1648": "coord/C27-S4-P0-full1648.json:9170checks,mismatches0,all51expectedbothmodes,original64fixed64/remaining0/wrongbytes0,all19fixed,parent932128kB<976562, U28.848/25.419=1.135x; whole646.929/428.696=1.509x, loadeddefaultheld. Searchsource1637/cleanresolve1648; allcombinedbuild/proof/runtime/text/fuzz gatesPASS; mappedhead-viewPASS andmodulemainbyte-readbackPASS.",
+  "evidence": "coord/C27-S4-P0-full1648.json",
+  "final_compatibility": "Refreshedhead1652:all903modules/native/default1717jobs,five standarddaemon suites,sixStd3searchproofs,fuzz11pass3expected0unexpected,text0/TCB/boardPASS. Measuredfull1648 remains9170checks,mismatches0,parent932128kB,U1.135x; whole1.509x,loadeddefaultheld."
  }
 ]

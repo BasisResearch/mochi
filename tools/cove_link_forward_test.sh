@@ -17,7 +17,9 @@ BIND=${BIND:-127.0.0.1}
 HOSTNS=${HOSTNS:-}
 CLIENTNS=${CLIENTNS:-}
 PORT=${PORT:-$((20000 + $$ % 10000))}
-TPORT=$((PORT + 1)); LPORT=$((PORT + 2))
+# C27-R-daemon-crash-flake: a derived port (PORT + N) is not free just because PORT
+# was; a helper server bound to one failed with EADDRINUSE about once in nine runs.
+TPORT=$(python3 "$(cd "$(dirname "$0")/.." && pwd)/tools/remote/free_port.py"); LPORT=$(python3 "$(cd "$(dirname "$0")/.." && pwd)/tools/remote/free_port.py")
 H=f$$
 export COVE_LINK_DIR=$(mktemp -d /tmp/cove-fwd-test.XXXXXX)
 D=$COVE_LINK_DIR

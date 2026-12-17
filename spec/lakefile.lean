@@ -106,6 +106,10 @@ lean_exe prof where
 lean_exe mogiprof where
   root := `MogiProf
 
+/-- Development profiler for `mogi export`; not shipped (TCB.md, test drivers). -/
+lean_exe exportprof where
+  root := `ExportProf
+
 /-- Development driver for C17's Lean facts; not shipped (TCB.md, test drivers). -/
 lean_exe factscheck where
   root := `FactsCheck
@@ -263,3 +267,8 @@ lean_exe resolveprofile where
 /-- Forced private-copy small-land phase profiler, not shipped. -/
 lean_exe smalllandprofile where
   root := `SmallLandProfile
+
+/-- Private compact historical-root differential, not shipped. -/
+lean_exe localrr_readercheck where
+  root := `Mochi.Foot.Check.LocalRR
+  moreLinkObjs := #[mochiFs, mochiMmap]
