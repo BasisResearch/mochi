@@ -1,0 +1,18 @@
+[
+ {
+  "group": "Kensa",
+  "id": "K-cost-bounds-all-ops",
+  "title": "Cost bounds for every agent operation, not only land",
+  "owner": "MEM (cove-197068104)",
+  "state": "open",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "On a copy of the kensa store: resolving L367 fits under the old 9 GB cap, and workspace status on a base 40+ changes old answers in seconds.",
+  "detail": "Cost bounds for every agent operation, not only land: extend land_cost / Level D C1 to status, refresh, resolve, workspace rm and gc, bounded by change size times log store size (status/refresh as an index lookup of the workspace's touched paths against main's changes since its base; resolve streaming). || Filed by p6c 2026-12-18 on the lead's instruction, from the Kensa coordinator and approved by Kiran. The text of the ask is the coordinator's, verbatim. Kensa can supply the store copy and the replay scripts -- ask cove-28522 or their board.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2390
+ }
+]

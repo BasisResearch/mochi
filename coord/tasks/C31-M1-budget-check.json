@@ -1,0 +1,22 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-M1-budget-check",
+  "title": "A memory-budget check: replay a representative mix of production requests against scratch daemons for mochi, cove and kensa under given caps, and report total peak memory, refusals and p50/p95",
+  "owner": "mem",
+  "state": "active",
+  "blocked_on": "C31-D-store-copies for the production-sized gate; the harness itself is not blocked",
+  "dep": [
+   "C31-D-store-copies",
+   "C27-D-boxaccess",
+   "C27-R-planlane"
+  ],
+  "crit": true,
+  "done_when": "one command replays a named mix against a copy of each project's store, with --plan-pool, --plan-child-mb and a MemoryMax per daemon, and prints total peak memory (the summed cgroup memory.current at its maximum), every refusal with its cause, and p50/p95 per request kind; and the same command is a gate that fails when a run exceeds its budget.",
+  "detail": "mem 2026-12-18, step 1 of Kiran's goal: Mochi's server must fit a 4-core 7 GB box that also runs her 5.4 GB llama-server, so mochi + cove + kensa together get about 2.5 GB at peak with no refusals on real traffic. Today everyday mochi requests peak at 3.6 GB in the parent and the service peaks at 9.6 GB because of the planning pool. Nothing can be claimed about any later change without a check that replays real traffic and reports both memory and time, so this is first. WHAT IT IS NOT: tools/remote/full_footprint_bench.py is a serial scripted sequence against ONE daemon on ONE store, for the loaded/footprint A/B; tools/diag/c27-planlane/replay.sh is two fixed mixes against one daemon for pool sizing. Neither runs three projects at once, neither takes its mix from production's journal, and neither reports p50/p95 or a refusal census. This reuses their parts (the recursive child sampler, the cgroup peak, the free-port and boot-wait, the cap-refusal markers) rather than restating them. THE HONEST MEMORY NUMBER is the cgroup's, not summed RSS: a planning child is a fork, so summing /proc RSS double-counts the pages it shares with the parent, while MemoryMax enforces memory.current with shared pages counted once. replay.sh already makes this distinction and this keeps it: headline = the maximum over time of the SUM of each daemon scope's memory.current; summed tree RSS reported beside it as the upper bound. Summing each scope's memory.peak is NOT the headline, because peaks need not coincide. THE MIX comes from the box journals (`journalctl -u mochid`, `-u mochid-project@kensa`, `-u mochid-project@cove`, lines `request id= kind= ms= rss_start_mb= peak_mb= grow_mb= concurrent= path= outcome=`), which carry the kind, the duration, the memory increment and how many requests were in flight. Concurrency is part of the mix, not a knob: docs/mochid.md says growth is shared when concurrent > 1, so a serial replay of a concurrent hour understates the peak that matters.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2390
+ }
+]

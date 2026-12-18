@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-D-store-copies",
+  "title": "Decide: the memory work needs copies of the mochi, cove and kensa stores and a week of their journals on vibux; no fleet agent can reach the box to make them",
+  "owner": "lead",
+  "state": "decide",
+  "blocked_on": "someone with box access copies the three stores and exports the journals, or says which substitute is acceptable",
+  "dep": [
+   "C27-D-boxaccess"
+  ],
+  "crit": true,
+  "done_when": "either (a) copies of the three stores and the journal exports are readable on vibux, or (b) the lead names a substitute and accepts that the budget numbers are then about that substitute and not about production.",
+  "detail": "mem 2026-12-18. Kiran's goal is a server that fits a 4-core 7 GB box beside her 5.4 GB llama-server: mochi + cove + kensa together under about 2.5 GB at peak, with no refusals on real traffic. Step 1 is a check that replays real traffic under given caps (C31-M1-budget-check). The check needs two things from the box and neither can be made from here. (1) THE STORES. The numbers that matter are production-sized: everyday mochi requests peak at 3.6 GB in the parent, the mochi service at 9.6 GB, kensa at 3.7 and 6.7, and kensa's `resolve` wanted more than 9 GB before it was refused at 19:53 UTC on 2026-12-18. None of that is reproducible on a synthetic fixture: C31-R-status-nonhead-base is the worked example -- p6c built fixtures of 300 to 2,000 files and could not reproduce production's 1,801 s status at all, and had to withdraw a design because of it. What is wanted is `.mochi/objects` and `.mochi/log` from each of /srv/mochi (mochi), the cove project store and the kensa project store, as a plain copy; the check never writes to them (it reflinks them into its own scratch and the original is read-only to it). Local copies that exist on vibux today are not substitutes: the newest is ~/c27s4/landprod2 from 2026-12-15 and ~/coveimport/store from 2026-12-16, both before the 1864/1866 streaming landings and neither is kensa, which is the project with the >9 GB case. (2) THE JOURNALS. A week of `journalctl -u mochid`, `-u mochid-project@kensa` and `-u mochid-project@cove`, the `mochid: request ...` and `mochid: attempt ...` lines, which carry kind, ms, rss_start_mb, peak_mb, grow_mb, concurrent and outcome. These define the representative mix; without them the mix is my guess about what the server is asked to do, and a budget met on a guessed mix is not evidence. WHAT I HAVE MEANWHILE, so this is not idle: pathcache-evidence/refreshcost/journal.json holds a real 47-minute slice of production mochid from 2026-12-13 13:13-14:01 UTC, 148 requests over 17 kinds with concurrency up to 10, captured by an earlier worker. I am building the check against that slice and will say plainly, in every number I report, that it is 47 minutes of one project from five days ago and not the week of three projects the goal is about. THE RISK IF THIS IS NOT ANSWERED: every memory claim in steps 2 to 4 is measured on a fixture that has already been shown not to reproduce production's shape, so the work can report a win and the box can still refuse. That is the failure mode C31-R-status-nonhead-base ran into, written down there by its own owner.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "C27-D-boxaccess (three workers independently denied by publickey on root@2.29.250.90, mochi-box and aws-dev); C31-R-status-nonhead-base (fixtures of 300-2,000 files did not reproduce production's status cost, design withdrawn); pathcache-evidence/refreshcost/journal.json (the 47-minute slice I do have).",
+  "ord": 2391
+ }
+]

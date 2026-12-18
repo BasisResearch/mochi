@@ -474,6 +474,13 @@ structure Daemon where
   attempts : IO.Ref (Std.HashMap Nat (Nat × Option Nat × Job × Bool × Nat × Option String))
   /-- plan in a child (default; `--plan-in-process` turns it off) -/
   child : Bool
+  /-- C31-R-status-nonhead-base: the biggest status basis this daemon will keep,
+  in bytes (`--status-basis-mb`, default 96 MB -- the constant that was written
+  here before, so an unset flag is exactly the old behaviour). A basis over it is
+  not cached, and on a tree whose basis never fits, every status reproduces it:
+  that is what spent two 30-minute budgets on ws=bfix2. It lives on `Daemon`
+  rather than on `Mochi.Remote.Limits`, which is a spec definition. -/
+  statusBasisBytes : Nat := 96 * 1024 * 1024
   /-- C27-R-writelane: let a ready batchless candidate commit ahead of requests
   still being planned (`nextJob`). `--no-write-lane` turns it off. -/
   writeLane : Bool
@@ -2702,7 +2709,7 @@ def serve (args : List String) : IO UInt32 := do
   let planMemoBytes := ⟨Mochi.Remote.LandTransport.encode prov,
     Mochi.Remote.LandTransport.encode_eq prov⟩
   let keepMemo := !args.contains "--no-replan-reuse"
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, planMemoBytes, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, planMemoBytes, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
   let _ ← IO.asTask (prio := .dedicated) do
     -- LoadedReplay.fast_eq preserves the complete old clean-boot machine.
@@ -3956,7 +3963,7 @@ def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat
   logD s!"status basis: base={n} child={d.child} wall_ms={(← IO.monoMsNow)-t0}"
   let size (w : Mochi.Impl.Fast.WorkspaceB) : Nat := w.foldl (fun z (p,b) =>
     z + b.size + p.foldl (fun z s => z + s.utf8ByteSize + 32) 64) 0
-  let cap := 96 * 1024 * 1024
+  let cap := d.statusBasisBytes
   if size fs > cap then return .ok none
   f.bases.modify (Mochi.Foot.BasisSharing.keep size cap n fs)
   return .ok (some fs)
@@ -4153,7 +4160,23 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
                   (StatusBasis.plan n canonical j ws inp.files).reply) (some deadline)
                 endReq d rid h.target "answered"
                 return
-              | .ok none => d.reading.modify (·.erase rid)
+              | .ok none =>
+                -- C31-R-status-nonhead-base (c): this used to fall through to the
+                -- generic router, which reads the base change's whole view. On a tree
+                -- whose basis does not fit `--status-basis-mb` that read cannot finish
+                -- inside the read cap, so the request spent its entire budget and was
+                -- refused anyway -- twice on production's ws=bfix2, at ms=1801996 and
+                -- ms=1801990. Refusing here gives up no answer that was ever going to
+                -- arrive, and gives the agent something it can act on instead of a
+                -- thirty-minute wait. The read itself is untouched, so every theorem
+                -- about it (statusKeyB_eq, statusRowsB_eq, basisTab_eq, basisAt_eq,
+                -- FullStatusBasis.plan_eq) is unchanged.
+                d.reading.modify (·.erase rid)
+                logD s!"foot: no status basis for base={n}; refused rather than read the whole view"
+                sendClose c (Http.response 409 "text/plain"
+                  (s!"no status basis for change {n}: this workspace's base does not fit the daemon's status basis cap (--status-basis-mb), so reading its status would not finish. Run `mochi refresh {ws}` to move the workspace onto main, or ask the operator to raise --status-basis-mb.\n").toUTF8.toList)
+                endReq d rid h.target "refused"
+                return
         if let .agent (.conflicts json) _ := reqB then
           if let (some rows, .ok D) := (P.rows, P.snapshot.rd) then
             serveFootWire d rid c (fun _ => renderB rt
@@ -4269,7 +4292,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
       (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
         (Mochi.Remote.ResolveAtomic.guardB req r.1)), r.2)
   let keepMemo := !args.contains "--no-replan-reuse"
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 
 /-- Opt-in mapped daemon. Recovery precedes every mapping, and the store

@@ -1,0 +1,18 @@
+[
+ {
+  "group": "Kensa",
+  "id": "K-green-head",
+  "title": "Main that always builds, option (a): a green head that advances only past clean landings that pass a build gate",
+  "owner": "P5",
+  "state": "open",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "A conflicted landing like L374 leaves green buildable and workspaces made after it build.",
+  "detail": "Main that always builds, option (a): keep main as the record, add a green head that advances only past clean landings that pass a repo build gate (ExecGate, like P1-P3); new workspaces default to green. || Filed by p6c 2026-12-18 on the lead's instruction, from the Kensa coordinator and approved by Kiran. The text of the ask is the coordinator's, verbatim. Kensa can supply the store copy and the replay scripts -- ask cove-28522 or their board.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2391
+ }
+]

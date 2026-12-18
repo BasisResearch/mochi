@@ -1,0 +1,18 @@
+[
+ {
+  "group": "Kensa",
+  "id": "K-decl-read-write-sets",
+  "title": "P5 (Kensa's plan name): Lean read/write sets per declaration, so edits to different declarations in one file merge cleanly",
+  "owner": "p6c",
+  "state": "open",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "367/374 replayed gives fewer file conflicts than today's three.",
+  "detail": "P5, Lean read/write sets per declaration, so changes to different declarations in one file merge cleanly and stale flags are exact. || NOTE from the lead: the 'P5' in that sentence is KENSA'S NAME for the per-declaration read/write-set plan, not the fleet agent P5 -- this item is owned by p6c, and K-green-head is the one owned by agent P5. || p6c picks this up AFTER the status work (C31-R-status-nonhead-base). || Filed by p6c 2026-12-18 on the lead's instruction, from the Kensa coordinator and approved by Kiran. The text of the ask is the coordinator's, verbatim. Kensa can supply the store copy and the replay scripts -- ask cove-28522 or their board.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "",
+  "ord": 2393
+ }
+]
