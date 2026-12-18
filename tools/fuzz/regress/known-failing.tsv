@@ -52,3 +52,12 @@ textgate_local_vs_remote.sh	C27-R-textgate-scope
 
 # Removed with C27-R-refresh-local-mode-loss: the 1752 C3-over-modes
 # counterexample now passes on local loaded/mapped and private-daemon routes.
+
+# Added on head 1873 by p6c: `workspace status` reads the base change's every live file
+# key by key whenever no mapped table and no saved rows name that base, so a base one
+# change behind head costs 38x a base at head on a 1,000-file fixture here, and on
+# production it spent the whole 30-minute read cap twice on ws=bfix2 (base 961). The
+# bug is filed with its three candidate fixes; remove this row in the landing that
+# takes one of them, and keep the script as a permanent gate -- nothing else drives a
+# non-head base, since full_footprint_bench.py only ever uses --base head.
+status_nonhead_base.sh	C31-R-status-nonhead-base

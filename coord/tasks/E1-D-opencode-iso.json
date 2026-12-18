@@ -1,0 +1,20 @@
+[
+ {
+  "id": "E1-D-opencode-iso",
+  "group": "Evaluation",
+  "state": "decide",
+  "owner": "lead",
+  "title": "Decide: run E1's opencode agents as a separate isolated user, not as root",
+  "dep": [
+   "E1"
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 251,
+  "stages": [
+   16
+  ],
+  "done_when": "the lead decides; if yes, a dated PREREG amendment and a check, run as the new user, that it reaches only the local model, and not the oracles, earlier runs or the forge store",
+  "detail": "E1-lead, 2026-12-18. LEAD.md step 4 and runtools.py agent() start opencode as root with --auto and open egress on the production box. Those agents could read hidden tests and oracles, earlier runs and the forge store, and could write to the store. PREREG's amendment 2026-12-10 (E2-iso) covers every later E1 run, but was built for the Claude harness's user only, whose egress rules also block the local model server. No opencode run has ever been made, and none starts before this is decided. Proposed: a separate unprivileged user, egress only to the local model server, the E2-iso read denials, run directories owned by that user, web tools off, grading not as root. Checked without a model on build 1869: both arms prepare, land and grade; arm C's refresh and resolve work; tasks.py and schedule.py --check pass. Also open, for sizing after the pilot: the grid is 1,080 runs (34 days at 45 minutes each, one at a time), k=5 and k=8 exceed the model server's 5 slots, jj is missing (arm D), and only dirty-equals and Django have test envs."
+ }
+]
