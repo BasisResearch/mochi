@@ -160,7 +160,7 @@ os.execve(real,[real,*args],dict(os.environ))
 def case(root, mode, mapped=True):
     store, public = fixture(root, bad=mode == "red", regress_bad=mode == "regress", joined_bad=mode == "joined-red",
                             extra_reference=mode == "missing-from-ancestor")
-    if mode == "known-red":
+    if mode in ("known-red", "orphaned-red"):
         # The per-head red verdict below is genuine: compare the real changed
         # head in the separate red case. Here exercise latest-red precedence
         # without spending another kernel run in a read-only policy test.
@@ -170,6 +170,14 @@ def case(root, mode, mapped=True):
         public.write_text(json.dumps(rows))
     elif mode == "no-anchor":
         public.write_text("[]")
+    if mode in ("orphaned-check", "orphaned-red"):
+        rows = json.loads(public.read_text())
+        # Real baseline green from the kernel, then an abandoned baseline check
+        # and a head check whose invocation stopped. Never invent a head green.
+        if mode == "orphaned-check":
+            rows.append(dict(rows[0], checking=True, ok=False, checked_at=None))
+        rows.append(dict(rows[0], at=3, heads=[3], checking=True, ok=False, checked_at=None))
+        public.write_text(json.dumps(rows))
     green_receipt = None
     if mode in ("bootstrap", "corrupt-green", "missing-from-ancestor"):
         # The real box checker owns this pair. Preserve its exact real nodes
@@ -224,6 +232,13 @@ def case(root, mode, mapped=True):
                            AUTO_TEST_STORE=str(store), AUTO_TEST_CORE=str(root / "race-core.json"))
                 mochi = wrapper
             verdicts = root / "heads.json"
+            if mode in ("orphaned-check", "orphaned-red"):
+                commands = root / "commands"
+                commands.mkdir()
+                systemctl = commands / "systemctl"
+                systemctl.write_text("#!/bin/sh\n[ \"$1\" = show ] || exit 1\necho ActiveState=inactive\n")
+                systemctl.chmod(0o755)
+                env["PATH"] = str(commands) + os.pathsep + env["PATH"]
             if mode == "red-during-gate":
                 env["AUTO_TEST_RED_FILE"] = str(verdicts)
             command = [sys.executable, ROOT / "tools/site/mochid/auto_checked_merge.py",
@@ -237,7 +252,7 @@ def case(root, mode, mapped=True):
             (root / "worker.log").write_text(result.stdout + result.stderr)
             changes = json.loads(call([M, "log", "--remote", url, "--json"], root).stdout)["changes"]
             heads = frontier(changes)[0]
-            if mode in ("green", "bootstrap"):
+            if mode in ("green", "bootstrap", "orphaned-check"):
                 assert result.returncode == 0, result.stderr[-2000:]
                 assert len(heads) == 1 and heads[0] > 4, (heads, result.stdout)
                 joined = [c for c in changes if c["intent"] == "merge heads"]
@@ -267,6 +282,8 @@ def case(root, mode, mapped=True):
             else:
                 assert core(store) == before, "refused worker wrote a change"
                 assert heads == [3, 4]
+                if mode == "orphaned-red":
+                    assert result.returncode == 0 and "red or unfinished head" in result.stdout
                 if mode == "red":
                     rows = numbered_verdicts(verdicts)
                     assert rows[3]["ok"] is False and rows[3]["statements_changed"] == ["Mochi.pinned"]
@@ -297,7 +314,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="mochi-auto-checked-") as tmp:
         root = Path(tmp)
         installation(root / "installation")
-        for mode in ("green", "red", "joined-red", "known-red", "no-anchor", "bootstrap", "corrupt-green",
+        for mode in ("green", "orphaned-check", "orphaned-red", "red", "joined-red", "known-red", "no-anchor", "bootstrap", "corrupt-green",
                      "missing-from-ancestor", "regress", "red-during-gate", "race-view", "race-publish"):
             case(root / mode, mode)
         case(root / "loaded-green", "green", mapped=False)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Select and check out a numbered deployment revision; never publish a merge."""
 import argparse
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,38 @@ VERSION = "mochi deploy numbered selector 2"
 
 def positive(n):
     return type(n) is int and n > 0
+
+
+def orphaned_check(row, superseded=False):
+    """Only a current checker may make a progress row hide a completed verdict."""
+    if row.get("checking") is not True:
+        return False
+    # The statement checker holds its single-writer lock across all retries.
+    # A later history row means it has finished or abandoned this check.
+    if superseded:
+        return True
+    try:
+        result = subprocess.run(
+            ["systemctl", "show", "mochi-statements@mochi.service", "--timestamp=unix",
+             "--property=ActiveState", "--property=ExecMainStartTimestamp"],
+            capture_output=True, text=True, timeout=5)
+        if result.returncode:
+            return False
+        state = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+        if state.get("ActiveState") in ("inactive", "failed"):
+            return True
+        if state.get("ActiveState") not in ("active", "activating", "deactivating", "reloading"):
+            return False
+        start = state.get("ExecMainStartTimestamp", "")
+        if not start.startswith("@") or not start[1:].isdecimal():
+            return False
+        if not isinstance(row.get("checked"), str):
+            return False
+        checked = datetime.fromisoformat(row["checked"].replace("Z", "+00:00"))
+        # Progress timestamps have second precision; keep a conservative margin.
+        return checked.tzinfo is not None and checked.timestamp() + 1 < int(start[1:])
+    except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired):
+        return False
 
 
 def choose(changes, verdicts, requested=None):
@@ -40,9 +73,11 @@ def choose(changes, verdicts, requested=None):
         raise ValueError("the clone has no valid main frontier")
     latest = {}
     legacy_red = set()
-    for row in verdicts:
+    for index, row in enumerate(verdicts):
         if not isinstance(row, dict):
             raise ValueError("invalid statement verdict row")
+        if orphaned_check(row, superseded=index < len(verdicts) - 1):
+            continue
         number = row.get("at")
         # Legacy greens cannot certify a forked main. A known legacy RED is
         # still a reason to refuse a sole-head deploy during checker bootstrap.

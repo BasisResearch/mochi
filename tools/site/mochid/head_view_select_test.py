@@ -35,7 +35,26 @@ else:raise SystemExit('unexpected command')
 ''')
         self.client.chmod(0o755)
         self.state=dict(changes=[dict(id=1,deps=[],landed=True),dict(id=2,deps=[1],landed=True),dict(id=3,deps=[1],landed=True)])
-        self.env=dict(os.environ,CASE=str(self.root),MOCHI_REMOTE='https://must-not-use.invalid')
+        systemctl=self.root/'systemctl'
+        systemctl.write_text('#!'+sys.executable+'\n'+r'''import json,os,sys
+from pathlib import Path
+assert sys.argv[1:]==['show','mochi-statements@mochi.service','--timestamp=unix','--property=ActiveState','--property=ExecMainStartTimestamp']
+p=Path(os.environ['CASE'])/'checker'
+s=json.loads(p.read_text()) if p.exists() else {'ActiveState':'active','ExecMainStartTimestamp':'@1700000000'}
+for key in ('ActiveState','ExecMainStartTimestamp'):
+ if key in s: print(key+'='+s[key])
+sys.exit(s.get('exit',0))
+''')
+        systemctl.chmod(0o755)
+        self.env=dict(os.environ,CASE=str(self.root),MOCHI_REMOTE='https://must-not-use.invalid',
+                      PATH=str(self.root)+os.pathsep+os.environ['PATH'])
+
+    def checking(self,at=2,heads=None):
+        return dict(green(at,heads),checking=True,ok=False,checked_at=None,
+                    checked='2023-11-14T22:13:21Z')
+
+    def checker(self,state='inactive',start='@1700000000',exit=0):
+        (self.root/'checker').write_text(json.dumps(dict(ActiveState=state,ExecMainStartTimestamp=start,exit=exit)))
 
     def run_case(self,verdicts,success=True,revision=None):
         (self.root/'state').write_text(json.dumps(self.state))
@@ -71,6 +90,41 @@ else:raise SystemExit('unexpected command')
 
     def test_later_red_invalidates_old_green(self):
         _,calls=self.run_case([green(2),green(2,ok=False)],False)
+        self.assertEqual(len(calls),1)
+
+    def test_stopped_checker_does_not_mask_completed_green(self):
+        self.checker()
+        p,_=self.run_case([green(2),self.checking()])
+        self.assertEqual(p.stdout,'2\n')
+
+    def test_new_invocation_does_not_own_old_checking_row(self):
+        self.checker('activating',start='@1700000100')
+        p,_=self.run_case([green(2),self.checking()])
+        self.assertEqual(p.stdout,'2\n')
+
+    def test_retry_on_another_view_supersedes_old_checking_row(self):
+        self.checker('activating')
+        p,_=self.run_case([green(2),self.checking(),self.checking(3,[2,3])])
+        self.assertEqual(p.stdout,'2\n')
+
+    def test_current_live_check_still_blocks(self):
+        self.checker('activating')
+        _,calls=self.run_case([green(2),self.checking()],False)
+        self.assertEqual(len(calls),1)
+
+    def test_unknown_checker_liveness_still_blocks(self):
+        self.checker(exit=1)
+        _,calls=self.run_case([green(2),self.checking()],False)
+        self.assertEqual(len(calls),1)
+
+    def test_orphan_check_does_not_hide_completed_red(self):
+        self.checker('failed')
+        _,calls=self.run_case([green(2),green(2,ok=False),self.checking()],False)
+        self.assertEqual(len(calls),1)
+
+    def test_orphan_check_without_completed_green_is_not_a_certificate(self):
+        self.checker()
+        _,calls=self.run_case([self.checking()],False)
         self.assertEqual(len(calls),1)
 
     def test_single_head_without_verdict_is_numbered(self):
