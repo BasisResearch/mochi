@@ -190,10 +190,27 @@ theorem statusDiffKey_eq (R : Rd) (n : ChangeId) (mine : WorkspaceB) :
       exact (List.map_mergeSort (f := wsMask (mine.map (·.1))) (fun _ _ _ _ => rfl)).symm
     rw [hsort, wsDiffB_mask]
 
+/-- `statusKeyB` with the whole-store side data bound once, as `statusSides`
+does for `statusB`. -/
+def statusKeySides (R : Rd) (json : Bool) (ws : String) (inp : InputB) : List Action :=
+  match Base.parse inp.base.toList with
+  | none => failA json s!"{ws} is not a workspace (no {baseFile (wsDir ws)})"
+  | some (.head _) => failA json s!"{ws} is based on the head of an older mochi; make a new workspace"
+  | some (.change n) =>
+    if !readMainHas R n then failA json s!"change {n} has not landed" else
+    match readFilesKeyB R n with
+    | some W => statusReport json ws n
+        (wsDiffB (mkWorkspaceB (inp.files.filter fun (p, _) => !p.contains ".mochi")) W) []
+    | none => statusV json ws inp.toInput (readMainHas R) (sidesFrom (sideData R) R) (readView R)
+
+@[csimp] theorem statusKeyB_eq_sides : @statusKeyB = @statusKeySides := by
+  funext R json ws inp
+  simp only [statusKeyB, statusKeySides, sidesFrom_eq]
+
 /-- `statusKeyB` with the whole-store side data bound once (`statusSides`) and the
 clean-base diff streamed (`statusDiffKey`), so the planning child does not hold the
 whole view. -/
-def statusKeySides (R : Rd) (json : Bool) (ws : String) (inp : InputB) : List Action :=
+def statusKeySidesMasked (R : Rd) (json : Bool) (ws : String) (inp : InputB) : List Action :=
   match Base.parse inp.base.toList with
   | none => failA json s!"{ws} is not a workspace (no {baseFile (wsDir ws)})"
   | some (.head _) => failA json s!"{ws} is based on the head of an older mochi; make a new workspace"
@@ -203,9 +220,9 @@ def statusKeySides (R : Rd) (json : Bool) (ws : String) (inp : InputB) : List Ac
     | some d => statusReport json ws n d []
     | none => statusV json ws inp.toInput (readMainHas R) (sidesFrom (sideData R) R) (readView R)
 
-@[csimp] theorem statusKeyB_eq_sides : @statusKeyB = @statusKeySides := by
+theorem statusKeyB_eq_masked : @statusKeyB = @statusKeySidesMasked := by
   funext R json ws inp
-  unfold statusKeyB statusKeySides
+  unfold statusKeyB statusKeySidesMasked
   rw [sidesFrom_eq]
   cases Base.parse inp.base.toList with
   | none => rfl
@@ -217,6 +234,14 @@ def statusKeySides (R : Rd) (json : Bool) (ws : String) (inp : InputB) : List Ac
         rw [statusDiffKey_eq]
         cases readFilesKeyB R n <;> rfl
       · simp only [hm]; rfl
+
+/-- Preserve the original side-bound interface while compiling it to the proved
+streaming implementation. -/
+@[csimp] theorem statusKeySides_eq_masked : @statusKeySides = @statusKeySidesMasked :=
+  statusKeyB_eq_sides.symm.trans statusKeyB_eq_masked
+
+#print axioms statusKeyB_eq_masked
+#print axioms statusKeySides_eq_masked
 
 theorem statusKeyB_eq {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st) (j ws inp) :
     statusKeyB R j ws inp = statusB R j ws inp := by

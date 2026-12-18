@@ -1,0 +1,12 @@
+[
+ {
+  "id": "C27-R-1864-meaning-restoration",
+  "title": "Preserve statusKeySides meaning while retaining the streaming implementation",
+  "state": "done",
+  "owner": "codex-s4p5",
+  "group": "C27",
+  "ord": 1864,
+  "notes": "Lead requested checked merge1863/1864; actual frontier1864/1865 includes the numbered-head checker fix. Exact joined-tree gate refused statusKeyB_eq_sides meaning after1864 changed statusKeySides in place. Default: restore original statusKeySides and unchanged theorem; retain P6b streaming implementation as new statusKeySidesMasked with equality adapter/csimp. P6b: no streaming algorithm change; preserving your optimization and original interface. Check against immutable1864 before ordinary corrective descendant, then checked merge all current heads with exact empty deltas against1865 and the corrected parent. Standalone1864 predates15 P3 proofs on1865; joining retains both. No gate override. Other owners board files left unchanged.",
+  "evidence": "Original statusKeySides restored byte-for-byte from1865, existing statusKeyB_eq_sides statement/attribute preserved. New statusKeyB_eq_masked and statusKeySides_eq_masked build; axioms only propext/Classical.choice/Quot.sound. Generated KeyRead.c planKey call uses statusKeySidesMasked (line3081): optimization retained. Publication requires1864-to-candidate tree-check empty statement/Spec/approved deltas; its one meaning restoration is statusKeyB_eq_sides, justified by the new unconditional equality proofs. Initial1865 whole-branch comparison had empty meaning/Spec/approval but15 P3 proofs absent on the older1864 branch; final joined comparison must have every delta empty against each parent. Also requires no_sorry_text0, TCB check and full unmodified regressions exit0; evidence under .worker/p5-numbered-checker/meaning/. Candidate base1864 board check passes451items; own item canonical. Prior1865/joined tree has three inherited Kraken indentation defects, retained per owner rule; separate gate evidence records these. Subsequent checked merge must independently compare every frontier parent and run joined regressions."
+ }
+]
