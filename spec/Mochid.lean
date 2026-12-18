@@ -109,6 +109,7 @@ import Mochi.Hot.BootShared
 import Mochi.Hot.BootTreeCache
 import Mochi.Remote.BootRowsOnce
 import Mochi.Remote.LoadedFlags
+import Mochi.Remote.LoadedReplay
 import Mochi.Remote.PlanX
 import Mochi.Remote.PlanXH
 import Mochi.Remote.PlanXK
@@ -2598,8 +2599,11 @@ def bootArraysFromFiles : IO (Option DStateT) := do
     let ob ← IO.FS.readBinFile objFile
     let lb ← IO.FS.readBinFile logFile
     let dirty ← sys (.read Mochi.Crash.dirtyF)
-    let initial := Mochi.Remote.fastBootArrays ob lb dirty
-    logD (if initial.isSome then "boot: clean arrays" else "boot: protocol recovery")
+    let start ← IO.monoMsNow
+    let rss0 := (← residentBytes).getD 0
+    let initial := Mochi.Remote.LoadedReplay.fast ob lb dirty
+    logD (if initial.isSome then "boot: clean arrays, shared state replay" else "boot: protocol recovery")
+    logD s!"boot state: wall_ms={(← IO.monoMsNow)-start} rss_start_kB={rss0 / 1024} rss_kB={(← residentBytes).getD 0 / 1024}"
     return initial
   catch _ =>
     logD "boot: protocol recovery"
@@ -2701,12 +2705,18 @@ def serve (args : List String) : IO UInt32 := do
   let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, planMemoBytes, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
   let _ ← IO.asTask (prio := .dedicated) do
-    let (initial, rows) ← bootRowsFromFiles d.prov (bootRowsMax args)
+    -- LoadedReplay.fast_eq preserves the complete old clean-boot machine.
+    -- Replay state once, then reuse saved flags or derive them once from that
+    -- state. The compatibility row-seeded/recovery functions remain available.
+    let (initial, rows) ←
+      if (flagNat args "--boot-rows-max").isSome then
+        bootRowsFromFiles d.prov (bootRowsMax args)
+      else
+        bootArraysFromFiles.map (fun initial => (initial, none))
+    -- Preserve explicit row-budget diagnostics; the default uses state replay.
     installBootRows d rows
-    -- Finish a clean boot's flags before admitting any request. The plain
-    -- loader remains available above bootRowsMax; derive its rows from the
-    -- snapshot it already loaded instead of replaying a second loaded store
-    -- inside the first request (LoadedFlags.fromState_eq_bootRows).
+    -- Complete cold flags before listen without constructing a second FState
+    -- (LoadedFlags.fromState_eq_bootRows).
     if d.prov then
       match initial with
       | some (.pub S _) =>

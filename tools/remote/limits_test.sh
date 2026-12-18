@@ -135,24 +135,33 @@ if [ "$(uname)" = Linux ]; then
 else
   echo "landing memory cap (child): skipped (RLIMIT_AS is Linux's)"
 fi
-# C27-R-parent-cap-refusal (1772): an in-process plan may finish after
-# refusal, but must not stop the daemon or apply its late result.
-start --land-hard-ms 150 --plan-in-process
-set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
-case "$out" in *"exceeded the server's time cap"*) ;; *) fail "big landing cap reply (in-process): $out" ;; esac
-sleep 1
-alive || fail "the daemon stopped for an in-process planning cap"
-grep -q "exceeded the time cap while being planned; refused" daemon.log || fail "no request-local parent refusal"
-cmp -s log.before S/.mochi/log || fail "a capped parent wrote to the log"
-cmp -s objects.before S/.mochi/objects || fail "a capped parent wrote objects"
-[ "$(code "$URL/api/project")" = 200 ] || fail "the daemon did not answer after a parent cap"
-(cd C && $M workspace new w4 --base head --remote $URL >/dev/null) || fail "the next request did not finish after a parent cap"
-cmp -s log.before S/.mochi/log || fail "a late capped parent wrote to the log"
-cmp -s objects.before S/.mochi/objects || fail "a late capped parent wrote objects"
-echo "landing time cap (in-process): refused, no late effects, daemon and next request survive"
+# C27-R-parent-cap-refusal: retain the default-lane assertions, then repeat
+# with strict FIFO so the next request is also a completion barrier.
+for ordering in default fifo; do
+  set --
+  if [ "$ordering" = fifo ]; then set -- --no-write-lane; fi
+  : > daemon.log
+  start --land-hard-ms 150 --plan-in-process "$@"
+  set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
+  case "$out" in *"exceeded the server's time cap"*) ;; *) fail "big landing cap reply (in-process): $out" ;; esac
+  sleep 1
+  alive || fail "the daemon stopped for an in-process planning cap"
+  grep -q "exceeded the time cap while being planned; refused" daemon.log || fail "no request-local parent refusal"
+  if grep -q "while being planned; exiting" daemon.log; then fail "parent cap still exits the daemon"; fi
+  cmp -s log.before S/.mochi/log || fail "a capped parent wrote to the log"
+  cmp -s objects.before S/.mochi/objects || fail "a capped parent wrote objects"
+  [ "$(code "$URL/api/project")" = 200 ] || fail "the daemon did not answer after a parent cap"
+  (cd C && $M workspace new "after-parent-cap-$ordering" --base head --remote $URL >/dev/null) || fail "the next request did not finish after a parent cap"
+  # Default checks progress and a finite no-write window. With --no-write-lane,
+  # this accepted request cannot overtake the refused job: its original
+  # computation has finished, been retired and crossed the completion gate.
+  cmp -s log.before S/.mochi/log || fail "a late capped parent wrote to the log"
+  cmp -s objects.before S/.mochi/objects || fail "a late capped parent wrote objects"
+  echo "parent cap ($ordering): refused, survived, no late effects, daemon and next request survive"
+  kill -9 $DPID; DPID=
+done
 # Remove the test's deliberately tiny budget, then verify the refused work
 # can still be landed. This restart is explicit, not a watchdog side effect.
-kill -9 $DPID; DPID=
 start
 (cd C && $M land w --remote $URL >/dev/null) || fail "uncapped retry after the parent refusal"
 echo "landing time cap (in-process): the uncapped retry lands the original edits"

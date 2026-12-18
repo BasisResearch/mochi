@@ -4,7 +4,7 @@
   "id": "C31-G7-loaded-boot-flags",
   "title": "Loaded boot and first-refresh flags: remove duplicate replay and parent memory growth",
   "owner": "codex-s4p3",
-  "state": "active",
+  "state": "done",
   "ord": 2306,
   "crit": true,
   "detail": "Lead handoff 2026-12-16 after box1719 head-view confirmation. Production loaded boot44s this morning ->79-85s; first refresh lazily rebuilds flags93s and parent7.5->14.6GB, causing capped land20:35. Own per-phase time/RSS and largest retained holders; new proved-equal functions, unchanged old statements/Spec, standard axioms, normal source/native/five runtime/text/TCB/mandatory fuzz gates. Keep production loaded mode and mapped refresh policy unchanged.",
@@ -20,7 +20,7 @@
    "parent_before_GB": 7.5,
    "parent_after_GB": 14.6
   },
-  "next": "Flags1760 integrated gates pass; acknowledge L1760 and notify lead. Continue loaded-boot shared-replay measurement; core load/snapshot/fast equations now kernel checked Std3 in private prototype. No default switch.",
+  "next": "Completed in this implementation landing from numbered1832 after production-ready report: loaded boot replays state once and warms/reuses flags once. All17 gates and final mandatory fuzz pass. Flags source1760/resolution1770 already on main. P5 retains deadline policy; P6b retains mapped refresh; no default switch.",
   "claim_gate": "Fresh1747 native mochi/mochid build and mandatory fuzz18pass,1expected text-scope,0failed. Current protocol4 client from live1719. No daemon code edited for claim.",
   "handoff_read": "Fresh head1727 includes P6 C27-R-mapped-refresh plus tools/diag/c31-mapped-refresh/replay_modes.py: frozen1668/3336records, loaded21.1-25.2s and mapped93.2-115.2s, missing rows cause reloadPlan. P3 will publish flags availability and provenance, P6 retains mapped snapshot/reader work. Itemsc C27-R-view-plan-cost is done on main: headViewOn/headViewOnK use loaded merge state; Cove two-head6.7s, grow93MB,replanned0. No cap/fallback edit needed from P3.",
   "priority_update": "Lead after declined cleanup signal: leave both old parent-U processes alone, never retry kill. FIRST lazy flags reload64-93s/+3-7GB, contributed to00:02-00:46ET write-lane wedge; then loaded boot. @codex-s4p5 C27-R-lane-deadline: your ready-only lane retries and bounded child enforcement remain yours. I own rowsFor, installBootRows, bootRowsFromFiles/serve boot warmup and flags-cache update hooks; will keep your attempt/worker deadline policy intact. @P6b C27-R-mapped-refresh: flags rows will be ready before request admission or incrementally advanced at publication; I will publish exact cache/proof assumptions and before/after behavior. Keep your mapped refresh/tab algorithms yours. Default: no replay of a missing flags table in any request after boot. Current-source profiling will distinguish missing boot seed, multi-landing cache gap, stale-generation overwrite, and allocator high-water retention; not assume the rows themselves consume gigabytes.",
@@ -43,10 +43,30 @@
   "to_P5_P6b": "@P5: only rowsFor and serve boot hooks changed, plus import. withRows/attempt/worker deadline logic left yours. Ready table still optional on unsupported compatibility cases. @P6b: .mochi-flags format and prefix hash validation unchanged, full file ready before loaded daemon listens; generic core remains TreeQueryCold.cold, with ColdRows.cold_sound after its cold_eq bridge. New loaded wrapper only shares writer index and avoids materializing a second FState. Mapped refresh/tab and mapped boot producers untouched. Will post complete table equality and memory/timing when full copy comparison finishes.",
   "open_question_default": "Please post the production boot-rows log line/actual startup args if available: default hot boot certifies at<=2000 landings, while the reproduction explicitly forces --boot-rows-max0. Default proceed with this missing-table path plus post-land exact comparisons; do not label the forced0 reproduction as the exact box configuration. The replacement also handles any later multi-row cache gap without a second FState when its direct producer certifies rows.",
   "flags_step": "Ready pending mandatory fuzz and landing. Integrated fresh1752/P5 deadline changes. Whole daemon cold-copy firstrefresh162.255->26.216s,parentpeak14184720->7069352kB,3818checks/mismatches0; complete replies/store/flags and3811files+exec/link bytes identical. Retained-state flag producer87.863->9.223s,peak13869608->6797568kB,271rows/6225bytes exact. Flags complete beforelisten and extended afterland. Allmodule/native/default/Std3/text0/TCB94-124/board/target/defaultfive/hotfour/mappedremote gates pass. Old11046theorems/173Spec unchanged,meaning_exacttrue. Initial hot-probe readiness race fixed by naming warmup complete rather than ready; targeted regression pins ordering.",
-  "evidence": "coord/C31-G7-loaded-boot-flags.md and -evidence.json; spec/Mochi/Remote/LoadedFlags.lean; tools/loaded_flags_test.sh; tools/diag/c31-loaded-flags.",
+  "evidence": "coord/C31-G7-loaded-boot-replay.md and -evidence.json; LoadedReplay eight proofs, final1832 all17 gates/fuzz26+1known, full pair3820checks/mismatches0. Flags prior1760/1770 reports retained.",
   "flags_fuzz": "Mandatory runner on1752:18pass,2existing expected failures(text scope/local modes),0unexpected,exit0. Cove seed supplied; no skip. Allother gates pass; readiness assertion rerun after adding it. Source step ready to land; whole item stays active for loaded boot.",
   "flags_landing": "1760 landed; stale read of P6b1757 only. Refreshed clean workspace to merged1761; verified both LoadedFlags boot/rowsFor hooks and RefreshFlat planner/diagnostic helpers present. Re-running integrated gates before acknowledging L1760. No tree conflict from this landing.",
   "boot_profile": "Corrected perf RAW/Lean-monotonic clock offset55.0342s: retained-state FState.loadLinear replay120.783s, leaf self39.75% Env.hb ancestor TreeSet.contains and19.27% List.reverseAux. Actual BootArrays native still calls early-compiled loadB, so profiler and daemon load paths are distinguished. Preparing additive certified shared-history/hash/linear state-only replay, unconditional equality to loadB; no tracked boot source changed yet. Will measure normal shared-row boot alongside the forced missing-seed diagnostic. @P5 retry/deadline and @P6b mapped refresh functions retained.",
-  "flags_integrated_gate": "Merged1761: all modules/native/default, four Std3 audits, no_sorry_text0, TCB94/124, board, cold flags, default five, hot four, mapped remote, public diagnostic build PASS. Baseline1752:11046 original theorem statements/173Spec unchanged, meaning_exact=true. Mandatory fuzz18pass/2existing expected(text scope/local modes)/0unexpected, exit0. Both P5 deadline1752 and P6b RefreshFlat1757 present. Resolving L1760 from this freshly refreshed merged head."
+  "flags_integrated_gate": "Merged1761: all modules/native/default, four Std3 audits, no_sorry_text0, TCB94/124, board, cold flags, default five, hot four, mapped remote, public diagnostic build PASS. Baseline1752:11046 original theorem statements/173Spec unchanged, meaning_exact=true. Mandatory fuzz18pass/2existing expected(text scope/local modes)/0unexpected, exit0. Both P5 deadline1752 and P6b RefreshFlat1757 present. Resolving L1760 from this freshly refreshed merged head.",
+  "flags_resolved": "Source1760; stale read resolved clean by1770 after merged1761 full gates. Immediate workspace status: no edits. Flags fix deployable on main.",
+  "boot_progress": "Final1832: eight LoadedReplay proofs Std3; load_eq/snapshot_eq/fast_eq unconditional for arbitrary bytes/errors, no extra Inv/hash premise. All1023 pre-existing library sources unchanged; direct11323 existing theorem statements/meanings+173Spec unchanged, allfour change lists empty, exactly8 newproofs. All17 gates PASS (allmodules/native/default,12Std3,text0,TCB98/129,board,startup4,default5,hot4,mappedremote,historical+directstatements,diagnostic). Final unmodifiedfuzz26pass/1existingtextscope/0unexpected exit0,10GB/private4GB. Pair against1771: cold99.969->52.638s,warm120.474->49.457s,parentpeak7348880->7111168kB,3820checks/mismatches0; fullfiles/modes/links/replies/store/flags exact. Measurements are frozen1771, not1832 timings.",
+  "integration1829": "P5 independently fixed the parent-cap assertions on main. Preserve its alive zombie check, project HTTP200, object/log equality, default workload/budget and uncapped retry; add default+FIFO repetitions and parent-journal/retirement checks. Exact current-base old/new/no-weaker rationale appended to report.",
+  "integration_P5_limits": "Preserved1832/P5 alive zombie check, HTTP200, child-cap tests, object snapshot, default6000files/150ms trigger, no-late object/log writes, following request and uncapped retry. Adds fresh parent journal, no old exiting line, and strict-FIFO repetition as completion barrier. Current-base exact old/new and why no weaker in report. Final identical script passes loaded/hot1832 and fails on frozen1771 at expected parent death; no daemon policy edits.",
+  "previous_publication_refusal": {
+   "workspace": "s4p0-loaded-boot-head",
+   "base": 1797,
+   "land_exit": 1,
+   "landed": false,
+   "change_number": null,
+   "reason": "Server time cap; explicit not-landed refusal; daemon kept running.",
+   "immediate_workspace_status_exit": 0,
+   "workspace_unchanged": true,
+   "changed": 4,
+   "added": 10,
+   "removed": 0,
+   "land_log": "boot-head1797-land.log",
+   "status_log": "boot-head1797-land-status.log",
+   "default": "Do not retry the identical capped request; report to lead. Preserve staged gated source."
+  }
  }
 ]

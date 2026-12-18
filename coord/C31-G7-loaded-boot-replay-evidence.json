@@ -1,0 +1,717 @@
+{
+  "base": 1771,
+  "seed": {
+    "objects": "74785e55cdaf55e8c3fa4de51121339419ee2a44ce453097b0cb385fdeba7f1d",
+    "log": "c1773a73a06fff45e893d316fe226b9ad0209b206c459a11efdca58496fd6510"
+  },
+  "seed_landings": 1722,
+  "constructor_runs": [
+    {
+      "mode": "sharedrows",
+      "exit": 0,
+      "wall_s": 102.74743973929435,
+      "phases": "phase=bytes at_ms=7089041639 elapsed_ms=1216 VmHWM:\t  166500 kB VmRSS:\t  166500 kB RssAnon:\t  160852 kB RssFile:\t    5648 kB\nphase=loaded at_ms=7089130430 elapsed_ms=90007 VmHWM:\t 7265064 kB VmRSS:\t 7253536 kB RssAnon:\t 7247860 kB RssFile:\t    5676 kB\nphase=flags at_ms=7089140270 elapsed_ms=9840 VmHWM:\t 7265064 kB VmRSS:\t 6981624 kB RssAnon:\t 6975948 kB RssFile:\t    5676 kB\nmode=sharedrows main=1722 changes=1722 snaps=1722 env_ops=1923437 rows=271 bytes=6225\nretained_main=1722\n",
+      "bytes": 6225,
+      "sha256": "a790a1618631f57bba2919752df4b5daf131bbaf7493f54b44a92d8dcc5b6367"
+    },
+    {
+      "mode": "new",
+      "exit": 0,
+      "wall_s": 55.42692762427032,
+      "phases": "phase=bytes at_ms=7089143554 elapsed_ms=434 VmHWM:\t  170020 kB VmRSS:\t  170020 kB RssAnon:\t  164372 kB RssFile:\t    5648 kB\nphase=loaded at_ms=7089187065 elapsed_ms=43945 VmHWM:\t 6797676 kB VmRSS:\t 6797676 kB RssAnon:\t 6792028 kB RssFile:\t    5648 kB\nphase=flags at_ms=7089196095 elapsed_ms=9030 VmHWM:\t 6799580 kB VmRSS:\t 6706540 kB RssAnon:\t 6700836 kB RssFile:\t    5704 kB\nmode=new main=1722 changes=1722 snaps=1722 env_ops=1923437 rows=271 bytes=6225\nretained_main=1722\n",
+      "bytes": 6225,
+      "sha256": "a790a1618631f57bba2919752df4b5daf131bbaf7493f54b44a92d8dcc5b6367"
+    },
+    {
+      "mode": "plain",
+      "exit": 0,
+      "wall_s": 130.37894823402166,
+      "phases": "phase=bytes at_ms=7089198708 elapsed_ms=163 VmHWM:\t  170196 kB VmRSS:\t  170196 kB RssAnon:\t  164372 kB RssFile:\t    5824 kB\nphase=loaded at_ms=7089317408 elapsed_ms=118863 VmHWM:\t 6813404 kB VmRSS:\t 6813404 kB RssAnon:\t 6807580 kB RssFile:\t    5824 kB\nphase=flags at_ms=7089326364 elapsed_ms=8956 VmHWM:\t 6815236 kB VmRSS:\t 6723672 kB RssAnon:\t 6717848 kB RssFile:\t    5824 kB\nmode=plain main=1722 changes=1722 snaps=1722 env_ops=1923437 rows=271 bytes=6225\nretained_main=1722\n",
+      "bytes": 6225,
+      "sha256": "a790a1618631f57bba2919752df4b5daf131bbaf7493f54b44a92d8dcc5b6367"
+    }
+  ],
+  "candidate": {
+    "base": 1771,
+    "binary_sha256": "8ddc5f40dbd8b745318a614b51d1c6cfd80808d7f4a84a990bca97f2d77a1934",
+    "Mochid_sha256": "984b69464b092695235ce6948cd5329ee17702c3ee44d620d1459b18dd00561d",
+    "LoadedReplay_sha256": "07edc4ae74d3f16517a842c9be788e89c4561aa8e2a91e74d65b2d6cf8bded69"
+  },
+  "baseline": {
+    "base": "1771",
+    "mochi": "a60f320cf7fb3a9d0290421b4e40f364669adcdf1027b23ac040b68d63c3ede5",
+    "mochid": "f031051ccdc6e05872476fd01af1db668578b3775a198f744a66b329a7da0890"
+  },
+  "proofs": [
+    "step_hash",
+    "step_eq",
+    "step_have",
+    "replay_hash",
+    "replay_eq",
+    "load_eq",
+    "snapshot_eq",
+    "fast_eq"
+  ],
+  "namespace": "Mochi.Remote.LoadedReplay",
+  "new_loader_assumptions": "None: load_eq, snapshot_eq and fast_eq hold for arbitrary input byte arrays, including all errors. SnapsHave is established from the empty state and preserved internally. Existing loaded-flags load/Inv assumptions and saved-cache shell boundary remain unchanged.",
+  "preliminary_gates": {
+    "build": [
+      {
+        "name": "all-modules-native",
+        "exit": 0,
+        "seconds": 27.792690326459706
+      },
+      {
+        "name": "default-build",
+        "exit": 0,
+        "seconds": 2.0206233635544777
+      },
+      {
+        "name": "axioms",
+        "exit": 0,
+        "seconds": 1.369095230475068
+      }
+    ],
+    "target": [
+      {
+        "name": "boot-target",
+        "exit": 0
+      },
+      {
+        "name": "boot-diagnostic",
+        "exit": 0
+      }
+    ]
+  },
+  "daemon_pair": {
+    "checks": 3820,
+    "mismatches": 0,
+    "wrong": [],
+    "workspace_files": 3811,
+    "source_unchanged": true,
+    "runs": {
+      "before-cold": {
+        "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-loaded-boot/spec/.lake/loaded-boot/mochid1771",
+        "sha256": "f031051ccdc6e05872476fd01af1db668578b3775a198f744a66b329a7da0890",
+        "source": {
+          "objects": "74785e55cdaf55e8c3fa4de51121339419ee2a44ce453097b0cb385fdeba7f1d",
+          "log": "c1773a73a06fff45e893d316fe226b9ad0209b206c459a11efdca58496fd6510"
+        },
+        "args": [
+          "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-loaded-boot/spec/.lake/loaded-boot/mochid1771",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--plan-pool",
+          "1",
+          "--port",
+          "56839"
+        ],
+        "phases": {
+          "boot": {
+            "parent_VmHWM_kB": 7327552,
+            "parent_VmRSS_kB": 7292636,
+            "parent_RssAnon_kB": 7258448,
+            "parent_RssFile_kB": 66572
+          },
+          "workspace-new": {
+            "parent_VmHWM_kB": 7327552,
+            "parent_VmRSS_kB": 7138972,
+            "parent_RssAnon_kB": 7103628,
+            "parent_RssFile_kB": 35344,
+            "child_VmHWM_kB": 7068756,
+            "child_VmRSS_kB": 7066132,
+            "child_RssAnon_kB": 7061704,
+            "child_RssFile_kB": 4428
+          },
+          "first-refresh": {
+            "parent_VmHWM_kB": 7327552,
+            "parent_VmRSS_kB": 7178808,
+            "parent_RssAnon_kB": 7143400,
+            "parent_RssFile_kB": 35408,
+            "child_VmHWM_kB": 7381372,
+            "child_VmRSS_kB": 7379012,
+            "child_RssAnon_kB": 7373464,
+            "child_RssFile_kB": 6140
+          },
+          "land": {
+            "parent_VmHWM_kB": 7327552,
+            "parent_VmRSS_kB": 7224840,
+            "parent_RssAnon_kB": 7189368,
+            "parent_RssFile_kB": 35472,
+            "child_VmHWM_kB": 7235852,
+            "child_VmRSS_kB": 7233620,
+            "child_RssAnon_kB": 7227384,
+            "child_RssFile_kB": 6364
+          },
+          "post-land-refresh": {
+            "parent_VmHWM_kB": 7349536,
+            "parent_VmRSS_kB": 7348880,
+            "parent_RssAnon_kB": 7313408,
+            "parent_RssFile_kB": 35472,
+            "child_VmHWM_kB": 7528352,
+            "child_VmRSS_kB": 7524728,
+            "child_RssAnon_kB": 7519292,
+            "child_RssFile_kB": 6076
+          },
+          "idle": {
+            "parent_VmHWM_kB": 7349536,
+            "parent_VmRSS_kB": 7231140,
+            "parent_RssAnon_kB": 7195668,
+            "parent_RssFile_kB": 35472
+          }
+        },
+        "boot_seconds": 99.96893034968525,
+        "workspace-new": {
+          "seconds": 15.85005193669349,
+          "exit": 0
+        },
+        "first-refresh": {
+          "seconds": 31.897686695680022,
+          "exit": 0
+        },
+        "land": {
+          "seconds": 21.359559214673936,
+          "exit": 0
+        },
+        "post-land-refresh": {
+          "seconds": 35.7161450823769,
+          "exit": 0
+        },
+        "flags_bytes": 1825,
+        "store_after": {
+          "objects": "3d3c50464714c631cee45b059012e7402ed975c66754dc64479f7fcad6434680",
+          "log": "d099bde985c5f05afb642b994593f40ce91643df4c398f8e6855bb0ad43b9fff"
+        },
+        "source_unchanged": true
+      },
+      "after-cold": {
+        "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-loaded-boot/spec/.lake/loaded-boot/mochid1771boot",
+        "sha256": "8ddc5f40dbd8b745318a614b51d1c6cfd80808d7f4a84a990bca97f2d77a1934",
+        "source": {
+          "objects": "74785e55cdaf55e8c3fa4de51121339419ee2a44ce453097b0cb385fdeba7f1d",
+          "log": "c1773a73a06fff45e893d316fe226b9ad0209b206c459a11efdca58496fd6510"
+        },
+        "args": [
+          "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-loaded-boot/spec/.lake/loaded-boot/mochid1771boot",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--plan-pool",
+          "1",
+          "--port",
+          "49475"
+        ],
+        "phases": {
+          "boot": {
+            "parent_VmHWM_kB": 6966560,
+            "parent_VmRSS_kB": 6929752,
+            "parent_RssAnon_kB": 6909328,
+            "parent_RssFile_kB": 74312
+          },
+          "workspace-new": {
+            "parent_VmHWM_kB": 6966560,
+            "parent_VmRSS_kB": 6888168,
+            "parent_RssAnon_kB": 6866552,
+            "parent_RssFile_kB": 21616,
+            "child_VmHWM_kB": 6821324,
+            "child_VmRSS_kB": 6821324,
+            "child_RssAnon_kB": 6815776,
+            "child_RssFile_kB": 5548
+          },
+          "first-refresh": {
+            "parent_VmHWM_kB": 6966560,
+            "parent_VmRSS_kB": 6964728,
+            "parent_RssAnon_kB": 6942976,
+            "parent_RssFile_kB": 21816,
+            "child_VmHWM_kB": 7142988,
+            "child_VmRSS_kB": 7141628,
+            "child_RssAnon_kB": 7135168,
+            "child_RssFile_kB": 6524
+          },
+          "land": {
+            "parent_VmHWM_kB": 7018124,
+            "parent_VmRSS_kB": 6979944,
+            "parent_RssAnon_kB": 6962616,
+            "parent_RssFile_kB": 21816,
+            "child_VmHWM_kB": 7004644,
+            "child_VmRSS_kB": 7002816,
+            "child_RssAnon_kB": 6996144,
+            "child_RssFile_kB": 6736
+          },
+          "post-land-refresh": {
+            "parent_VmHWM_kB": 7114832,
+            "parent_VmRSS_kB": 7111168,
+            "parent_RssAnon_kB": 7093728,
+            "parent_RssFile_kB": 17440,
+            "child_VmHWM_kB": 7294024,
+            "child_VmRSS_kB": 7291304,
+            "child_RssAnon_kB": 7284772,
+            "child_RssFile_kB": 6596
+          },
+          "idle": {
+            "parent_VmHWM_kB": 7114832,
+            "parent_VmRSS_kB": 6980240,
+            "parent_RssAnon_kB": 6962800,
+            "parent_RssFile_kB": 17440
+          }
+        },
+        "boot_seconds": 52.637544988654554,
+        "workspace-new": {
+          "seconds": 13.799799459986389,
+          "exit": 0
+        },
+        "first-refresh": {
+          "seconds": 28.325540309771895,
+          "exit": 0
+        },
+        "land": {
+          "seconds": 21.67333207000047,
+          "exit": 0
+        },
+        "post-land-refresh": {
+          "seconds": 32.41112345457077,
+          "exit": 0
+        },
+        "flags_bytes": 1825,
+        "store_after": {
+          "objects": "3d3c50464714c631cee45b059012e7402ed975c66754dc64479f7fcad6434680",
+          "log": "d099bde985c5f05afb642b994593f40ce91643df4c398f8e6855bb0ad43b9fff"
+        },
+        "source_unchanged": true
+      },
+      "before-warm": {
+        "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-loaded-boot/spec/.lake/loaded-boot/mochid1771",
+        "sha256": "f031051ccdc6e05872476fd01af1db668578b3775a198f744a66b329a7da0890",
+        "source": {
+          "objects": "74785e55cdaf55e8c3fa4de51121339419ee2a44ce453097b0cb385fdeba7f1d",
+          "log": "c1773a73a06fff45e893d316fe226b9ad0209b206c459a11efdca58496fd6510"
+        },
+        "args": [
+          "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-loaded-boot/spec/.lake/loaded-boot/mochid1771",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--plan-pool",
+          "1",
+          "--port",
+          "43917"
+        ],
+        "phases": {
+          "boot": {
+            "parent_VmHWM_kB": 7326132,
+            "parent_VmRSS_kB": 7287876,
+            "parent_RssAnon_kB": 7283240,
+            "parent_RssFile_kB": 66176
+          },
+          "idle": {
+            "parent_VmHWM_kB": 7326132,
+            "parent_VmRSS_kB": 6937296,
+            "parent_RssAnon_kB": 6931760,
+            "parent_RssFile_kB": 5536
+          }
+        },
+        "boot_seconds": 120.47436085250229,
+        "flags_bytes": 1824,
+        "store_after": {
+          "objects": "74785e55cdaf55e8c3fa4de51121339419ee2a44ce453097b0cb385fdeba7f1d",
+          "log": "c1773a73a06fff45e893d316fe226b9ad0209b206c459a11efdca58496fd6510"
+        },
+        "source_unchanged": true
+      },
+      "after-warm": {
+        "binary": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-loaded-boot/spec/.lake/loaded-boot/mochid1771boot",
+        "sha256": "8ddc5f40dbd8b745318a614b51d1c6cfd80808d7f4a84a990bca97f2d77a1934",
+        "source": {
+          "objects": "74785e55cdaf55e8c3fa4de51121339419ee2a44ce453097b0cb385fdeba7f1d",
+          "log": "c1773a73a06fff45e893d316fe226b9ad0209b206c459a11efdca58496fd6510"
+        },
+        "args": [
+          "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-loaded-boot/spec/.lake/loaded-boot/mochid1771boot",
+          "serve",
+          "--no-mapped",
+          "--hot",
+          "--plan-pool",
+          "1",
+          "--port",
+          "43843"
+        ],
+        "phases": {
+          "boot": {
+            "parent_VmHWM_kB": 6927964,
+            "parent_VmRSS_kB": 6890396,
+            "parent_RssAnon_kB": 6847296,
+            "parent_RssFile_kB": 72224
+          },
+          "idle": {
+            "parent_VmHWM_kB": 6927964,
+            "parent_VmRSS_kB": 6722928,
+            "parent_RssAnon_kB": 6679544,
+            "parent_RssFile_kB": 43384
+          }
+        },
+        "boot_seconds": 49.45666100922972,
+        "flags_bytes": 1824,
+        "store_after": {
+          "objects": "74785e55cdaf55e8c3fa4de51121339419ee2a44ce453097b0cb385fdeba7f1d",
+          "log": "c1773a73a06fff45e893d316fe226b9ad0209b206c459a11efdca58496fd6510"
+        },
+        "source_unchanged": true
+      }
+    }
+  },
+  "status": "Gated implementation publication from clean numbered1832; all17 gates and mandatory fuzz pass. No existing library source changes. Exact current parent-cap old/new and retained assertions are in the report.",
+  "gated_base": 1832,
+  "legacy_limits_assertion": {
+    "reason": "P5 C27-R-parent-cap-refusal changed exit75 to request-local refusal; legacy suite still required death. No daemon policy changed by this integration test update.",
+    "unchanged": [
+      "6000-file fixture",
+      "150ms parent planning budget",
+      "cap refusal reply",
+      "log-byte equality",
+      "healthy landing after resetting cap"
+    ],
+    "added": [
+      "one-second survival beyond old500ms exit delay",
+      "fresh journal must say parent refused and must not say exiting",
+      "exact objects equality before and after following request",
+      "exact log equality after following request",
+      "following accepted workspace request on same daemon"
+    ],
+    "new_suite_exit": 0,
+    "old_binary_control": {
+      "binary_sha256": "f031051ccdc6e05872476fd01af1db668578b3775a198f744a66b329a7da0890",
+      "exit": 1,
+      "expected_failure": "the daemon stopped for a capped parent plan",
+      "prior_child_cap_cases_pass": true
+    },
+    "script_sha256": "d6cb121d8668b2bf90e21bc6ed68503d89f59d2c2beab4f05202c1c41fd92574",
+    "report": "coord/C31-G7-loaded-boot-replay.md#legacy-parent-cap-integration-assertion-exact-change-and-strength",
+    "orders": [
+      "original default ordering",
+      "additional strict FIFO completion barrier"
+    ],
+    "default_full_suite_exit": 0,
+    "hot_full_suite_exit": 0,
+    "negative_control_final_script_exit": 1,
+    "negative_control_expected_failure": "the daemon stopped for a capped parent plan"
+  },
+  "gates": [
+    {
+      "name": "all-modules-native",
+      "exit": 0,
+      "seconds": 3.15239913482219
+    },
+    {
+      "name": "default-build",
+      "exit": 0,
+      "seconds": 1.360065871849656
+    },
+    {
+      "name": "axioms",
+      "exit": 0,
+      "seconds": 10.369322312995791
+    },
+    {
+      "name": "text",
+      "exit": 0,
+      "seconds": 7.844910697080195
+    },
+    {
+      "name": "tcb",
+      "exit": 0,
+      "seconds": 0.09995259810239077
+    },
+    {
+      "name": "board",
+      "exit": 0,
+      "seconds": 0.4175484636798501
+    },
+    {
+      "name": "target-cold-flags",
+      "exit": 0,
+      "seconds": 4.027964675799012
+    },
+    {
+      "name": "default-remote",
+      "exit": 0,
+      "seconds": 27.97251147776842
+    },
+    {
+      "name": "default-retry",
+      "exit": 0,
+      "seconds": 5.259977382607758
+    },
+    {
+      "name": "default-crash",
+      "exit": 0,
+      "seconds": 27.01680206041783
+    },
+    {
+      "name": "default-limits",
+      "exit": 0,
+      "seconds": 66.83217613305897
+    },
+    {
+      "name": "default-workflow",
+      "exit": 0,
+      "seconds": 72.10811230167747
+    },
+    {
+      "name": "hot-four",
+      "exit": 0,
+      "seconds": 91.15745710395277
+    },
+    {
+      "name": "mapped-remote",
+      "exit": 0,
+      "seconds": 24.938800681382418
+    },
+    {
+      "name": "statements",
+      "exit": 0,
+      "seconds": 243.80910978652537
+    },
+    {
+      "name": "diagnostic-build",
+      "exit": 0,
+      "seconds": 19.528096650727093
+    },
+    {
+      "name": "strict-head1832-statements-and-meaning",
+      "exit": 0,
+      "seconds": 176.48738866951317,
+      "theorems": 11323,
+      "spec_defs": 173,
+      "all_four_change_lists_empty": true,
+      "meaning_exact": true,
+      "theorems_added": 8
+    }
+  ],
+  "source_sha256": {
+    "spec/Mochid.lean": "f9d9926367e8d8588980197a8925826dd8bbd96baa105394f50b5693e50d46a6",
+    "spec/Mochi/Remote/LoadedReplay.lean": "07edc4ae74d3f16517a842c9be788e89c4561aa8e2a91e74d65b2d6cf8bded69",
+    "tools/loaded_flags_test.sh": "7a3d7de29a71c0f64a8da81482ecb475f2d6ce65e7ad1f05bff2810da1dd6a6b",
+    "tools/remote/limits_test.sh": "d76803b10f33df35d2b7fe60179158499894ea1ee2579f3f642dc0a45f808b9e"
+  },
+  "final_binary_sha256": "f32f52fdb32424410f74c317d4f9dbb72643258a32a750c67484c21c80764190",
+  "fuzz": {
+    "pass": 26,
+    "existing_expected": 1,
+    "unexpected": 0,
+    "exit": 0,
+    "log": "boot-head1832-fuzz.log",
+    "disk_floor": "10G",
+    "private_scope_memory": "4G",
+    "unmodified_runner": true,
+    "seed": "store256"
+  },
+  "parent_limits_final_logs": [
+    "boot-head1832-default-limits.log",
+    "boot-head1832-hot/limits.log",
+    "legacy-parent-control1832.log"
+  ],
+  "historical_statement_comparison": {
+    "base": 1752,
+    "theorems": 11046,
+    "spec_defs": 173,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "meaning_exact": true,
+    "transitive_implementation_fingerprints_changed": 196,
+    "log": "boot-head1797-statements.log",
+    "note": "Historical1752->1832 includes intervening peer changes; only the direct1832 comparison isolates this patch and has allfour change lists empty.",
+    "approved_changes": 12
+  },
+  "private_artifacts": "/data/home/kirancodes/Documents/code/mochi-ws/ws/s4p0-loaded-boot/spec/.lake/loaded-boot",
+  "parent_cap_report_exact_blocks": {
+    "old_block_exact": true,
+    "new_block_exact": true,
+    "negative_control_script_identical": true,
+    "raw": "parent-cap-report-exact.json"
+  },
+  "direct_head1797_statement_comparison": {
+    "theorems_added": [
+      "Mochi.Remote.LoadedReplay.fast_eq",
+      "Mochi.Remote.LoadedReplay.replay_eq",
+      "Mochi.Remote.LoadedReplay.load_eq",
+      "Mochi.Remote.LoadedReplay.replay_hash",
+      "Mochi.Remote.LoadedReplay.step_eq",
+      "Mochi.Remote.LoadedReplay.step_hash",
+      "Mochi.Remote.LoadedReplay.step_have",
+      "Mochi.Remote.LoadedReplay.snapshot_eq"
+    ],
+    "theorems": 11213,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "direct_comparison_log": "boot-head1832-strict-statements.log",
+  "all_existing_library_files_unchanged": true,
+  "publication": {
+    "workspace": "s4p0-loaded-boot1832",
+    "base": 1832,
+    "status": "This record accompanies the gated implementation landing; its change number is in mochi log. Earlier1797 time-cap refusal retained in publication_history.",
+    "production_ready": "Lead reported1832 mapped ready before publication."
+  },
+  "publication_history": [
+    {
+      "workspace": "s4p0-loaded-boot-head",
+      "base": 1797,
+      "land_exit": 1,
+      "landed": false,
+      "change_number": null,
+      "reason": "Server time cap; explicit not-landed refusal; daemon kept running.",
+      "immediate_workspace_status_exit": 0,
+      "workspace_unchanged": true,
+      "changed": 4,
+      "added": 10,
+      "removed": 0,
+      "land_log": "boot-head1797-land.log",
+      "status_log": "boot-head1797-land-status.log",
+      "default": "Do not retry the identical capped request; report to lead. Preserve staged gated source."
+    }
+  ],
+  "gates1797": [
+    {
+      "name": "all-modules-native",
+      "exit": 0,
+      "seconds": 6.365776088088751
+    },
+    {
+      "name": "default-build",
+      "exit": 0,
+      "seconds": 0.5397139266133308
+    },
+    {
+      "name": "axioms",
+      "exit": 0,
+      "seconds": 1.1016113944351673
+    },
+    {
+      "name": "text",
+      "exit": 0,
+      "seconds": 5.624823623336852
+    },
+    {
+      "name": "tcb",
+      "exit": 0,
+      "seconds": 0.075771220959723
+    },
+    {
+      "name": "board",
+      "exit": 0,
+      "seconds": 0.3395768776535988
+    },
+    {
+      "name": "target-cold-flags",
+      "exit": 0,
+      "seconds": 1.5207698391750455
+    },
+    {
+      "name": "default-remote",
+      "exit": 0,
+      "seconds": 18.77940003015101
+    },
+    {
+      "name": "default-retry",
+      "exit": 0,
+      "seconds": 2.552759325131774
+    },
+    {
+      "name": "default-crash",
+      "exit": 0,
+      "seconds": 16.08083321340382
+    },
+    {
+      "name": "default-limits",
+      "exit": 0,
+      "seconds": 39.63830770179629
+    },
+    {
+      "name": "default-workflow",
+      "exit": 0,
+      "seconds": 43.998772678896785
+    },
+    {
+      "name": "hot-four",
+      "exit": 0,
+      "seconds": 69.47588028758764
+    },
+    {
+      "name": "mapped-remote",
+      "exit": 0,
+      "seconds": 21.421944370493293
+    },
+    {
+      "name": "statements",
+      "exit": 0,
+      "seconds": 196.1951446896419
+    },
+    {
+      "name": "diagnostic-build",
+      "exit": 0,
+      "seconds": 11.032827707007527
+    },
+    {
+      "name": "strict-head1797-statements-and-meaning",
+      "exit": 0,
+      "seconds": 177.48634796962142,
+      "theorems": 11213,
+      "spec_defs": 173,
+      "all_four_change_lists_empty": true,
+      "meaning_exact": true,
+      "theorems_added": 8
+    }
+  ],
+  "fuzz1797": {
+    "pass": 22,
+    "existing_expected": 1,
+    "unexpected": 0,
+    "exit": 0,
+    "log": "boot-head1797-fuzz.log",
+    "disk_floor": "10G",
+    "private_scope_memory": "4G"
+  },
+  "integration_base": 1832,
+  "direct_publication_base_statement_comparison": {
+    "theorems_added": [
+      "Mochi.Remote.LoadedReplay.fast_eq",
+      "Mochi.Remote.LoadedReplay.replay_eq",
+      "Mochi.Remote.LoadedReplay.load_eq",
+      "Mochi.Remote.LoadedReplay.replay_hash",
+      "Mochi.Remote.LoadedReplay.step_eq",
+      "Mochi.Remote.LoadedReplay.step_hash",
+      "Mochi.Remote.LoadedReplay.step_have",
+      "Mochi.Remote.LoadedReplay.snapshot_eq"
+    ],
+    "theorems": 11323,
+    "statements_changed": [],
+    "spec_defs_changed": [],
+    "spec_defs": 173,
+    "ok": true,
+    "meaning_exact": true,
+    "meaning_changed": [],
+    "approved_changed": []
+  },
+  "existing_library_file_count": 1023,
+  "final_client_sha256": "9a5a550e42ee6928470cebc4e04b4bf862e7b47c9147d8ccd18a65c6ede87a10",
+  "negative_control_final": {
+    "exit": 1,
+    "expected_failure": true,
+    "preceding_child_cases_pass": true,
+    "script_sha256": "d76803b10f33df35d2b7fe60179158499894ea1ee2579f3f642dc0a45f808b9e"
+  },
+  "parent_cap_report_current_base": {
+    "base": 1832,
+    "base_script_identical_to1829": true,
+    "old_block_exact": true,
+    "new_block_exact": true,
+    "final_script_sha256": "d76803b10f33df35d2b7fe60179158499894ea1ee2579f3f642dc0a45f808b9e",
+    "retained": "P5 alive zombie check, child-cap assertions, object snapshot, project HTTP200, default workload150ms/6000files, log/object equality, following request and uncapped retry. Adds fresh journal, no exiting line and FIFO completion barrier."
+  }
+}
