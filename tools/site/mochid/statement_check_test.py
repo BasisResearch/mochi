@@ -11,12 +11,13 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 D = Path(__file__).resolve().parent
 
 FAKE = r'''#!/usr/bin/env python3
-import json, os, pathlib, sys
+import json, os, pathlib, subprocess, sys, time
 p = pathlib.Path(os.environ['CASE'])
 a = sys.argv[1:]
 s = json.loads((p / 'state.json').read_text())
@@ -25,10 +26,18 @@ if cmd == 'mochid':
     print('mochi 7890 ' + str(p / 'store') + ' /unused /unused main'); sys.exit(0)
 if cmd == 'mochi':
     if a[:1] == ['log']:
+        with (p / 'logs').open('a') as f: f.write('log\n')
+        if s.get('hang_log'): time.sleep(60)
         if s.get('log_exit'): sys.exit(s['log_exit'])
         if '--json' in a: print(json.dumps({'changes': s['changes']}))
         else: print(str(s['head']) + ' latest')
     elif a[:2] == ['workspace', 'new']:
+        with (p / 'checkouts.jsonl').open('a') as f:
+            f.write(json.dumps(a) + '\n')
+        if s.get('hang_checkout'):
+            child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
+            (p / 'hung-child').write_text(str(child.pid))
+            time.sleep(60)
         n = a[2]; b = a[a.index('--base') + 1]
         if b == 'head' and '--remote' in a:
             sys.exit('a merged view must be planned on a private store, off production')
@@ -125,10 +134,63 @@ class StatementCheck(unittest.TestCase):
         self.state(1783, original, heads=[1781, 1783], changes=[
             dict(id=1781, deps=[], landed=True), dict(id=1783, deps=[], landed=True)],
             numbered={'1783': {'old': 'unchanged'}})
-        v = self.run_check()
-        self.assertTrue(v['ok'])
-        self.assertEqual((v['at'], v['from'], v['heads']), (1783, 1781, [1781, 1783]))
-        self.assertEqual(v['statements_changed'], [])
+        before = self.green()
+        v = self.run_check(False)
+        self.assertEqual((v['at'], v['from'], v['heads']), (1783, 1781, [1783]))
+        self.assertEqual(len(v['statements_changed']), 21)
+        self.assertEqual(self.green(), before)
+        completed = [r for r in json.loads(self.public.read_text()) if not r.get('checking')]
+        self.assertTrue(completed[-2]['ok'])
+        self.assertEqual(completed[-2]['heads'], [1781])
+
+    def test_green_fork_checks_each_number_without_advancing_whole_main(self):
+        self.state(1, {'T': 'a'}); self.run_check()
+        before = self.green()
+        self.state(3, {'T': 'a', 'L': 'b', 'R': 'c'}, heads=[2, 3], changes=[
+            dict(id=1, deps=[], landed=True), dict(id=2, deps=[1], landed=True),
+            dict(id=3, deps=[1], landed=True)], numbered={
+                '2': {'T': 'a', 'L': 'b'}, '3': {'T': 'a', 'R': 'c'}})
+        self.run_check()
+        rows = [r for r in json.loads(self.public.read_text()) if not r.get('checking')][-2:]
+        self.assertEqual([r['heads'] for r in rows], [[2], [3]])
+        self.assertEqual([r['checked_at'] for r in rows], [2, 3])
+        self.assertEqual([r['from'] for r in rows], [1, 1])
+        self.assertTrue(all(r['ok'] and r['numbered_only'] for r in rows))
+        self.assertEqual(self.green(), before)
+        calls = [json.loads(line) for line in (self.root / 'checkouts.jsonl').read_text().splitlines()]
+        self.assertEqual([c[c.index('--base') + 1] for c in calls], ['1', '2', '3'])
+        self.assertTrue(all('--view' not in c for c in calls))
+        # Loss of the saved receipt must not promote a head-only green to main.
+        (self.work / 'green.json').unlink()
+        self.assertIn('no recoverable', self.run_check(False)['error'])
+        self.assertFalse((self.work / 'green.json').exists())
+
+    def test_fork_cannot_bootstrap_independent_self_baselines(self):
+        self.state(2, {'T': 'a'}, heads=[1, 2], changes=[
+            dict(id=1, deps=[], landed=True), dict(id=2, deps=[], landed=True)])
+        self.assertIn('existing verified baseline', self.run_check(False)['error'])
+        self.assertFalse((self.work / 'green.json').exists())
+
+    def test_wall_clock_timeout_writes_failure_and_kills_own_command_group(self):
+        self.state(1, {'T': 'a'}); self.run_check()
+        before = self.green()
+        self.state(2, {'T': 'a'}, hang_checkout=True)
+        self.env['MOCHI_STATEMENTS_TIMEOUT_SEC'] = '1'
+        started = time.monotonic()
+        v = self.run_check(False)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual((v['at'], v['heads'], v['exit']), (2, [2], 124))
+        self.assertTrue(v['timeout'])
+        self.assertFalse(v.get('checking', False))
+        self.assertEqual(self.green(), before)
+        pid = (self.root / 'hung-child').read_text()
+        # A zombie is already dead; it may await reaping by the host's init.
+        for _ in range(20):
+            child = subprocess.run(['ps', '-o', 'stat=', '-p', pid], capture_output=True, text=True)
+            if not child.stdout.strip() or 'Z' in child.stdout:
+                break
+            time.sleep(.05)
+        self.assertTrue(not child.stdout.strip() or 'Z' in child.stdout, child.stdout)
 
     def test_red_stays_red_then_restoration_passes(self):
         self.state(1781, {'RefreshFlat': 'original'})
@@ -155,16 +217,27 @@ class StatementCheck(unittest.TestCase):
         self.assertEqual(v['approved_changed'], ['T'])
         self.assertEqual(self.green()['at'], 2)
 
+    def test_main_moving_during_bootstrap_does_not_forge_a_baseline(self):
+        newer = self.state(2, {'T': 'a'})
+        self.state(1, {'T': 'a'}, move_on_build=newer)
+        v = self.run_check(False)
+        self.assertEqual((v['at'], v['checked_at'], v['exit']), (1, 1, 6))
+        self.assertTrue(v['stale'])
+        self.assertFalse((self.work / 'green.json').exists())
+        self.assertEqual(self.run_check()['at'], 2)
+        self.assertEqual(self.green()['at'], 2)
+
     def test_head_moves_while_building(self):
         self.state(1781, {'T': 'original'}); self.run_check()
-        newer = self.state(1785, {'T': 'original'})
-        self.state(1784, {'T': 'bad'}, move_on_build=newer)
+        before = self.green()
+        newer = self.state(1785, {'T': 'bad'})
+        self.state(1784, {'T': 'original'}, move_on_build=newer)
         v = self.run_check()
-        rows = json.loads(self.public.read_text())
-        stale = [r for r in rows if r.get('stale')]
-        self.assertEqual((stale[-1]['at'], stale[-1]['checked_at']), (1785, 1784))
-        self.assertFalse(stale[-1]['ok'])
-        self.assertEqual((v['at'], v['from']), (1785, 1781))
+        self.assertEqual((v['at'], v['checked_at'], v['from']), (1784, 1784, 1781))
+        self.assertTrue(v['numbered_only'])
+        self.assertEqual(self.green(), before)
+        self.assertEqual(self.run_check(False)['at'], 1785)
+        self.assertEqual(self.green(), before)
 
     def test_build_and_compare_failure_do_not_advance(self):
         self.state(1, {'T': 'a'}); self.run_check()
@@ -175,6 +248,21 @@ class StatementCheck(unittest.TestCase):
             self.assertFalse(v['ok'])
             self.assertEqual((v['at'], v['from']), (2, 1))
             self.assertEqual(self.green(), before)
+
+    def test_timeout_before_head_is_known_does_not_retry_the_network(self):
+        self.state(1, {'T': 'a'}); self.run_check()
+        before = self.green()
+        (self.root / 'logs').unlink()
+        self.state(2, {'T': 'a'}, hang_log=True)
+        self.env['MOCHI_STATEMENTS_TIMEOUT_SEC'] = '.5'
+        started = time.monotonic()
+        v = self.run_check(False)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertIsNone(v['at'])
+        self.assertTrue(v['timeout'] and v['head_unknown'])
+        self.assertEqual(v['exit'], 124)
+        self.assertEqual((self.root / 'logs').read_text(), 'log\n')
+        self.assertEqual(self.green(), before)
 
     def test_wrong_view_or_conflicted_checkout_fails_closed(self):
         self.state(1, {'T': 'a'}); self.run_check()

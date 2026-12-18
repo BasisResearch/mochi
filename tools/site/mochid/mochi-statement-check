@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check a coherent, read-only view of actual main against the LAST GREEN main.
+# Check each numbered frontier head against the LAST GREEN whole-main snapshot.
 # A red check, build failure or incomparable toolchain never becomes a baseline.
 # The Python half keeps the nodes pair behind one atomic, hashed green receipt.
 set -eu
@@ -14,9 +14,9 @@ import fcntl
 import hashlib
 import json
 import os
+import signal
 from pathlib import Path
 import subprocess
-import shutil
 import sys
 import tempfile
 import time
@@ -28,7 +28,11 @@ w.mkdir(parents=True, exist_ok=True)
 public = Path(www) / 'statements' / 'mochi.json'
 public.parent.mkdir(parents=True, exist_ok=True)
 lock = (w / 'lock').open('a')
-fcntl.flock(lock, fcntl.LOCK_EX)
+try:
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    print('mochi-statement-check: another checker holds the writer lock; nothing written', flush=True)
+    sys.exit(0)
 url = 'http://127.0.0.1:' + port
 mochi = str(Path(bin_dir) / 'mochi')
 env = dict(os.environ)
@@ -72,26 +76,62 @@ def publish(v, head, base, started, checked_at=None):
     atomic(public, (history() + [v])[-300:])
 
 
-def remote(args, cwd=None, local=False):
-    call_env = dict(env)
-    if local:
-        for k in ('MOCHI_REMOTE', 'MOCHI_MAPPED', 'MOCHI_FOOTPRINT', 'MOCHID_FOOTPRINT'):
-            call_env.pop(k, None)
-        call_env['MOCHI_AUTO_UPGRADE'] = '0'
-    suffix = ['--mapped', '--json'] if local else ['--remote', url, '--json']
-    p = subprocess.run([mochi, *args, *suffix], cwd=cwd,
-                       env=call_env, capture_output=True, text=True)
+class CheckTimedOut(TimeoutError):
+    pass
+
+
+def expired(signum, frame):
+    raise CheckTimedOut('statement check exceeded its wall-clock deadline')
+
+
+def run(args, **kwargs):
+    check = kwargs.pop('check', False)
+    if kwargs.pop('capture_output', False):
+        kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    child = subprocess.Popen(args, start_new_session=True, **kwargs)
+    try:
+        stdout, stderr = child.communicate()
+    except BaseException:
+        # Only the command group created above, including its build children.
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        child.wait()
+        raise
+    result = subprocess.CompletedProcess(args, child.returncode, stdout, stderr)
+    if check:
+        result.check_returncode()
+    return result
+
+
+def remote(args, cwd=None):
+    p = run([mochi, *args, '--remote', url, '--json'], cwd=cwd,
+            env=env, capture_output=True, text=True)
     if p.returncode:
-        # Do not echo subprocess output: the helper also handles authentication.
+        # Never echo authentication output.
         raise RuntimeError('mochi ' + args[0] + ' failed (exit ' + str(p.returncode) + ')')
     return json.loads(p.stdout)
 
 
-def main_head(limit=None, cwd=None, local=False):
-    changes = remote(['log'], cwd=cwd, local=local)['changes']
+def main_head(limit=None, numbered=None):
+    changes = remote(['log'])['changes']
     graph = {c['id']: c['deps'] for c in changes}
     main = [c['id'] for c in changes if c['landed'] and
             (limit is None or c['id'] <= limit)]
+    if numbered is not None:
+        if numbered not in main:
+            raise RuntimeError('numbered check is not a landed change')
+        seen, todo = set(), [numbered]
+        while todo:
+            n = todo.pop()
+            if n not in seen:
+                if n not in graph:
+                    raise RuntimeError('numbered check has a missing dependency')
+                seen.add(n)
+                todo.extend(graph[n])
+        return dict(at=numbered, heads=[numbered],
+                    context=hashlib.sha256(json.dumps(sorted(seen)).encode()).hexdigest())
     covered = set()
     todo = [d for i in main for d in graph[i]]
     while todo:
@@ -104,40 +144,17 @@ def main_head(limit=None, cwd=None, local=False):
                 context=hashlib.sha256(json.dumps(main).encode()).hexdigest())
 
 
-def checkout(root, head=None, numbered=None):
-    local = head is not None and head['heads'] != [head['at']]
-    if head is not None and not local:
-        # With one frontier head its numbered snapshot IS whole main.
-        numbered = head['at']
-    if local:
-        # Same append-only snapshot protocol as mochi-project-env.snapshot:
-        # log first, objects second. Never take the live daemon's store lock,
-        # copy its writable caches, or ask it to plan a synthetic merged view.
-        dest = root / '.mochi'
-        dest.mkdir()
-        shutil.copyfile(Path(store) / '.mochi/log', dest / 'log')
-        shutil.copyfile(Path(store) / '.mochi/objects', dest / 'objects')
-        (dest / 'lock').touch()
-        if main_head(cwd=root, local=True) != head:
-            raise RuntimeError('private store snapshot is not the observed actual main')
+def checkout(root, numbered):
     workspace = 'statement-check-' + uuid.uuid4().hex
-    args = ['workspace', 'new', workspace, '--base']
-    args += [str(numbered)] if numbered is not None else ['head', '--view']
-    j = remote(args, root, local=local)
+    j = remote(['workspace', 'new', workspace, '--base', str(numbered)], root)
     src = root.resolve() / 'ws' / workspace
-    marker = (src / '.mochi' / 'base').read_text().strip()
-    if numbered is not None:
-        if j.get('base') != numbered or marker != str(numbered):
-            raise RuntimeError('historical baseline checkout has the wrong base')
-    else:
-        actual = j.get('base', {}).get('view')
-        if (not isinstance(actual, list) or sorted(actual) != head['heads'] or
-                marker != 'view' + ''.join(' ' + str(i) for i in actual)):
-            raise RuntimeError('checkout is not the requested whole-main view')
+    marker = (src / '.mochi/base').read_text().strip()
+    if j.get('base') != numbered or marker != str(numbered):
+        raise RuntimeError('numbered checkout has the wrong base')
     if j.get('conflicted'):
-        raise RuntimeError('main checkout has unresolved file/tree conflicts')
-    # Defence in depth: a checker checkout can never be landed from.
-    (src / '.mochi' / 'base').unlink()
+        raise RuntimeError('numbered checkout has unresolved file/tree conflicts')
+    # Read-only by construction: this checkout cannot be landed from.
+    (src / '.mochi/base').unlink()
     return src / 'spec'
 
 
@@ -150,18 +167,18 @@ def nodes(src, label):
     build = w / 'build'
     build.mkdir(exist_ok=True)
     # Same-second, same-size edits must not reuse stale sources/artifacts.
-    subprocess.run(['rsync', '-ac', '--delete', '--exclude', '.lake',
+    run(['rsync', '-ac', '--delete', '--exclude', '.lake',
                     str(src) + '/', str(build) + '/'], check=True)
     benv = lean_env(build)
     mods = ['Mochi'] + sorted(str(p.relative_to(build).with_suffix('')).replace('/', '.')
                               for p in (build / 'Mochi').rglob('*.lean'))
     out = w / (label + '.nodes')
     with (w / 'build.log').open('w') as log:
-        subprocess.run([mochi, 'build-cache', 'get', '--dir', cache], cwd=build,
+        run([mochi, 'build-cache', 'get', '--dir', cache], cwd=build,
                        env=benv, stdout=log, stderr=subprocess.STDOUT)  # cache miss is harmless
-        subprocess.run(['lake', 'build', *mods], cwd=build, env=benv,
+        run(['lake', 'build', *mods], cwd=build, env=benv,
                        stdout=log, stderr=subprocess.STDOUT, check=True)
-        subprocess.run([lf, 'tree-nodes', str(build), 'Mochi', str(out)], env=benv,
+        run([lf, 'tree-nodes', str(build), 'Mochi', str(out)], env=benv,
                        stdout=log, stderr=subprocess.STDOUT, check=True)
     return out
 
@@ -215,7 +232,7 @@ def baseline():
     # override is an operator's baseline decision, not an automatic rebaseline.
     anchor = int(env.get('MOCHI_STATEMENTS_LEGACY_GREEN_AT', '1781'))
     anchors = [i for i, v in enumerate(rows) if v.get('at') == anchor and
-               v.get('ok') is True and v.get('exit') == 0 and not v.get('rebaselined')]
+               v.get('ok') is True and v.get('exit') == 0 and not v.get('rebaselined') and not v.get('numbered_only')]
     if anchors:
         green, start = anchor, anchors[-1] + 1
     else:
@@ -223,7 +240,7 @@ def baseline():
             raise RuntimeError('legacy history is truncated and lacks the approved1781 recovery anchor')
         green, start = None, 0
     for index, v in enumerate(rows[start:], start):
-        if (v.get('ok') is True and v.get('exit') == 0 and not v.get('rebaselined') and
+        if (v.get('ok') is True and v.get('exit') == 0 and not v.get('rebaselined') and not v.get('numbered_only') and
                 v.get('from') != v.get('at') and
                 ((green is None and index == 0) or
                  (green is not None and v.get('from') == green))):
@@ -236,69 +253,85 @@ def baseline():
     with tempfile.TemporaryDirectory(prefix='mochi-statements-') as tmp:
         src = checkout(Path(tmp), numbered=green)
         out = nodes(src, 'recovered')
-    # Preserve the legacy provenance explicitly; future greens are whole-main views.
+    # Preserve the legacy provenance explicitly; future baselines require a still-sole snapshot.
     return save_green(dict(past, recovered_from='legacy-connected-green-verdicts'), out)
 
 
 started = time.monotonic()
 head = None
 green = None
+signal.signal(signal.SIGALRM, expired)
 try:
+    seconds = float(env.get('MOCHI_STATEMENTS_TIMEOUT_SEC', '1800'))
+    if not 0 < seconds <= 1800:
+        raise ValueError('MOCHI_STATEMENTS_TIMEOUT_SEC must be positive and at most 1800')
+    signal.setitimer(signal.ITIMER_REAL, seconds)
     if receipt.exists():
         green = baseline()
     head = main_head()
     if green is None:
         green = baseline()
-    while True:
+    frontier = head
+    if not frontier['heads']:
+        raise RuntimeError('main has no numbered head')
+    if green is None and len(frontier['heads']) != 1:
+        raise RuntimeError('forked main needs an existing verified baseline; refusing self-baselines')
+    all_ok = True
+    for number in frontier['heads']:
+        head = dict(at=number, heads=[number], context=None)
+        head = main_head(numbered=number)
         started = time.monotonic()
-        head = main_head()
         base = green['at'] if green else None
         publish(dict(ok=False, exit=None, checking=True), head, base, started)
-        with tempfile.TemporaryDirectory(prefix='mochi-statements-') as tmp:
-            src = checkout(Path(tmp), head=head)
-            after = main_head()
-            if after != head:
-                publish(dict(ok=False, exit=6, stale=True, error='main moved during checkout'),
-                        after, base, started, head['at'])
-                continue
-            out = nodes(src, 'new')
-            if green:
-                with (w / 'check.err').open('w') as err:
-                    p = subprocess.run([lf, 'tree-check', str(w / green['nodes']), str(out),
-                                        str(w / 'build' / 'pinned')],
-                                       stdout=subprocess.PIPE, stderr=err, text=True, env=lean_env(w / 'build'))
-                try:
-                    verdict = json.loads(p.stdout)
-                except ValueError:
-                    verdict = dict(ok=False, error='tree-check could not compare; see check.err')
-                rc = p.returncode
-                if rc == 4:
-                    verdict['incomparable'] = (w / 'check.err').read_text()[-500:]
-            else:
-                verdict, rc = dict(ok=True, baseline=True), 0
-            # Even exit 0 is insufficient if the comparator did not attest success.
-            verdict['ok'] = rc == 0 and verdict.get('ok') is True
-            verdict['exit'] = rc if rc or verdict['ok'] else 4
-            after = main_head()
-            if after != head:
-                publish(dict(ok=False, exit=6, stale=True, error='main moved during build/check'),
-                        after, base, started, head['at'])
-                continue
-            if verdict['ok']:
-                green = save_green(head, out)
-            publish(verdict, head, base, started, head['at'])
-            print('mochi-statement-check: at', head['at'], 'from', base,
-                  'ok' if verdict['ok'] else 'RED', 'exit', verdict['exit'], flush=True)
-        if main_head() == head:
-            sys.exit(0 if verdict['ok'] else 1)
-except Exception as e:
-    # Always attribute a failure to the latest observable main, not an old checkout.
-    try:
-        head = main_head()
-    except Exception:
-        head = None
-    publish(dict(ok=False, exit=5, error=str(e), head_unknown=head is None), head,
+        try:
+            with tempfile.TemporaryDirectory(prefix='mochi-statements-') as tmp:
+                src = checkout(Path(tmp), numbered=number)
+                out = nodes(src, 'new')
+                if green:
+                    with (w / 'check.err').open('w') as err:
+                        p = run([lf, 'tree-check', str(w / green['nodes']), str(out),
+                                 str(w / 'build/pinned')], stdout=subprocess.PIPE, stderr=err,
+                                text=True, env=lean_env(w / 'build'))
+                    try:
+                        verdict = json.loads(p.stdout)
+                    except ValueError:
+                        verdict = dict(ok=False, error='tree-check could not compare; see check.err')
+                    rc = p.returncode
+                    if rc == 4:
+                        verdict['incomparable'] = (w / 'check.err').read_text()[-500:]
+                else:
+                    verdict, rc = dict(ok=True, baseline=True), 0
+                verdict['ok'] = rc == 0 and verdict.get('ok') is True
+                verdict['exit'] = rc if rc or verdict['ok'] else 4
+                whole = len(frontier['heads']) == 1 and main_head() == frontier
+                verdict['numbered_only'] = not whole
+                if green is None and not whole:
+                    verdict.update(ok=False, baseline=False, exit=6, stale=True,
+                                   error='main moved during bootstrap; refusing a self-baseline')
+                # Separate head greens do not attest the joined tree. Only a
+                # checked, still-sole numbered snapshot advances whole-main green.
+                if verdict['ok'] and whole:
+                    green = save_green(head, out)
+                publish(verdict, head, base, started, number)
+                all_ok = all_ok and verdict['ok']
+                print('mochi-statement-check: numbered', number, 'from', base,
+                      'ok' if verdict['ok'] else 'RED', 'exit', verdict['exit'], flush=True)
+        except CheckTimedOut:
+            raise
+        except Exception as error:
+            publish(dict(ok=False, exit=5, error=str(error)), head, base, started)
+            all_ok = False
+    sys.exit(0 if all_ok else 1)
+except Exception as error:
+    signal.setitimer(signal.ITIMER_REAL, 0)
+    timed_out = isinstance(error, CheckTimedOut)
+    # Keep the actual immutable target, even if main moved. Never issue another
+    # possibly hanging log/checkout request while handling an exhausted deadline.
+    publish(dict(ok=False, exit=124 if timed_out else 5, timeout=timed_out,
+                 error=str(error), head_unknown=head is None), head,
             green['at'] if green else None, started)
-    print('mochi-statement-check: ' + str(e), file=sys.stderr)
+    print('mochi-statement-check: ' + str(error), file=sys.stderr)
     sys.exit(1)
+finally:
+    signal.setitimer(signal.ITIMER_REAL, 0)
 PY

@@ -45,8 +45,7 @@ native primitive or axiom is introduced.
 `tools/site/mochid/head-view.py` selects a real numbered deployment revision
 from the clone's actual landed graph and the box's schema-2 statement verdicts.
 A sole head is allowed unless its latest verdict is red. With several heads,
-only a completed green verdict whose whole-main frontier is that one numbered
-revision qualifies; a green merged view cannot certify its largest parent's
+only a completed green verdict for that exact numbered source qualifies; a green merged view cannot certify its largest parent's
 snapshot. Missing eligible revisions, wrong checkout markers and conflicts
 refuse. The helper never requests a head or merged-view checkout, and checks
 the selected numbered base before returning its exact BuildInfo stamp.
@@ -57,6 +56,14 @@ numbered-revision policy; it never bypasses a verdict or selects another ID.
 Authenticated box
 verdict provenance and subprocess/filesystem adequacy remain ordinary trusted
 deployment I/O. No planner, Spec definition, theorem or axiom changes.
+
+The existing statement checker checks each immutable numbered frontier head,
+without constructing a merged view. Per-head greens keep the saved whole-main
+baseline unchanged; only a successful still-sole snapshot advances it. A
+wall-clock timer kills only its own spawned command group and publishes a
+failed timeout verdict. Partial-head greens cannot be recovered as whole-main
+baselines. Numbered checkout provenance, subprocess/filesystem execution and
+deadline delivery remain trusted shell I/O; no native or Lean changes.
 
 The box's `auto_checked_merge.py` is additional orchestration in this same
 trusted checker shell. It reads the existing authenticated verdict history,

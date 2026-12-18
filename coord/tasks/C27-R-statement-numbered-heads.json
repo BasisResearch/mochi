@@ -1,0 +1,14 @@
+[
+ {
+  "id": "C27-R-statement-numbered-heads",
+  "ord": 186300,
+  "state": "done",
+  "owner": "codex-s4p5",
+  "group": "C27",
+  "title": "Break the forked-head statement-check and auto-merge deadlock",
+  "detail": "Published canonical checked merge1863 of actual heads1858/1861/1862 using tools/checked_refresh.py: all3 real kernel comparisons have empty statement, Spec, approval and meaning deltas; the exact joined regression gate reports33PASS/1knownC27-R-textgate-scope/0FAIL. Replaced the statement checker's cold local merged-view checkout with a remote numbered checkout for each observed frontier head. Each result names the immutable source and dependency context. Main movement no longer causes an unbounded recheck loop. Separate-head greens retain the saved whole-main baseline and are excluded from legacy recovery; only a successful still-sole head advances it. A fork without a verified baseline fails closed. Thirtyminute invocation deadline kills only its own current command group and publishes a failed exit124 timeout row without a further network call; service31minute guard and nonblocking existing writer lock prevent indefinite waits. No production request caps or daemon behavior changed.",
+  "default": "Keep the verified last-green whole-main nodes while checking a fork; per-head greens do not attest the joined tree and cannot enter baseline recovery. Only a successful still-sole numbered head advances whole-main green. Missing baseline fails closed; a deadline kills only the checker command group, writes exit124 failure and makes no new network call.",
+  "evidence": "18 checker policy/deadline tests and5 baseline tests pass; real CLI/private daemon/Lean/LeanFacts fork, independently numbered greens, checked join, repeated red, restoration and pinned approval:0 mismatches. Deadline tests cover a hung checkout plus child cleanup and a hung log read with exactly one network attempt; baseline bytes remain unchanged. All1085 Spec source files byte-identical to actual canonical1863: no theorem/Spec/axiom/native changes. no_sorry_text0; TCB103entries134files. Final mandatory unmodified candidate regression output: .worker/p5-numbered-checker/full-host-fuzz.log (publication requires exit0). Artifacts include merged-base-spec-manifest.json, spec-source-equality.json, gate-source-manifest.json, canonical-fix-land.log and mapped-merge/ parent receipts/first gate/canonical ACK. Global board lint inherits noncanonical indentation in Kraken-owned C27-R-boot1855-kraken.json, verified in parent1858 and joined view; retained unchanged per owner rule. This new item uses canonical board layout.",
+  "install": "Deploy the numbered fix revision, whose normal install-statements.sh installs mochi-statement-check and mochi-statements@.service and reloads the units. Default internal wall deadline1800seconds; MOCHI_STATEMENTS_TIMEOUT_SEC may shorten it. No daemon restart is required for this shell/unit fix."
+ }
+]

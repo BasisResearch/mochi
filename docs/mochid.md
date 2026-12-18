@@ -300,31 +300,40 @@ No existing theorem statement of `spec/Mochi`, and no definition of `spec/Mochi/
 weakens or is deleted unless `spec/pinned` approves it (`approve NAME`, with the lead's agreement,
 in the landing that makes the change). A remote `mochi land` takes its gate's policy and facts from
 the client, so the server checks for itself, after each landing:
-`mochi-statements@mochi.path` runs `mochi-statement-check` as `mochi`. It checks out main's head
-as a read-only whole-main view, builds every `Mochi` module of `spec/` in
-`/var/lib/mochi/statements/build` (kept between runs; the toolchain is a copy in `/opt/mochi-lean`),
-reads the statement nodes from the `.olean` files (`leanfacts tree-nodes`) and compares them with
-the **last green** main's (`leanfacts tree-check`), using current main's `spec/pinned` approvals.
-The log context is read before and after checkout and again after comparison.
-With exactly one frontier head, its numbered snapshot is whole main. With
-several heads, the checker copies the append-only store (log first, objects
-second) into its own temporary directory, verifies that copy's context, then
-runs the read-only `--base head --view` locally. Its view marker must name
-exactly the observed heads. This keeps an expensive synthetic merge off the
-production request lane. The live store and its lock/caches are never mutated
-by this private-copy path. A merely latest numbered landing can omit concurrent
-main changes, so it cannot replace a multi-head checkout.
+`mochi-statements@mochi.path` runs `mochi-statement-check` as `mochi`. It reads
+main's frontier and checks out **each numbered head** with `--base N` through
+the daemon, then removes the workspace's base marker to make it read only.
+It never requests `--base head --view`, copies a live store or builds a merged
+view. Each numbered snapshot builds every `Mochi` module in
+`/var/lib/mochi/statements/build` (kept between runs; the toolchain is a copy in
+`/opt/mochi-lean`). The checker extracts `.olean` statement nodes with
+`leanfacts tree-nodes` and compares against the **last green whole-main** nodes
+with `leanfacts tree-check`, using that numbered snapshot's `spec/pinned`.
+Separate head greens do not attest a joined tree: with several heads the
+saved whole-main baseline stays unchanged. Only a successful check of a still
+sole numbered head advances it. The auto-merge worker performs the separate
+joined-tree gate. A fork without a verified baseline fails closed.
 Sources are copied by checksum, including same-size edits made in the same second.
 The verdicts are at
 `https://mochi.kirancodes.me/statements/mochi.json` (the last 300): `statements_changed` and
 `spec_defs_changed` must be empty; `meaning_changed` lists theorems whose statement is the same but
 mention a definition whose body changed (a refinement proved equal shows there); `theorems_added`.
-Each record's `at` is the actual main tip, `heads` its frontier, `context` a hash
-of its landed IDs, and `from` the last green tip. `checked_at` distinguishes a
-completed source comparison from an abandoned stale checkout. A head movement
-records a non-green stale result at the newly observed tip and repeats. While a
-check runs, a non-green `checking` record prevents an older green from appearing
-to certify that head. An unreadable head records `at: null`, never an invented ID.
+Each completed record's `at` and `checked_at` name the exact numbered source,
+`heads` is `[N]`, `context` hashes its dependency closure, and `from` names the
+saved baseline. `numbered_only: true` means the check did not attest a still
+sole main head; such rows cannot become a recovered whole-main baseline.
+Main moving during a numbered check does not invalidate that immutable result
+or cause an unbounded retry. The next path activation checks the new frontier.
+While a check runs, a non-green `checking` row prevents an older green from
+certifying that head. An unreadable head records `at: null`, never an invented ID.
+
+The whole invocation has a 30-minute wall-clock deadline, including checkouts,
+builds, comparisons and recovery. `MOCHI_STATEMENTS_TIMEOUT_SEC` can shorten it
+for tests or operations (positive, at most 1800). On expiry the checker kills
+only its own current command group and writes a completed failed row with
+`exit: 124` and `timeout: true`, without making another network call. The unit's
+`TimeoutStartSec=31min` is an outer cleanup guard. An already-running checker
+holds a nonblocking writer lock; another invocation exits without writing.
 
 Only exit 0 **and** `ok: true` at a stable head advance the baseline. Red checks,
 build failures, incompatible toolchains and malformed comparator output cannot
@@ -345,9 +354,11 @@ than blessing current main. Legacy files and verdicts remain available.
 
 `python3 tools/site/mochid/statement_baseline_test.py` retains P5’s five baseline
 cases; `statement_check_test.py` covers actual-head provenance and legacy recovery.
-Both run in the mandatory fuzz gate without a daemon or toolchain. `statement_check_integration.py` uses the built CLI, daemon,
-Lean and LeanFacts on a tiny private repository, including two concurrent heads,
-a repeated statement violation and a later restoration.
+The mandatory fuzz gate runs both, plus `statement_check_integration.py` with
+the built CLI, daemon, Lean and LeanFacts on a tiny private repository: separate
+verdicts for two concurrent heads, a checked join, repeated statement violation,
+restoration and approval. Unit cases also bound a hanging checkout and verify
+its child is killed and its saved baseline unchanged.
 
 On the box a cold build takes about 4 minutes, a check after a landing about 30 s, in a 24 GB
 cgroup. Before landing, `tools/spec_statements.sh MAIN_SPEC YOUR_SPEC` runs the same check.
@@ -360,7 +371,7 @@ baseline. Completed independent verdicts are recorded separately in
 `/var/www/mochi/statements/mochi-heads.json`; a whole-main merged-view verdict
 cannot certify an individual parent. A latest red/unfinished numbered verdict,
 missing trusted common ancestor, conflict or failed build prevents publication.
-The main statement check and its durable last-green baseline are unchanged.
+The auto worker never changes the main checker's durable last-green baseline.
 Legacy successes never qualify. If no numbered green is available, the worker
 can establish one by checking the common ancestor against the existing
 checker's saved green nodes, first verifying both node/declaration hashes in

@@ -7,6 +7,7 @@ import hashlib
 import os
 from pathlib import Path
 import socket
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,11 @@ D = Path(__file__).resolve().parent
 B = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else D.parents[2] / 'spec/.lake/build/bin'
 TOOLCHAIN = (D.parents[2] / 'spec/lean-toolchain').read_text().strip()
 LEAN = Path(os.environ.get('ELAN_HOME', str(Path.home() / '.elan'))) / 'toolchains'
+# The auto-merge service has a private HOME and uses the installed /opt copy.
+if 'MOCHI_LEAN' in os.environ:
+    LEAN = Path(os.environ['MOCHI_LEAN'])
+elif not (LEAN / TOOLCHAIN.replace('/', '--').replace(':', '---') / 'bin/lake').is_file():
+    LEAN = Path('/opt/mochi-lean')
 LEAN = LEAN.resolve()
 with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
     root = Path(temp).resolve()
@@ -51,9 +57,26 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
     (helper / 'mochi-project-env').write_text((D / 'mochi-project-env').read_text())
     registry = root / 'projects'
     registry.write_text(f'mochi {port} fixture/private main\n')
+    # Nix's lake wrapper needs coreutils; the deployed checker deliberately pins
+    # PATH to its toolchain. Supply a private toolchain facade for this host test.
+    leanroot = root / 'lean'
+    tc = TOOLCHAIN.replace('/', '--').replace(':', '---')
+    facade = leanroot / tc
+    (facade / 'bin').mkdir(parents=True)
+    actual = LEAN / tc
+    for item in actual.iterdir():
+        if item.name != 'bin':
+            (facade / item.name).symlink_to(item)
+    for item in (actual / 'bin').iterdir():
+        if item.name != 'lake':
+            (facade / 'bin' / item.name).symlink_to(item)
+    lake = facade / 'bin/lake'
+    lake.write_text('#!/bin/sh\nexport PATH=' + shlex.quote(str(actual / 'bin') + ':' + env['PATH']) +
+                    '\nexec ' + shlex.quote(str(actual / 'bin/lake')) + ' \"$@\"\n')
+    lake.chmod(0o755)
     checker_env = dict(env, MOCHI_BIN_DIR=str(helper), MOCHI_PROJECTS=str(registry),
                        MOCHI_WWW=str(root / 'www'), MOCHI_STATEMENTS_STORE=str(store), MOCHI_STATEMENTS_DIR=str(root / 'checks'),
-                       MOCHI_BUILD_CACHE=str(root / 'cache'), MOCHI_LEAN=str(LEAN),
+                       MOCHI_BUILD_CACHE=str(root / 'cache'), MOCHI_LEAN=str(leanroot),
                        MOCHI_TOKEN_FILE=str(token), MOCHI_TOKENS_DIR=str(root / 'no-tokens'))
     public = root / 'www/statements/mochi.json'
     def check(ok):
@@ -116,11 +139,16 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
             (left / 'spec/Mochi/Left.lean').write_text(original + 'theorem addedLeft : True := True.intro\n')
             (right / 'spec/Mochi/Right.lean').write_text('theorem addedRight : True := True.intro\n')
             land('left'); land('right')
+            fork = check(True)
+            completed = [r for r in json.loads(public.read_text()) if not r.get('checking')][-2:]
+            assert all(r['ok'] and r['numbered_only'] and r['heads'] == [r['at']]
+                       and r['checked_at'] == r['at'] and r['from'] == initial['at'] for r in completed), completed
+            assert {tuple(r['theorems_added']) for r in completed} == {('addedLeft',), ('addedRight',)}, completed
+            assert json.loads((root / 'checks/green.json').read_text())['at'] == initial['at']
+            bad = workspace('bad')  # The actual joined-tree driver publishes this merge.
             merged = check(True)
-            assert len(merged['heads']) == 2, merged
+            assert merged['heads'] == [merged['at']] and not merged['numbered_only'], merged
             assert set(merged['theorems_added']) == {'addedLeft', 'addedRight'}, merged
-            assert merged['from'] == initial['at'], merged
-            bad = workspace('bad')
             good_text = (bad / 'spec/Mochi/Left.lean').read_text()
             (bad / 'spec/Mochi/Left.lean').write_text(good_text.replace('(1 : Nat) = 1', '(2 : Nat) = 2'))
             land('bad')

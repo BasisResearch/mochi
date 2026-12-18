@@ -3,6 +3,8 @@ Description=check that landings on Mochi project %i change no pinned statement (
 
 [Service]
 Type=oneshot
+# The checker writes a failed row at 30 min; this is the outer cleanup guard.
+TimeoutStartSec=31min
 User=mochi
 Group=mochi
 Nice=10
