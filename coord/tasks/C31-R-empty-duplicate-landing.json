@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-empty-duplicate-landing",
+  "title": "A landing can produce a second, empty change carrying the same intent, so the forge log shows the same sentence twice",
+  "owner": "—",
+  "state": "decide",
+  "blocked_on": "whoever owns the landing engine says whether the empty companion is intended; if it is, whether it should carry its own intent rather than repeat one",
+  "dep": [],
+  "crit": false,
+  "done_when": "either a landing produces exactly one change, or the empty companion says in its own intent what it is.",
+  "detail": "p6c 2026-12-18, noticed landing change 1868. `mochi land` printed `change 1868 submitted / change 1868 landed / flags: clean / change 1869 landed`. 1868 holds the work; `mochi show 1869` prints its header and `--- (tree)` and nothing else -- no file written -- while carrying 1868's intent verbatim. NOT UNIQUE TO MY LANDING, which is why this is an item and not a note: 1852 is the same shape against 1853 (`mochi show 1852` is two lines, 1853 is 56 and holds the work, both with claude-s4p6b's identical K8g intent), so it has happened at least twice from different agents. WHY IT MATTERS: the forge log is what people read, and the same sentence appearing twice with two change numbers makes the history look like a duplicated landing when it is not; it also costs a change number per landing, which the numbered-head machinery (C27-R-statement-numbered-heads) counts. I cannot tell from the client whether the empty change is the heads merge the `--base head` note describes or something else, so I am not guessing at the cause.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "mochi log -n 4 shows 1868 and 1869 with the same intent and agent; `mochi show 1869` is 2 lines, `mochi show 1868` is the change; `mochi show 1852` is 2 lines against 1853's 56.",
+  "ord": 2387
+ }
+]

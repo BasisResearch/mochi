@@ -235,7 +235,12 @@ answer's head (its `diffs` empty), then one line per landed change's diff
 `site-inc --lines --cache-out FILE` writes the cache to FILE instead of printing
 it (`siteIncLinesG_eq`). `tools/forge_site.py` writes mochi's answer to a file
 and reads it one line at a time, so Python never holds the whole answer; Mochi
-and kitty 1k sites byte-identical to before (cached and not).
+and kitty 1k sites byte-identical to before (cached and not). That file is about
+1 GB for a large project and TMPDIR on the server is a 63 GB RAM disk, so
+`gather` is a context manager and removes it however its block ends -- return,
+exception, or the SIGTERM the builder's unit timer sends (`tools/forge_site_tmp_test.py`;
+before that, only one failure path removed it, and the leaked files filled /tmp
+until the statement checker refused its checkout).
 The build reads the landings' flags only from mochid's kept table
 (`.mochi-flags`, `--no-flags` never replays); `--replay-flags` replays a store
 without one (`forge_view.py` does, for local stores). `MOCHI_CALL_CAP` caps each

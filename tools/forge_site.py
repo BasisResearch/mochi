@@ -74,8 +74,11 @@ Usage:
 Environment: MOCHI_BIN (the mochi binary). Pygments gives the colours; without
 it the files are plain and this script says so.
 """
+import atexit
+import contextlib
 import json
 import os
+import signal
 import urllib.request
 import re
 import subprocess
@@ -90,6 +93,56 @@ MOCHI = os.environ.get("MOCHI_BIN") or os.path.join(HERE, "..", "spec", ".lake",
 VIEWER = os.path.join(HERE, "..", "viewer", "forge.html")
 # where `mochi forge site --lines` writes its answer while the build reads it (removed after)
 TMPDIR = os.environ.get("FORGE_TMP") or __import__("tempfile").gettempdir()
+
+# The answer files `gather` is holding right now. One is about 1 GB for a large project, and on
+# the server TMPDIR is a 63 GB RAM disk, so a leaked one is memory the box does not get back:
+# enough of them filled /tmp and the statement checker then refused its checkout. `gather`
+# removes its own however its block ends (its `finally`); this set covers what no `finally`
+# reaches -- above all a signal killing the builder, since `mochi-mirror@NAME.service` is a
+# `Type=oneshot` unit with no `TimeoutStartSec`, so systemd SIGTERMs the build when the
+# default start timeout expires.
+_HELD = set()
+_SIGNALS_INSTALLED = False
+
+
+def _hold_tmp(path):
+    """Track one of gather's answer files, installing the signal handlers on first use."""
+    global _SIGNALS_INSTALLED
+    _HELD.add(path)
+    if _SIGNALS_INSTALLED:
+        return
+    _SIGNALS_INSTALLED = True
+    atexit.register(_drop_held)
+    # SIGINT is left alone on purpose: its default raises KeyboardInterrupt, which gather's
+    # `finally` already catches. These two just end the process, so they need the handler.
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        try:
+            if signal.getsignal(sig) == signal.SIG_DFL:
+                signal.signal(sig, _on_signal)   # never over an owner's own handler
+        except (ValueError, OSError, AttributeError):
+            pass                             # not the main thread, or no such signal here
+
+
+def _drop_tmp(path):
+    """Remove one answer file and stop tracking it."""
+    _HELD.discard(path)
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+
+
+def _drop_held():
+    for path in list(_HELD):
+        _drop_tmp(path)
+
+
+def _on_signal(sig, frame):
+    """Remove the answer files, then die of the signal as if it had not been handled, so the
+    caller still sees 128+sig and `mochi-after-land` reports a failed build."""
+    _drop_held()
+    signal.signal(sig, signal.SIG_DFL)
+    os.kill(os.getpid(), sig)
 
 
 def call_cap():
@@ -189,7 +242,9 @@ def readme_desc(blame):
 
 class Diffs:
     """The answer's diffs, one JSON line per landed change in a file mochi wrote
-    (`mochi forge site --lines`): read one line at a time, never all at once."""
+    (`mochi forge site --lines`): read one line at a time, never all at once.
+    The file is `gather`'s, so `items()` is only good inside its block; the ids
+    and the count are in memory and outlive it."""
 
     def __init__(self, path):
         self.path = path
@@ -239,15 +294,32 @@ def site_answer(repo, flags, cache, tmp, disk=False):
     return head, 0
 
 
+@contextlib.contextmanager
 def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=None, cache=None,
            replay=False, disk=False):
-    """Every answer one project needs, and a note of anything skipped."""
+    """Every answer one project needs, and a note of anything skipped, as a context manager.
+
+    The answer's diff lines stay in a temp file the caller reads one at a time (`Diffs`), so
+    they are the block's to use and not the block's to keep: the file is removed when the block
+    ends, whether it returns, raises, exits, or the builder is killed (see `_HELD`). Use it as
+    `with gather(...) as got:` and read `got["diffs"]` inside the block; everything else in
+    `got` is in memory and outlives it."""
+    tmp = os.path.join(TMPDIR, f"site-{os.getpid()}-{name}.jsonl")
+    _hold_tmp(tmp)
+    try:
+        yield _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache,
+                      replay, disk)
+    finally:
+        _drop_tmp(tmp)
+
+
+def _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache, replay, disk):
+    """gather's answers, with the diff lines left in the file `tmp` its caller owns."""
     notes = []
     # The landings' flags come from mochid's kept table (.mochi-flags) when it is for all of
     # main; `--no-flags` never replays the store. Only with --replay-flags is a store without
     # such a table replayed (every op with its past), and if that fails or does not fit
     # under MOCHI_CALL_CAP, the answer without flags.
-    tmp = os.path.join(TMPDIR, f"site-{os.getpid()}-{name}.jsonl")
     code = None
     s = None
     if disk:
@@ -260,7 +332,6 @@ def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=Non
     if s is None:
         s, code2 = site_answer(repo, False, cache, tmp)
         if s is None:
-            os.remove(tmp)
             sys.exit(f"mochi forge site in {repo} failed (exit {code2})")
     if s.get("landings") is None:
         notes.append("landing flags not computed: no flags table for all of main" +
@@ -484,11 +555,12 @@ def main(argv):
         name, _, repo = spec.partition("=")
         if not repo:
             name, repo = os.path.basename(os.path.abspath(name)), name
-        got = gather(repo, name, change_cap, keep_blame, keep_raw, daemons.get(name), caches.get(name),
-                     replay, name in disks)
-        here = os.path.join(out_dir, name)
-        stats = write_files(here, got)
-        os.remove(got["diffs"].path)
+        # the diff lines are read inside the block and the file removed when it ends; what the
+        # rest of this loop reads from `got` (including the diffs' count) is in memory
+        with gather(repo, name, change_cap, keep_blame, keep_raw, daemons.get(name),
+                    caches.get(name), replay, name in disks) as got:
+            here = os.path.join(out_dir, name)
+            stats = write_files(here, got)
         # every workspace the store knows and which are stale (docs/disk.md): the
         # server's event log, as `mochi workspace list --json` reads it
         ws = run_mochi(["workspace", "list", "--json"], cwd=repo, capture_output=True, text=True)

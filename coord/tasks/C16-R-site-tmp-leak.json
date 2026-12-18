@@ -1,0 +1,20 @@
+[
+ {
+  "group": "Forge",
+  "id": "C16-R-site-tmp-leak",
+  "title": "forge_site.py gather leaked its ~1 GB answer file on every path but one, filling the server's /tmp RAM disk",
+  "owner": "p6c",
+  "state": "review",
+  "blocked_on": "",
+  "dep": [
+   "C16-R-pyparse"
+  ],
+  "crit": false,
+  "done_when": "gather removes TMPDIR/site-PID-NAME.jsonl on every ending of a build, including SIGTERM, with a test that fails on the old code.",
+  "detail": "p6c 2026-12-18, from the lead's brief after the production incident. `gather` wrote `mochi forge site --lines`' answer to TMPDIR/site-PID-NAME.jsonl (about 1 GB for the kensa project) and `os.remove`d it on exactly one path: the one where `mochi forge site` itself failed. Every other ending leaked it -- the ordinary success of a `forge_view.py` build (which never removed it at all), any exception between gather returning and `main`'s `os.remove(got[\"diffs\"].path)`, and the SIGTERM the site builder gets when its unit's start timeout expires (`mochi-mirror@NAME.service` is a `Type=oneshot` unit with no `TimeoutStartSec`). On the server TMPDIR is a 63 GB RAM disk, so each leak is memory the box does not get back; enough of them filled /tmp and the statement checker then refused its checkout. FIX: `gather` is a context manager. The diff lines live in the temp file because Python must never hold the whole answer (C16-R-pyparse), so the file has to outlive gather's body and cannot simply be unlinked at the end of it; making gather a `with` block puts the file's lifetime in gather rather than in each caller, and its `finally` removes it however the block ends. A module-level set of held files plus SIGTERM/SIGINT/SIGHUP handlers (which re-raise with the default disposition, so the caller still sees 128+sig) and an atexit hook cover what no `finally` reaches. Both callers (`forge_site.main`, `forge_view.main`) now read the diffs inside the block; nothing else they use from `got` touches the file. NOT DONE, and deliberately: the file is not unlinked-while-open (which would also survive SIGKILL), because that would change `Diffs` from path-based to fd-based reads and the brief asked for try/finally plus SIGTERM. LANDED as change 1868.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "head 1867 in ws/p6c-sitetmp, Framework. tools/forge_site_tmp_test.py: 5 endings, 0 answer files left behind, and it fails on main's own pre-change copies at the first case (`('returns', 'left behind', ['site-PID-fixture.jsonl'])`); run against those copies with the assertions relaxed it shows the old code leaking on 4 of the 5 endings and removing the file only when the query failed. Real store end to end with the built mochi: a 2-change store built by tools/forge_site.py and tools/forge_view.py leaves FORGE_TMP empty, and the 22-file site tree is byte-identical to the one the pre-change scripts build except the two fields that are a clock (`site.generated`, workspaces.json's `now`); the old forge_view run leaked site-PID-store.jsonl, as expected. `python3 tools/no_sorry_text.py`: 0 found. `sh tools/fuzz/regress/run_all.sh` with MOCHI_DISK_FLOOR=0 (see C31-R-disk-floor-blocks-fuzz-gate): 32 passed, 1 still failing as expected (textgate_local_vs_remote.sh, C27-R-textgate-scope), 1 failed -- cove-incremental.sh, which cannot run on this box at any setting. `python3 tools/board.py check coord/tasks` is red on head for a reason that is not this change (C31-R-board-item-layout-blocks-assemble); my three item files were checked with board.read_item directly. No Lean statement or spec definition is touched: the change is tools/forge_site.py, tools/forge_view.py, tools/forge_site_tmp_test.py and docs/forge-ui-plan.md.",
+  "ord": 1861
+ }
+]

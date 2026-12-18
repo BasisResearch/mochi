@@ -29,9 +29,11 @@ def main():
     name = os.path.basename(os.path.abspath(repo))
     keep_blame = os.environ.get("FORGE_BLAME") != "none"
     keep_raw = os.environ.get("FORGE_RAW") != "none"
-    got = forge_site.gather(repo, name, -1, keep_blame, keep_raw, replay=True)  # a local store: flags by replay
-    out_dir = os.path.dirname(os.path.abspath(dest))
-    stats = forge_site.write_files(out_dir, got)
+    # a local store: flags by replay. The answer's diff lines are read inside the block, which
+    # removes their temp file when it ends however it ends (forge_site.gather)
+    with forge_site.gather(repo, name, -1, keep_blame, keep_raw, replay=True) as got:
+        out_dir = os.path.dirname(os.path.abspath(dest))
+        stats = forge_site.write_files(out_dir, got)
     got["page"]["hl"] = sorted(stats["coloured"])
     site = {"title": "Mochi forge", "generated": forge_site.time.strftime(
         "%Y-%m-%d %H:%M UTC", forge_site.time.gmtime()), "root": "#/", "api": None,

@@ -1,18 +1,18 @@
 [
-  {
-    "id": "C27-R-boot1855-kraken",
-    "group": "C27",
-    "owner": "kraken",
-    "state": "review",
-    "crit": true,
-    "title": "Restore mapped daemon boot latency after1855",
-    "dep": [],
-    "blocked_on": [],
-    "decision": {
-      "default": "Publish the initial mapped snapshot before full flags recovery, then warm the cache in the existing bounded child. Share ordered writer metadata and extend certified prefixes. A generation guard preserves newer publications and flags files.",
-      "deadline": "2026-12-17T22:00:00Z"
-    },
-    "detail": "The mapped first publication synchronously entered sequential full flags recovery when a valid stamped prefix was more than one landing behind. Content-plus-mode batches cause that gap. Historical stale checks repeatedly decoded the mapped writer-index delta. Recovery now starts after readiness in the existing capped child. Ordered writer metadata is shared, saved prefixes extend through only their missing rows, and generation-guarded installation preserves newer publications.\n\nTen new theorem reports use only standard axioms. Head 1857 builds all 1,032 modules and both binaries. Its statement gate preserves exact meanings across 11,403 existing theorem statements and 173 specification definitions, with zero deltas. The stopped-child and concurrent-landing regression passes 16 checks. The old 1855 binary fails its readiness assertion. Mandatory regressions pass 33 fixtures with one pre-existing expected text-gate failure and zero unexpected failures. Six additional runtime suites pass, including the 43-check historical-prefix test and loaded/mapped remote suites.\n\nThe final head binary serves in 14.43 seconds on both stale-cache and missing-cache copies of the 1856 production store. Warmup finishes at 18.63 and 24.64 seconds. Both saved tables match the exact reference bytes and canonical hashes stay unchanged. A copied-store refresh from 1819 to 1856 succeeds at about 1.39 GiB child-private peak. Requests use the existing planner fallback while flags warm.\n\nCause, assumptions, artifacts and measurements are in coord/C27-R-boot1855-kraken.md and the evidence JSON. Publication from refreshed head 1857 will also resolve L1849. Deployment observation belongs to the lead. K8f records that production post-deploy refusal counts and ws/RSS fields await journal-readable access.",
-    "done_when": "Copied-store boot restored, replacement correctness checked by Lean with standard axioms, boot and planning regressions pass, cause reported to lead before landing, postdeploy K8f observations recorded."
-  }
+ {
+  "id": "C27-R-boot1855-kraken",
+  "group": "C27",
+  "owner": "kraken",
+  "state": "review",
+  "crit": true,
+  "title": "Restore mapped daemon boot latency after1855",
+  "dep": [],
+  "blocked_on": [],
+  "decision": {
+   "default": "Publish the initial mapped snapshot before full flags recovery, then warm the cache in the existing bounded child. Share ordered writer metadata and extend certified prefixes. A generation guard preserves newer publications and flags files.",
+   "deadline": "2026-12-17T22:00:00Z"
+  },
+  "detail": "The mapped first publication synchronously entered sequential full flags recovery when a valid stamped prefix was more than one landing behind. Content-plus-mode batches cause that gap. Historical stale checks repeatedly decoded the mapped writer-index delta. Recovery now starts after readiness in the existing capped child. Ordered writer metadata is shared, saved prefixes extend through only their missing rows, and generation-guarded installation preserves newer publications.\n\nTen new theorem reports use only standard axioms. Head 1857 builds all 1,032 modules and both binaries. Its statement gate preserves exact meanings across 11,403 existing theorem statements and 173 specification definitions, with zero deltas. The stopped-child and concurrent-landing regression passes 16 checks. The old 1855 binary fails its readiness assertion. Mandatory regressions pass 33 fixtures with one pre-existing expected text-gate failure and zero unexpected failures. Six additional runtime suites pass, including the 43-check historical-prefix test and loaded/mapped remote suites.\n\nThe final head binary serves in 14.43 seconds on both stale-cache and missing-cache copies of the 1856 production store. Warmup finishes at 18.63 and 24.64 seconds. Both saved tables match the exact reference bytes and canonical hashes stay unchanged. A copied-store refresh from 1819 to 1856 succeeds at about 1.39 GiB child-private peak. Requests use the existing planner fallback while flags warm.\n\nCause, assumptions, artifacts and measurements are in coord/C27-R-boot1855-kraken.md and the evidence JSON. Publication from refreshed head 1857 will also resolve L1849. Deployment observation belongs to the lead. K8f records that production post-deploy refusal counts and ws/RSS fields await journal-readable access.",
+  "done_when": "Copied-store boot restored, replacement correctness checked by Lean with standard axioms, boot and planning regressions pass, cause reported to lead before landing, postdeploy K8f observations recorded."
+ }
 ]

@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-disk-floor-blocks-fuzz-gate",
+  "title": "The mandatory fuzz gate is unrunnable below the 10 GB disk floor: on vibux 22 of 34 regressions fail at `workspace new`, and cove-incremental.sh cannot be made to run at any setting",
+  "owner": "—",
+  "state": "decide",
+  "blocked_on": "the lead says what an agent on a box under the floor should run as its pre-landing gate, and whether cove-incremental.sh's env sanitising should let the floor through",
+  "dep": [
+   "C31-R-vibux-disk"
+  ],
+  "crit": false,
+  "done_when": "a gate run on a box under the floor is either green or red for reasons that are about the change, not about free space.",
+  "detail": "p6c 2026-12-18. This is the gate consequence of C31-R-vibux-disk, which already records what is using the disk; the numbers here are only about the gate. With 4.4-5.1 GB free, under the 10 GB MOCHI_DISK_FLOOR, `mochi workspace new` refuses, so `sh tools/fuzz/regress/run_all.sh` at head 1867 reported `12 passed, 0 still failing as expected, 22 failed` and every one of the 22 is its fixture's `workspace new` refused with `refusing to make a workspace: ... below the floor of 10.0 GB (MOCHI_DISK_FLOOR)`. None of the 22 is a regression. That is the failure mode C27-R-four-suites-red-on-head is about: a gate whose red lines are routinely environmental stops being evidence, and here it is 22 of 34 lines. The floor also refuses the workspace for the work itself, so an agent here cannot start without freeing space or overriding. WHAT I DID, so the decision is informed: I re-ran with `MOCHI_DISK_FLOOR=0`, which does not distort what the suite tests -- no regression is about the floor, and `wsrm_discards_unlanded.sh` already exports `MOCHI_DISK_FLOOR=0` for itself -- under a watchdog that would have stopped the run below 1.5 GB free. That gives `32 passed, 1 still failing as expected (textgate_local_vs_remote.sh, C27-R-textgate-scope), 1 failed`. THE REMAINING ONE IS STRUCTURAL: cove-incremental.sh cannot run here at any setting, because its fixtures build their environment with `mogi_incremental.clean_env`, which strips every MOCHI_* variable by design, so no override reaches the `mochi workspace new` inside it; 5 of its 10 tests fail on the floor refusal. I did NOT run `mochi workspace gc`: it deletes other agents' landed workspaces, `--dry-run` did not finish in 10 minutes over the ~150 workspaces in ws/, and freeing someone else's disk is not mine to decide.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "head 1867, vibux: run_all.sh `12 passed, 0 still failing as expected, 22 failed` with 9 `below the floor of 10.0 GB` lines; with MOCHI_DISK_FLOOR=0 `32 passed, 1 still failing as expected, 1 failed` with 5 such lines, all 5 inside cove-incremental.sh. df /home: 4.4-5.1 GB free of 1.9 TB throughout.",
+  "ord": 2386
+ }
+]

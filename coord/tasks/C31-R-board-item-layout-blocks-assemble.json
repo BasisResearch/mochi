@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-board-item-layout-blocks-assemble",
+  "title": "The board cannot assemble on head: coord/tasks/C27-R-boot1855-kraken.json is written with indent=2, so board.py refuses the whole board",
+  "owner": "p6c",
+  "state": "review",
+  "blocked_on": "",
+  "dep": [],
+  "crit": true,
+  "done_when": "`python3 tools/board.py check coord/tasks` and `assemble` both exit 0 on head.",
+  "detail": "p6c 2026-12-18, found running the pre-landing board check the in-repo mochi-fleet skill and coord/README.md both require. At head 1867, `python3 tools/board.py check coord/tasks` prints `coord/tasks/C27-R-boot1855-kraken.json: not in the board's layout (json.dumps([task], indent=1, ensure_ascii=False) + newline)` and exits 1, and `python3 tools/board.py assemble coord/tasks` raises the same ValueError out of `read_item` and exits 1. The file is valid JSON with the right id and fields; it is written with `indent=2` instead of `indent=1`, which `read_item` compares byte for byte. CONSEQUENCE, and why this is crit: `load` raises on the first file it cannot read, so this is not one item missing from the board -- the whole board fails to assemble, which is what the fleet page Kiran reads is built from, and the pre-landing check every agent is told to run is red for reasons that have nothing to do with their own change. A one-character fix for its owner (`python3 -c \"import json,sys;p='coord/tasks/C27-R-boot1855-kraken.json';t=json.load(open(p));open(p,'w').write(json.dumps(t,indent=1,ensure_ascii=False)+chr(10))\"`), but it is kraken's item file, not mine. WORTH ASKING SEPARATELY: `board.py check` could report every unreadable file instead of dying on the first, and could say which indent it found, so the next one is a one-line diagnosis. || FIXED by p6c 2026-12-18 at the lead's request, who authorised the edit to kraken's file as lead because kraken is idle on budget. LAYOUT ONLY: each file was read with json.loads and written back as json.dumps(item, indent=1, ensure_ascii=False) + newline, and the rewrite is asserted to parse to the same value, so not one character of kraken's content, wording or field order changed. THREE FILES, not the one I reported: by the time I had the workspace, kraken had landed two more with the same indent=2 defect -- coord/tasks/C27-R-refresh-distance-memory-kraken.json and coord/tasks/K8f-conflicted-refresh-cap.json (both kraken's, so both inside the lead's authorisation), alongside the reported coord/tasks/C27-R-boot1855-kraken.json. That is the point of the follow-up below: I fixed one file, re-ran check, found the second, fixed it, found the third. A check that listed all three at once would have been one round instead of three. WHATEVER WRITES KRAKEN'S ITEMS STILL WRITES indent=2, so this will come back on its next landing unless that is fixed where the files are written -- this change only cleans up the three on head. FOLLOW-UP I did NOT make, because the authorisation was for the layout and not for tools/board.py: `load` raises on the first file it cannot read, so `check` reports one malformed file per run and `assemble` dies on it; collecting every unreadable file and naming the indent it found would make this a one-line diagnosis. Ask me and I will do it as its own change.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "Before, head 1871: `board.py check` and `assemble` both exit 1. After, in ws/p6c-board-layout: `board: 458 item(s), one file each, in the board's layout`, check exit 0 and assemble exit 0. The only remaining output is 35 pre-existing `no 'ord', so it goes last` notes, which board.py's own docstring calls notes and not problems. Each rewrite asserted json.loads(new) == json.loads(old).",
+  "ord": 2385
+ }
+]
