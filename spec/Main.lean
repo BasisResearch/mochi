@@ -11,6 +11,7 @@ import Mochi.Shell.LocalLandTexts
 import Mochi.Remote.ResolveSides
 import Mochi.Foot.RequiredMergeQuery
 import Mochi.Impl.Agent.BaseFiles
+import Mochi.Impl.Agent.ModeDiff
 import Mochi.Foot.ConflictsBound
 import Mochi.Impl.Agent.WsRemove
 import Mochi.Impl.Agent.RefreshModePolicy
@@ -2929,7 +2930,43 @@ def run (args : List String) : IO UInt32 := do
       let hs := acts.filterMap fun a => match a with | .writeHead b => some b | _ => none
       let (b, msgs) := Mochi.Crash.batchOf plain
       return (b, msgs, hs)
-  runStoreA makeA make
+  let code ← runStoreA makeA make
+  -- THE SNAPSHOT'S MODES (C27-R-snapshot-drops-exe-bit). `mochi snapshot DIR` reads the
+  -- directory through `walk`, whose files are paths and BYTES -- there is nowhere in them
+  -- to put a kind -- so a store bootstrapped this way started modeless: an executable came
+  -- back 0644 and a symlink came back as a plain file holding its target's name, even
+  -- though the walk itself distinguishes file, exe, link and dir. Snapshot was the last
+  -- writer in this area without kinds: `mogi import` reads git's 100755 and 120000, a
+  -- landing emits mode ops through `modeStep`, refresh rewrites the workspace's modes file
+  -- and drops bits as well as setting them, and `mogi export` writes `modeOfKind`.
+  --
+  -- The modes land as the SAME trailing mode change the importer lands, through the same
+  -- `modeDiff` and `Cmd.chmods`: only the paths where the store disagrees with the
+  -- directory, so a second snapshot of an unchanged tree adds nothing and a bit the source
+  -- has dropped lands as a drop. It runs after the snapshot itself has landed (code 0),
+  -- while this command still holds the store lock, and a failure to record the modes is a
+  -- warning on an already-landed snapshot rather than a failure of it.
+  if code == 0 then
+    if let .snapshot dir _ ag _ _ := cmd then
+      let wanted ← walkModes dir
+      -- `objFile` and `logFile` are already `.mochi/...`: putting them through `inStore`
+      -- read a path that does not exist, the load failed, and the modes were silently
+      -- dropped -- the same silence this item is about, so the failure is a warning now.
+      let ob ← readArr Mochi.Impl.Cli.objFile
+      let lb ← readArr Mochi.Impl.Cli.logFile
+      match Mochi.Impl.Fast.FState.loadB ob lb with
+      | .error e =>
+        (← IO.getStderr).putStr s!"warning: the snapshot landed but its file modes did not: {e}\n"
+      | .ok st =>
+        let tops := (st.headView.get Mochi.Impl.treePath).treeOps.toList
+        let t := Mochi.Impl.Agent.lenientTree tops
+        let ms := Mochi.Impl.Agent.modeDiff tops t wanted
+        unless ms.isEmpty do
+          match st.doChmods ms ag s!"file modes of {dir}" with
+          | .error e =>
+            (← IO.getStderr).putStr s!"warning: the snapshot landed but its file modes did not: {e}\n"
+          | .ok (_, acts) => let _ ← performAll acts
+  return code
 
 /-- Read-only status uses the workspace's OWN base. Fail closed before any
 refresh writes if that classification cannot be obtained. Capture is the indexed

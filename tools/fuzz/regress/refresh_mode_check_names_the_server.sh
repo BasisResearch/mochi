@@ -31,6 +31,11 @@ mkdir "$T/S"; cd "$T/S"
 "$B/mochi" init >/dev/null
 "$B/mochi" snapshot --agent setup "$T/src" >/dev/null
 echo tok > "$T/token"; MOCHI_TOKEN=tok; export MOCHI_TOKEN
+# A scratch store in a temp dir, as wsrm_discards_unlanded.sh does: the floor guards real
+# stores on a full disk, not a fixture that makes two changes. Without this the fixture
+# fails at `workspace new` whenever the machine is under the floor, which says nothing
+# about what it is checking.
+export MOCHI_DISK_FLOOR=0
 PORT=$((31000 + $$ % 9000)); URL=http://127.0.0.1:$PORT
 ("$B/mochid" serve --port $PORT --token-file "$T/token" --hot) > "$T/s.log" 2>&1 &
 Q=$!

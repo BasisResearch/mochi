@@ -2,6 +2,7 @@ import Mochi.Shell.Retry
 import Mochi.Git.Mogi
 import Mochi.Git.HistoryL
 import Mochi.Git.Export
+import Mochi.Impl.Agent.ModeDiff
 import Std.Time
 
 /-!
@@ -159,11 +160,7 @@ def main (args : List String) : IO UInt32 := do
           let t := Mochi.Impl.Agent.lenientTree tops
           -- only where the store disagrees with git, so a re-import lands nothing when the
           -- modes already match and lands a DROP when git no longer has the bit
-          let ms := (Mochi.Impl.liveFiles tops t).filterMap fun (f, p) =>
-            let want := (wanted.lookup p).getD Mochi.Tree.Kind.file
-            let cur := (Mochi.Impl.TreeK.modeOf tops f).getD Mochi.Tree.Kind.file
-            if want == cur then none
-            else (t.lookup f).map fun loc => (f, loc.1, loc.2, want)
+          let ms := Mochi.Impl.Agent.modeDiff tops t wanted
           unless ms.isEmpty do
             match s.st.doChmods ms "mogi" s!"git: file modes of {head.trimAscii}" with
             | .error e => IO.eprintln s!"mogi: could not land the file modes: {e}"

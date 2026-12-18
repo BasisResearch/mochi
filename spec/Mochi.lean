@@ -113,6 +113,7 @@ import Mochi.Impl.Agent.Resolve
 import Mochi.Impl.Agent.Workspaces
 import Mochi.Impl.Agent.HeaderGraph
 import Mochi.Impl.Agent.Dropped
+import Mochi.Impl.Agent.ModeDiff
 import Mochi.Impl.Agent.DeclS1
 import Mochi.Impl.Agent.DeclBlocks
 import Mochi.Impl.Agent.SpanStore
