@@ -1,0 +1,16 @@
+[Unit]
+Description=Mochi health view: per-project telemetry from the daemons' journals
+Documentation=https://mochi.kirancodes.me/mochi/ (coord item C31-R-health-view)
+
+[Service]
+Type=oneshot
+# Reads journals and writes only its own private directories. It is not the forge:
+# nothing it writes goes under /var/www/mochi.
+ExecStart=/srv/mochi-health/bin/collect_reports.py --out /srv/mochi-health/reports.json --drop-in /srv/mochi-health/drop-in
+ExecStart=/srv/mochi-health/bin/mochi_health.py --state /var/lib/mochi-health --out-dir /srv/mochi-health --reports /srv/mochi-health/reports.json --cost
+# A run should cost well under a second of CPU per project; these are a backstop,
+# not the budget (board C31-R-health-view).
+TimeoutStartSec=10min
+MemoryMax=512M
+CPUQuota=100%
+Nice=10

@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh the Mochi health view every 15 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=15min
+# so a missed window (a reboot, a long run) is caught up once rather than skipped
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

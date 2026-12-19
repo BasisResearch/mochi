@@ -1,0 +1,16 @@
+mochid: request id=1 kind=cli-read ws= ms=4 rss_start_mb=500 peak_mb=500 grow_mb=0 concurrent=1 path=/api/cli/log-json outcome=answered
+mochid: request id=2 kind=cli-read ws= ms=8 rss_start_mb=500 peak_mb=500 grow_mb=0 concurrent=1 path=/api/cli/log-json outcome=answered
+mochid: request id=3 kind=cli-read ws= ms=1000 rss_start_mb=500 peak_mb=501 grow_mb=1 concurrent=2 path=/api/cli/log-json outcome=answered
+mochid: request id=4 kind=agent:land ws=alpha ms=24813 rss_start_mb=769 peak_mb=936 grow_mb=167 concurrent=3 path=/api/v1 outcome=answered
+mochid: request id=5 kind=agent:land ws=beta ms=1518248 rss_start_mb=886 peak_mb=1081 grow_mb=194 concurrent=9 path=/api/v1 outcome=answered
+mochid: a request (agent:refresh) exceeded the memory cap while being planned (in a child); refused, nothing of it was written
+mochid: request id=6 kind=agent:refresh ws=beta ms=600123 rss_start_mb=900 peak_mb=1500 grow_mb=600 concurrent=4 path=/api/v1 outcome=refused
+mochid: a request (agent:land) exceeded the time cap while being planned (in a child); refused, nothing of it was written
+mochid: request id=7 kind=agent:land ws=gamma ms=1800000 rss_start_mb=900 peak_mb=1200 grow_mb=300 concurrent=5 path=/api/v1 outcome=refused
+mochid: request id=8 kind=http ws= ms=1 rss_start_mb=853 peak_mb=853 grow_mb=0 concurrent=10 path=/api/forge/stale status=404 reason=unknown-route outcome=refused
+mochid: request id=9 kind=http ws= ms=0 rss_start_mb=853 peak_mb=853 grow_mb=0 concurrent=2 path=/api/cli/change/1 status=404 reason=unknown-route outcome=refused
+mochid: a read exceeded the hard time cap; exiting request id=10 kind=agent:status ws=delta elapsed_ms=1801996 budget_ms=1800000
+mochid: request id=10 kind=agent:status ws=delta ms=1801996 rss_start_mb=671 peak_mb=938 grow_mb=267 concurrent=4 path=/api/v1 outcome=refused
+mochid: request id=11 kind=agent:status ws=delta ms=55 rss_start_mb=600 peak_mb=600 grow_mb=0 concurrent=1 path=/api/cli/status outcome=answered
+mochid: foot: no status basis for base=961; refused rather than read the whole view
+mochid: request id=12 kind=agent:resolve ws=epsilon ms=30000 rss_start_mb=700 peak_mb=800 grow_mb=100 concurrent=2 path=/api/v1 outcome=answered
