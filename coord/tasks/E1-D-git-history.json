@@ -1,0 +1,20 @@
+[
+ {
+  "id": "E1-D-git-history",
+  "group": "Evaluation",
+  "state": "decide",
+  "owner": "Kiran",
+  "title": "Veto if you disagree: in E1, the git arms' repository now ends at the task's base commit",
+  "dep": [
+   "E1"
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 252,
+  "stages": [
+   16
+  ],
+  "done_when": "Kiran vetoes or accepts before the full run starts; without an answer the lead's approval stands",
+  "detail": "The lead approved this PREREG amendment on 2026-12-18; Kiran can still veto it before the full run. The git arms' repository was a full clone of the upstream project, so it also held commits made after the task's starting point. Upstream later added some of the features the tasks ask for (IsIP and IsHash in W1-k8-s03), so a git agent could have read the real solution and a Mochi agent could not. The repository now stops at the starting commit, and preparing a run fails if anything later is in it. The pilot task was not affected. If vetoed: the change in prepare_run.py's make_repo is undone and the affected task sets have to be reported with that caveat."
+ }
+]

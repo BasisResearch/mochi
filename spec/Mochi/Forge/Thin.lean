@@ -86,6 +86,27 @@ theorem files_thin (src : Src) : files (thinSrc src) = files src := rfl
 theorem isMerge_thin (c : Change R) : Fold.isMerge (thin c) = Fold.isMerge c := by
   simp [Fold.isMerge, thin]
 
+/-- **Thinning does not change how a tree op reads** (C31-R-empty-duplicate-landing).
+`thinE` keeps a tree op's id and raw and drops only its past, and `opOut` reads the raw, so
+the ops `mochi show` prints are the same on the thinned source as on the full one. -/
+theorem withOps_thin (src : Src) (c : Change R) (e : Wire.EditOut) :
+    withOps (thinSrc src) (thin c) e = withOps src c e := by
+  unfold withOps
+  have h2 : ((thin c).opsAt []).map (opOut (thinSrc src)) = (c.opsAt []).map (opOut src) := by
+    simp only [thin, Change.opsAt, List.filterMap_map]
+    induction c.edits with
+    | nil => rfl
+    | cons e es ih =>
+      obtain ⟨q, o⟩ := e
+      cases q with
+      | nil =>
+        -- the head: `opOut` reads an op's raw, which `thinE` keeps, and `thinSrc` has the
+        -- same files and texts, so the two render the same line
+        simp only [List.filterMap_cons, thinE, Function.comp_def, dif_pos]
+        exact congrArg (opOut src o :: ·) ih
+      | cons k ks => simpa [List.filterMap_cons, thinE] using ih
+  rw [h2]
+
 theorem mergeIds_thin (S : List (Change R)) : Fold.mergeIds (S.map thin) = Fold.mergeIds S := by
   simp only [Fold.mergeIds, List.filter_map, List.map_map]
   have : (Fold.isMerge ∘ thin) = Fold.isMerge := funext isMerge_thin
@@ -182,7 +203,7 @@ theorem answer_thin (src : Src) (q : Query) : answer (thinSrc src) q = answer sr
     simp only [answer, changeAt_thin]
     cases Views.changeAt src i with
     | none => rfl
-    | some c => simp only [Option.map_some, changeInfo_thin, editsOut, editsOf_thin]; rfl
+    | some c => simp only [Option.map_some, changeInfo_thin, editsOut, editsOf_thin, withOps_thin]; rfl
   | blame q =>
     simp only [answer]
     show (match resolve src q with | none => _ | some f => _) = _

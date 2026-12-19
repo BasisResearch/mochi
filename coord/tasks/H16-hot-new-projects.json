@@ -1,0 +1,16 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H16-hot-new-projects",
+  "state": "decide",
+  "owner": "host",
+  "ord": 190160,
+  "crit": true,
+  "title": "Every project that is not cove or kensa is served without --hot, and so cannot land",
+  "detail": "Measured, four runs, same workspace and store and binary and 37 GiB cap, appending ONE LINE to one file in a workspace at base 1892 against a clone of the mochi store. With --footprint alone: refused, 'exceeded the server's memory cap'. With --footprint --plan-in-process, which moves planning into the parent where it is accounted: refused, and the parent grew 8,343 MB against the 8 GiB per-landing cap (Limits.landMemBytes) -- so it was a genuine cap, not the crashed-or-short-wrote child that mem is currently documenting as a second cause of that same message. With --footprint --hot: the landing reached the planner's conflict check and refused on content (changes 1885 and 1890 edited that file on main after my clone's base, so a tree conflict is right), with the parent growing 78 MB. With --hot AND a .mochi-flags table: 82 MB. So it is --hot that does it, not the table -- a new primary does not need the 99 s, 7.8 GB mochid flags-table run before it can accept landings, but it does need --hot.",
+  "the_problem": "tools/site/mochid/mochid-project reads `case \"$NAME\" in cove|kensa) set -- --hot ;; *) set -- ;; esac`. So every project that is not cove or kensa is served without --hot, and on this evidence a project with any real history will refuse every landing with a message saying the change was too big when the change was one line. With all of Kiran's projects on Mochi, that is every one of them.",
+  "why_it_is_conditional": "Deliberate, not a bug: the comment above the case says --hot wants verified provenance (C27-G accepts Twin provenance for Cove's proved mogi import, followed only by Mochi commands) and an arbitrary registered store keeps the history fallback. A project imported by mogi, which is how Cove and Kensa got their provenance and how Kiran's projects would get theirs, is the same shape as Cove.",
+  "question": "Does mogi-imported provenance extend --hot to a new project, and if so is that a registry column, a check the daemon makes for itself, or a per-project decision someone records? This is a provenance judgement, so it is yours or Kiran's and not mine. What is not in doubt is that leaving the case statement as it is makes every new project unable to land.",
+  "also": "The refusal message is misleading in both of its causes: it says the landing was too big when the real cause is a missing --hot, and (per mem's work) it is also printed for a child that crashed or short-wrote. Worth a clearer message whatever is decided here."
+ }
+]

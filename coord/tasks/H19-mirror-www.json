@@ -1,0 +1,13 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H19-mirror-www",
+  "state": "active",
+  "owner": "host",
+  "ord": 190190,
+  "title": "/var/www/mochi is 9.5 GB, more than the dashboard's whole free disk; exclude build-cache",
+  "detail": "Measured on the box: /var/www/mochi is 9.5 GB, of which build-cache is 5.7 GB, kensa 1.8 GB, cove 786 MB, mochi 531 MB, dl 372 MB. The dashboard server has about 7.8 GB free. So the 'rsync the static tree' half of docs/hosting-move.md section 5 does not fit as written.",
+  "fix": "Exclude build-cache. It is a Lean build accelerator served for `mochi build-cache get`, not forge content, and has no place on a read-only mirror. That leaves about 3.5 GB of pages, which fits beside the 446 MB of stores and 95 MB of footprint tables with roughly 3.7 GB spare. dl stays: a client that needs `mochi upgrade` before it can talk to the mirror has to be able to fetch it while the primary is down.",
+  "state_note": "Recorded as active rather than decide because it is a fact with an obvious fix, not a question -- unless the lead wants build-cache mirrored anyway, in which case the dashboard needs more disk and that is H6-mirror-disk."
+ }
+]

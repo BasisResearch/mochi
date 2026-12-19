@@ -633,15 +633,50 @@ def repairReply (d : Daemon) (job : Job) (p : Plan) : IO Resp := do
     | _ => pure ()
   return p.reply
 
+/-- How a planning attempt ended, as the operator and the agent are told it.
+`"memory"` and `"time"` are caps the child actually passed. `"plan"` is a child
+that ended **without** passing a cap: a crash, a non-zero exit (the plan throwing
+is `_exit 4`), a short write, or bytes that did not decode -- which includes being
+killed from outside, so a cgroup `MemoryMax` kill of the child arrives here and not
+at the cap. `mochid_fork.c` returns status 2 for all of those and 5 for the cap.
+
+Keeping them apart is not cosmetic. C27-R-childcap records two production incidents
+on 2026-12-13 (05:59 and 07:53) spent "looking for 40 GB that was never used"
+because status 2 was reported as the memory cap; it landed a distinguishing log
+line but left both the operator's refusal and the agent's reply saying "memory
+cap", so the same reading was still available to make. It was made again on
+2026-12-18. The two also want opposite advice: a request that passed a cap will
+pass it again, while a child that died is worth one retry. -/
+def planEnded (what : String) : Bool := what == "plan"
+
 /-- The refusal for a request stopped at a cap: a landing "was not landed"; any
 other request (a refresh, `conflicts`, `workspace new`) is named, since an agent
-that asked for a list should not read that a landing failed (C31-G2). -/
+that asked for a list should not read that a landing failed (C31-G2). A child that
+ended without a usable plan (`planEnded`) says so instead of naming a cap, and says
+the retry is worth making -- `Main.timeCapHint`'s "do not retry" hint keys on the
+cap wording, so it correctly stays silent for this. -/
 def capRefusal (req : Req) (what : String) : String :=
+  if planEnded what then
+    match req with
+    | .agent (.land ..) _ | .agent (.resolve ..) _ =>
+      "the server could not plan the landing: its planning child ended without a usable plan (a crash, a non-zero exit, a short write, or a reply that did not decode); it was not landed and nothing of it was written. This is not a cap, so sending it again is worth one attempt.\n"
+    | .agent c _ => s!"the server could not plan this request (mochi {(cmdKind c).replace "-" " "}): its planning child ended without a usable plan (a crash, a non-zero exit, a short write, or a reply that did not decode); nothing was written. This is not a cap, so sending it again is worth one attempt.\n"
+    | r => s!"the server could not plan this request ({reqKind r}): its planning child ended without a usable plan; nothing was written. This is not a cap, so sending it again is worth one attempt.\n"
+  else
   match req with
   | .agent (.land ..) _ | .agent (.resolve ..) _ =>
     s!"the landing exceeded the server's {what} cap; it was not landed\n"
   | .agent c _ => s!"this request (mochi {(cmdKind c).replace "-" " "}) exceeded the server's {what} cap; nothing was written\n"
   | r => s!"this request ({reqKind r}) exceeded the server's {what} cap; nothing was written\n"
+
+/-- The operator's line for a planning attempt that ended, for the three sites that
+plan in a child. Same split as `capRefusal`, so the journal and the agent's reply
+cannot disagree about whether a cap was reached. -/
+def plannedEndLine (kind what : String) : String :=
+  if planEnded what then
+    s!"a request ({kind}) ended without a usable plan in its planning child (a crash, a non-zero exit, a short write, or bytes that did not decode -- NOT a cap, C27-R-childcap); refused, nothing of it was written"
+  else
+    s!"a request ({kind}) exceeded the {what} cap while being planned (in a child); refused, nothing of it was written"
 
 /-- The engine path of a request before the worker says otherwise (C27-G): the worker
 sets `hot` or `history` for a landing, refresh or resolve from the gate (`gateOn`), and
@@ -918,7 +953,7 @@ def planIn (d : Daemon) (f : Unit → Plan) : IO (Option (Except String Plan)) :
     | none =>
       -- C27-R-childcap: say what happened. This is not the memory cap.
       logD "the planning child exited cleanly but its bytes did not decode; refused (not the memory cap)"
-      return some (.error "memory")
+      return some (.error "plan")
   | 1 => return some (.error "time")
   | 3 => return none
   -- past the memory cap, measured as private resident memory (C27-R-childcap)
@@ -929,7 +964,7 @@ def planIn (d : Daemon) (f : Unit → Plan) : IO (Option (Except String Plan)) :
     -- used. `mochid_fork.c` returns it for a crash, a non-zero exit (the plan
     -- throwing is `_exit 4`) or a short write.
     logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
-    return some (.error "memory")
+    return some (.error "plan")
 
 def planReplyIn (d : Daemon) (f : Unit → Plan) : IO (Option (Except String Mochi.Remote.PlanReplyB.Packed)) := do
   let (st, out) ← planChildRaw (fun _ => Mochi.Remote.ReplanPacketB.planEnc (f ()) ByteArray.empty)
@@ -941,7 +976,7 @@ def planReplyIn (d : Daemon) (f : Unit → Plan) : IO (Option (Except String Moc
     | none =>
       -- C27-R-childcap: say what happened. This is not the memory cap.
       logD "the planning child exited cleanly but its bytes did not decode; refused (not the memory cap)"
-      return some (.error "memory")
+      return some (.error "plan")
   | 1 => return some (.error "time")
   | 3 => return none
   -- past the memory cap, measured as private resident memory (C27-R-childcap)
@@ -952,7 +987,7 @@ def planReplyIn (d : Daemon) (f : Unit → Plan) : IO (Option (Except String Moc
     -- used. `mochid_fork.c` returns it for a crash, a non-zero exit (the plan
     -- throwing is `_exit 4`) or a short write.
     logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
-    return some (.error "memory")
+    return some (.error "plan")
 
 /-- The existing capped transport, extended by a request-local analysis packet.
 `ReplanViews.packet_roundtrip` preserves the Plan and restores sound caches. Cache soundness comes
@@ -968,13 +1003,13 @@ def planInMemo (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo) (ctx : List (A
     | some p => return some (.ok p)
     | none =>
       logD "the planning child exited cleanly but its analysis packet did not decode; refused (not the memory cap)"
-      return some (.error "memory")
+      return some (.error "plan")
   | 1 => return some (.error "time")
   | 3 => return none
   | 5 => return some (.error "memory")
   | _ =>
     logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
-    return some (.error "memory")
+    return some (.error "plan")
 
 /-- The same capped transport with a proved-equal pre-encoded packet. -/
 def planInMemoBytes (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo) (ctx : List (Array Mochi.Tree.Op)) (encoded : Unit → ByteArray) :
@@ -987,13 +1022,13 @@ def planInMemoBytes (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo) (ctx : Li
     | some p => return some (.ok p)
     | none =>
       logD "the planning child exited cleanly but its analysis packet did not decode; refused (not the memory cap)"
-      return some (.error "memory")
+      return some (.error "plan")
   | 1 => return some (.error "time")
   | 3 => return none
   | 5 => return some (.error "memory")
   | _ =>
     logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
-    return some (.error "memory")
+    return some (.error "plan")
 
 theorem planInMemoBytes_eq (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo)
     (ctx : List (Array Mochi.Tree.Op)) (f : Unit → Plan × Mochi.Remote.ReplanViews.Memo)
@@ -1205,7 +1240,7 @@ def planInWith (d : Daemon) (f : Unit → Plan) (onChildEnd : IO Unit := pure ()
     | none =>
       -- C27-R-childcap: say what happened. This is not the memory cap.
       logD "the planning child exited cleanly but its bytes did not decode; refused (not the memory cap)"
-      return some (.error "memory")
+      return some (.error "plan")
   | 1 => return some (.error "time")
   | 3 => return none
   -- past the memory cap, measured as private resident memory (C27-R-childcap)
@@ -1216,7 +1251,7 @@ def planInWith (d : Daemon) (f : Unit → Plan) (onChildEnd : IO Unit := pure ()
     -- used. `mochid_fork.c` returns it for a crash, a non-zero exit (the plan
     -- throwing is `_exit 4`) or a short write.
     logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
-    return some (.error "memory")
+    return some (.error "plan")
 
 theorem planInWith_eq (d : Daemon) (f : Unit → Plan) :
     planInWith d f (pure ()) = planIn d f := rfl
@@ -1234,7 +1269,7 @@ def planReplyInWith (d : Daemon) (f : Unit → Plan) (onChildEnd : IO Unit := pu
     | none =>
       -- C27-R-childcap: say what happened. This is not the memory cap.
       logD "the planning child exited cleanly but its bytes did not decode; refused (not the memory cap)"
-      return some (.error "memory")
+      return some (.error "plan")
   | 1 => return some (.error "time")
   | 3 => return none
   -- past the memory cap, measured as private resident memory (C27-R-childcap)
@@ -1245,7 +1280,7 @@ def planReplyInWith (d : Daemon) (f : Unit → Plan) (onChildEnd : IO Unit := pu
     -- used. `mochid_fork.c` returns it for a crash, a non-zero exit (the plan
     -- throwing is `_exit 4`) or a short write.
     logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
-    return some (.error "memory")
+    return some (.error "plan")
 
 theorem planReplyInWith_eq (d : Daemon) (f : Unit → Plan) :
     planReplyInWith d f (pure ()) = planReplyIn d f := rfl
@@ -1263,13 +1298,13 @@ def planInMemoBytesWith (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo) (ctx 
     | some p => return some (.ok p)
     | none =>
       logD "the planning child exited cleanly but its analysis packet did not decode; refused (not the memory cap)"
-      return some (.error "memory")
+      return some (.error "plan")
   | 1 => return some (.error "time")
   | 3 => return none
   | 5 => return some (.error "memory")
   | _ =>
     logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
-    return some (.error "memory")
+    return some (.error "plan")
 
 theorem planInMemoBytesWith_eq (d : Daemon) (old : Mochi.Remote.ReplanViews.Memo) (ctx : List (Array Mochi.Tree.Op)) (encoded : Unit → ByteArray) :
     planInMemoBytesWith d old ctx encoded (pure ()) = planInMemoBytes d old ctx encoded := rfl
@@ -1309,10 +1344,12 @@ def wsAttemptBounded (d : Daemon) (aid : Nat) (P : Pub) (job : Job) :
   match code with
   | 0 => match Mochi.Foot.wsDecode bytes with
     | some result => return .ok result
-    | none => return .error "memory"
+    -- not the cap: the child exited 0 and its bytes did not decode (`planEnded`)
+    | none => return .error "plan"
   | 1 => return .error "time"
   | 3 => return .error "worker unavailable"
-  | _ => return .error "memory"
+  -- a crash, a non-zero exit or a short write: `mochid_fork.c` status 2, not the cap
+  | _ => return .error "plan"
 
 /-- The old recheck planner, with resolve preparation delayed into its child. -/
 def retryValue (d : Daemon) (P : Pub) (job : Job) (memo : Mochi.Remote.ReplanViews.Memo)
@@ -1757,7 +1794,7 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     job.phase.set s!" queue_ms={turn - job.adm} plan_ms={planMs} wait_ms={waitMs} replan_ms={replanMs} replanned={if fresh || !had then 0 else 1} cand={cand0.name}"
     match cand with
     | .capped what =>
-      logD s!"a request ({reqKind job.req}) exceeded the {what} cap while being planned (in a child); refused, nothing of it was written"
+      logD (plannedEndLine (reqKind job.req) what)
       job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
       worker d s none pend
     | .ws _ srv bytes =>
@@ -2264,7 +2301,7 @@ def readOnly (d : Daemon) (c : TCP.Socket.Client) (job : Job) : IO Bool := do
       logD s!"a request ({reqKind job.req}) was taken for read-only but its plan writes; it takes the commit lane instead"
       return false
   | .capped what =>
-    logD s!"a request ({reqKind job.req}) exceeded the {what} cap while being planned (in a child); refused, nothing of it was written"
+    logD (plannedEndLine (reqKind job.req) what)
     job.phase.set s!" read_ms={ms} lane=read"
     sendCloseB c (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
     return true
@@ -3375,10 +3412,12 @@ def wsFootAttempt (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (job : Job) 
     match code with
     | 0 => match Mochi.Foot.wsDecode bytes with
       | some result => return .ok result
-      | none => return .error "memory"
+      -- not the cap: exited 0, bytes did not decode (`planEnded`)
+      | none => return .error "plan"
     | 1 => return .error "time"
     | 3 => return .ok none
-    | _ => return .error "memory"
+    -- a crash, a non-zero exit or a short write: status 2, not the cap
+    | _ => return .error "plan"
   return .ok (compute ())
 
 -- C27-R-mapped-refresh: where a mapped refresh's time goes, against the
@@ -3712,7 +3751,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let result : Except String FootCandidate := match ← job.refused.get with | some why => .error why | none => result
     match result with
     | .error what =>
-      logD s!"a request ({reqKind job.req}) exceeded the {what} cap while being planned (in a child); refused, nothing of it was written"
+      logD (plannedEndLine (reqKind job.req) what)
       job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
       workerFoot d f F s none
     | .ok (.ws server bytes) =>
@@ -3843,7 +3882,8 @@ def wireFoot (d : Daemon) (f : Unit → ByteArray) (deadline : Option Nat := non
       | 0 => return .ok bytes
       | 1 => return .error "time"
       | 3 => return .error "worker availability"
-      | _ => return .error "memory"
+      -- a crash, a non-zero exit or a short write: status 2, not the cap
+      | _ => return .error "plan"
     return .ok (← IO.wait (Task.spawn (prio := .dedicated) f))
   finally poolDrop d
 
@@ -3899,7 +3939,8 @@ def servePullRangesFoot (d : Daemon) (rid : Nat) (f : FootRuntime) (S : FootSnap
     | .error what => pure (Except.error what : Except String Bool)
     | .ok bytes => match Mochi.Impl.BCodec.bool.decode bytes with
       | some yes => pure (.ok yes)
-      | none => pure (.error "memory")
+      -- not the cap: the reply arrived and did not decode (`planEnded`)
+      | none => pure (.error "plan")
   let timer ← (Std.Async.sleep (.ofNat d.L.readSoftMs.toUInt32.toNat)).toIO
   let result ← IO.waitAny [task.map some, Task.map (x := timer) (sync := true) (fun _ => none)]
   match result with

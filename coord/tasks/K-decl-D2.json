@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "Kiran",
+  "title": "Kiran: does the interface hash come from the line classifier or from Lean's elaborator?",
+  "id": "K-decl-D2",
+  "group": "Kensa",
+  "dep": [
+   "K-decl-read-write-sets"
+  ],
+  "state": "decide",
+  "detail": "DECL (cove-201429414), 2026-12-18. docs/decl-redesign.md section 11 choice 2. The interface hash of a declaration (keyword, qualified name, namespace and opens, attributes, signature, and the body only when the keyword is unfoldable) can be computed two ways. (a) From C9's line classifier, Search.fileDecls: it ships now, it is pure text, anyone can recompute it (G7), and it needs no Lean at land time. It is an approximation of what Lean actually sees. (b) From C17's in-process elaborator: the real elaborated statement and value hashes, as design.md section 2b already describes, but it makes the landing path depend on Lean's elaborator and on a toolchain. I propose (a) now and (b) later, and I have written spec/Mochi/Decl/Statements.lean so that the extractor is a *parameter* (the Extractor structure): swapping the classifier for the elaborator changes no proposition and invalidates no proof. Decide: confirm (a) now, or require (b) before any of this ships. Default if no answer: (a), with the extractor a parameter.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 2395
+ }
+]

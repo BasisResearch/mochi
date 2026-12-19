@@ -174,3 +174,42 @@ Kiran's cap for E1 was 40% of the weekly maximum (22.67M first-pair-equivalent t
 count is 24.89M weighted (29.07M raw), or 43.93%. That covers every run that spent tokens, dry runs
 included. The dry runs added 3.76M after the cap had been checked without them. That is why the
 count is over the cap and why the git comparison run was cancelled.
+
+## Run log: opencode runs
+
+Dated notes on how the opencode runs were carried out. Times are the box's (CET).
+
+- **2026-12-19, interpretation of PREREG: the per-agent timeout.** PREREG says "the per-agent timeout (45 minutes)"
+  and no more. LEAD.md had read it as 45 minutes without activity. The lead's reading, given while the first opencode
+  pilot run (`e1-pilot-A-W1-k3-s00-r10`) was in progress and before any of its developers had landed: 45 minutes of
+  wall-clock from the moment an agent is spawned, whether or not it is still working.
+- **2026-12-19, interpretation of PREREG: the resolver.** PREREG does not mention the resolver's timeout. The lead's
+  reading, given during the same run: its 45 minutes also run from its own spawn, in every arm, and the time it waits
+  for tickets counts. It is spawned first, so it is stopped shortly before the last developer, and a ticket filed after
+  that stays open.
+- **2026-12-19, sensitivity analysis.** For each agent, `oc_limit.py` records its total time and whether it was still
+  making progress when it was stopped: in the middle of a turn, with a step completed in the last 10 minutes. The
+  10 minutes were chosen before any agent had completed a step. This shows how many agents the looser reading would have let
+  continue. It cannot show what they would have achieved.
+- **2026-12-19, `e1-pilot-A-W1-k3-s00-r10` excluded: the harness failed.** The agents' terminals ran through SSH
+  from a laptop, which went to sleep at 01:05:31. Their sessions dropped between 01:11:36 and 01:12:04, about two
+  minutes before the limit. None of the three had landed: a2 was running its final checks, and a1 and a3 had not
+  edited a file. PREREG has a run repeated once when the harness failed; its examples are prepare and grade errors,
+  and this reads a lost connection as the same kind of failure. The repeat is `e1-pilot-A-W1-k3-s00-r11`.
+- **2026-12-19, opencode runs are driven on the box.** `oc_drive.py` starts the agents there, passes tickets to the
+  resolver, sends LEAD.md's one reminder, applies the limit and grades. No laptop has to stay awake.
+- **2026-12-19, opencode pilot pair, Qwen4-35B-A3B on the box's CPU, 45-minute limit.** Never confirmatory.
+
+  | Run | Arm | Landed | Passed | Without IsEmail, landed | Stopped at the limit | Tokens |
+  |---|---|---|---|---|---|---|
+  | `e1-pilot-A-W1-k3-s00-r11` | A (git) | 1/3 | 0/3 | 0/2 | 2/3 | 707,555 |
+  | `e1-pilot-C-W1-k3-s00-r10` | C (Mochi) | 0/3 | 0/3 | 0/2 | 3/3 | 359,594 |
+
+  The pair says nothing about git against Mochi: no run had a conflict, a ticket or a stale flag, because only one
+  developer landed. That one (arm A's `IsEmail`, after 33 minutes) failed only on the known defect, `user@domain.c`.
+  The five that were stopped had not edited a file. Each was in the middle of a long stretch of reasoning. With three
+  developers sharing the model, each got 4 to 5 tokens a second.
+- **2026-12-19, sensitivity analysis for that pair (the looser reading of the limit).** By the rule fixed beforehand (a
+  step completed in the last 10 minutes), 2 of the 5 stopped developers were still making progress (a3 in both arms). The
+  rule misses an agent in one long thought: the other 3 had not completed a step for 29 to 32 minutes, but each had
+  written 23,000 to 28,000 characters of unfinished reasoning. Counting those, all 5 would have been let continue.

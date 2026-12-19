@@ -2,13 +2,14 @@
  {
   "group": "Hosting move",
   "id": "H9-sleep",
-  "state": "decide",
+  "state": "accepted",
   "owner": "host",
   "ord": 190090,
   "title": "Should the Framework be held awake while it is the primary?",
   "detail": "A laptop that sleeps is a strange thing for a primary. The mirror keeps reads working while it is asleep; nothing keeps landings working. sleep.target on this machine has been inactive since 2026-11-17, so in practice it does not sleep today, but that is a habit and not a setting.",
   "options": "(a) nothing, and landings fail with the primary-offline message whenever the lid is shut; (b) a systemd-inhibit block in mochi-tunnel.service, which would also stop the laptop sleeping when Kiran shuts the lid; (c) inhibit only on AC.",
   "recommend": "(c), and say so in the primary-offline message so an agent knows why.",
-  "question": "Which?"
+  "question": "Which?",
+  "decision": "Lead, 2026-12-18: inhibit sleep on AC only, and say so in the primary-offline message. So the mirror's refusal text names the reason: the primary is a laptop and it is on battery or shut. I will write the exact wording into the replica refusal when that is built."
  }
 ]

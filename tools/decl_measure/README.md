@@ -1,0 +1,55 @@
+# Measuring the per-declaration redesign
+
+The scripts behind §13 and §14 of `docs/decl-redesign.md`. They only read: no
+landing, and — except for two one-off `mochi clone` calls — no request to the
+production server.
+
+`leanparse.py` is a Python port of `spec/Mochi/Search/Lean.lean`'s declaration
+extractor (`scan`, `rawTokens`, `classify`, `PState.step`, `fileDecls`, and
+`Decl.scopes` for name resolution), plus what `Search.Decl` does not record and
+the interface hash of `docs/decl-redesign.md` §4 needs: a declaration's
+attribute words and its signature/body split.
+
+**Differentially tested against `Search.fileDecls` itself.** `DeclDump.lean`
+prints the reference extractor's output for the files named on its command line:
+
+    cd spec && LEAN_PATH=.lake/build/lib/lean lean --run \
+      ../tools/decl_measure/DeclDump.lean Mochi/Decl/StaleD.lean ... > ref.tsv
+    python3 tools/decl_measure/diffcheck.py ref.tsv
+
+On 14 files covering 335 declarations — including `Search/Lean.lean` (the
+extractor itself), `Impl/Agent/Decls.lean` and the attribute-heavy
+`Disk/Mmap.lean` and `Disk/HeadRead.lean` — the port agrees exactly on every
+declaration's name, kind, `line` and line count.
+
+Two limits of that test, stated so the coverage is not overclaimed: it runs
+interpreted (`lean --run`), so it is slow and was run on a sample rather than
+the whole tree; and it cannot cover the port's two *extensions* — attribute
+words and the signature/body split — because `Search.Decl` records neither, so
+there is nothing to compare them against. Those remain unverified, and a
+reference for them has to come with the extractor itself.
+
+## Running
+
+    mochi clone https://mochi.kirancodes.me prod-store     # Mochi's own store
+    mochi clone https://mochi.kirancodes.me/kensa kensa-store
+    mochi log -n 100000 --json > log.json                  # inside prod-store
+    curl -s https://mochi.kirancodes.me/mochi/bundle.json > bundle.json
+
+`bundle.json` is only used for its inode-to-path map at head; inodes of files
+no longer live at head come back unknown and are reported as such.
+
+| script | §  | what it answers |
+|---|---|---|
+| `reach.py` | 13 | how many of the last 200 landings touch a `.lean` file at all |
+| `structure2.py` | 13 | declarations per file, context-unit share, proof-body share |
+| `readsets.py` | 13 | arm F (import closure) against arm I (declarations named), per landing |
+| `perdecl.py` | 13 | the same per declaration, and the dependents term of bound (e) |
+| `kensa.py` | 14 | whether L367 and L374 changed the same declarations |
+| `kensa2.py` | 14 | what kind of declarations overlapped, and what P4 would resolve |
+
+`kensa.py` and `kensa2.py` read file texts fetched beforehand with
+`mochi show --at N PATH` from inside the kensa clone, into
+`kensa/<change>/<path with / replaced by _>`. That subcommand answers from a
+local store, which `mochi show N`, `blame` and `history` do not — they all
+require `--remote`. One call replays the store and takes about 96 s.

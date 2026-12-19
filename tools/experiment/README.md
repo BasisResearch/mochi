@@ -13,6 +13,11 @@ The design is `docs/experiment-plan.md`; what is fixed before any run is `PREREG
 | `runtools.py` | the run's `bin/land` (per arm), `bin/handoff`, `bin/mq` (arm B's queue), `bin/event`; all log to `events.jsonl` |
 | `LEAD.md` | the lead termling's procedure: Cove frames, spawn, wait, steer, grade (never `claude -p`) |
 | `claude_driver.md`, `claude_driver.py` | the claude harness: Claude Code agents as `evals` on the box; spawns, status/wait (completion from `../bin/done` and the Stop hook), finish |
+| `e1oc/box.sh` | the opencode agents' isolated user on the box: apply, check, probe, rollback |
+| `oc_drive.py` | an opencode run of arm A or C from start to grade, on the box |
+| `oc_series.sh` | several such runs, one after another; stops if the harness fails |
+| `oc_limit.py` | an opencode run: the 45-minute per-agent timeout, and each agent's state when it ended |
+| `oc_status.py`, `finish_oc.sh`, `oc_tokens.py` | an opencode run: where its agents stand; stop, grade, count and lock it; its tokens |
 | `meter.py` | tokens per role and run from the agents' transcripts, and the weekly-usage share, into run.json and the page's budget |
 | `guard/` | the per-arm Claude Code settings (`/etc/mochi-evals`): `vcs_guard.py` and `e1_hook.py` (spawned / turn_end / weekly usage) |
 | `synthetic/` | dry-run task sets (workload W0, `prepare_run.py --synthetic`), never in the schedule |

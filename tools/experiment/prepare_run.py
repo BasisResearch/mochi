@@ -85,6 +85,11 @@ def find_run(run_id):
     for r in sched["pilot"] + sched["runs"]:
         if r["run"] == run_id:
             return r
+    # the opencode harness's pilot pairs are repetitions 10-19 of the schedule's pilot: r0-r4 were Claude runs
+    m = re.fullmatch(r"(e1-pilot-[A-D]-W1-k3-s00)-r(1\d)", run_id)
+    for r in sched["pilot"] if m else []:
+        if r["run"] == m[1] + "-r0":
+            return dict(r, run=run_id, rep=int(m[2]))
     raise SystemExit(f"prepare_run: no run {run_id} in schedule.json")
 
 
@@ -112,8 +117,10 @@ def stale_rows():
 
 def cached_clone(root, url):
     cache = root / ".cache" / re.sub(r"\W+", "_", url)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    if os.geteuid() == 0:
+        os.chmod(cache.parent, 0o700)     # the whole upstream history: never an agent's to read (E2-iso)
     if not cache.exists():
-        cache.parent.mkdir(parents=True, exist_ok=True)
         # full, not --filter=blob:none: a bare clone made from a partial clone has no blobs
         sh("git", "clone", "-q", "--bare", url, str(cache))
     return cache
@@ -240,9 +247,23 @@ def need_arm_tools(arm):
 
 
 def make_repo(rd, src, base):
-    sh("git", "clone", "-q", "--bare", "--no-tags", str(src), str(rd / "repo.git"))
-    sh("git", "-C", str(rd / "repo.git"), "update-ref", "refs/heads/main", base)
-    sh("git", "-C", str(rd / "repo.git"), "symbolic-ref", "HEAD", "refs/heads/main")
+    """Arms A, B and D: repo.git with `main` at the base and its history up to there, and nothing else of the
+    upstream repository: no later commit, branch or tag, not even as a loose object (PREREG amendment
+    2026-12-18), since upstream later added features some tasks ask for."""
+    tmp, repo = rd / "clone.git", rd / "repo.git"
+    sh("git", "clone", "-q", "--bare", "--no-tags", str(src), str(tmp))
+    sh("git", "-C", str(tmp), "update-ref", "refs/heads/main", base)
+    # over file://, git sends only the objects main reaches; a plain path would copy them all
+    sh("git", "clone", "-q", "--bare", "--single-branch", "--branch", "main", "--no-tags", f"file://{tmp}", str(repo))
+    shutil.rmtree(tmp)
+    sh("git", "-C", str(repo), "remote", "remove", "origin")
+    sh("git", "-C", str(repo), "symbolic-ref", "HEAD", "refs/heads/main")
+    out = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True, text=True).stdout.split()
+    refs = out("for-each-ref", "--format=%(refname)=%(objectname)")
+    stored = {o for o, t in zip(*[iter(out("cat-file", "--batch-all-objects", "--batch-check=%(objectname) %(objecttype)"))] * 2)
+              if t == "commit"}
+    if refs != [f"refs/heads/main={base}"] or stored != set(out("rev-list", base)):
+        raise SystemExit(f"prepare_run: {repo} holds more than main up to {base}")
 
 
 def make_mochi(rd, src, base, mochi):
@@ -275,7 +296,7 @@ def add_workspace(rd, arm, name, tools=None):
     return ws
 
 
-def install_bin(rd, arm, w4_run=False):
+def install_bin(rd, arm, w4_run=False, here=HERE):
     b = rd / "bin"
     b.mkdir()
     tools = ["land", "handoff", "event", "status", "agent", "done"] + {"B": ["mq"], "C": ["conflicts", "resolve", "fresh", "refresh", "capture"]}.get(arm, [])
@@ -283,7 +304,7 @@ def install_bin(rd, arm, w4_run=False):
         tools += ["obligations", "claim", "release"]
     for t in tools:
         p = b / t
-        p.write_text(f"#!/bin/sh\nE1_RUN={rd} exec python3 {HERE / 'runtools.py'} {t} \"$@\"\n")
+        p.write_text(f"#!/bin/sh\nE1_RUN={rd} exec python3 {here / 'runtools.py'} {t} \"$@\"\n")
         p.chmod(0o755)
     if arm == "C":
         (rd / "nogit").mkdir()
@@ -292,7 +313,7 @@ def install_bin(rd, arm, w4_run=False):
         # the workspace (refused, and not an agent's git_attempt)
         lake = (f'case "$(pwd -P)" in {E2ENV}/packages/*) exec /usr/bin/git "$@";; esac\n'
                 '[ "$(ps -o comm= -p $PPID)" = lake ] && exit 1\n') if w4_run else ""
-        g.write_text(f"#!/bin/sh\n{lake}E1_RUN={rd} python3 {HERE / 'runtools.py'} event git_attempt args=\"$*\"\n"
+        g.write_text(f"#!/bin/sh\n{lake}E1_RUN={rd} python3 {here / 'runtools.py'} event git_attempt args=\"$*\"\n"
                      "echo 'git: not available here; this is a Mochi workspace (use ../bin/land)' >&2\nexit 1\n")
         g.chmod(0o755)
 
@@ -423,6 +444,9 @@ def synthetic(path, run_id, arm):
 
 SETTINGS = "/etc/mochi-evals/arm-{arm}.json"
 
+# the opencode harness's isolated user and its root-owned copies (e1oc/box.sh; PREREG amendment 2026-12-18)
+OC_USER, OC = "e1oc", pathlib.Path("/opt/e1oc")
+
 
 ENVS = pathlib.Path("/opt/e1-env")    # a task repo's prebuilt test env, /opt/e1-env/<repo>: outside every
                                       # workspace, so no agent makes a .venv that lands (Mochi has no ignore rules)
@@ -489,8 +513,14 @@ def trust(paths, owner, profile):
 def hand_over(rd, owner):
     """chown the run to the agents' user, keeping its tools and prompts root's."""
     pw = pwd.getpwnam(owner)
-    if rd.parent.is_relative_to(pw.pw_dir):     # the e1runs root in the owner's home is theirs too
+    # the e1runs root in the owner's home is theirs too; e1oc's stays root's, so no agent can move an old run
+    if rd.parent.is_relative_to(pw.pw_dir) and owner != OC_USER:
         os.chown(rd.parent, pw.pw_uid, pw.pw_gid)
+    if owner == OC_USER:     # nothing to write outside the run either, so nothing carries over between runs
+        home = pathlib.Path(pw.pw_dir)
+        for x in [home] + [x for x in home.iterdir() if x.name != "e1runs"]:
+            os.lchown(x, 0, pw.pw_gid)
+        os.chmod(home, 0o750)
     keep = {rd / "bin", rd / "nogit", rd / "prompts", rd / "sealed"}
     for dirpath, dirs, files in os.walk(rd):
         d = pathlib.Path(dirpath)
@@ -545,7 +575,8 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
             w4_store(rd, w4dir, tools)
     else:
         make_repo(rd, src, base)
-    install_bin(rd, run["arm"], bool(task4))
+    isolated = harness == "opencode" and owner == OC_USER
+    install_bin(rd, run["arm"], bool(task4), OC / "harness" if isolated else HERE)
     (rd / "queue" / "done").mkdir(parents=True)
     (rd / "prompts").mkdir()
     k = len(tasks)
@@ -572,6 +603,12 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
     meta = dict(run, agents=k, status="prepared", harness=harness, base=base, source=url,
                 tasks=[{kk: v for kk, v in t.items() if kk != "text"} for t in tasks],
                 tests=tests, workspaces=workspaces, tools=tools, prepared_at=time.time())
+    if harness == "opencode":
+        # the same test env on PATH as the claude harness gives (PREREG amendment 2026-12-07); runtools.agent uses it
+        repo = (s and s.get("repo")) or ("django" if run["workload"] in ("W2", "W3") else None)
+        env = ENVS / repo if repo else None
+        meta["env"] = str(env) if env and (env / "bin").is_dir() else None
+        meta["owner"] = owner
     if harness == "claude":
         roles = [r for r in workspaces if r != "taskA"]
         # W2/W3: Django's test env (/opt/e1-env/django: asgiref, sqlparse on Python >= 3.12), as W1's per-repo envs
@@ -595,6 +632,10 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
     json.dump(meta, open(rd / "run.json", "w"), indent=1)
     with open(rd / "events.jsonl", "a") as f:
         f.write(json.dumps({"ts": int(time.time() * 1000), "event": "prepared", "run": run_id}) + "\n")
+    if isolated:
+        (rd / ".opencode").mkdir()
+        for f in ("reads.log", "capture.pid"):
+            (rd / f).touch()
     if harness == "claude":
         (rd / "done").mkdir()
         for f in ("usage.jsonl", "reads.log", "capture.pid"):
@@ -607,9 +648,9 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
     return rd
 
 
-def evals_user():
+def evals_user(name="evals"):
     try:
-        return pwd.getpwnam("evals").pw_name if os.geteuid() == 0 else None
+        return pwd.getpwnam(name).pw_name if os.geteuid() == 0 else None
     except KeyError:
         return None
 
@@ -617,6 +658,8 @@ def evals_user():
 def default_root(harness="opencode"):
     if harness == "claude" and evals_user():
         return pathlib.Path(pwd.getpwnam("evals").pw_dir) / "e1runs"
+    if harness == "opencode" and evals_user(OC_USER):
+        return pathlib.Path(pwd.getpwnam(OC_USER).pw_dir) / "e1runs"
     return pathlib.Path("/root/e1runs") if os.access("/root", os.W_OK) else HERE / "e1runs"
 
 
@@ -635,7 +678,10 @@ if __name__ == "__main__":
     ap.add_argument("--w4")
     ap.add_argument("--arm", choices=tuple("ABCD"))
     a = ap.parse_args()
-    owner = a.owner or (evals_user() if a.harness == "claude" else None)
+    owner = a.owner or (evals_user() if a.harness == "claude" else evals_user(OC_USER))
+    if owner == OC_USER:      # the frozen copies that user can read and run (e1oc/box.sh)
+        for k, n in (("MOCHI", "mochi"), ("MOGI", "mogi"), ("MOCHI_READS", "mochi-reads")):
+            os.environ.setdefault(k, str(OC / "bin" / n))
     root = pathlib.Path(a.root) if a.root else default_root(a.harness)
     if root.name != "e1runs":
         raise SystemExit("prepare_run: the root must be named e1runs (coord/tracker.py attributes transcripts by it)")

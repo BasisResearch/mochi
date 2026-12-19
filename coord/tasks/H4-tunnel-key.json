@@ -2,12 +2,13 @@
  {
   "group": "Hosting move",
   "id": "H4-tunnel-key",
-  "state": "decide",
+  "state": "accepted",
   "owner": "host",
   "ord": 190040,
   "title": "A forwarding-only key on the Framework, which is a machine not to hold secrets",
   "detail": "The tunnel is opened from the Framework, so its private key lives on the Framework, and ~/vibux/CLAUDE.md says this machine is lower trust and should not hold secrets. The mitigation is that the key's only power is to bind one loopback port on the dashboard: authorized_keys gets restrict,port-forwarding,permitlisten=\"127.0.0.1:7900\" and the server keeps GatewayPorts no. restrict turns off agent and X11 forwarding, a pty and command execution.",
   "question": "Is a forwarding-only key on the Framework acceptable, or should the tunnel be built some other way (a dashboard-initiated connection cannot reach a machine with no public address, so the alternatives are a third party or nothing)?",
-  "note": "The key is generated on the Framework; only the public half goes to the dashboard. Nothing is landed holding either half."
+  "note": "The key is generated on the Framework; only the public half goes to the dashboard. Nothing is landed holding either half.",
+  "decision": "Lead, 2026-12-18: yes, a key restricted to permitlisten 127.0.0.1:7900. The authorized_keys line is in the staging diff. The SEPARATE half of this item -- the landing token living on the Framework, which cannot be weakened the way a forwarding-only key can -- is going to Kiran and is still open."
  }
 ]

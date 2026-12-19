@@ -1,0 +1,15 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H17-box-drift",
+  "state": "decide",
+  "owner": "host",
+  "ord": 190170,
+  "crit": true,
+  "title": "The box's live units are not the source's, and two of the drop-ins say \"one-off\" and \"temporarily\"",
+  "detail": "coord/H17-box-today.md, read over SSH with the key Kiran approved today. tools/site/mochid/mochid.service says `mochid serve --port 7878 --token-file /etc/mochid/token --hot`. The box actually runs `--hot --land-hard-ms 1800000 --footprint --land-mem-mb 14000 --plan-pool 3`, from /etc/systemd/system/mochid.service.d/zz-oneoff-resolve.conf (2026-12-12, headed 'ONE-OFF ... Delete this file and restart after', still present six days later, with six timestamped .bak copies in /root) and zzz-mapped.conf (2026-12-17 --footprint, Kiran-approved; extended 2026-12-18 with --land-mem-mb 14000 --plan-pool 3, annotated 'temporarily 14000 x pool 3 ... back to 6000/8 after that fix deploys'). cove runs --hot at MemoryMax 16 GiB; kensa runs --hot --land-mem-mb 16000 --land-hard-ms 3600000 --read-soft-ms 120000 --read-hard-ms 1200000 at MemoryMax 40G plus Environment=MOCHID_FOOTPRINT=1 (note the spelling: MOCHID_, not MOCHI_). Caddy has NOT drifted: its config matches the source byte for byte.",
+  "why_it_matters": "If the Framework is installed from the source it is not the server production is. It would run without --footprint (measured on the Framework: 7,134 MB resident instead of 538 MB), with the default 8 GiB per-landing cap instead of 14 GB (measured: planning a ONE-LINE edit without --hot needs 8.3 GB), and with a plan pool sized from the machine rather than pinned to 3. Each of those shows up as a refused landing in an agent's first hour, and the reader of the repository cannot tell any of it from the repository.",
+  "question": "Are these the real configuration, in which case they belong in tools/site/mochid/ where the next install picks them up, or are they still temporary and waiting on a deploy? I am not proposing to touch either server; this decides what the Framework's module ships as defaults.",
+  "what_i_did": "modules/mochid.nix for H14 takes its defaults from the LIVE box with each flag's provenance in a comment, not from the source. The diff is at ~/.cache/mochi-lead-briefs/HOST-nixos-mochid.diff, parse-checked, services.mochid.enable defaulting to false, not applied. And the cutover checklist gains a step: compare the new primary's actual argv and MemoryMax against the box's, per daemon, and record both."
+ }
+]

@@ -1,0 +1,16 @@
+[
+ {
+  "owner": "Kiran",
+  "title": "Kiran: K-decl-read-write-sets' done-when cannot be met -- re-scope it, or keep it and widen the design?",
+  "id": "K-decl-D4",
+  "group": "Kensa",
+  "dep": [
+   "K-decl-read-write-sets"
+  ],
+  "state": "decide",
+  "detail": "DECL (cove-201429414), 2026-12-18, MEASURED, not predicted. docs/decl-redesign.md section 14. The done-when of K-decl-read-write-sets is 'L367/L374 replayed gives fewer file conflicts than today's three'. Measured on a clone of the kensa store with mochi show --at N PATH (no server call, no landing; bases 339 and 350 agree exactly on all three files, so the comparison is exact): L367 and L374 changed the SAME declarations in all three files -- 28 in common in lean-core/Kensa/Dom/BufSeg.lean, 1 in lean-x64/Kensa/X64/Isa.lean, 2 in lean-x64/Kensa/X64/Prod.lean. Per-declaration write sets therefore give three file conflicts, exactly as today. The done-criterion was written on an assumption nobody had checked -- that the two landings touched different declarations -- and that assumption is false. Diagnosis: for this pair the declaration is too COARSE a unit, not too fine. Kensa.X64.effX is one def of about 100 lines, a single pattern match; L367 added leaRip and .bmt arms while L374 rewrote .subRR/.addRR, added .le/.g and split .sh out. Two agents adding different arms of the same match, in adjacent lines. What would help: 8 of the 31 common declarations are theorems whose statement both sides kept and whose proofs differ, which is exactly P4 proof-irrelevant merge (a different item, no dependency on this one); the other 23 are genuine semantic overlap that no merge granularity resolves, which is K-overlap-warnings (warn the second agent before it starts); sub-declaration structured merge (T6) would separate the effX arms but is far larger work with an unproved conflict model. NOTE this bears only on the MERGE half of the design. The staleness half -- interface hashes, early cutoff, the IStale and ProofOnlyNotStale statements landed in change 1899 -- is untouched by it and is where the measured headroom is. DECIDE: (a) re-scope K-decl-read-write-sets to the staleness claim and move the L367/L374 criterion to P4 plus K-overlap-warnings (my recommendation), or (b) keep the done-when and widen the item to include T6 sub-declaration merge, or (c) keep the done-when and accept that the item cannot close. Default if no answer: (a), with a new done-when proposed from the W-M staleness measurements once they are in.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 2397
+ }
+]

@@ -57,7 +57,7 @@ def change (R : Rd) (i : Nat) : Answer :=
     let src := ReplyRd.src R []
     let fl : Mochi.Remote.Flat.Flat := ⟨0,0,Repo.files src,{},[]⟩
     .change i (some (Repo.ChangeInfo.of R.main.toList c))
-      ((Mochi.Remote.Flat.editsOfFl fl c).map (editOut src))
+      ((Mochi.Remote.Flat.editsOfFl fl c).map (fun e => withOps src c (editOut src e)))
 
 theorem change_eq (R : Rd) (i : Nat) : change R i = Api.answer (source R) (.change i) := by
   have hf : (ReplyRd.store R).find? (·.id == i) =

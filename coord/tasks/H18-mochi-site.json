@@ -1,0 +1,13 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H18-mochi-site",
+  "state": "decide",
+  "owner": "host",
+  "ord": 190180,
+  "title": "mochi-site.timer is on the box and in no repository",
+  "detail": "Active and enabled on the box: mochi-site.service runs `/usr/bin/python3 /usr/local/bin/mochi-build-experiment /root/e1runs /var/www/mochi/experiment.html`, rebuilding the E1 experiment page from /root/e1runs. Nothing in tools/site/mochid/ installs it, its script lives in /usr/local/bin and its data in /root, so a migration driven by install.sh would lose it silently.",
+  "question": "After the evaluation finishes, does the experiment page move to the Framework, stay as a static snapshot, or go? It is Kiran's evaluation, so it is hers. What I want to avoid is it disappearing because nobody listed it.",
+  "note": "/srv/e2 is 12 GB and /srv/e1 is 27 MB; whether either moves is the same question."
+ }
+]

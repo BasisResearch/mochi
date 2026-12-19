@@ -1,0 +1,17 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H20-dashboard-today",
+  "state": "review",
+  "owner": "host",
+  "ord": 190200,
+  "crit": true,
+  "title": "The dashboard server: four sites not three, Razzle already owns port 7878, and the disk is at 96%",
+  "detail": "coord/H20-dashboard-today.md, read over SSH with Kiran's key. Read only; nothing changed. Ubuntu 26.04, kernel 7.0.0-15, 4 cores, 7,932,000 kB RAM, /dev/sda1 150 G with 142 G used and 7.3 G free at 96%. The brief said about 7.8 GB free; it is 7.3 G.",
+  "four_sites": "/etc/nginx/sites-enabled holds dashboard.conf (upstream 127.0.0.1:8080, some paths to :8090), pldb.conf (:8095, Anubis :8097), plwiki.conf (:8100, Anubis :8101) and razzle.conf, which the brief did not mention: razzle.kirancodes.me, 'the public studio' from /opt/razzle. So there is a fourth site of Kiran's on this box that must not be disturbed either.",
+  "port_trap": "razzle's nginx upstream is 127.0.0.1:7878 -- Mochi's daemon port everywhere else. The mirror here must not use 7878, and anyone transplanting Mochi's unit or Caddy config onto this box without noticing would take Kiran's studio down. It is the most likely way to break this server by accident. Port 7900, which I proposed for the tunnel, is free; nothing in 78xx-79xx listens except 7878.",
+  "kiranbot": "The lead said zoomerlip's llama-server (kiranbot) must not be disturbed. I looked and did not find it on this box: no llama/kiranbot/zoomer unit in /etc/systemd/system, none in systemctl list-units --all, no matching process, nothing listening that looks like it. Either it is on another machine (zoomerlip is not this host) or it is not running. Reporting that I looked rather than concluding it does not exist -- I would rather be told where it is than collide with it.",
+  "consequences": "Memory is fine but only because the mirror is mapped: 7.6 GiB of RAM already runs postgres, nginx, two Anubis instances, plwiki, pldb, dashboard and Razzle, and the measured mapped daemons are 1.19 GB for all three stores where a loaded one on the mochi store alone is 7.13 GB and would not fit. Disk is now the binding constraint: the mirror needs about 4.1 GB (446 MB stores, 95 MB tables, ~3.5 GB forge pages with build-cache excluded, H19) against 7.3 G free on a disk at 96%, leaving about 3.2 GB of headroom on a machine whose own sites grow. The per-project cap and headroom check of H6-mirror-disk stop being nice-to-have.",
+  "next": "Nothing is changed here until the lead has seen the exact nginx server block, the exact forwarding-only authorized_keys line, and the nginx -t / systemctl commands, with a backup of every file touched and a one-line rollback for each. Still waiting on H5-test-hostname."
+ }
+]

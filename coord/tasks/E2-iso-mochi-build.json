@@ -1,0 +1,20 @@
+[
+ {
+  "id": "E2-iso-mochi-build",
+  "group": "Evaluation",
+  "state": "active",
+  "owner": "lead",
+  "title": "Risk: evals can read Mochi's current spec/ again, because deploys recreate /srv/mochi-build without its E2-iso deny entry",
+  "dep": [
+   "E2-iso"
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 301,
+  "stages": [
+   16
+  ],
+  "done_when": "as evals, listing /srv/mochi-build/src fails, still fails after a deploy, and the check runs before every E2 run",
+  "detail": "Found by E1-lead, 2026-12-18. E2-iso (2026-12-10) set a deny entry for the eval user on each held-out copy. deploy-from-mochi.sh builds into a new directory and moves it to /srv/mochi-build, so the entry is lost at the next deploy: getfacl shows none there today, while the other paths in targets.txt still have theirs. Mochi's spec/ is the source of E2's held-out Lean tasks, so an E2 run now could read the original proofs. E1 is not affected: its opencode agents run as e1oc, which is denied on /srv itself. Proposed fix: one deny entry for evals on /srv is not enough as it stands, because E2 and E1's Claude harness need readable paths under /srv; so either move those to /opt and deny /srv, or have the deploy script set the entry again. No E2 run until this is fixed."
+ }
+]

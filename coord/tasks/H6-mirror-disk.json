@@ -2,13 +2,15 @@
  {
   "group": "Hosting move",
   "id": "H6-mirror-disk",
-  "state": "decide",
+  "state": "accepted",
   "owner": "host",
   "ord": 190060,
   "crit": true,
   "title": "7.8 GB free on the dashboard, for a mirror of every store, forever",
   "detail": "The read-only mirror has to hold every project's store on a box with about 7.8 GB free that also runs the dashboard, plwiki and pldb. Cove's objects alone are 290 MB, the mochi store and Kensa are on top, then every project of Kiran's, and an append-only store only grows. The static forge pages rsynced from the primary are extra again.",
   "proposal": "A hard per-project cap, mirroring in registry order, and a refusal that names the project it could not fit rather than a partial mirror that looks complete. Plus a check that reports headroom before each pull, so this is noticed early rather than when the dashboard's own sites run out of room.",
-  "question": "What is the budget, which projects must be mirrored rather than may be, and what should happen when the cap is reached: refuse, or drop the oldest project?"
+  "question": "What is the budget, which projects must be mirrored rather than may be, and what should happen when the cap is reached: refuse, or drop the oldest project?",
+  "measured": "Corrected 2026-12-18 after measuring (H15): all three stores are 446 MB on disk, not gigabytes -- mochi 162 MB / 3,784 records, kensa 225 MB / 822, cove 59 MB / 292. I had read C31-G7's 16,894-change benchmark copy of Cove as the live project; the live one is the 292-record store of C27-R-cove-reimport-modes. Mapped daemons for all three are 1.19 GB resident and their footprint tables 95 MB. So 7.8 GB is ample for what exists today and this is a question about growth over years, not a near-term blocker. The memory half of it is settled: mapped fits, loaded (7.13 GB for the mochi store alone) does not.",
+  "decision": "Lead, 2026-12-18: mirror ONLY projects that are already public; hard TOTAL cap of 4 GB on the dashboard; when the cap is reached the mirror REFUSES and names the project, and never drops history. Note against the measurements: public today means mochi (store 162 MB) and cove (59 MB); kensa has no GitHub repo and its forge pages are the biggest single item at 1.8 GB, so excluding it keeps us well inside 4 GB -- stores 221 MB, tables 63 MB, pages about 900 MB for mochi and cove plus 372 MB of /dl. That is roughly 1.6 GB of the 4 GB, which leaves real headroom. build-cache stays excluded (H19)."
  }
 ]

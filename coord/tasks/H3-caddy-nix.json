@@ -2,12 +2,13 @@
  {
   "group": "Hosting move",
   "id": "H3-caddy-nix",
-  "state": "decide",
+  "state": "accepted",
   "owner": "host",
   "ord": 190030,
   "title": "The Framework's reverse proxy is a NixOS module, not an installed Caddyfile",
   "detail": "install.sh writes /etc/caddy/Caddyfile and /etc/caddy/mochi-projects.caddy and reloads Caddy. On NixOS that is a commit to ~/vibux main and a vibux-rebuild, and /etc is not writable the same way. The generated mochi-projects.caddy from `mochid projects caddy` can still be used verbatim; what changes is who installs it and how Caddy is reloaded.",
   "proposal": "A vibux module that runs Caddy on loopback only (the dashboard holds the certificate and terminates TLS), reads the generated routes from a path install.sh may write, and reloads on change. install.sh grows a branch that skips the Caddyfile install and the systemctl reload when that module is in charge, rather than NixOS growing a copy of the Caddyfile that drifts from the one in Mochi.",
-  "question": "Agreed? And does Kiran want Caddy here at all, or nginx to match the dashboard?"
+  "question": "Agreed? And does Kiran want Caddy here at all, or nginx to match the dashboard?",
+  "decision": "Lead, 2026-12-18: Caddy, matching the box. Settled. The module already does this (Caddy on loopback :7900, importing the generated routes from /srv/mochid/caddy/)."
  }
 ]

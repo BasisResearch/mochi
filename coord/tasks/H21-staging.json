@@ -1,0 +1,18 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H21-staging",
+  "state": "review",
+  "owner": "host",
+  "ord": 190210,
+  "title": "The dashboard front door, staged and waiting on the lead's go",
+  "detail": "Everything I propose to add to dashboard.kirancodes.me is written out for review at ~/.cache/mochi-lead-briefs/HOST-dashboard-staging.diff: the nginx server block, the forwarding-only authorized_keys line, the apply script with its backups and checks, and the Framework-side tunnel test. NOTHING ON THE DASHBOARD HAS BEEN CHANGED -- I have only read it.",
+  "no_dns": "Built deliberately to need no hostname and no certificate, because H5 is with Kiran and the lead said no DNS changes until she answers. The block listens on 127.0.0.1:8900 ONLY and is reached with an ssh -L from the Framework. That exercises the tunnel, the upstream, the fallback, the body size and the timeouts while being unreachable from the internet. Adding listen 443 ssl and a server_name is one small separate change once a name exists.",
+  "additive": "No edit to dashboard.conf, pldb.conf, plwiki.conf, razzle.conf, nginx.conf or sshd_config. One new file in sites-available, one symlink, one system account. It does not use port 7878, which razzle.kirancodes.me proxies to.",
+  "checked": "nginx -t on the exact block: 'syntax is ok ... test is successful', run locally against nginx 1.30.5 from nixpkgs with the log paths pointed at a scratch directory, so the dashboard was not involved. The box runs 1.28.3 and nothing in the block is version-specific.",
+  "correction": "This corrects docs/hosting-move.md section 4. I wrote that nginx would retry a POST on the backup upstream and that this was safe only because of idempotency. It will not retry a POST at all unless non_idempotent is in proxy_next_upstream, and it is deliberately absent, so a landing is never re-sent against a second upstream. With the primary down a landing gets a 502 and the client already prints the right thing for that.",
+  "four_load_bearing": "client_max_body_size 512m (nginx.conf sets none, so the default 1m would 413 every landing); proxy_request_buffering off (7.3 G free at 96% -- do not spool a 512m request through this disk); proxy_read_timeout 1860s, above the daemon's 1800 s land deadline; and proxy_next_upstream without non_idempotent, above.",
+  "safety": "apply.sh backs up nginx -T, the four site files and the listening sockets before touching anything; runs nginx -t and removes its own symlink and stops if the config is bad, so nginx is never reloaded broken and Kiran's four sites never go down; and after the reload curls all four existing sites and prints their status codes. Rollback is four lines at the bottom of the script.",
+  "next": "The lead's go for the three dashboard steps. The Framework half needs no root and no H14, because it runs as kirancodes against a daemon serving a CLONE with its own throwaway token -- so the landing token question (H4) does not gate the staging either."
+ }
+]

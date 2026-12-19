@@ -368,19 +368,57 @@ def ticket(ws, what):
     return p
 
 
+OC_USER, OC = "e1oc", pathlib.Path("/opt/e1oc")
+
+
+def as_agents_user(role):
+    """Root only: start this command again as the isolated user (PREREG amendment 2026-12-18), before anything
+    touches the run directory, which the agents can write. In the fleet slice, so production wins under load;
+    with a clean environment, and no way back to more rights (no_new_privs)."""
+    me = str(OC / "harness" / "runtools.py")
+    unit = re.sub(r"[^A-Za-z0-9_-]", "-", f"{RD.name}-{role}-{os.getpid()}")
+    os.execvp("fleet-run", ["fleet-run", "--name", unit, "setpriv", "--reuid", OC_USER, "--regid", OC_USER,
+                            "--init-groups", "--no-new-privs", "--inh-caps=-all", "--bounding-set=-all",
+                            "env", "-i", f"PATH={OC / 'bin'}:/usr/bin:/bin", f"USER={OC_USER}", "LANG=C.UTF-8",
+                            f"TERM={os.environ.get('TERM', 'xterm-256color')}", f"E1_RUN={RD}",
+                            "/usr/bin/python3", me, "agent", role])
+
+
+def oc_env(m, role):
+    """The agent's environment. Everything it writes outside its workspace stays in the run (home, caches,
+    temporary files), so nothing carries over to a later run. The rest is as in the claude harness
+    (prepare_run.launch_cmd): the task's test env on PATH, TZ=UTC, no bytecode or pytest cache files."""
+    d = RD / ".opencode" / role          # also its sessions, and so its token counts
+    for x in ("home", "cache/opencode", "state", "tmp"):
+        (d / x).mkdir(parents=True, exist_ok=True)
+    seed = OC / "cache-seed" / "models.json"
+    if seed.exists():
+        (d / "cache" / "opencode" / "models.json").write_bytes(seed.read_bytes())
+    env = dict(os.environ, HOME=str(d / "home"), XDG_DATA_HOME=str(d), XDG_CACHE_HOME=str(d / "cache"),
+               XDG_STATE_HOME=str(d / "state"), XDG_CONFIG_HOME=str(OC / "etc"), TMPDIR=str(d / "tmp"),
+               GIT_CONFIG_GLOBAL=str(OC / "etc" / "gitconfig"), PYTHONDONTWRITEBYTECODE="1", TZ="UTC",
+               PYTEST_ADDOPTS="-p no:cacheprovider", OPENCODE_DISABLE_AUTOUPDATE="1",
+               OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_LSP_DOWNLOAD="1")
+    if m.get("env"):
+        env.update(VIRTUAL_ENV=m["env"], PATH=f"{m['env']}/bin:{env['PATH']}")
+    return env
+
+
 def agent(role):
     """Become ROLE's agent, in its workspace, with the run's harness."""
+    if not re.fullmatch(r"a\d+|resolver", role):
+        sys.exit(f"agent: no role {role}")
     m = meta()
+    if m.get("harness", "opencode") == "opencode" and os.geteuid() == 0:
+        as_agents_user(role)
     if role not in m["workspaces"] or role == "taskA":
         sys.exit(f"agent: no role {role} (one of {', '.join(r for r in m['workspaces'] if r != 'taskA')})")
     prompt = (RD / "prompts" / f"{role}.md").read_text()
-    env = dict(os.environ)
+    env = oc_env(m, role) if m.get("harness", "opencode") == "opencode" else dict(os.environ)
     if m["arm"] == "C":
         env["PATH"] = f"{RD / 'nogit'}:{env.get('PATH', '/usr/bin:/bin')}"
     os.chdir(m["workspaces"][role])
     if m.get("harness", "opencode") == "opencode":
-        # one data directory per role, so its sessions (and their token counts) are this role's alone
-        env["XDG_DATA_HOME"] = str(RD / ".opencode" / role)
         argv = ["opencode", "--auto", "--prompt", prompt]
     else:
         # the claude harness: the lead spawns m["launch"][role] in a Cove termling instead (claude_driver.md);

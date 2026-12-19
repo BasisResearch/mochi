@@ -117,7 +117,7 @@ def changeFl (st : FState) (fl : Flat) (i : ChangeId) : Answer :=
   match changeAtF st i with
   | none => .change i none []
   | some c => .change i (some (Repo.ChangeInfo.of st.main.toList c))
-      ((editsOfFl fl c).map (editOut (srcH st)))
+      ((editsOfFl fl c).map (fun e => withOps (srcH st) c (editOut (srcH st) e)))
 
 theorem changeFl_eq (st : FState) (i : ChangeId) :
     changeFl st (Flat.of st) i = answer (Thin.srcOfT st) (.change i) := by

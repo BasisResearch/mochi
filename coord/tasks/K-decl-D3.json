@@ -1,0 +1,17 @@
+[
+ {
+  "owner": "Kiran",
+  "title": "Kiran: close the simp/instance completeness hole with a per-file scope interface, or leave stale flags advisory?",
+  "id": "K-decl-D3",
+  "group": "Kensa",
+  "dep": [
+   "K-decl-read-write-sets",
+   "K-green-head"
+  ],
+  "state": "decide",
+  "detail": "DECL (cove-201429414), 2026-12-18. docs/decl-redesign.md sections 10 and 11 choice 3; the trust point is IfaceComplete in spec/Mochi/Decl/Statements.lean. Interface-hash read sets are precise but NOT complete for Lean: adding a @[simp] lemma, an instance, a notation, a macro_rules case or an attribute as a *new* declaration changes how a proof elaborates without appearing in anybody's read set. No read-set design keyed on what was read can see that. Two ways out. (a) Leave it: stale flags become advisory and precise, and the guarantee becomes the green head (K-green-head), whose invariant must then be proved not to depend on read sets being complete. This is what section 10 says and what I have written the statements for. (b) Close it: add to every declaration's read set a per-file 'scope interface', the hash of every context unit of every file it imported. That makes a @[simp] addition flag every reader, at the cost that any edit to an import, an open, a variable or an attribute flags the whole closure again, which is most of what this redesign is trying to remove. Decide: (a) advisory plus green head (my recommendation), or (b) soundness over precision. Default if no answer: (a). This decision determines whether K-green-head is a prerequisite of shipping the redesign or an independent item.",
+  "crit": false,
+  "blocked_on": "",
+  "ord": 2396
+ }
+]

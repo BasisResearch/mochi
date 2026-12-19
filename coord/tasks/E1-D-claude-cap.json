@@ -1,0 +1,20 @@
+[
+ {
+  "id": "E1-D-claude-cap",
+  "group": "Evaluation",
+  "state": "decide",
+  "owner": "Kiran",
+  "title": "Decide whether E1 may go over its 40% cap for one Claude pilot pair",
+  "dep": [
+   "E1"
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 254,
+  "stages": [
+   16
+  ],
+  "done_when": "Kiran allows the pair or keeps the cap",
+  "detail": "E1 has used 43.93% of a weekly maximum (docs/e1-results.md) against a cap of 40%. One more Claude pair on the fixed harness is expected to use 3.2 to 3.5 million tokens, about 6% of a week, estimated from earlier pairs. It would run once, with no repeats and an automatic stop. The pair is on hold until this is answered."
+ }
+]

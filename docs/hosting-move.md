@@ -49,13 +49,18 @@ Hardware (`docs/linux.md`): Ubuntu 26.04.1, kernel 7.0, Ryzen 7950X3D, 32 thread
 
 Two differences matter and neither is cosmetic.
 
-**Threads: 32 to 12.** Everything slow on the box is a Lean build: the statement
-checker (about 4 minutes cold, 30 s after a landing), the auto-merge worker, and the
-build-cache fill. Those are the three jobs that will be roughly 2.5x slower here, and
-they run on the machine Kiran is also using. They go in `fleet.slice` at nice 10 with
-the existing weights, so production keeps priority, but the statement check's
-30-minute deadline was sized for the box. Section 3 raises it and measures before
-assuming.
+**Threads: 32 to 24.** (This said "32 to 12" before I measured it. `lscpu` says 12
+cores, 2 threads per core, 24 CPUs, and the daemon's own boot line says "24 cpus from
+/proc/cpuinfo". A quarter less, not two thirds. Note that `nproc` returns **12** in an
+agent's shell while `nproc --all` returns 24, and the agent environment sets
+`MAKEFLAGS=-j6` — anything sized from `nproc` here uses half the machine.) Everything
+slow on the box is a Lean build: the statement checker (about 4 minutes cold, 30 s after
+a landing), the auto-merge worker, and the build-cache fill, all on the machine Kiran is
+also using. They go in `fleet.slice` at nice 10 so production keeps priority, but the
+statement check's 30-minute deadline was sized for the box, and that is the one number
+still unmeasured: when I came to take it the fleet had 31 `lean` processes running at
+load 40, and a build measured in that is a number about the fleet. See
+`coord/H15-framework-measurements.md` §5.
 
 **The disk is not as free as it looks.** `df` says 1.5 TB free, and board
 `C31-R-vibux-disk` says this same filesystem hit 100% on 2026-12-16, two days before
@@ -138,7 +143,16 @@ Then, on the Framework, exactly the box's shape:
 * No `nixos-rebuild switch` and no `sudo`: every change to this machine is a commit to
   `~/vibux` `main` and a `vibux-rebuild`, which Kiran approves from her Mac or phone.
 
-**Measure before trusting.** On copies, with production untouched, record: a cold
+**Measured, on clones, with production untouched** —
+`coord/H15-framework-measurements.md`. All three stores are 446 MB on disk; the `mochi`
+store mapped with a kept footprint stamp boots in 18.2 s at 538 MB resident, against
+32.1 s and 7,134 MB loaded; all three mapped fit in 1.19 GB, which is what makes the 7 GB
+dashboard viable for the mirror and a loaded daemon there impossible. And a one-line
+landing needs `--hot`: without it, planning that edit took 8.3 GB and hit the 8 GiB
+per-landing cap; with it, 78 MB. That last one is a defect for this whole project and is
+`H16-hot-new-projects`.
+
+**What is still to measure.** On copies, with production untouched, record: a cold
 statement check, a check after a landing, an auto-merge attempt, a build-cache fill, a
 `workspace new --base head`, and a landing of a realistic size. If the statement check
 goes past its 30-minute deadline on 12 threads, `MOCHI_STATEMENTS_TIMEOUT_SEC` is the
@@ -338,10 +352,11 @@ proved path, in the direction it already supports — not by rsync of the store 
 rsync of a store would be checked by nothing; `pull` is checked by the client against
 the hash it sent.
 
-**Disk.** This is the constraint, not memory. The dashboard has about 7.8 GB free and
-has to keep the dashboard, plwiki and pldb working. Cove's objects alone are 290 MB; the
-`mochi` store, Kensa, and then every project of Kiran's all land on the same 7.8 GB, and
-an append-only store only grows. So the mirror needs a stated budget and a policy for
+**Disk.** Less tight than I first wrote, now that it is measured. All three stores
+together are **446 MB** and their footprint tables another 95 MB — I had taken C31-G7's
+16,894-change *benchmark* copy of Cove for the live project, which is actually 292 records
+and 59 MB. The dashboard's 7.8 GB is ample for these. It stays a real question for growth:
+every project of Kiran's lands on the same 7.8 GB and an append-only store only grows. So the mirror needs a stated budget and a policy for
 what happens when it is reached, before it is reached and not after. That is Kiran's
 call (`H6-mirror-disk`); my recommendation is a hard cap per project, mirroring in
 registry order, and a refusal that names the project rather than a partial mirror that
@@ -512,3 +527,4 @@ depends on one starts before it is answered.
 | `H12-private-default` | There is no private project. Most of Kiran's repositories are private. This blocks every import. |
 | `H13-lead-channel` | `cove send` to the lead does not work from a detached session, so a milestone report cannot reach it on its own. |
 | `H14-nixos-units` | `install.sh` cannot install a unit on NixOS. A `modules/mochid.nix` in `~/vibux`, and a new project then needs a rebuild. |
+| `H16-hot-new-projects` | `mochid-project` gives `--hot` only to `cove` and `kensa`. Without it a one-line landing needs 8.3 GB and is refused. Every new project is affected. |

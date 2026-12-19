@@ -98,12 +98,47 @@ def blamesOut (src : Src) : List (String × Nat × Option (List HunkOut)) :=
 def dirsOut (src : Src) : List (String × Option (List Views.Entry)) :=
   (Views.dirPaths ((files src).getD [])).map fun p => (pathStr p, Views.entries src p)
 
+/-- The path of inode `f` on main, or its number when main no longer has it (a file the
+change removed, or one a later change renamed away). -/
+def opPath (src : Src) (f : Nat) : String :=
+  match (((files src).getD []).find? fun x => x.1 == f) with
+  | some (_, p) => pathStr p
+  | none => s!"(inode {f})"
+
+/-- **A tree op in words** (C31-R-empty-duplicate-landing): what a reader needs to tell a
+mode change from an empty one. A symlink names its target, read from the file's own bytes
+the way a checkout writes them, so `mochi show` of a landed symlink reads `symlink: a -> b`.
+-/
+def opOut (src : Src) (o : Tree.Op) : OpOut :=
+  match o.raw with
+  | .chmod f _ _ k =>
+    let p := opPath src f
+    match k with
+    | .exe => ⟨s!"mode: +x {p}", "mode", p⟩
+    | .file => ⟨s!"mode: -x {p}", "mode", p⟩
+    | .dir => ⟨s!"mode: directory {p}", "mode", p⟩
+    | .link =>
+      match (Views.rawOf src f).map (fun b => String.ofList (b.map (fun c => Char.ofNat c.toNat))) with
+      | some t => ⟨s!"symlink: {p} -> {t}", "mode", p⟩
+      | none => ⟨s!"symlink: {p}", "mode", p⟩
+  | .mk _ n _ => ⟨s!"add: {n}", "add", n⟩
+  | .mv f _ n => let p := opPath src f; ⟨s!"rename: {p} -> {n}", "rename", p⟩
+  | .rm f => let p := opPath src f; ⟨s!"remove: {p}", "remove", p⟩
+
 /-- A proved edit with the texts of the lines it inserted and deleted. -/
 def editOut (src : Src) (e : Views.Edit) : EditOut :=
   ⟨e.key, e.path, e.tree, e.ins.map fun x => ⟨x, lineText src.text x⟩,
     e.del.map fun x => ⟨x, lineText src.text x⟩, []⟩
 
-def editsOut (src : Src) (c : Change R) : List EditOut := (Views.editsOf src c).map (editOut src)
+/-- **The tree ops a change made, attached to its tree edit** (C31-R-empty-duplicate-landing).
+`editOut` is unchanged -- it is about one edit's lines -- so the ops are put on here, where
+the change itself is in hand. `Remote.FlatReads.changeFl` does the same from the same change,
+so the daemon's flat answer and this one still agree. -/
+def withOps (src : Src) (c : Change R) (e : EditOut) : EditOut :=
+  if e.tree then { e with ops := (c.opsAt []).map (opOut src) } else e
+
+def editsOut (src : Src) (c : Change R) : List EditOut :=
+  (Views.editsOf src c).map (fun e => withOps src c (editOut src e))
 
 /-- Bytes on the wire: one number per byte (`bytes_roundtrip`). -/
 def bytesOut (b : Bytes) : List Nat := b.map (·.toNat)

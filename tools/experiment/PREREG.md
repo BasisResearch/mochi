@@ -313,3 +313,44 @@ reports keep their numbers and are marked as run before E2-iso. Every run from n
 **Also covered, same day (E2-iso-transcripts).** When a run finishes, its transcripts and the agents' scratch
 files go to a root-only archive (`finish_run.sh`, the one finish for E1 and E2), so a later run's agents cannot
 read an earlier run's proofs there. E1's harness copy has the same oracle sealing, grader and meter as E2's.
+
+### 2026-12-18: the opencode runs are isolated too (approved by the lead; implements the 2026-12-10 amendment)
+
+**What changed, the same in every arm.** The 2026-12-10 amendment ("E2-iso") requires every later run of E1 to be
+isolated, but it was built for the Claude harness's user only. The opencode harness still started its agents as root,
+with open network access. No opencode run had been made. From now on its agents run as their own user, `e1oc`
+(`e1oc/box.sh`: the user, its rules, the checks and the rollback):
+
+- **Network:** the local model server only. Every other address is refused, loopback included.
+- **Files:** no access to the forge's stores, the benchmark data with the hidden tests and oracles, or the other
+  evaluation users' files. Finished runs are locked (`finish_oc.sh`). An agent's home, caches and temporary files are
+  inside its run, so nothing carries over to a later run.
+- **Tools:** opencode's web tools are denied. The agents have no password, no sudo and no Docker.
+- **The task's test env** is on PATH with `TZ=UTC` and no cache files, as the Claude harness has had since 2026-12-07.
+- **Load:** the agents run in the box's low-priority slice, so production comes first.
+
+**Grading.** W1's tests run in Docker, which the agents' user must not have. So root starts W1's grader, after the
+agents are stopped. It runs every git, `mochi` and `mogi` command on the run's repositories as `e1oc`, because git
+obeys configuration it finds in a repository. W2's and W3's tests run as `e1oc`. What is graded, and how, is unchanged.
+
+**Tokens** are read from each role's session database (`oc_tokens.py`), with the same four classes and categories.
+
+**One version.** Every run uses the binaries of Mochi build 1869, frozen in `/opt/e1oc`.
+
+**Not changed.** The prompts, task sets, schedule, arms' tools, measures, analysis and decision rules.
+
+### 2026-12-18: the git arms' repository ends at the base commit (approved by the lead; Kiran can veto it before the full run, board E1-D-git-history)
+
+**What changed (arms A, B and D).** `repo.git` was a full clone of the upstream repository with `main` set back to the
+task's base commit. It still held upstream's later commits, on no branch, and upstream's other branches (for
+dirty-equals, the built documentation in `docs-site`). It now holds only `main` and its history up to the base.
+`prepare_run.py` checks this for every run and refuses to prepare one that holds anything more.
+
+**Why.** Upstream later added features that some tasks ask for: W1-k8-s03 assigns `IsIP` and `IsHash`, and upstream
+added both after the base. An agent in a git arm could have read the real solution, which arm C's agents cannot.
+
+**Effect on earlier runs.** The pilot task set, W1-k3-s00, was not affected: none of its three features is in any
+upstream commit. The other repositories were not checked for such commits; the change removes them everywhere.
+
+**Not changed.** Arm C, which starts from the base tree and has no history, and the prompts, tasks, graders, measures,
+analysis and decision rules. The git arms still have the history up to the base, which arm C does not.

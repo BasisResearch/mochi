@@ -44,7 +44,13 @@ for u in mochid.service mochid.socket mochid@.service mochid-project@.service mo
 # A deploy calls this installer too; a temporary MemoryMax drop-in is unnecessary.
 memory_max=$(sh "$D/memory-max.sh")
 sed -i "s/^MemoryMax=.*/MemoryMax=$memory_max/" /etc/systemd/system/mochid.service
-echo "mochid.service: MemoryMax=$memory_max bytes (40% MemTotal, minimum 16 GiB)"
+# C31-R-memory-max-floor: say which rule produced the number, because the 16 GiB floor
+# only applies on a machine that can hold it, and an explicit share overrides both.
+if [ -n "${MOCHID_MEMORY_MAX:-}" ] && [ "$memory_max" = "${MOCHID_MEMORY_MAX:-}" ]; then
+  echo "mochid.service: MemoryMax=$memory_max bytes (MOCHID_MEMORY_MAX, an explicit share)"
+else
+  echo "mochid.service: MemoryMax=$memory_max bytes (40% MemTotal; the 16 GiB floor applies only on a box that can hold it; set MOCHID_MEMORY_MAX to give this service an explicit share of a box it shares with others)"
+fi
 systemctl daemon-reload
 # box hygiene (board C31-R3): fleet.slice, fleet-run, fleet-check.timer
 sh $SRC/tools/box/install-fleet.sh

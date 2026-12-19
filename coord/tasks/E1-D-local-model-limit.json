@@ -1,0 +1,20 @@
+[
+ {
+  "id": "E1-D-local-model-limit",
+  "group": "Evaluation",
+  "state": "decide",
+  "owner": "Kiran",
+  "title": "Choose how E1's full run goes ahead: the local model is too slow for the 45-minute limit",
+  "dep": [
+   "E1"
+  ],
+  "crit": true,
+  "blocked_on": "",
+  "ord": 253,
+  "stages": [
+   16
+  ],
+  "done_when": "one option is chosen and its PREREG amendment has landed",
+  "detail": "In the opencode pilot pair the 45-minute limit stopped 5 of 6 developers before they had edited a file; the sixth landed after 33 minutes. Three developers sharing the model on the box's CPU get 4 to 5 tokens a second each, and runs with 5 or 8 get less, so the limit would measure how busy the model is and not git against Mochi. The full grid is 1,080 runs: about 34 days if each takes 45 minutes, 68 days at 90 minutes. Options: limit the model's reasoning, the same in every arm, and repeat the pilot pair (E1-lead's recommendation); raise the limit and run a much smaller grid; use a faster model or machine, which costs money or account usage. Each needs a dated PREREG amendment before the full run. The full run is on hold until then."
+ }
+]

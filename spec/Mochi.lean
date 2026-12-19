@@ -177,6 +177,7 @@ import Mochi.Decl.StaleD
 import Mochi.Decl.Order
 import Mochi.Decl.Stored
 import Mochi.Decl.FlagsS
+import Mochi.Decl.Statements
 import Mochi.Fields.Resolve
 import Mochi.Fields.Merge3
 import Mochi.Fields.ResolvePlan

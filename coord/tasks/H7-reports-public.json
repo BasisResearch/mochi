@@ -2,12 +2,13 @@
  {
   "group": "Hosting move",
   "id": "H7-reports-public",
-  "state": "decide",
+  "state": "accepted",
   "owner": "host",
   "ord": 190070,
   "title": "Agent reports are free text and the forge is public",
   "detail": "mochi-report records what an agent ran and what happened, written by the agent. A refusal quoted into one can contain a path, a hostname, or a token-shaped string. The plan lands them as a Mochi project so the lead reads them in the forge, which makes them public.",
   "question": "A private project, or a redaction pass in mochi-report-sync before landing? I would not default to either: landing secrets publicly and silently dropping an agent's evidence are both bad, and which is worse is Kiran's.",
-  "note": "Nothing is built for this until it is answered; the rest of the reports design (one file per report under reports/<host>/, a cursor with a prefix hash, idempotent landings) does not depend on it."
+  "note": "Nothing is built for this until it is answered; the rest of the reports design (one file per report under reports/<host>/, a cursor with a prefix hash, idempotent landings) does not depend on it.",
+  "decision": "Lead, 2026-12-18: agent reports are NOT published on the public forge; the reports project is private. So it is gated by H12 (there is no private project yet) and must not be created until H12 is answered. No redaction pass needed, which also means no judgement call about what counts as a secret."
  }
 ]

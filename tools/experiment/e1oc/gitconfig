@@ -1,0 +1,5 @@
+[user]
+	name = E1 agent
+	email = e1-agent@localhost
+[safe]
+	directory = *

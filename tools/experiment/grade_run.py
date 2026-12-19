@@ -37,12 +37,47 @@ import json, os, pathlib, shutil, subprocess, sys, tempfile, textwrap
 HERE = pathlib.Path(__file__).resolve().parent
 
 
+OC_USER = "e1oc"
+
+
+def own(rd, argv):
+    """The command that runs ARGV on the run's repositories. Graded by root (W1 needs Docker), an opencode run's
+    repositories are still its agents' (PREREG amendment 2026-12-18), and git obeys the configuration it finds
+    in them: so as their user, never as root."""
+    if os.geteuid() or pathlib.Path(rd).stat().st_uid != _uid(OC_USER):
+        return list(argv)
+    return ["setpriv", "--reuid", OC_USER, "--regid", OC_USER, "--init-groups", "--no-new-privs", "--inh-caps=-all",
+            "--bounding-set=-all", "env", f"HOME=/home/{OC_USER}", "XDG_CONFIG_HOME=/nonexistent",
+            "GIT_CONFIG_GLOBAL=/opt/e1oc/etc/gitconfig", *argv]
+
+
+def _uid(name):
+    import pwd
+    try:
+        return pwd.getpwnam(name).pw_uid
+    except KeyError:
+        return -1
+
+
+def write_json(p, obj):
+    """Write P without following a link an agent may have left there: a new file, moved into place, with
+    the owner the run has."""
+    tmp = p.with_name(p.name + f".{os.getpid()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    with os.fdopen(fd, "w") as f:
+        json.dump(obj, f, indent=1)
+        if os.geteuid() == 0:
+            st = p.parent.stat()
+            os.fchown(f.fileno(), st.st_uid, st.st_gid)
+    os.replace(tmp, p)
+
+
 def gitdir(rd):
     return rd / ("export.git" if (rd / "export.git").exists() else "repo.git")
 
 
 def git(rd, *a):
-    return subprocess.run(["git", "-C", str(gitdir(rd)), *a], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(own(rd, ["git", "-C", str(gitdir(rd)), *a]), capture_output=True, text=True, check=True).stdout
 
 
 def events(rd):
@@ -63,19 +98,19 @@ def ws_of(e):
 def tree_commit(g, tree, msg):
     """Commit the files of `tree` (without .mochi) into the bare repository `g`; return the commit."""
     idx = g / "grade.index"
-    idx.unlink(missing_ok=True)
+    subprocess.run(own(g.parent, ["rm", "-f", str(idx)]), check=True)
     env = dict(os.environ, GIT_DIR=str(g), GIT_WORK_TREE=str(tree), GIT_INDEX_FILE=str(idx),
                GIT_AUTHOR_NAME="e1 grader", GIT_AUTHOR_EMAIL="grader@e1", GIT_COMMITTER_NAME="e1 grader",
                GIT_COMMITTER_EMAIL="grader@e1")
-    run = lambda *a: subprocess.run(["git", *a], env=env, capture_output=True, text=True, check=True).stdout.strip()
+    run = lambda *a: subprocess.run(own(g.parent, ["git", *a]), env=env, capture_output=True, text=True, check=True).stdout.strip()
     run("add", "-A", "--", ".", ":!.mochi")
     return run("commit-tree", run("write-tree"), "-m", msg)
 
 
 def mochi_tree(rd, meta, name, change):
     # regrading: drop this grader workspace from an earlier pass first
-    subprocess.run([meta["tools"]["mochi"], "workspace", "rm", name, "--json"], cwd=rd / "mochi", capture_output=True)
-    out = subprocess.run([meta["tools"]["mochi"], "workspace", "new", name, "--base", str(change), "--json"],
+    subprocess.run(own(rd, [meta["tools"]["mochi"], "workspace", "rm", name, "--json"]), cwd=rd / "mochi", capture_output=True)
+    out = subprocess.run(own(rd, [meta["tools"]["mochi"], "workspace", "new", name, "--base", str(change), "--json"]),
                          cwd=rd / "mochi", capture_output=True, text=True)
     res = json.loads(out.stdout)
     if not res.get("ok"):
@@ -88,9 +123,9 @@ def export_c(rd, meta, evs):
     change a solo commit. Returns (base commit, final commit, {change: commit})."""
     g = rd / "export.git"
     if not g.exists():
-        subprocess.run(["git", "init", "-q", "--bare", str(g)], check=True)
+        subprocess.run(own(rd, ["git", "init", "-q", "--bare", str(g)]), check=True)
     base = tree_commit(g, mochi_tree(rd, meta, "grade-base", 1), "base (Mochi change 1)")
-    out = subprocess.run([meta["tools"]["mogi"], "export", str(g), "--branch", "main", "--json"],
+    out = subprocess.run(own(rd, [meta["tools"]["mogi"], "export", str(g), "--branch", "main", "--json"]),
                          cwd=rd / "mochi", capture_output=True, text=True)
     res = json.loads(out.stdout)
     if not res.get("ok") and "conflict" in str(res.get("error", "")):
@@ -225,11 +260,11 @@ def grade(rd, run_tests=True):
         sys.path.insert(0, str(HERE / "w4"))
         import grade as w4grade
         out = w4grade.grade_w4(rd, meta, evs, final, checkout, run_tests)
-        json.dump(out, open(rd / "outcome.json", "w"), indent=1)
+        write_json(rd / "outcome.json", out)
         if run_tests:
             m = json.load(open(rd / "run.json"))
             m["status"] = "graded"
-            json.dump(m, open(rd / "run.json", "w"), indent=1)
+            write_json(rd / "run.json", m)
         return out
     spawned = [e["ts"] / 1000 for e in evs if e["event"] == "spawned"]
     tasks = []
@@ -273,11 +308,11 @@ def grade(rd, run_tests=True):
             out["flags"] = {"tp": sum(r["flagged"] and r["interferes"] for r in tasks),
                             "fp": sum(r["flagged"] and not r["interferes"] for r in tasks),
                             "fn": sum(not r["flagged"] and r["interferes"] for r in tasks)}
-    json.dump(out, open(rd / "outcome.json", "w"), indent=1)
+    write_json(rd / "outcome.json", out)
     if run_tests:
         m = json.load(open(rd / "run.json"))
         m["status"] = "graded"
-        json.dump(m, open(rd / "run.json", "w"), indent=1)
+        write_json(rd / "run.json", m)
     return out
 
 

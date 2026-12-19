@@ -1,0 +1,16 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H15-framework-measurements",
+  "state": "review",
+  "owner": "host",
+  "ord": 190150,
+  "title": "The Framework, measured: mapped is 13x smaller than loaded, and a one-line landing needs --hot",
+  "detail": "coord/H15-framework-measurements.md. Section 3 of the brief, on mochi clones of all three production stores, with production untouched and nothing copied off the box. My own build of mochi and mochid at my workspace's base (build-cache get + lake build), daemons under systemd-run with MemoryMax so nothing could eat Kiran's laptop, numbers taken from the daemon's own log lines.",
+  "headline": "The mochi store mapped with a kept footprint stamp: 18.2 s boot, 538 MB resident. Loaded: 32.1 s, 7,134 MB resident. All three stores mapped fit in 1.19 GB, so the 7 GB dashboard can host the read-only mirror; a loaded daemon on the mochi store alone would not fit on it. Stores are 446 MB in total, footprint tables 95 MB.",
+  "correction": "I was wrong about cove's size in docs/hosting-move.md and in H6-mirror-disk. The live cove project is 292 records / 59 MB, not the 16,894-change store; that figure is C31-G7's benchmark copy and I read it as production. H6-mirror-disk is a question about growth over years, not the near-term blocker I wrote.",
+  "cpu_correction": "The Framework has 24 threads, not 12: lscpu says 12 cores x 2, and the daemon's boot line says '24 cpus from /proc/cpuinfo'. So it is 32 to 24, a quarter less, not the two thirds I wrote. The trap: nproc returns 12 in an agent's shell while nproc --all returns 24, and the agent env sets MAKEFLAGS=-j6, CARGO_BUILD_JOBS=6, CMAKE_BUILD_PARALLEL_LEVEL=6. Anything sized from nproc here uses half the machine.",
+  "not_measured": "The cold full Lean build, which is what decides whether the statement checker's 30-minute deadline survives here. The fleet had 31 lean processes and load 40 on 24 threads when I started; a build measured in that is a number about the fleet, and starting one would have made the laptop worse for every other agent on it. It wants a quiet machine. I would rather report that than publish a contended figure.",
+  "mapped_caveat": "Mapped is the default in one definition of mappedServe and opt-in in another, and the binary I built behaved as the opt-in one: my first boots wrote no .mochi/footprint and cost 7.36 GB. On this build mapped must be said explicitly. Whether production passes --footprint I cannot check without a login (H0-ssh-access); if it does not, production is running loaded."
+ }
+]
