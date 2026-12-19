@@ -1,0 +1,16 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H10-framework-disk",
+  "state": "decide",
+  "owner": "host",
+  "ord": 190100,
+  "crit": true,
+  "title": "btrfs on the Framework has 1.80 of 1.82 TiB allocated to chunks holding 226 GiB",
+  "detail": "Measured on vibux 2026-12-18 while writing docs/hosting-move.md. `df -h /home` says 1.9T size, 227G used, 1.5T avail, 14%. `btrfs filesystem usage /home` says device size 1.82TiB, device allocated 1.80TiB, used 225.67GiB, device UNALLOCATED 19.08GiB. df counts free space inside allocated chunks, so the 1.5 TB is real for data that fits in existing chunks and not available to a new metadata chunk, which has 19 GiB to come from. This is the state in which a filesystem reporting a terabyte free returns ENOSPC.",
+  "evidence": "C31-R-vibux-disk: this same filesystem read 8.0G free, 100% on 2026-12-16 after live agents wrote about 49 GB in twenty minutes, and the sweep that followed found that most of what it measured was clone-shared and freed about a tenth of its apparent size. It is at 14% now, so something returned about 1.5 TB between then and now, but the chunk allocation did not come back with it.",
+  "recommend": "`btrfs balance start -dusage=50 /home` (and -musage if metadata is also sparse) to return the empty chunks, before the canonical store moves here, and a check of unallocated space in whatever health check the primary gets. A store that cannot append is a store that cannot land, and the landing path's crash safety says nothing about ENOSPC.",
+  "question": "Kiran's machine, Kiran's call: a balance is safe but it is hours of IO on the laptop she is working on. When should it run, and should it be a recurring thing while this machine is the primary?",
+  "blocks": "H1-plan section 3."
+ }
+]

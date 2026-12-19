@@ -4163,7 +4163,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
               | .ok none =>
                 -- C31-R-status-nonhead-base (c): this used to fall through to the
                 -- generic router, which reads the base change's whole view. On a tree
-                -- whose basis does not fit `--status-basis-mb` that read cannot finish
+                -- whose basis cannot be produced or kept, that read cannot finish
                 -- inside the read cap, so the request spent its entire budget and was
                 -- refused anyway -- twice on production's ws=bfix2, at ms=1801996 and
                 -- ms=1801990. Refusing here gives up no answer that was ever going to
@@ -4174,7 +4174,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
                 d.reading.modify (·.erase rid)
                 logD s!"foot: no status basis for base={n}; refused rather than read the whole view"
                 sendClose c (Http.response 409 "text/plain"
-                  (s!"no status basis for change {n}: this workspace's base does not fit the daemon's status basis cap (--status-basis-mb), so reading its status would not finish. Run `mochi refresh {ws}` to move the workspace onto main, or ask the operator to raise --status-basis-mb.\n").toUTF8.toList)
+                  (s!"no status basis for change {n}: this daemon could not produce one, so reading this workspace's status would not finish inside its read cap. The base may be conflicted on main, or its basis may be larger than --status-basis-mb. Run `mochi refresh {ws}` to move the workspace onto main; an operator can also check --status-basis-mb.\n").toUTF8.toList)
                 endReq d rid h.target "refused"
                 return
         if let .agent (.conflicts json) _ := reqB then

@@ -1,0 +1,17 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H1-plan",
+  "state": "active",
+  "owner": "host",
+  "ord": 190000,
+  "title": "Move Mochi hosting off the Hetzner box: Framework primary, dashboard front door",
+  "detail": "Kiran's decisions of 2026-12-18. The plan is docs/hosting-move.md: what the box runs today, the two machines, the Framework as primary, the reverse-SSH tunnel and nginx on dashboard.kirancodes.me, a read-only mirror there, agent reports as a Mochi project, a one-command new-project script, the repository inventory, and the cutover with its rollback. The domain does not change and clients learn nothing new.",
+  "plan": "docs/hosting-move.md",
+  "blocked_on": "H0-ssh-access for anything touching either server; H2-btrfs before any store lands on the Framework.",
+  "next": "Build the Framework side on clones of the production stores (clone and pull are public and proved byte-identical, so this needs no copy from the box), measure the statement check, auto-merge and build-cache fill on 12 threads, and report the numbers before proposing any deadline change.",
+  "notes": "Nothing on either server has been changed. Reported to the lead with the plan.",
+  "landed": "The plan is change 1885, flags clean. coord/H11-inventory.md and its board item are the Framework's part of step 5.",
+  "scope": "Tangnano is excluded from the inventory, the import order and the plan on the lead's instruction; it is cove-20742's private local store. Every other repository is private by default until shown otherwise (H12-private-default)."
+ }
+]

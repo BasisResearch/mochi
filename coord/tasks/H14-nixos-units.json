@@ -1,0 +1,16 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H14-nixos-units",
+  "state": "decide",
+  "owner": "host",
+  "ord": 190140,
+  "crit": true,
+  "title": "install.sh cannot install a systemd unit on NixOS, so a new project needs a rebuild",
+  "detail": "Measured on vibux. /etc/systemd/system is a symlink to /etc/static/systemd/system, which is in the read-only Nix store, so install.sh's eight `install -m 644 $D/$u /etc/systemd/system/` lines, its `sed -i s/^MemoryMax=/`, its `systemctl daemon-reload` and every `systemctl enable --now` are refused here. install-statements.sh, install-auto-merge.sh and install-build-cache.sh are blocked on the same thing. /usr/local does not exist, so install-fleet.sh's /usr/local/bin/fleet-run fails, and /opt does not exist either, so install-lean-versions.sh's /opt/mochi-lean needs its parent created. What DOES work unchanged: /srv (root-owned, unmanaged) for binaries, stores, mirrors and caches, and /etc/mochid for the registry and tokens, because /etc is a real root-writable directory on NixOS and an unmanaged file there survives a rebuild.",
+  "proposal": "Split it: /srv stays imperative, /etc/systemd and Caddy become declarative. A modules/mochid.nix in ~/vibux declares the mochi user, the slice, the units (read from tools/site/mochid/ so the two cannot drift) and the Caddy config; install.sh grows a MOCHI_DECLARATIVE=1 branch that skips the unit installs, the sed, the reload and the enables and does everything else unchanged, so the box's deploy path is untouched and the box can stay a fallback. docs/hosting-move.md section 3b has the full table and the four details that would otherwise be found at 3am (per-unit PATH, template and .path units, the Caddyfile import's build-time validation, and where the token can live).",
+  "consequence": "Enabling a template instance writes a .wants symlink under /etc/systemd/system, which is not writable, so `systemctl enable --now mochid-project@NAME` cannot be the way a new project starts. Instance enabling has to be declarative, so adding a project is: land the registry line, then vibux-rebuild. The one-command new-project script of the brief becomes two steps on this machine. That is worth deciding before the script is written rather than after.",
+  "question": "Agreed on the split and on the MOCHI_DECLARATIVE branch? And is a vibux-rebuild per new project acceptable, or should the module enumerate instances from a file so the registry alone is enough (which would need the module to read a mutable path at build time, which Nix will not do)?",
+  "good_news": "The thing I expected to block this does not: elan's prebuilt Lean needs /lib64/ld-linux-x86-64.so.2, which NixOS usually lacks, and the Framework has it. ~/.elan/toolchains already holds leanprover--lean4---v4.34.1, the version in spec/lean-toolchain; lean --version reports 4.34.1 and lake 5.0.0 natively. The fleet has been building the proofs here all week, so the statement checker's pinned toolchain works on this machine."
+ }
+]

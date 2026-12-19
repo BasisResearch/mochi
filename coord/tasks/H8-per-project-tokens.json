@@ -1,0 +1,13 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H8-per-project-tokens",
+  "state": "decide",
+  "owner": "host",
+  "ord": 190080,
+  "title": "install.sh gives every new project mochi's landing token",
+  "detail": "install.sh does `[ -f /etc/mochid/tokens/$n ] || install -m 640 -g mochi /etc/mochid/token /etc/mochid/tokens/$n`, so a project with no token of its own shares the canonical store's. With three projects that is a known shape; with every project of Kiran's on Mochi it means one secret lands everything everywhere.",
+  "proposal": "mochi-new-project generates a token per project. The client already prefers ~/.config/mochi/tokens/NAME over ~/.config/mochi/token, so nothing in the client changes. Existing projects keep what they have unless Kiran wants them rotated.",
+  "question": "Agreed, and should the three existing projects be rotated at cutover or left alone?"
+ }
+]

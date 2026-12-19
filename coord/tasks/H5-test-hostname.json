@@ -1,0 +1,12 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H5-test-hostname",
+  "state": "decide",
+  "owner": "host",
+  "ord": 190050,
+  "title": "Which test hostname for the staged front door, and who makes the DNS change",
+  "detail": "The brief says the tunnel and nginx go up under a test hostname first, and that DNS and any change to the dashboard server's existing sites need Kiran's OK through the lead. The dashboard also serves her dashboard, plwiki and pldb, which are not to be disturbed: the change is one added nginx server block and one upstream, no edit to any existing block.",
+  "asks": "(a) the test hostname; (b) confirmation that adding a server block to that nginx is in scope once the name exists; (c) who moves mochi.kirancodes.me at cutover."
+ }
+]

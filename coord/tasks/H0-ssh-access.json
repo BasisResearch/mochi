@@ -1,0 +1,14 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H0-ssh-access",
+  "state": "decide",
+  "owner": "host",
+  "ord": 190010,
+  "title": "HOST has no login on either server",
+  "detail": "From the Framework, root@2.29.250.90 and kirancodes@mochi-box answer 'Permission denied (publickey,password)', and root@5.78.178.232 is not in known_hosts at all. The only keys here are fuzz-box and the NearlyFreeSpeech git-only key, and neither is accepted. mochi-box's sshd host key is already trusted here (SHA256:bHVoHS6U+dh0bSX76DCk/atvO/5tOTeMQ6XFBJXolaQ, the same for the name and the IP), so somebody has logged in from this machine before; the private key is gone.",
+  "impact": "Steps 1 (confirming the live box against the source), 2 (if stores are to be copied rather than cloned), 3, 4 and 6 of the brief all need a login. The plan was written from tools/site/mochid/ and docs/mochid.md at 1882 instead, and everything it says about the live box is marked (?).",
+  "asks": "A key for root@2.29.250.90 (read-only is enough to start: I want systemctl state, /etc/mochid, disk use of /srv and /var/www, and the journal), and a decision on how the Framework reaches root@5.78.178.232 given it must not join the dashboard to the tailnet.",
+  "workaround": "None needed yet for section 3: mochi clone and mochi pull are public, so the Framework's copies of the stores can come from the server itself rather than from a filesystem copy, and are checked by the client against the bytes it asked for."
+ }
+]

@@ -1,0 +1,16 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H12-private-default",
+  "state": "decide",
+  "owner": "host",
+  "ord": 190120,
+  "crit": true,
+  "title": "Mochi has no private project; putting all of Kiran's projects on it would publish them",
+  "detail": "Checked rather than assumed. tools/site/mochid/mochi-auth.caddy.example gates POST /api/v1 on the bearer token and says in its own comment: 'Everything else under /api/ (pull/clone on /api/v1/read, the forge) is public.' The Caddyfile's last handle serves /var/www/mochi as plain files with no gate, and Remote/Projects.lean routes NAME/api/v1/read the same way for every project. docs/mochid.md states it as policy: 'Clone, pull and the forge are public.' So a project is public by construction: its forge pages, its change list, its file contents, its bundle, and its hourly GitHub mirror.",
+  "why_now": "Of the 33 repositories in H11-inventory, exactly three of Kiran's are visible on GitHub without a credential (kiranandcode/cove, claude-code.el, tldraw-pdf-annotator). cove-os, covewm, vibefox, eliza-code.el and wayland-reconnect all 404 anonymously, and ~/vibux/CLAUDE.md confirms cove-os and covewm are private. ~/org is Kiran's notes. 'All of Kiran's projects on Mochi' therefore means publishing most of them unless this is solved first. The lead's rule already says treat anything unconfirmed as private; this item is what makes that rule implementable.",
+  "options": "(a) Nothing in Mochi: private projects get a daemon that is not routed through the dashboard at all -- loopback or tailnet only, like the tangnano store being built now. Needs no code and no proof, and is what is already happening. (b) A per-project gate in Caddy: mochid projects caddy emits a bearer-token requirement on /NAME/api/* (including /read) and on /NAME/ for a project marked private. This needs a flag in the registry, so Remote/Projects.lean's parse and route carry it. Per the rules for this work that is a NEW parse/route proved equal to the old one on the projection that drops the flag, not an edited statement, and parse_valid/route_default/route_project/route_sound/route_injective must all still hold. (c) A private store with no forge and no mirror at all: registry entry, daemon, token, and nothing in /var/www.",
+  "recommend": "(a) now, so no import is blocked on code, and (b) as the actual feature if Kiran wants private projects reachable through mochi.kirancodes.me. Not (c) alone: a project with no forge is one Kiran cannot read, which is most of the value.",
+  "question": "Which, and separately: should the three public ones stay public after they move?"
+ }
+]

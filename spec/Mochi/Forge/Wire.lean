@@ -53,6 +53,21 @@ structure FileInfo where
   clean : Bool
   deriving Repr, DecidableEq
 
+/-- **One tree op of a change, in words** (C31-R-empty-duplicate-landing). A change whose
+only edits are tree ops -- a mode change, a rename, a creation -- used to render as the bare
+line `--- (tree)` in both `mochi show` and its JSON, because neither renderer ever showed a
+tree edit's ops and a tree edit carries no `ins` or `del`. A real mode change was therefore
+indistinguishable from an empty change, which is what made two agents read the file-modes
+change a landing adds as an empty duplicate of it.
+
+`text` is the line both renderers print, so the text and the JSON cannot drift apart; `kind`
+and `path` are there for a reader that wants the parts. -/
+structure OpOut where
+  text : String
+  kind : String
+  path : String
+  deriving Repr, DecidableEq
+
 /-- What a change did at one key, with the texts of the lines it inserted and
 of the lines it deleted. -/
 structure EditOut where
@@ -61,6 +76,8 @@ structure EditOut where
   tree : Bool
   ins : List LineOut
   del : List LineOut
+  /-- The tree ops of this edit, empty for a file's lines. -/
+  ops : List OpOut
   deriving Repr, DecidableEq
 
 /-- A search hit: the line, its text, and the change that inserted it. -/
@@ -137,9 +154,13 @@ def entriesJ (es : Option (List Entry)) : J := optJ (fun es => .arr (es.map entr
 def dirJ (d : String × Option (List Entry)) : J :=
   .obj [("dir", .str d.1), ("entries", entriesJ d.2)]
 
+def opJ (o : OpOut) : J :=
+  .obj [("text", .str o.text), ("kind", .str o.kind), ("path", .str o.path)]
+
 def editJ (e : EditOut) : J :=
   .obj [("key", strsJ e.key), ("path", optJ strsJ e.path), ("tree", .bool e.tree),
-    ("ins", .arr (e.ins.map lineJ)), ("del", .arr (e.del.map lineJ))]
+    ("ins", .arr (e.ins.map lineJ)), ("del", .arr (e.del.map lineJ)),
+    ("ops", .arr (e.ops.map opJ))]
 
 def fileRefJ (x : Nat × List String) : J := .obj [("inode", .num x.1), ("path", strsJ x.2)]
 
@@ -240,9 +261,14 @@ def dirOf : J → Option (String × Option (List Entry))
   | .obj [("dir", d), ("entries", es)] => do pure (← strOf d, ← entriesOf es)
   | _ => none
 
+def opOf : J → Option OpOut
+  | .obj [("text", t), ("kind", k), ("path", p)] => do pure ⟨← strOf t, ← strOf k, ← strOf p⟩
+  | _ => none
+
 def editOf : J → Option EditOut
-  | .obj [("key", k), ("path", p), ("tree", t), ("ins", i), ("del", d)] => do
-    pure ⟨← strsOf k, ← optOf strsOf p, ← boolOf t, ← arrOf lineOf i, ← arrOf lineOf d⟩
+  | .obj [("key", k), ("path", p), ("tree", t), ("ins", i), ("del", d), ("ops", o)] => do
+    pure ⟨← strsOf k, ← optOf strsOf p, ← boolOf t, ← arrOf lineOf i, ← arrOf lineOf d,
+      ← arrOf opOf o⟩
   | _ => none
 
 def fileRefOf : J → Option (Nat × List String)
@@ -361,14 +387,18 @@ theorem entriesOf_entriesJ (es : Option (List Entry)) : entriesOf (entriesJ es) 
 theorem dirOf_dirJ (d : String × Option (List Entry)) : dirOf (dirJ d) = some d := by
   simp [dirOf, dirJ, strOf, entriesOf_entriesJ]
 
+theorem opOf_opJ (o : OpOut) : opOf (opJ o) = some o := by
+  cases o; simp [opOf, opJ, strOf]
+
 theorem editOf_editJ (e : EditOut) : editOf (editJ e) = some e := by
   cases e with
-  | mk k p t i d =>
+  | mk k p t i d o =>
     have hi := arrOf_map i (fun l _ => lineOf_lineJ l)
     have hd := arrOf_map d (fun l _ => lineOf_lineJ l)
+    have ho := arrOf_map o (fun x _ => opOf_opJ x)
     cases p with
-    | none => simp [editOf, editJ, boolOf, optOf, optJ, strsOf_strsJ, hi, hd]
-    | some p => simp [editOf, editJ, boolOf, optJ, optOf_strsJ, strsOf_strsJ, hi, hd]
+    | none => simp [editOf, editJ, boolOf, optOf, optJ, strsOf_strsJ, hi, hd, ho]
+    | some p => simp [editOf, editJ, boolOf, optJ, optOf_strsJ, strsOf_strsJ, hi, hd, ho]
 
 theorem fileRefOf_fileRefJ (x : Nat × List String) : fileRefOf (fileRefJ x) = some x := by
   simp [fileRefOf, fileRefJ, natOf, strsOf_strsJ]
@@ -455,7 +485,7 @@ def sampleAnswers : List Answer :=
    .history "" [], .history "a/b.txt" [⟨2, [1], [["f", "2"]], "bob", "fix", true⟩],
    .change 0 none [], .change 7 (some ⟨7, [], [], "", "", false⟩) [],
    .change 7 (some ⟨7, [1], [[], ["f", "1"]], "a", "i", true⟩)
-     [⟨[], none, true, [], []⟩, ⟨["f", "1"], some ["x", "y.txt"], false, [⟨9, "line"⟩], [⟨3, "gone\n"⟩]⟩],
+     [⟨[], none, true, [], [], [⟨"mode: +x x/y.txt", "mode", "x/y.txt"⟩]⟩, ⟨["f", "1"], some ["x", "y.txt"], false, [⟨9, "line"⟩], [⟨3, "gone\n"⟩], []⟩],
    .search "" [] [], .search "x" [(1, ["a", "x.txt"])] [],
    .search "let" [(1, ["a"]), (2, [])] [⟨1, ["a"], 5, "  let x := 1", 3⟩, ⟨2, [], 6, "", 0⟩],
    .histories [], .histories [(["a"], [1, 2]), ([], [])],

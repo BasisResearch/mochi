@@ -1,0 +1,16 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H2-btrfs",
+  "state": "decide",
+  "owner": "host",
+  "ord": 190020,
+  "crit": true,
+  "title": "The Framework has no ext4; the crash model is written for ext4",
+  "detail": "spec/Mochi/Swap/FS.lean is trusted, not checked against a kernel, and has two kinds: ext4 and macos. docs/linux.md says keep stores on ext4. Every filesystem on the Framework is btrfs on LUKS2 with compress=zstd:3, ssd, discard=async. Putting the canonical store there puts it outside the model as written.",
+  "whats_true": "btrfs never overwrites a data block in place, so an interrupted append leaves a prefix, which is what the model asks of a torn write; RENAME_NOREPLACE, which the swap protocol needs, is supported; and FICLONE on btrfs is already how Cas.materialize places workspace files (docs/disk.md), so workspaces are better off there than on ext4. What I have no argument about either way is compress=zstd:3, the CoW/discard=async path, and the LUKS layer below.",
+  "options": "(1) /srv on an ext4 image on a btrfs subvolume with chattr +C: keeps ext4's journal and barriers, still CoW underneath, no change to the trusted base. (2) Add a btrfs kind to the model, argued as ext4 and macos are, with tools/linux/btrfs_check.sh beside ext4_check.sh for what is checkable here. This grows docs/TCB.md and needs the lead's agreement. (3) A second NVMe formatted ext4: needs no argument and needs hardware.",
+  "recommend": "(2), with ext4_check.sh generalised; (1) as the fallback if Kiran would rather not touch the trusted base during a move.",
+  "blocks": "H1-plan section 3. Settle this before any store lands on the Framework, not after."
+ }
+]

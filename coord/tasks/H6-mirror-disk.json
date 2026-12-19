@@ -1,0 +1,14 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H6-mirror-disk",
+  "state": "decide",
+  "owner": "host",
+  "ord": 190060,
+  "crit": true,
+  "title": "7.8 GB free on the dashboard, for a mirror of every store, forever",
+  "detail": "The read-only mirror has to hold every project's store on a box with about 7.8 GB free that also runs the dashboard, plwiki and pldb. Cove's objects alone are 290 MB, the mochi store and Kensa are on top, then every project of Kiran's, and an append-only store only grows. The static forge pages rsynced from the primary are extra again.",
+  "proposal": "A hard per-project cap, mirroring in registry order, and a refusal that names the project it could not fit rather than a partial mirror that looks complete. Plus a check that reports headroom before each pull, so this is noticed early rather than when the dashboard's own sites run out of room.",
+  "question": "What is the budget, which projects must be mirrored rather than may be, and what should happen when the cap is reached: refuse, or drop the oldest project?"
+ }
+]

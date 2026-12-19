@@ -101,7 +101,7 @@ def dirsOut (src : Src) : List (String × Option (List Views.Entry)) :=
 /-- A proved edit with the texts of the lines it inserted and deleted. -/
 def editOut (src : Src) (e : Views.Edit) : EditOut :=
   ⟨e.key, e.path, e.tree, e.ins.map fun x => ⟨x, lineText src.text x⟩,
-    e.del.map fun x => ⟨x, lineText src.text x⟩⟩
+    e.del.map fun x => ⟨x, lineText src.text x⟩, []⟩
 
 def editsOut (src : Src) (c : Change R) : List EditOut := (Views.editsOf src c).map (editOut src)
 

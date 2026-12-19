@@ -1,0 +1,15 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H11-inventory",
+  "state": "review",
+  "owner": "host",
+  "ord": 190110,
+  "title": "Inventory of Kiran's repositories: the Framework's part, for the lead to approve",
+  "detail": "coord/H11-inventory.md: 33 repositories on vibux with branch, last commit, commit count, git history size, tree size, uncommitted lines and remote, plus which remotes are publicly visible (checked anonymously over HTTPS), what is not a project, and a proposed import order. Nothing has been imported and nothing will be until the lead approves the list.",
+  "excluded": "Tangnano, entirely, on the lead's instruction: its own lead cove-20742 is importing it into a private local store ~/Documents/code/tangnano-mochi on Kiran's word, and it must not reach the public forge, the mirror or the front door. My notes on importing at that size went to vibux:~/.local/share/tangnano-coord/mochi-notes.txt instead.",
+  "findings": "The histories are small and the trees are not: every git history here is megabytes (largest claude-code.el at 304 MiB, most under 50 MiB) while the trees are tens of gigabytes of build output, so the whole machine is a few hundred MB of history to import rather than the 90 GB du suggests. The real risk is uncommitted work, and there is a lot: vibefox 131 files, kiran-3d 113, org 75, amvcraft 66, .emacs.d 35, claude-code.el 15, task-service 12, eliza-code.el 8, vibux 7. An import reads git and only git, so each of those is work that would not arrive and nobody would notice was missing. Three of those trees have not been committed to since October.",
+  "gaps": "vibux only. From this machine ssh to aws-dev, kirans-macbook-pro, root@2.29.250.90 and mochi-box all answer Permission denied (publickey), and gh auth status says not logged into any GitHub hosts. The Air, the MBP, aws-dev and the GitHub list need either a machine that can reach them or read-only access here (H0-ssh-access).",
+  "blocked_on": "H12-private-default. Importing a private repository into a project on the public forge publishes it, and that has to be settled before the first import rather than after."
+ }
+]
