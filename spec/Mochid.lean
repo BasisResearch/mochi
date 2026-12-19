@@ -481,6 +481,12 @@ structure Daemon where
   that is what spent two 30-minute budgets on ws=bfix2. It lives on `Daemon`
   rather than on `Mochi.Remote.Limits`, which is a spec definition. -/
   statusBasisBytes : Nat := 96 * 1024 * 1024
+  /-- C31-R-status-nonhead-base (a): how many status bases to keep, under the same
+  byte cap (`--status-bases`, default 2 -- the current basis and one predecessor,
+  which is what `BasisSharing.keep` kept, so an unset flag is the old behaviour
+  exactly, by `BasisSharing.keepN_two`). Two means a workspace parked at an old base
+  is always the entry evicted, so every status of it reproduces its basis. -/
+  statusBases : Nat := 2
   /-- C27-R-writelane: let a ready batchless candidate commit ahead of requests
   still being planned (`nextJob`). `--no-write-lane` turns it off. -/
   writeLane : Bool
@@ -2746,7 +2752,7 @@ def serve (args : List String) : IO UInt32 := do
   let planMemoBytes := ⟨Mochi.Remote.LandTransport.encode prov,
     Mochi.Remote.LandTransport.encode_eq prov⟩
   let keepMemo := !args.contains "--no-replan-reuse"
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, planMemoBytes, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, planMemoBytes, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
   let _ ← IO.asTask (prio := .dedicated) do
     -- LoadedReplay.fast_eq preserves the complete old clean-boot machine.
@@ -4006,7 +4012,7 @@ def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat
     z + b.size + p.foldl (fun z s => z + s.utf8ByteSize + 32) 64) 0
   let cap := d.statusBasisBytes
   if size fs > cap then return .ok none
-  f.bases.modify (Mochi.Foot.BasisSharing.keep size cap n fs)
+  f.bases.modify (Mochi.Foot.BasisSharing.keepN size cap n d.statusBases fs)
   return .ok (some fs)
 
 /-- `statusRefsReply` over mapped reads: the same envelope, the same
@@ -4333,7 +4339,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
       (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
         (Mochi.Remote.ResolveAtomic.guardB req r.1)), r.2)
   let keepMemo := !args.contains "--no-replan-reuse"
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 
 /-- Opt-in mapped daemon. Recovery precedes every mapping, and the store
