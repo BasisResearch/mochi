@@ -1308,14 +1308,18 @@ def remoteToken (url : String) : IO (Option String) := do
 this replaced the hint of). The old hint sent them to `workspace status` and
 `conflicts` to work out whether a landing had gone through, and that is what they
 then did, by hand, every time; one set of notes even warns "do NOT blindly retry
-land". The protocol already answers it: what was lost is the reply, not the
-workspace, so its base marker and captured reads are as they were, and running the
-same command again is an idempotent retry -- if it did land, the retry lands nothing,
-prints the original reply and exits with the original code
-(`tools/remote/retry_test.sh`). So say that, and say which of the two happened,
-because they are not the same situation: a server that never answered almost
-certainly did not apply the request, while a connection that dropped mid-exchange
-may have. This is about a LOST REPLY only. A reply that arrived and said
+land". The protocol answers it only in part, and C27-R-retry-trap is what the old wording
+cost: what was lost is the reply, not the workspace, so its base marker and captured
+reads are as they were, and a retry against a store that ALREADY HOLDS that landing
+lands nothing and prints the original reply (`tools/remote/retry_test.sh`, and
+`Remote/Idem.lean`'s `land_twice`, whose hypothesis is exactly that the store holds
+it). That is not the same as being safe to send again while an attempt may still be
+running, and the old hint said "almost certainly not applied" for a server that did
+not answer -- which is false on a loaded box: six land attempts from one workspace
+were all answered, taking 25 s to 25 minutes, long after the clients had given up,
+and two of them became changes (1887 and 1895, same agent, same intent, same base).
+So tell the agent to establish the outcome first, and never assert that nothing was
+applied when that is not known. This is about a LOST REPLY only. A reply that arrived and said
 `conflicted` or `stale` is settled with `mochi refresh` and `mochi resolve`, never
 by sending the same request again -- that is the lead's rule, and it is how change
 848 came to be landed twice. -/
@@ -1323,14 +1327,16 @@ def unreachableHint (err : String) : String :=
   let gone := ["(7)", "returned error: 502", "returned error: 503", "returned error: 504"]
   let dropped := ["(52)", "(56)"]
   let again :=
-    "Run the same command again: your workspace is untouched, so it is an idempotent retry -- " ++
-    "if it did land, the retry lands nothing and prints the original reply and exit code " ++
-    "(tools/remote/retry_test.sh). A reply that arrived and said conflicted or stale is not " ++
+    "FIRST find out whether it landed -- `mochi log` will show your intent if it did, and " ++
+    "`mochi workspace status WS` whether the edits are still yours. Only send it again once " ++
+    "the first attempt has finished: a retry is idempotent against a store that already holds " ++
+    "that landing (C18, tools/remote/retry_test.sh), which is not the same as being safe while " ++
+    "an attempt may still be running. A reply that arrived and said conflicted or stale is not " ++
     "this: settle those with `mochi refresh` and `mochi resolve`, never by sending it again.\n"
   if gone.any (fun k => (err.splitOn k).length > 1) then
-    "hint: the server did not answer, so it is most likely down or restarting (a big store takes " ++
-    "about a minute to boot, and a landing past the time cap restarts it); this request was " ++
-    "almost certainly not applied. " ++ again
+    "hint: the server did not answer, so it is down, restarting, or still working on this " ++
+    "request. It may have been applied: on a loaded box a landing has been answered after " ++
+    "25 minutes, long after the client gave up. " ++ again
   else if dropped.any (fun k => (err.splitOn k).length > 1) then
     "hint: the connection dropped before the reply arrived, so this request may or may not have " ++
     "been applied. " ++ again

@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-health-view",
+  "title": "Mochi health view: per-project, per-day telemetry from the daemons' journals, the statement verdicts and the agents' mochi-reports",
+  "owner": "p6c",
+  "state": "active",
+  "blocked_on": "",
+  "dep": [
+   "C27-R-retry-trap"
+  ],
+  "crit": false,
+  "done_when": "A private page and a JSON file on the box, refreshed every 15 minutes, plus a daily text summary, covering every project the registry knows, with collection well under a second of CPU per project per run.",
+  "detail": "Kiran asked, via the lead 2026-12-19: 'a bunch of other agents are also using Mochi, do we have telemetry so we can see how things are going, whether this is efficient, or any issues?' Scope as the lead set it: (1) tools/health/ producing, per project and per day, requests by kind with count/p50/p95/max, refusals by reason, landings committed vs refused, queue depth, main's red time and per-agent counts; (2) a collector for the agents' mochi-report files; (3) a JSON file plus a private page on the box, a 15-minute timer, and a short daily text summary. SCALING REQUIREMENTS from Kiran (lead, same day), which change the design and are why this item exists before the code lands: with the git hook steering every project to Mochi, expect TENS TO HUNDREDS of projects, public and private, on the box and the Framework. So: discover projects FROM THE REGISTRY, never a fixed list; read journals INCREMENTALLY, keeping a cursor per daemon so history is not re-read; bound storage with daily rollups and raw retention for N days; the summary lists only projects WITH PROBLEMS by default, plus totals; private projects never appear on a public page; and a cost check that collection stays well under a second of CPU per project per run. WHAT IS ALREADY WRITTEN, parked in ws/p6c-health and NOT landed, against the first scope: journal.py (parses Mochid's `request id=` lines and the reason lines beside them), metrics.py (the per-project-day aggregation), collect_reports.py (merges reports.jsonl across hosts, naming the hosts it cannot reach), render.py (a self-contained private page and the daily text), mochi_health.py (the CLI, runnable off journalctl or a captured file). It needs reworking for the scaling requirements above -- a fixed UNITS map must become registry discovery, and a whole-day journal read must become a cursor -- so it is not landed as it stands. WHAT THE JOURNAL CANNOT TELL, measured on the box rather than assumed: a cap refusal is a separate line naming a kind but no request id, so caps cannot be tied to the request they refused; `child_peak_mb` is not in the lines yet; and most refusals in a day are `kind=http ... reason=unknown-route` 404s, which must be counted apart or a day with 37 refusals reads as 37 problems when it is three. BOX ACCESS: ssh root@2.29.250.90 works from p6c's session, so the journals, the page and the timer are reachable. The mochi-report files on the Air, the MBP and aws-dev are NOT (publickey denied from the Framework, not resolvable from the box -- C27-D-boxaccess), so the collector takes them as dropped-in files from someone who can read them; the Framework's 4 reports and the box's own are collected directly.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "Journal shapes read from the box 2026-12-19: three units (mochid, mochid-project@cove, mochid-project@kensa); 2,361 answered and 37 refused on mochid in 24h, of which the attributable reasons are 9 memory-cap and 3 time-cap lines plus unknown-route 404s; child_peak_mb absent (0 occurrences).",
+  "ord": 2394
+ }
+]
