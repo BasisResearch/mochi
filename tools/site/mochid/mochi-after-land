@@ -18,6 +18,14 @@
 set -u
 . "${MOCHI_BIN_DIR:-/srv/mochid/bin}/mochi-project-env"
 project "${1:-mochi}" || exit 1
+# Board H12, the lead's decision of 2026-12-20: a private project's forge pages are NOT
+# BUILT. Bytes that are not on disk cannot be served, and no Caddy rule can be forgotten.
+# Exits 0 rather than failing: the path unit fires on every landing, and a landing on a
+# private project is not an error.
+if is_private; then
+  echo "mochi-after-land $NAME: private (registry); no forge pages are built for it"
+  exit 0
+fi
 SRC=${MOCHI_SITE_SRC:-/srv/mochi-site-src}; WWW=${MOCHI_WWW:-/var/www/mochi}
 SITEBIN=$SRC/spec/.lake/build/bin/mochi  # the site build: main, ahead of the running mochid
 URL=https://mochi.kirancodes.me; [ "$NAME" = mochi ] || URL=$URL/$NAME
@@ -44,7 +52,11 @@ while :; do
   fi
   S=$(mktemp -d); snapshot "$S"
   # the index lists every project in registry order: this one built, the others from their summaries
-  specs=$($BIN/mochid projects list "$REG" | while read -r n _; do
+  # Only PUBLIC projects are named on the index: a private project's existence is not
+  # published either (board H12). The seventh field is public|private; an older mochid
+  # that does not print it leaves $p empty, which reads as public.
+  specs=$($BIN/mochid projects list "$REG" | while read -r n _ _ _ _ _ p; do
+    [ "${p:-public}" = public ] || continue
     if [ "$n" = "$NAME" ]; then echo "$n=$S"; elif [ -f "$WWW/$n/summary.json" ]; then echo "--listed $n=$WWW/$n/summary.json"; fi
   done)
   # each mochi call capped below the unit's MemoryMax (24G), so one that outgrows it fails alone

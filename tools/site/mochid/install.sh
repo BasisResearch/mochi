@@ -62,8 +62,25 @@ install -d /srv/projects /srv/mirrors
 ln -sfn /srv/mochi /srv/projects/mochi
 ln -sfn /srv/mochi-mirror /srv/mirrors/mochi
 [ -f /etc/mochid/token ] || install -m 640 -g mochi /etc/caddy/mochi-token /etc/mochid/token
-/srv/mochid/bin/mochid projects list /etc/mochid/projects | while read -r n port store mirror repo branch; do
-  [ -f /etc/mochid/tokens/$n ] || install -m 640 -g mochi /etc/mochid/token /etc/mochid/tokens/$n
+# The seventh field is public|private (board H12). An older mochid that does not print it
+# leaves $priv empty, which reads as public -- the registry's own default.
+/srv/mochid/bin/mochid projects list /etc/mochid/projects | while read -r n port store mirror repo branch priv; do
+  priv=${priv:-public}
+  if [ "$priv" != public ] && [ "$priv" != private ]; then
+    echo "install.sh: project $n: unknown privacy '$priv'; treating as private" >&2; priv=private
+  fi
+  # A private project gets its OWN token, never mochi's: sharing one secret across
+  # projects would make the token that protects a private store the same one every
+  # public project's landings use (board H8, the lead's decision of 2026-12-18).
+  if [ ! -f /etc/mochid/tokens/$n ]; then
+    if [ "$priv" = private ]; then
+      ( umask 027; head -c 32 /dev/urandom | base64 | tr -d '/+=' > /etc/mochid/tokens/$n )
+      chgrp mochi /etc/mochid/tokens/$n; chmod 640 /etc/mochid/tokens/$n
+      echo "project $n: private; a token of its own was generated"
+    else
+      install -m 640 -g mochi /etc/mochid/token /etc/mochid/tokens/$n
+    fi
+  fi
   if [ "$n" != mochi ]; then
     if [ ! -d $store/.mochi ]; then
       install -d -o mochi -g mochi $store
@@ -71,6 +88,13 @@ ln -sfn /srv/mochi-mirror /srv/mirrors/mochi
       else (cd $store && /srv/mochid/bin/mochi init >/dev/null); echo "project $n: a new empty store"; fi
     fi
     chown -R mochi:mochi $store
+  fi
+  # A private project is never mirrored to GitHub. Refused rather than ignored: a
+  # registry that says both `private` and a repository is a contradiction, and a private
+  # tree pushed to GitHub is not recoverable by deleting it afterwards.
+  if [ "$priv" = private ] && [ "$repo" != - ]; then
+    echo "install.sh: project $n is private but names the GitHub repository $repo; refusing" >&2
+    exit 1
   fi
   if [ "$repo" != - ]; then
     key=/var/lib/mochi/.ssh/mirror-$n; [ "$n" != mochi ] || key=/var/lib/mochi/.ssh/id_ed25519
@@ -82,7 +106,15 @@ ln -sfn /srv/mochi-mirror /srv/mirrors/mochi
     fi
   fi
   [ "$n" = mochi ] || systemctl enable --now mochid-project@$n.service
-  systemctl enable --now mochi-mirror@$n.path
+  # The forge pages: NOT BUILT for a private project (board H12, the lead's decision of
+  # 2026-12-20). An already-enabled path unit is disabled, so marking an existing project
+  # private and re-running this takes its pages out of service.
+  if [ "$priv" = private ]; then
+    systemctl disable --now mochi-mirror@$n.path 2>/dev/null || true
+    echo "project $n: private; no forge pages (mochi-mirror@$n.path disabled)"
+  else
+    systemctl enable --now mochi-mirror@$n.path
+  fi
   if [ "$repo" != - ]; then
     hold=${MOCHI_MIRROR_HOLD_DIR:-/etc/mochid/mirror-hold}/$n
     if [ -e "$hold" ] || [ -L "$hold" ]; then

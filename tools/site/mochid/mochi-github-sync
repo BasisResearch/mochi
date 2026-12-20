@@ -79,6 +79,13 @@ shrink() {
 [ "${SHRINK_ONLY:-}" = 1 ] && { shrink "$@"; exit; }
 . "${MOCHI_ENV:-/srv/mochid/bin/mochi-project-env}"   # MOCHI_ENV: a stub, for the test
 project "${1:-mochi}" || exit 1
+# Board H12: a private project is NEVER mirrored to GitHub. A refusal, not a skip:
+# reaching here for a private project means the registry and the units disagree, and a
+# private tree pushed to GitHub is not recoverable by deleting it afterwards.
+if is_private; then
+  echo "mochi-github-sync $NAME: REFUSED: the registry says this project is private" >&2
+  exit 1
+fi
 [ "$REPO" != - ] || exit 0
 # The hold is local operator policy, independent of the store and of deploys.
 # Check again after the export and just before push: an operator may add it

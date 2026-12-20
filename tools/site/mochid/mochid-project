@@ -14,4 +14,7 @@ case "$NAME" in
   cove|kensa) set -- --hot ;;
   *) set -- ;;
 esac
+# A private project answers nothing without its token, a read as much as a landing
+# (board H12; Remote.checkHeadP). The daemon's "ready on" line says which it thinks it is.
+if is_private; then set -- "$@" --private; fi
 exec $BIN/mochid serve --port "$PORT" --token-file "/etc/mochid/tokens/$NAME" "$@"

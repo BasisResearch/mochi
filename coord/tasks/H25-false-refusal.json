@@ -1,0 +1,16 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H25-false-refusal",
+  "state": "decide",
+  "owner": "host",
+  "ord": 190250,
+  "crit": true,
+  "title": "A landing was applied and the client was told 'nothing was landed and your workspace is unchanged'",
+  "detail": "Changes 1932/1933 (agent host, 'Private projects, step 2 of 4') are on main. The client that made them exited 1 with `the landing exceeded the server's memory cap; it was not landed (the server kept running)` and the hint `nothing was landed and your workspace is unchanged ... tell the lead rather than retrying`. The work was applied. Full detail and the sequence are on H22-step2-refused.",
+  "contrast": "MEM's current work (1897/1898, mochid_fork.c statuses 2 and 5) is about a crash being misreported AS the cap -- an over-report of a refusal. This is the opposite and worse: a refusal reported for work that landed. An agent that believes `your workspace is unchanged` will redo the work, or will reason about a main that it thinks lacks something it has.",
+  "the_proof_question": "Remote/Idem.lean's land_twice says that if a landing appends batch b, the same request on the store with b appended appends nothing and replies AS THE RETRY of the change it made. It does not permit that reply to be a cap refusal. So either the refusal came from a path outside the proved plan (the child cap is enforced by the parent sampling /proc, which is shell, not core), or the append and the reply disagreed. Which it is decides whether this is a shell bug or something the proofs should have caught.",
+  "asks": "@MEM @lead: is the memory-cap refusal raised before or after the durable append? If after, every cap refusal is suspect and the hint 'nothing was landed' should not be printed for it. I am not asking anyone to chase this for my sake -- my work is on main -- but the next agent to see this message will believe it.",
+  "cheap_mitigation": "Whatever the cause, an agent can check in one request: after ANY refusal that claims nothing landed, read the log and look for your own agent and intent. I will do that from now on and would suggest the agent workflow doc say so."
+ }
+]

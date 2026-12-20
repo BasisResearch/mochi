@@ -37,7 +37,7 @@ cleanup() {
   pkill -9 -f "cove-link linkd $H" 2>/dev/null || true
   pkill -9 -f "cove-udp-test-prog" 2>/dev/null || true
   pkill -9 -f "cove-link hold u.-$$" 2>/dev/null || true
-  rm -f "$HOME/.cache/cove-link/l/$H.sock" "$HOME/.cache/cove-link/l/$H.log"
+  rm -f "$HOME/.cache/cove-link/l2/$H.sock" "$HOME/.cache/cove-link/l2/$H.log"
   rm -rf "$D"
 }
 trap cleanup EXIT
@@ -64,7 +64,7 @@ i=0; while ! grep -q done2 "$D/2.out" 2>/dev/null; do i=$((i+1)); [ $i -gt 600 ]
 T1=$(date +%s)
 kill $A 2>/dev/null || true
 nums "$D/2.out" > "$D/2.nums"
-seq 1 300000 | cmp -s - "$D/2.nums" || { [ -n "${KEEP:-}" ] && cp -r "$D" /tmp/udp-keep && cp "$HOME/.cache/cove-link/l/$H.log" /tmp/udp-keep/linkd.log; fail "2: lines not 1..300000 once in order ($(wc -l < "$D/2.nums"))"; }
+seq 1 300000 | cmp -s - "$D/2.nums" || { [ -n "${KEEP:-}" ] && cp -r "$D" /tmp/udp-keep && cp "$HOME/.cache/cove-link/l2/$H.log" /tmp/udp-keep/linkd.log; fail "2: lines not 1..300000 once in order ($(wc -l < "$D/2.nums"))"; }
 ok "bulk: 300000 lines (2 MB) in order, once, in $((T1 - T0)) s ($LOSS% loss)"
 
 # 3

@@ -115,6 +115,20 @@ Datagrams that belong to one retransmission are reassembled in the credit window
 - **Fairness.** Ready sessions (those with data and credit) take turns round-robin.
 - **A session without credit is not ready**, so a viewer that stopped reading holds up nobody.
 
+### Pipe mode: `mosshi run HOST [--cwd DIR] -- CMD...`
+
+One command on the host without a terminal, the link's `ssh HOST CMD` (built 2026-12-16).
+- **The program** runs under the host user's `$SHELL -c` (zsh reads `~/.zshenv`, as with ssh), on pipes (`Hold.procProg`). Its stdout and stderr go into the output stream as records `[tag u8][len u32 le][bytes]` (1 out, 2 err); `mosshi run` splits them back onto its own stdout and stderr. The output stream is `reliable` in pipe mode (the ring holds the program back rather than dropping).
+- **Input** is `mosshi run`'s stdin; its end is an `eof` frame, and the program's stdin is closed once everything before it has arrived.
+- **Exit:** `mosshi run` exits with the program's code as soon as the exit arrives, even if its own stdin is still open (as ssh does). A program that cannot start (no such command or directory) is still a session: its stderr says why and it exits 127.
+- **Long command lines and terminal argv.** Short opens retain the JSON `opn` payload. Larger opens use 1 KiB pieces. Each piece starts with a zero byte, its zero-based index, and the piece count. The daemon collects pieces by channel across retries, then opens the complete JSON request. The limit is 128 KiB of encoded JSON. Both endpoints need the updated binary for fragmented opens.
+- **Remote PATH.** Newly started holders inherit the daemon's PATH with the remote user's `~/.local/bin` prepended.
+- **Script entry point.** `mosshi-run HOST --pipe -- CMD` uses `mosshi run` for binary stdin, stdout and stderr. Its `-t` option limits the local wait in pipe mode.
+- **Holder lifetime:** a pipe's holder stays until a client has been ready once, then leaves when its output is acked and nobody is attached (ten minutes at most with nobody). A command that ended before its client's connection arrived used to take its exit away with it.
+- **A `cls` is repeated** with the pings for 3 s (`LinkSt.closing`): one lost datagram used to leave the host's end open until the whole link went idle.
+- **The first ack** is resent every 50 ms until the holder is heard from (it can arrive before the channel is open on the host and be dropped): a new session's first output came 0.6 s late.
+- Tests: `tools/mosshi_run_test.sh` (10% loss: streams apart, exit codes, 3 MB binary round trip, stdin end, missing command and directory, 64 KiB command line and terminal argument, 20 instant commands, nothing left behind).
+
 ## 4. The agent layer
 
 **Typed events.** Each harness gets an adapter on the host. It turns that harness's mechanisms into `{session, seq, harness, kind, at, payload}` events on `ctl`, with no screen scraping. The sources:

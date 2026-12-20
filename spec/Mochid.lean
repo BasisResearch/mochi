@@ -563,6 +563,11 @@ structure Daemon where
   `planOnGI`: refresh from the head source, `planOnGH_eq`, and `conflicts`, `resolve` and
   refresh reading the kept flags table on the thin store, `planOnGI_itemsC`) -/
   prov : Bool
+  /-- `--private`: this project answers NOTHING without its token, a read as much as a
+  landing (board H12; `Remote.checkHeadP`, `checkHeadP_auth`). Set from the registry's
+  fifth field by `mochid-project`. False is the default and is exactly the behaviour
+  before this existed (`checkHeadP_public`). -/
+  priv : Bool
   /-- the flags table kept for the latest snapshot that needed it (C27-M (b), `FlagsKept`) -/
   flags : IO.Ref (Option FlagsKept)
   /-- the snapshot before the last landing and that landing's batch (C27-P3-D, `PreK.ofSnap`):
@@ -2344,7 +2349,7 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
   -- Compact status retains the original agent authentication and body cap,
   -- then takes a read slot: its proved plan has no batch or server actions.
   let compact := h.method == "POST" && h.target == "/api/cli/status"
-  match checkHead L d.tok (if compact then { h with target := "/api/v1" } else h) with
+  match checkHeadP L d.tok d.priv (if compact then { h with target := "/api/v1" } else h) with
   | .error (code, m) => refuse d c "http" h.target (headReason code) code m (since := t0)
   | .ok cls =>
     let cls := if compact then Class.read else cls
@@ -2751,6 +2756,7 @@ def serve (args : List String) : IO UInt32 := do
   let kept ← IO.mkRef (none : Option PreK)
   let tab ← IO.mkRef (none : Option Mochi.Impl.Fast.TabI)
   let prov := args.contains "--hot"
+  let priv := args.contains "--private"
   let writeLane := !args.contains "--no-write-lane"
   let child := !args.contains "--plan-in-process"
   -- C27-R-planlane: planning attempts allowed at once. A child is a fork of a
@@ -2773,7 +2779,7 @@ def serve (args : List String) : IO UInt32 := do
   let planMemoBytes := ⟨Mochi.Remote.LandTransport.encode prov,
     Mochi.Remote.LandTransport.encode_eq prov⟩
   let keepMemo := !args.contains "--no-replan-reuse"
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, planMemoBytes, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, planMemoBytes, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
   let bootStart ← IO.monoMsNow
   let _ ← IO.asTask (prio := .dedicated) do
     -- LoadedReplay.fast_eq preserves the complete old clean-boot machine.
@@ -2829,7 +2835,7 @@ def serve (args : List String) : IO UInt32 := do
   let srv ← TCP.Socket.Server.mk
   srv.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
   srv.listen 1024
-  logD s!"ready on 127.0.0.1:{parsePort args} (boot {bootMs} ms; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {poolWhy}, lands {d.L.lands}, commit serial{if d.writeLane then ", a ready batchless candidate may commit ahead of requests still planning (C27-R-writelane)" else ", strict admission order (--no-write-lane)"})"
+  logD s!"ready on 127.0.0.1:{parsePort args} (boot {bootMs} ms; {if d.priv then "PRIVATE: every request needs the token" else "public"}; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {poolWhy}, lands {d.L.lands}, commit serial{if d.writeLane then ", a ready batchless candidate may commit ahead of requests still planning (C27-R-writelane)" else ", strict admission order (--no-write-lane)"})"
   let paths ← IO.mkRef none
   acceptLoop d paths srv
   unlockStore lock
@@ -2844,16 +2850,28 @@ def projects (args : List String) : IO UInt32 := do
   let usage := "usage: mochid projects check|list|caddy FILE | projects route FILE PATH\n"
   let file := match args with | _ :: f :: _ => some f | _ => none
   let some f := file | err.putStr usage; return 2
-  let ps ← match Projects.parse (← IO.FS.readFile f) with
-    | .ok ps => pure ps
+  -- `parseP`, so the registry's fifth field is read (board H12). `parseP_valid` gives the
+  -- same `Valid` the old `parse_valid` did, so routing is unchanged.
+  let qs ← match Projects.parseP (← IO.FS.readFile f) with
+    | .ok qs => pure qs
     | .error e => do err.putStr s!"mochid projects: {f}: {e}\n"; return 2
+  let ps := qs.map Projects.dropPriv
   let out ← IO.getStdout
   match args with
-  | ["check", _] => out.putStr s!"ok: {ps.length} projects ({", ".intercalate (ps.map (·.name))})\n"
+  | ["check", _] =>
+    let pub := Projects.publicNames qs
+    let prv := (qs.filter (·.priv)).map (fun q => (Projects.dropPriv q).name)
+    out.putStr s!"ok: {qs.length} projects ({", ".intercalate pub}\
+{if prv.isEmpty then "" else "; private: " ++ ", ".intercalate prv})\n"
   | ["list", _] =>
-    for p in ps do
-      out.putStr s!"{p.name} {p.port} {Projects.storeOf p.name} {Projects.mirrorOf p.name} {p.github} {p.branch}\n"
-  | ["caddy", _] => out.putStr (Projects.caddy ps)
+    -- the seventh field is the flag. The box's scripts read the first six positionally
+    -- (tools/health/registry.py reads three), so appending is safe.
+    for q in qs do
+      let p := Projects.dropPriv q
+      out.putStr s!"{p.name} {p.port} {Projects.storeOf p.name} {Projects.mirrorOf p.name} {p.github} {p.branch} {if q.priv then "private" else "public"}\n"
+  -- `caddyP`: a private project gets NO route under the public host, so it is not
+  -- reachable there at all (`caddyP_public`: with nothing private the bytes are the old ones)
+  | ["caddy", _] => out.putStr (Projects.caddyP qs)
   | ["route", _, path] =>
     let segs := ((path.splitOn "?").headD "").splitOn "/" |>.drop 1
     match Projects.route ps segs with
@@ -4122,7 +4140,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
   -- The compact status route keeps the agent authentication and body cap of its
   -- original target, then takes a read slot, exactly as the loaded shell does.
   let compact := h.method == "POST" && h.target == "/api/cli/status"
-  match checkHead d.L d.tok (if compact then { h with target := "/api/v1" } else h) with
+  match checkHeadP d.L d.tok d.priv (if compact then { h with target := "/api/v1" } else h) with
   | .error (code,msg) => refuse d c "http" h.target (headReason code) code msg (since := t0)
   | .ok cls =>
     let cls := if compact then Class.read else cls
@@ -4338,6 +4356,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let kept ← IO.mkRef (none : Option PreK)
   let tab ← IO.mkRef (none : Option Mochi.Impl.Fast.TabI)
   let prov := args.contains "--hot"
+  let priv := args.contains "--private"
   let writeLane := !args.contains "--no-write-lane"
   let child := !args.contains "--plan-in-process"
   -- C27-R-planlane: planning attempts allowed at once. A child is a fork of a
@@ -4362,7 +4381,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
       (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
         (Mochi.Remote.ResolveAtomic.guardB req r.1)), r.2)
   let keepMemo := !args.contains "--no-replan-reuse"
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 
 /-- Opt-in mapped daemon. Recovery precedes every mapping, and the store
@@ -4441,7 +4460,7 @@ def serveFoot (args : List String) : IO UInt32 := do
     let server ← TCP.Socket.Server.mk
     server.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
     server.listen 1024
-    logD s!"ready on 127.0.0.1:{parsePort args} (footprint; boot {(← IO.monoMsNow)-t0} ms; parent {mb parentRss} MB; pool {← d.pool.get}; commit serial)"
+    logD s!"ready on 127.0.0.1:{parsePort args} (footprint; boot {(← IO.monoMsNow)-t0} ms; parent {mb parentRss} MB; pool {← d.pool.get}; {if d.priv then "PRIVATE: every request needs the token" else "public"}; commit serial)"
     discard <| IO.asTask (prio := .dedicated) (warmRowsFoot d f)
     acceptFoot d f server
     return 0

@@ -4,6 +4,7 @@ import CoveLink.Udp
 import CoveLink.Hold
 import CoveLink.TestRelay
 import CoveLink.Link
+import CoveLink.Xfer
 import Lean.Data.Json
 import Std.Time
 
@@ -763,6 +764,27 @@ def usage : String :=
 
 end CoveLink
 
+/-- mosshi (the Cove link's user-facing name): a host's `mosshi ADDR[:PORT]` line in
+`~/.config/cove-remote/hosts` (`link` is accepted too), as cove-remote reads it. -/
+def mosshiAddr (host : String) : IO (Option String × Nat) := do
+  let home := (← IO.getEnv "HOME").getD ""
+  let txt ← try IO.FS.readFile (System.FilePath.mk home / ".config" / "cove-remote" / "hosts") catch _ => pure ""
+  for line in txt.splitOn "\n" do
+    match (line.splitOn " ").filter (· != "") |>.map (·.trimAscii.toString) |>.filter (· != "") with
+    | h :: k :: v :: _ =>
+      if !h.startsWith "#" && h.toLower == host.toLower && (k == "mosshi" || k == "link") then
+        match v.splitOn ":" with
+        | [a, p] => return (some a, p.toNat?.getD CoveLink.Link.defaultPort)
+        | _ => return (some v, CoveLink.Link.defaultPort)
+    | _ => pure ()
+  return (none, CoveLink.Link.defaultPort)
+
+def mosshiUsage : String :=
+  "usage: mosshi attach HOST [--session S] [--predict auto|on|off|force] [-- cmd...]   (a session on HOST over the Cove link; " ++
+  "HOST's address from its `mosshi ADDR:PORT` line in ~/.config/cove-remote/hosts, else its name)\n" ++
+  "       mosshi run HOST [--cwd DIR] -- CMD...   (one command, no terminal: stdin, stdout and stderr apart, its exit code; like `ssh HOST CMD`)\n" ++
+  "       mosshid [--bind IP] [--port N]   (the host daemon; who may connect: ~/.config/cove-link/allow)"
+
 open CoveLink in
 def main (args : List String) : IO UInt32 := do
   CoveLink.Sys.traceRole.set <| match args with
@@ -800,13 +822,66 @@ def main (args : List String) : IO UInt32 := do
         | _ => none
       | "--" :: cmd => if cmd.isEmpty then none else some (cwd, r, c, env, cmd)
       | _ => none
+    let proc := (rest.takeWhile (· != "--")).contains "--proc"
+    let rest := (rest.takeWhile (· != "--")).filter (· != "--proc") ++ rest.dropWhile (· != "--")
     let pre := rest.takeWhile (· != "--")
     let tcp := match pre.dropWhile (· != "--tcp") with | _ :: t :: _ => some t | _ => none
     let rest := (match pre.span (· != "--tcp") with | (a, _ :: _ :: b) => a ++ b | (a, _) => a) ++ rest.dropWhile (· != "--")
     match opts "" 24 80 [] rest with
-    | some (cwd, r, c, env, cmd) => return (← Hold.hold s cwd r c cmd.toArray env tcp)
+    | some (cwd, r, c, env, cmd) => return (← Hold.hold s cwd r c cmd.toArray env tcp proc)
     | none => die usage
   | ["attach", s] => return (← Hold.attach (← needSess s))
+  | "mosshi" :: "attach" :: host :: rest =>
+    if host.startsWith "-" then die mosshiUsage
+    let rec mopts (sess : Option String) (pr : String) : List String → Option (Option String × String × List String)
+      | "--session" :: x :: t => mopts (some x) pr t
+      | "--predict" :: m :: t => if ["auto", "on", "off", "force"].contains m then mopts sess m t else none
+      | [] => some (sess, pr, [])
+      | "--" :: cmd => some (sess, pr, cmd)
+      | _ => none
+    match mopts none "auto" rest with
+    | some (sess, pr, cmd) =>
+      let (addr, port) ← mosshiAddr host
+      let sess := sess.getD s!"mosshi-{host}-{(← IO.monoNanosNow) % 1000000000}"
+      let s ← needSess sess
+      let cwd := (← IO.currentDir).toString
+      let cmd := if cmd.isEmpty then [] else ["/bin/sh", "-c", " ".intercalate cmd]
+      return (← Link.attachRemote host addr port s cwd true cmd.toArray pr)
+    | none => die mosshiUsage
+  | "mosshi" :: "run" :: host :: rest =>
+    if host.startsWith "-" then die mosshiUsage
+    let rec runOpts (cwd : String) : List String → Option (String × List String)
+      | "--cwd" :: d :: t => runOpts d t
+      | "--" :: cmd => if cmd.isEmpty then none else some (cwd, cmd)
+      | _ => none
+    match runOpts "" rest with
+    | some (cwd, cmd) =>
+      let (addr, port) ← mosshiAddr host
+      -- One argument is a command line, as with ssh; several are joined with spaces, as ssh does.
+      let code ← Link.run host addr port cwd (" ".intercalate cmd)
+      -- Now, as ssh does: the stdin reader may still be blocked in a read (a
+      -- terminal, an open pipe), and the process lasts as long as its tasks.
+      IO.Process.exit code.toUInt8
+    | none => die mosshiUsage
+  | "xfer" :: "listen" :: rest =>
+    let rec lo (b : Option String) (t : Nat) : List String → Option (String × Nat)
+      | "--bind" :: x :: r => lo (some x) t r
+      | "--timeout" :: x :: r => x.toNat?.bind fun x => lo b x r
+      | [] => b.map (·, t)
+      | _ => none
+    match lo none 120 rest with
+    | some (b, t) => return (← Xfer.listen b t)
+    | none => die "usage: cove-link xfer listen --bind IP [--timeout SEC]   (stdin: token line, then payload out on stdout)"
+  | "xfer" :: "send" :: rest =>
+    let rec so (to : Option String) (p : Bool) : List String → Option (String × Bool)
+      | "--to" :: x :: r => so (some x) p r
+      | "--progress" :: r => so to true r
+      | [] => to.map (·, p)
+      | _ => none
+    match so none false rest with
+    | some (to, p) => return (← Xfer.send to p)
+    | none => die "usage: cove-link xfer send --to IP:PORT [--progress]   (stdin: token line, then payload)"
+  | "mosshi" :: _ => die mosshiUsage
   | "forward" :: rest =>
     let rec fopts (host : Option String) (addr : Option String) (port : Nat) (lp : Option Nat) (to : Option String) :
         List String → Option (String × Option String × Nat × Nat × String)
@@ -863,7 +938,12 @@ def main (args : List String) : IO UInt32 := do
       | [] => some (addr, port)
       | _ => none
     match lopts none Link.defaultPort rest with
-    | some (addr, port) => return (← Link.linkd host addr port)
+    | some (addr, port) =>
+      -- Exit now: linkd's pollers and timers are tasks, and the process lasts as
+      -- long as they do. It used to stay after its idle exit, its socket removed
+      -- and its lock held, so every later attach failed ("already has a link").
+      let code ← Link.linkd host addr port
+      IO.Process.exit code.toUInt8
     | none => die usage
   | ["allowed", ip] =>
     -- Would the host daemon admit this peer? (`~/.config/cove-link/allow`, `tailscale whois`.)

@@ -109,7 +109,7 @@ for a in arms:
 # from its 250 ms pings), and from then until the session echoed (the link's own).
 heard = []
 try:
-    for l in open(os.path.expanduser("~/.cache/cove-link/l/mochi-box-air.log"), errors="replace"):
+    for l in open(os.path.expanduser("~/.cache/cove-link/l2/mochi-box-air.log"), errors="replace"):
         if "heard from the host again" in l and "epoch ms" in l:
             heard.append(int(l.rsplit(" ", 1)[1]) / 1000)
 except OSError: pass

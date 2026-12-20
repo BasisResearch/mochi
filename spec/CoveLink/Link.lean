@@ -59,6 +59,45 @@ initialize debugLink : Bool ← return (← IO.getEnv "COVE_LINK_DEBUG") == some
 def defaultPort : Nat := 7767
 /-- Frame bytes per datagram (1200 less the 12-byte header). -/
 def room : Nat := 1188
+
+/-- Long open requests use numbered 1 KiB pieces inside ordinary open frames.
+A JSON object starts with '{', so a zero byte distinguishes a piece. -/
+def openChunk : Nat := 1024
+def maxOpenChunks : Nat := 128
+def maxOpenBytes : Nat := openChunk * maxOpenChunks
+
+def openFrames (chan : Nat) (spec : List UInt8) : Array Frame := Id.run do
+  if Wire.frameSize (.opn chan spec) ≤ room then return #[.opn chan spec]
+  let bytes := spec.toArray
+  let count := (bytes.size + openChunk - 1) / openChunk
+  return (Array.range count).map fun i =>
+    .opn chan (0 :: i.toUInt8 :: count.toUInt8 ::
+      (bytes.extract (i * openChunk) ((i + 1) * openChunk)).toList)
+
+structure PendingOpen where
+  pieces : Array (Option (List UInt8))
+  expires : Nat
+  deriving Inhabited
+
+/-- Collect reordered or duplicated pieces. The sender continues retrying
+until normal channel credit arrives. -/
+def collectOpen (old : Option PendingOpen) (now : Nat) (spec : List UInt8) :
+    Except String (Option PendingOpen × Option (List UInt8)) := do
+  match spec with
+  | 0 :: index :: count :: bytes =>
+    let i := index.toNat
+    let n := count.toNat
+    if n < 2 || n > maxOpenChunks || i ≥ n || bytes.isEmpty ||
+        bytes.length > openChunk || (i + 1 < n && bytes.length != openChunk) then
+      throw "invalid open request fragment"
+    let pending := old.getD { pieces := Array.replicate n none, expires := now + 30000 }
+    if pending.pieces.size != n then throw "inconsistent open request fragments"
+    let pieces := pending.pieces.set! i (some bytes)
+    if pieces.all Option.isSome then
+      return (none, some (pieces.toList.flatMap (·.getD [])))
+    return (some { pending with pieces }, none)
+  | _ => return (none, some spec)
+
 /-- Frames of one channel in flight. -/
 def credWin : Nat := 512
 /-- Frames a channel's local writer may hold before credit stops. -/
@@ -202,10 +241,11 @@ structure Chan where
   grantAt : Nat := 0
   /-- Frames of the channel received from the peer (credit to grant). -/
   recvd : Nat := 0
-  /-- Mac side: the spec, repeated as `opn` until the host answers. -/
-  spec : List UInt8 := []
+  /-- Mac side: open frames, repeated until the host answers. -/
+  opens : Array Frame := #[]
   heard : Bool := true
   opnAt : Nat := 0
+  opnNext : Nat := 0
 
 def Chan.pending (c : Chan) : Nat := c.q.size - c.head
 
@@ -231,6 +271,7 @@ structure LinkSt where
   rr : Nat := 0
   seq : Nat := 0
   ctl : Array Frame := #[]
+  pendingOpens : Std.HashMap Nat PendingOpen := {}
   -- receiving: for `rpt`
   rxHi : Nat := 0
   rxCount : Nat := 0
@@ -254,6 +295,12 @@ structure LinkSt where
   rptAt : Nat := 0
   helloAt : Nat := 0
   dumpAt : Nat := 0
+  /-- Channels this side closed, with when to stop saying so: a `cls` is one
+  datagram and may be lost, which left the host's end (a holder, a pipe's
+  program) open until the whole link went idle. Repeated with the pings for
+  3 s; a `cls` for a channel the peer no longer has is ignored, and ids are
+  not reused within a link incarnation. -/
+  closing : Array (Nat × Nat) := #[]
 
 def LinkSt.find (L : LinkSt) (c : Nat) : Option Chan := L.chans.find? (·.id == c)
 def LinkSt.update (L : LinkSt) (c : Nat) (f : Chan → Chan) : LinkSt :=
@@ -365,6 +412,9 @@ def LinkSt.tick (L : LinkSt) (now : Nat) (mac : Bool) : IO LinkSt := do
   -- Pings every 250 ms: pacing watches the round trip for a queue building.
   if L.pingAt ≤ now then
     L := { L with ctl := L.ctl.push (.ping now), pingAt := now + 250 }
+    for (c, stopAt) in L.closing do
+      if now < stopAt then L := { L with ctl := L.ctl.push (.cls c (utf8 "detached")) }
+    L := { L with closing := L.closing.filter (now < ·.2) }
   if L.rptAt ≤ now then
     L := { L with ctl := L.ctl.push (.rpt L.rxHi L.rxCount), rptAt := now + 100 }
   let mut cs := #[]
@@ -381,8 +431,12 @@ def LinkSt.tick (L : LinkSt) (now : Nat) (mac : Bool) : IO LinkSt := do
     if c.cr.sent - c.cr.acked ≥ c.cr.win && c.crAt + 2 * L.rtt + 200 ≤ now then
       c := { c with cr := { c.cr with acked := c.cr.sent }, crAt := now }
     if mac && !c.heard && c.opnAt ≤ now then
-      L := { L with ctl := L.ctl.push (.opn c.id c.spec) }
-      c := { c with opnAt := now + max 200 (2 * L.rtt) }
+      let frames := c.opens
+      let stop := min frames.size (c.opnNext + 8)
+      L := { L with ctl := L.ctl ++ frames.extract c.opnNext stop }
+      c := if stop == frames.size then
+        { c with opnAt := now + max 200 (2 * L.rtt), opnNext := 0 }
+      else { c with opnAt := now + 20, opnNext := stop }
     cs := cs.push c
   return { L with chans := cs }
 
@@ -737,24 +791,34 @@ def openHolder (spec : Json) : IO UInt32 := do
   let home := (← IO.getEnv "HOME").getD "/"
   let shell := (← IO.getEnv "SHELL").getD "/bin/sh"
   let mut cwd := (spec.getObjValAs? String "cwd").toOption.getD ""
-  unless cwd != "" && (← System.FilePath.isDir cwd) do cwd := home
+  unless cwd != "" && (← System.FilePath.isDir cwd) do
+    -- A pipe's missing directory is its program's error (exit 127), not home.
+    unless (spec.getObjValAs? Bool "pipe").toOption.getD false && cwd != "" do cwd := home
   let me ← IO.appPath
   -- `tcp`: a forwarded connection (`cove-link forward`): the holder connects to it.
   let tcp := (spec.getObjValAs? String "tcp").toOption
   let cmd := (spec.getObjValAs? (Array String) "cmd").toOption.getD #[]
+  -- `sh`: a command line for this host's login shell (`$SHELL -c`, as ssh runs one).
+  let cmd := match (spec.getObjValAs? String "sh").toOption with
+    | some line => #[shell, "-c", line]
+    | none => cmd
   let cmd := match tcp with
     | some t => #["tcp", t]   -- what `ls` shows; the holder connects itself
     | none => if cmd.isEmpty then #[shell, "-l"] else cmd
   let rows := (spec.getObjValAs? Nat "rows").toOption.getD 24
   let cols := (spec.getObjValAs? Nat "cols").toOption.getD 80
   let env := envKeys.filterMap fun k => ((spec.getObjValD "env").getObjValAs? String k).toOption.map (s!"{k}={·}")
+  let proc := (spec.getObjValAs? Bool "pipe").toOption.getD false
   let args := #["hold", sess, "--cwd", cwd, "--size", s!"{rows}x{cols}"] ++ (match tcp with | some t => #["--tcp", t] | none => #[]) ++
+    (if proc then #["--proc"] else #[]) ++
     (env.foldl (fun a e => a ++ #["--env", e]) #[]) ++ #["--"] ++ cmd
   -- Detached: the holder outlives this daemon (a restart of it, an upgrade).
   let sdir ← sessDir sess
   IO.FS.createDirAll sdir
   let errTo := if debugLink then (sdir / "holder.err").toString else "/dev/null"
+  let path := (← IO.getEnv "PATH").getD "/usr/bin:/bin"
   let _ ← IO.Process.spawn { cmd := "/bin/sh", args := #["-c", s!"nohup \"$0\" \"$@\" </dev/null >/dev/null 2>>'{errTo}' &", me.toString] ++ args,
+                             env := #[("PATH", some s!"{home}/.local/bin:{path}")],
                              stdin := .null, stdout := .null, stderr := .null, setsid := true }
   for _ in [0:100] do
     IO.sleep 30
@@ -790,7 +854,10 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
           let L ← L.tick now false
           let (L, ds) := L.turns now
           set L
-          return (L.peer, ds, decide (now - L.lastRx > idleMs))
+          -- A silent link with no channels holds nothing (a `reach` probe,
+          -- answered, is one): gone after 10 s, not left pinging for two minutes.
+          let limit := if L.chans.isEmpty then min idleMs 10000 else idleMs
+          return (L.peer, ds, decide (now - L.lastRx > limit))
         if let some to := to then sendAll sock to ds
         if idle then
           -- A link silent for two minutes is gone (its client restarted elsewhere): close its channels.
@@ -799,6 +866,7 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
             if debugLink then IO.eprintln s!"daemon: link {lid} idle: closing"
             c.loc.stop
           links.atomically (modify (·.erase lid))
+          IO.eprintln s!"cove-link daemon: link {lid} idle: dropped ({L.chans.size} channels)"
       trace "L.pass1" 0
       kick.wait
   -- The receiver.
@@ -851,15 +919,29 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
             -- A new client incarnation on this link (not the first one heard): its channels are gone.
             if debugLink then IO.eprintln s!"daemon: new client incarnation {c} (was {L.peerInc}): closing {L.chans.size} channels"
             for ch in L.chans do ch.loc.stop
-            L := { L with chans := #[], peerInc := c }
+            L := { L with chans := #[], pendingOpens := {}, peerInc := c }
           L := { L with ctl := L.ctl.push (.hello L.myInc c) }
         | .opn c spec =>
           match L.find c with
           | some ch =>
             -- Already open: say so (any frame of the channel will do).
             L := { L with ctl := L.ctl.push (.credit c ch.granted) }
-          | none => opens := opens.push (c, spec)
+          | none =>
+            if (← opening.get).contains (dg.link, c) then continue
+            let pending := L.pendingOpens.filter fun _ p => now < p.expires
+            L := { L with pendingOpens := pending }
+            if spec.head? == some 0 && pending.size ≥ 16 && !pending.contains c then
+              L := { L with ctl := L.ctl.push (.cls c (utf8 "too many pending open requests")) }
+            else
+              match collectOpen (pending.get? c) now spec with
+              | .ok (some p, _) => L := { L with pendingOpens := pending.insert c p }
+              | .ok (none, result) =>
+                L := { L with pendingOpens := pending.erase c }
+                if let some full := result then opens := opens.push (c, full)
+              | .error e =>
+                L := { L with pendingOpens := pending.erase c, ctl := L.ctl.push (.cls c (utf8 e)) }
         | .cls c _ =>
+          L := { L with pendingOpens := L.pendingOpens.erase c }
           if let some ch := L.find c then
             if debugLink then IO.eprintln s!"daemon: cls from the peer for channel {c}"
             ch.loc.stop
@@ -906,7 +988,7 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
 
 def linkSock (host : String) : IO System.FilePath := do
   let home := (← IO.getEnv "HOME").getD "/tmp"
-  return (home : System.FilePath) / ".cache" / "cove-link" / "l" / s!"{host}.sock"
+  return (home : System.FilePath) / ".cache" / "cove-link" / "l2" / s!"{host}.sock"
 
 def resolveHost (host : String) : IO IPv4Addr := do
   if let some a := ip4 host then return a
@@ -1018,12 +1100,14 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
                 -- The host daemon restarted: open every channel again; the streams resume from their acks.
                 let mut cs := #[]
                 for c in L.chans do
-                  cs := cs.push { c with heard := false, opnAt := 0, cr := { win := credWin }, base := ← c.loc.written.get,
+                  cs := cs.push { c with heard := false, opnAt := 0, opnNext := 0, cr := { win := credWin }, base := ← c.loc.written.get,
                                          granted := 0, recvd := 0, crAt := now }
                 L := { L with chans := cs }
               L := { L with peerInc := di }
           | .cls c why =>
             if let some ch := L.find c then
+              let why := if ch.opens.size > 1 && ofUtf8 why == "bad spec" then
+                utf8 "host rejected the fragmented open request; update mosshid" else why
               ch.loc.push [.cls 0 why]
               L := L.update c fun x => { x with heard := true }
           | .credit c n =>
@@ -1063,10 +1147,14 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
         match spec with
         | none => fdClose fd
         | some s =>
+          if s.length > maxOpenBytes then
+            try fdWrite fd (msgBytes 0 [.cls 0 (utf8 s!"open request exceeds {maxOpenBytes} bytes")]) catch _ => pure ()
+            fdClose fd
+            return
           let loc ← Local.new fd
           let now ← IO.monoMsNow
           st.atomically do
-            let mut ch : Chan := { id := c, loc, spec := s, heard := false, crAt := now }
+            let mut ch : Chan := { id := c, loc, opens := openFrames c s, heard := false, crAt := now }
             for f in early do ch := ch.enqueue f
             modify fun L => { L with chans := L.chans.push ch }
           let _ ← IO.asTask (prio := .dedicated) loc.loop
@@ -1080,7 +1168,9 @@ def linkd (host : String) (addr : Option String) (port : Nat) : IO UInt32 := do
           let onEnd : IO Unit := do
             lastUse.set (← IO.monoMsNow)
             st.atomically do
-              modify fun L => { L with chans := L.chans.filter (·.id != c), ctl := L.ctl.push (.cls c (utf8 "detached")) }
+              let now ← IO.monoMsNow
+              modify fun L => { L with chans := L.chans.filter (·.id != c), ctl := L.ctl.push (.cls c (utf8 "detached")),
+                                       closing := L.closing.push (c, now + 3000) }
           let bufR ← IO.mkRef rest
           poller.add { fd, link := 0, st, c, loc, buf := bufR, sock, to := some to, onEnd, paused := ← IO.mkRef false }
   -- Stay while anything is attached, and a minute after.
@@ -1120,8 +1210,51 @@ def attachRemote (host : String) (addr : Option String) (port : Nat) (sess cwd :
     if let some v := (← IO.getEnv k) then env := (k, toJson v) :: env
   let spec := Json.mkObj [("session", toJson sess), ("cwd", toJson cwd), ("cmd", toJson cmd), ("rows", toJson rows.toNat),
     ("cols", toJson cols.toNat), ("create", toJson create), ("env", Json.mkObj env)]
-  -- Keep trying for a day: the link reconnects through sleeps and network changes.
-  attachWith sess (connectLinkd host addr port) [.opn 0 (utf8 spec.compress)] (persistMs := 86400000) (predict := predict)
+  let bytes := utf8 spec.compress
+  if bytes.length > maxOpenBytes then
+    IO.eprintln s!"cove-link: open request exceeds {maxOpenBytes} bytes"
+    return 2
+  -- Keep trying for a day after opening: the link reconnects through sleeps and network changes.
+  attachWith sess (connectLinkd host addr port) [.opn 0 bytes] (persistMs := 86400000) (predict := predict)
+    (openTimeoutMs := if frameLen (.opn 0 bytes) + 10 > room then 30000 else 0)
+
+/-! ## Pipe mode: `mosshi run`
+
+One command on the host, without a terminal: this process's stdin is its
+stdin (the end of it closes the program's), its stdout and stderr come back
+apart (`Hold.procRecord`), and the result is its exit code. Like a terminal
+session it rides the reliable streams, so it survives the network dropping and
+the Mac sleeping. -/
+
+/-- Split `procRecord`s back into stdout and stderr; returns what is left of
+an unfinished record. -/
+partial def demux (buf : ByteArray) (out err : ByteArray → IO Unit) : IO ByteArray := do
+  if buf.size < 5 then return buf
+  let n := buf[1]!.toNat + (buf[2]!.toNat <<< 8) + (buf[3]!.toNat <<< 16) + (buf[4]!.toNat <<< 24)
+  if buf.size < 5 + n then return buf
+  let b := buf.extract 5 (5 + n)
+  if buf[0]! == 2 then err b else out b
+  demux (buf.extract (5 + n) buf.size) out err
+
+def run (host : String) (addr : Option String) (port : Nat) (cwd : String) (line : String) : IO UInt32 := do
+  let sess := s!"run-{(← IO.monoNanosNow) % 1000000000000}-{← IO.rand 0 999999}"
+  let mut env : List (String × Json) := []
+  for k in ["LANG", "LC_ALL", "LC_CTYPE"] do
+    if let some v := (← IO.getEnv k) then env := (k, toJson v) :: env
+  let spec := fun (create : Bool) => utf8 (Json.mkObj [("session", toJson sess),
+    ("create", toJson create), ("pipe", toJson true), ("cwd", toJson cwd),
+    ("sh", toJson line), ("env", Json.mkObj env)]).compress
+  let first := spec true
+  let again := spec false
+  if again.length > maxOpenBytes then
+    IO.eprintln s!"cove-link: open request exceeds {maxOpenBytes} bytes"
+    return 2
+  let pend ← IO.mkRef ByteArray.empty
+  let wr : ByteArray → IO Unit := fun b => do
+    let rest ← demux ((← pend.get) ++ b) (fun x => fdWrite 1 x) (fun x => fdWrite 2 x)
+    pend.set rest
+  attachWith sess (connectLinkd host addr port) [.opn 0 first] (persistMs := 600000)
+    (pipe := true) (again := some [.opn 0 again]) (rd := fdRead 0 65536) (wr := wr)
 
 /-! ## Forwarded connections (L4: `mochi land --remote` over the link)
 

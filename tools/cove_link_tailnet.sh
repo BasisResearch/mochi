@@ -48,7 +48,7 @@ SH
 cleanup() {
   $R "sh $RD/shape.sh clear" || true
   # KEEP=DIR: linkd's log (COVE_LINK_DEBUG=1 for its per-second state) kept there.
-  [ -n "${KEEP:-}" ] && mkdir -p "$KEEP" && cp "$TH"/.cache/cove-link/l/*.log "$KEEP"/ 2>/dev/null
+  [ -n "${KEEP:-}" ] && mkdir -p "$KEEP" && cp "$TH"/.cache/cove-link/l2/*.log "$KEEP"/ 2>/dev/null
   rm -rf "$TH"
   sh "$W/shape.sh" shape 0 0 || true
   pkill -f "$CR attach --session (storm|echo)-" 2>/dev/null || true

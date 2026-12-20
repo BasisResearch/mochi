@@ -1,0 +1,18 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H24-private-wiring",
+  "state": "review",
+  "owner": "host",
+  "ord": 190240,
+  "title": "Private projects, steps 3 and 4: wired and gated in the workspace, not landed",
+  "detail": "Prepared in ws/hostp on the lead's instruction while step 2 is held. NOT LANDED: step 2 has to be on main first, and MEM's resolve touches the same file.",
+  "daemon": "spec/Mochid.lean: a `priv : Bool` field on Daemon beside `prov`, set from `--private`; both checkHead call sites now checkHeadP with d.priv; and the privacy marker on BOTH `ready on` lines -- the loaded one and the MAPPED one, which is the one production actually runs and which I had missed on the first pass. `lake build mochid` completes successfully (1657 jobs).",
+  "projects_cmd": "`mochid projects` now reads parseP: `check` names the private ones separately, `list` prints public|private as a seventh field (the box's scripts read the first six positionally and tools/health/registry.py reads three, so appending is safe), and `caddy` uses caddyP so a private project gets no route under the public host at all.",
+  "shell": "mochi-project-env gains PRIVATE=${7:-public} and an is_private() that FAILS CLOSED -- a value that is neither public nor private is treated as private, so a misspelt field or an old-but-not-empty binary cannot publish a store. mochid-project passes --private. mochi-after-land exits 0 without building anything for a private project and the index lists only public projects. mochi-github-sync REFUSES (exit 1, not a skip). mochi-statement-check writes no verdict page. install.sh generates a per-project token for a private project rather than copying mochi's, refuses a registry that says both `private` and a GitHub repo, and disables mochi-mirror@NAME.path -- so marking an existing project private and re-running takes its pages out of service.",
+  "gate": "tools/remote/private_test.sh, new, and it PASSES: `private_test: ok`. It runs the public daemon FIRST to record what each route answers on that store, then the private one, and checks the runtime counterpart of checkHeadP_public -- with the token a private project answers exactly what a public one does, without it every route is 401. Hard-coding 200 was my first version and it was wrong: a freshly init-ed store answers 404 for /api/project on a PUBLIC daemon too, which is not a privacy effect. Six routes including /api/ckpt/log, which streams a whole store and is the worst one to leave open. Plus the registry checks: list prints the flag, caddy omits the private project and keeps the public one, and a typo in the fifth field is refused.",
+  "decisions_taken": "Lead 2026-12-20: forge pages for a private project are NOT BUILT (my recommendation). Token 0640 root:mochi is fine. H16 (--hot for a new project) is untouched here and still open -- a new private project would still get no --hot and so still could not land, which is a separate problem from privacy.",
+  "next": "Land after step 2 lands, and after MEM's resolve so I am not landing across it.",
+  "rebased": "2026-12-20: re-applied onto a fresh workspace at head 1957 rather than landed from the 1927 base, per the lead's recipe. Both the Lean and the shell wiring were re-applied BY ANCHOR (two scripts that assert each anchor's exact text and count and refuse a partial patch) rather than by copying my files over, so anything else that moved on main since 1927 survives. All eight Lean anchors and all nine shell anchors applied cleanly, which also says Mochid.lean moved but not in the regions this touches. lake build mochi mochid: 1779 jobs, successful. private_test.sh: ok. no_sorry_text: 0 found."
+ }
+]

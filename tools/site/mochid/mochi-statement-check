@@ -5,6 +5,13 @@
 set -eu
 . "${MOCHI_BIN_DIR:-/srv/mochid/bin}/mochi-project-env"
 project "${1:-mochi}"
+# Board H12: the statement verdicts are written under the public forge tree
+# ($WWW/statements/NAME.json) and carry theorem names, so a private project gets no
+# verdict page. Exits 0: the path unit fires on every landing and this is not an error.
+if is_private; then
+  echo "mochi-statement-check $NAME: private (registry); no statement page is written"
+  exit 0
+fi
 exec python3 - "$BIN" "$NAME" "$PORT" "${MOCHI_WWW:-/var/www/mochi}" \
   "${MOCHI_STATEMENTS_DIR:-/var/lib/mochi/statements}" \
   "${MOCHI_BUILD_CACHE:-${MOCHI_WWW:-/var/www/mochi}/build-cache}" \
@@ -45,6 +52,18 @@ if not token.is_file():
     token = Path(env.get('MOCHI_TOKEN_FILE', '/etc/mochid/token'))
 env['MOCHI_TOKEN'] = token.read_text().strip() if token.is_file() else ''
 receipt = w / 'green.json'
+
+
+def compact(path, value):
+    # The client reads this with Mochi/Forge/Json.lean's parser, which accepts no
+    # whitespace between tokens (it was written for the forge's own compact output).
+    # A pretty-printed pointer parses nowhere, so this one is written without any.
+    tmp = path.with_name(path.name + '.tmp')
+    with tmp.open('w') as f:
+        json.dump(value, f, separators=(',', ':'))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
 
 
 def atomic(path, value):
@@ -206,9 +225,9 @@ def save_green(head, out):
     g = dict(head, schema=2, nodes=new.name, nodes_sha256=digest(new),
              decls_sha256=digest(decls))
     atomic(receipt, g)
-    atomic(public_green, dict(at=head['at'], heads=head['heads'], context=head['context'],
-                              checked=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-                              schema=2))
+    compact(public_green, dict(at=head['at'], heads=head['heads'], context=head['context'],
+                               checked=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+                               schema=2))
     if old:
         for suffix in ('', '.decls'):
             (w / (old['nodes'] + suffix)).unlink(missing_ok=True)

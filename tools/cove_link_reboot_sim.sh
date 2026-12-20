@@ -38,7 +38,7 @@ cleanup() {
   pkill -9 -f "cove-link linkd $H" 2>/dev/null || true
   pkill -9 -f "[:] cove-reboot-prog-$$" 2>/dev/null || true
   pkill -9 -f "cove-link hold $S" 2>/dev/null || true
-  rm -f "$HOME/.cache/cove-link/l/$H.sock" "$HOME/.cache/cove-link/l/$H.log"
+  rm -f "$HOME/.cache/cove-link/l2/$H.sock" "$HOME/.cache/cove-link/l2/$H.log"
   rm -rf "$D"
 }
 trap cleanup EXIT

@@ -3,11 +3,25 @@
 # snapshot(), a copy of its store that needs no lock (docs/mochid.md, "Projects"), and
 # headws(), a checkout of main's head asked of the project's own daemon.
 BIN=${MOCHI_BIN_DIR:-/srv/mochid/bin}; REG=${MOCHI_PROJECTS:-/etc/mochid/projects}
-project() { # project NAME: sets NAME PORT STORE MIRROR REPO BRANCH, or fails
+project() { # project NAME: sets NAME PORT STORE MIRROR REPO BRANCH PRIVATE, or fails
   line=$($BIN/mochid projects list "$REG" | awk -v n="$1" '$1 == n') || return 1
   [ -n "$line" ] || { echo "no project $1 in $REG" >&2; return 1; }
   set -- $line
   NAME=$1 PORT=$2 STORE=$3 MIRROR=$4 REPO=$5 BRANCH=$6
+  # The seventh field is public|private (board H12). An older mochid that does not print
+  # it leaves $7 empty, which reads as public -- the same default the registry has.
+  PRIVATE=${7:-public}
+}
+
+# is_private: true when the project set by `project` is private. One place decides, and a
+# value that is neither `public` nor `private` fails CLOSED (treated as private) rather
+# than publishing a store because a field was misspelt or a binary was old-but-not-empty.
+is_private() {
+  case "${PRIVATE:-public}" in
+    public) return 1 ;;
+    private) return 0 ;;
+    *) echo "mochi-project-env: $NAME: unknown privacy '$PRIVATE'; treating as private" >&2; return 0 ;;
+  esac
 }
 # snapshot DIR: a copy of $STORE's store in DIR/.mochi (and mochid's flags table beside it). The mochid daemon holds the store
 # lock for its whole life, so nothing that takes the lock (mogi export, a locked mochi

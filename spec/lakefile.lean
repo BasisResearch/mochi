@@ -174,7 +174,7 @@ target coveLinkC pkg : System.FilePath := do
 
 /-- `cove-link`'s modules outside the proofs (the Codex app-server client, UDP, the shim's Lean side). -/
 lean_lib CoveLinkIO where
-  roots := #[`CoveLink.Rpc, `CoveLink.Udp, `CoveLink.Sys, `CoveLink.Predict, `CoveLink.Hold, `CoveLink.TestRelay, `CoveLink.Link]
+  roots := #[`CoveLink.Rpc, `CoveLink.Udp, `CoveLink.Sys, `CoveLink.Predict, `CoveLink.Hold, `CoveLink.TestRelay, `CoveLink.Link, `CoveLink.Xfer]
 
 /-- Tests of every function in the C shim (`docs/TCB.md`, "cove-link"). -/
 lean_exe linkshim_test where

@@ -123,6 +123,12 @@ def published_green(script, root, bindir, state):
     assert "checked" in g and g.get("schema") == 2, g
     for secret in ("nodes", "nodes_sha256", "decls_sha256"):
         assert secret not in g, "the published pointer carries %s, which is the state dir's" % secret
+    # Mochi/Forge/Json.lean's parser, which is what every client reads this with,
+    # accepts no whitespace between tokens: a pretty-printed pointer parses nowhere.
+    raw = pub.read_text()
+    outside = "".join(raw.split('"')[::2])        # everything not inside a string
+    assert not any(c in outside for c in " \n\t"), \
+        "the published pointer has whitespace between tokens, which no client can parse: %r" % raw[:120]
 
 
 def unconfirmed_is_not_red(script, root, bindir, state):

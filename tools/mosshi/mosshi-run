@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""mosshi-run HOST [--pipe] [-t SECONDS] [--cwd DIR] -- CMD...
+
+Run one command on HOST over the Cove link (mosshi, the link daemon on
+port 7767). Link only, never ssh: if HOST's mosshid doesn't answer, it fails
+with exit 255 and says so. HOST may be the hosts-file name or any alias/IP
+listed for it in ~/.config/cove-remote/routes.
+
+With --pipe, stdin, stdout and stderr are separate binary streams.
+Without --pipe, the command runs in a PTY:
+  - stdin is /dev/null; nothing is forwarded;
+  - stderr comes back merged into stdout, through a pty (CMD sees a tty,
+    TERM=dumb), so output is text, not binary-safe;
+  - CMD runs under the remote $SHELL -c (zsh reads ~/.zshenv, as with ssh),
+    starting in DIR (default: the remote home); a missing DIR is exit 1.
+Exit status: CMD's own status. 124 on timeout. In pipe mode the timeout
+ends the local wait. PTY mode also kills the remote process tree. 255 if
+the daemon does not answer the initial probe.
+"""
+import os, re, signal, subprocess, sys, tempfile, time, random, shlex
+
+COVE = os.path.expanduser("~/Documents/code/kitty/cove")
+LINK = os.environ.get("COVE_LINK_BIN", f"{COVE}/bin/cove-link")
+CFG = os.path.expanduser("~/.config/cove-remote")
+
+
+def die(msg, rc=2):
+    print(f"mosshi-run: {msg}", file=sys.stderr)
+    sys.exit(rc)
+
+
+def read_cfg(name):
+    try:
+        return [l.split() for l in open(f"{CFG}/{name}") if l.strip() and not l.startswith("#")]
+    except OSError:
+        return []
+
+
+args = sys.argv[1:]
+if not args or args[0] in ("-h", "--help"):
+    print(__doc__.strip(), file=sys.stderr)
+    sys.exit(2)
+want, args = args[0], args[1:]
+limit, cwd, pipe = 600.0, None, False
+while args and args[0] != "--":
+    if args[0] == "--pipe":
+        pipe, args = True, args[1:]
+    elif args[0] == "-t" and len(args) > 1:
+        try:
+            limit = float(args[1])
+        except ValueError:
+            die(f"-t wants seconds, got {args[1]!r}")
+        if limit <= 0:
+            die("-t must be positive")
+        args = args[2:]
+    elif args[0] == "--cwd" and len(args) > 1:
+        cwd, args = args[1], args[2:]
+    else:
+        die(f"unknown option {args[0]!r}")
+if args[:1] == ["--"]:
+    args = args[1:]
+if not args:
+    die("no command")
+cmd = " ".join(args)
+
+mosshi = {f[0]: f[2] for f in read_cfg("hosts") if len(f) >= 3 and f[1] == "mosshi"}
+host = None
+for h, addr in mosshi.items():
+    aliases = {h.lower(), addr.split(":", 1)[0]}
+    for f in read_cfg("routes"):
+        if f[0] == h:
+            aliases |= {a.split("@")[-1].lower() for a in f[1:]}
+    if want.lower() in aliases:
+        host = h
+if not host:
+    die(f"{want} has no `mosshi ADDR:PORT` line in {CFG}/hosts")
+ip, sep, port = mosshi[host].rpartition(":")
+if not sep:
+    ip, port = port, "7767"
+base = ["--host", host, "--addr", ip, "--port", port]
+
+if subprocess.run([LINK, "reach", *base, "--ms", "4000"],
+                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+    die(f"mosshid on {host} ({mosshi[host]}) did not answer; not falling back to ssh", 255)
+
+if pipe:
+    argv = [LINK, "mosshi", "run", host]
+    if cwd is not None:
+        argv += ["--cwd", cwd]
+    try:
+        sys.exit(subprocess.run([*argv, "--", cmd], timeout=limit).returncode)
+    except subprocess.TimeoutExpired:
+        die(f"timed out after {limit:g}s", 124)
+
+pre = "exec </dev/null; TERM=dumb; export TERM; "
+if cwd:
+    pre += f"cd {shlex.quote(cwd)} || exit 1; "
+wrapped = pre + 'exec "${SHELL:-/bin/sh}" -c "$1"'
+
+
+def run_link(sess, script_argv, out):
+    return subprocess.Popen(
+        ["script", "-q", "/dev/null", LINK, "attach", *base, "--predict", "off", "--create",
+         sess, "--", *script_argv],
+        stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+
+
+def killpg(p):
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    p.wait()
+
+
+def kill_remote(sess):
+    """Kill the remote session's whole process tree (hold and every descendant)."""
+    k = ('tree() { for c in $(pgrep -P "$1"); do tree "$c"; done; echo "$1"; }; '
+         f'for h in $(pgrep -f "cove-link hol[d] {sess} "); do kill -9 $(tree "$h") 2>/dev/null; done')
+    with open(os.devnull, "wb") as dn:
+        p = run_link(f"{sess}-kill", ["/bin/sh", "-c", k], dn)
+        try:
+            p.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            pass
+        killpg(p)  # the attach client never exits on its own
+
+
+sess = f"mrun-{os.getpid()}-{random.randrange(1 << 30)}"
+done = re.compile(rb"\[cove-link: " + re.escape(sess.encode()) + rb" exited \((-?\d+)\)\]")
+out = tempfile.NamedTemporaryFile(prefix="mosshi-run", delete=False)
+proc, finished = None, False
+
+
+def abort(signum, _):
+    if proc:
+        killpg(proc)
+        if not finished:
+            kill_remote(sess)
+    try:
+        os.unlink(out.name)
+    except OSError:
+        pass
+    sys.exit(128 + signum)
+
+
+for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+    signal.signal(s, abort)
+
+proc = run_link(sess, ["/bin/sh", "-c", wrapped, "mosshi-run", cmd], out)
+rc, data, deadline = None, b"", time.monotonic() + limit
+with open(out.name, "rb") as f:
+    while True:
+        chunk = f.read()
+        if chunk:
+            data += chunk
+            m = done.search(data, max(0, len(data) - len(chunk) - 200))
+            if m:
+                rc = int(m.group(1))
+                break
+        elif proc.poll() is not None or time.monotonic() >= deadline:
+            data += f.read()
+            break
+        else:
+            time.sleep(0.05)
+finished = rc is not None
+killpg(proc)  # the attach client never exits on its own
+os.unlink(out.name)
+
+m = done.search(data)
+body = data[:m.start()] if m else data
+body = re.sub(rb"^(\^D)?(\x08)*", b"", body)       # the pty's EOF echo
+body = body.replace(b"\r\n", b"\n")
+if m and body.endswith(b"\n"):
+    body = body[:-1]                                # the link's own newline before its exit line
+sys.stdout.buffer.write(body)
+sys.stdout.flush()
+if finished:
+    sys.exit(rc)
+if time.monotonic() >= deadline:
+    kill_remote(sess)
+    die(f"timed out after {limit:g}s; killed the remote command (session {sess})", 124)
+kill_remote(sess)
+die(f"link to {host} ended before the command reported an exit (session {sess})", 255)

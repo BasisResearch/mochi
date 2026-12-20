@@ -325,6 +325,11 @@ structure State where
   program's stdin is closed. -/
   eofAt : Option Nat := none
   inClosed : Bool := false
+  /-- Pipe mode: a client has been ready (acked the output once). A program
+  that ends before its client's connection arrives (`true`) must wait for it:
+  leaving at once took the session, and the exit, away from a client still on
+  its way (it waited ten minutes for an exit that never came). -/
+  seen : Bool := false
 
 def outCfg : Cfg := { policy := .graced, cap := 8 * 1024 * 1024, grace := 30000, rto := 1000 }
 
@@ -502,9 +507,56 @@ def tcpProg (target : String) : IO Prog := do
   return { pid := 0, read, write := fun b => (c.send b).block, closeIn := try (c.shutdown).block catch _ => pure (),
            resize := fun _ _ => pure (), wait }
 
+/-- A record of a pipe program's output: `[tag][len u32 le][bytes]`, tag 1 for
+its stdout and 2 for its stderr, so the client (`cove-link run`) splits them again. -/
+def procRecord (tag : UInt8) (b : ByteArray) : ByteArray :=
+  let n := b.size
+  (ByteArray.mk #[tag, n.toUInt8, (n >>> 8).toUInt8, (n >>> 16).toUInt8, (n >>> 24).toUInt8]) ++ b
+
+/-- A program on pipes (`cove-link run`, `mosshi run`): no terminal. Its stdout
+and stderr go into the output stream as `procRecord`s; the end of the input
+stream closes its stdin; its exit code is the session's. -/
+def procProg (argv : Array String) (cwd : String) (env : List (String × String)) : IO Prog := do
+  let some exe := argv[0]? | throw (IO.userError "no command")
+  if cwd != "" && !(← System.FilePath.isDir cwd) then throw (IO.userError s!"no such directory {cwd}")
+  let dir : Option System.FilePath := if cwd == "" then none else some cwd
+  let envs : Array (String × Option String) := (env.map fun (k, v) => (k, some v)).toArray
+  let cfg : IO.Process.SpawnArgs := {
+    cmd := exe, args := argv.extract 1 argv.size, cwd := dir, env := envs
+    stdin := .piped, stdout := .piped, stderr := .piped, setsid := true }
+  let child ← IO.Process.spawn cfg
+  let (stdin, child) ← child.takeStdin
+  let inH ← IO.mkRef (some stdin)
+  let q ← Std.Mutex.new ((#[] : Array ByteArray), (2 : Nat))
+  let sig ← Signal.new
+  let pumpH := fun (tag : UInt8) (h : IO.FS.Handle) => IO.asTask (prio := .dedicated) do
+    repeat
+      let b ← try h.read 65536 catch _ => pure .empty
+      q.atomically do
+        modify fun (xs, n) => if b.isEmpty then (xs, n - 1) else (xs.push (procRecord tag b), n)
+      sig.notify
+      if b.isEmpty then break
+  let _ ← pumpH 1 child.stdout
+  let _ ← pumpH 2 child.stderr
+  let read : IO ByteArray := do
+    repeat
+      let (xs, n) ← q.atomically do
+        let (xs, n) ← get
+        set ((#[] : Array ByteArray), n)
+        return (xs, n)
+      if !xs.isEmpty then return xs.foldl (· ++ ·) .empty
+      if n == 0 then return .empty
+      sig.wait
+    return .empty
+  let write : ByteArray → IO Unit := fun b => do
+    if let some h := ← inH.get then
+      try h.write b; h.flush catch _ => pure ()
+  return { pid := 0, read, write, closeIn := inH.set none, resize := fun _ _ => pure (),
+           wait := do return some (← child.wait).toNat }
+
 def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array String) (env : List (String × String) := [])
-    (tcp : Option String := none) : IO UInt32 := do
-  let pipe := tcp.isSome
+    (tcp : Option String := none) (proc : Bool := false) : IO UInt32 := do
+  let pipe := tcp.isSome || proc
   let dir ← sessDir sess
   IO.FS.createDirAll dir
   let sockPath := (dir / "sock").toString
@@ -524,7 +576,12 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
   let envAll := env.filter (fun (k, _) => k != "COVE_SESSION") ++ [("COVE_SESSION", sess), ("COVE", "1")]
   let prog ← match tcp with
     | some t => try tcpProg t catch e => do IO.eprintln s!"cove-link: {t}: {e}"; return 1
-    | none => ptyProg <$> ptySpawnEnv argv cwd envAll rows cols
+    | none =>
+      -- A program that cannot start (no such command, no such directory) is
+      -- still a session: one that says why on its stderr and exits 127.
+      if proc then try procProg argv cwd envAll catch e =>
+        procProg #["/bin/sh", "-c", "printf '%s\\n' \"$0\" >&2; exit 127", s!"cove-link: {argv[0]?.getD ""}: {e}"] "" envAll
+      else ptyProg <$> ptySpawnEnv argv cwd envAll rows cols
   -- A pipe's output is a byte stream that must arrive whole: the ring holds the program back instead of dropping.
   let ocfg : Cfg := if pipe then { outCfg with policy := .reliable } else outCfg
   let info := fun (status : String) (code : Option Nat) =>
@@ -664,7 +721,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
                       else if x.inc == inc && x.acked == next && x.acked < x.sent then
                         x := { x with dups := x.dups + 1 }
                       cs := cs.push (← pump tx s0.exitCode s0.seq now x)
-                    set { s0 with tx := tx, clients := cs, seq := s0.seq + 1 }
+                    set { s0 with tx := tx, clients := cs, seq := s0.seq + 1, seen := s0.seen || cs.any (·.ready) }
               | .data _ s lo off bs =>
                 if s == streamIn then
                   -- Whose keystrokes: the attach incarnation its out acks named (until then, dropped and resent).
@@ -711,7 +768,7 @@ def hold (sess : String) (cwd : String) (rows cols : UInt16) (argv : Array Strin
   repeat
     IO.sleep 200
     let s ← st.atomically get
-    if s.exitCode.isSome && s.clients.isEmpty && (!pipe || s.tx.acked ≥ s.tx.hi) then break
+    if s.exitCode.isSome && s.clients.isEmpty && (!pipe || (s.seen && s.tx.acked ≥ s.tx.hi)) then break
     if pipe && s.exitCode.isSome && s.clients.isEmpty then
       let now ← IO.monoMsNow
       if aloneAt == 0 then aloneAt := now
@@ -753,15 +810,15 @@ the output is an error, and the result is the program's exit code.
 connection must not be opened twice: its reconnects do not create). -/
 def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame := []) (persistMs : Nat := 3000)
     (pipe : Bool := false) (again : Option (List Wire.Frame) := none) (rd : IO ByteArray := fdRead 0 1024) (wr : ByteArray → IO Unit := fun b => fdWrite 1 b)
-    (predict : String := "off") :
+    (predict : String := "off") (openTimeoutMs : Nat := 0) :
     IO UInt32 := do
   let fd0 ← try connect catch e => do IO.eprintln s!"cove-link: {e}"; return 2
   let inc := (← IO.monoNanosNow) / 1000 % (2 ^ 48) + 1
   let note : String → IO Unit := fun m =>
     if pipe then IO.eprintln s!"cove-link: {m}" else try fdWrite 1 s!"\r\n[cove-link: {m}]\r\n".toUTF8 catch _ => pure ()
   let inEnd ← IO.mkRef false
-  -- Pipe mode: a host that never answers ends the connection after 30 s
-  -- (once it has answered, drops are waited out for `persistMs`).
+  -- Once the host has answered, drops are waited out for `persistMs`.
+  let openTimeoutMs := if pipe && openTimeoutMs == 0 then 30000 else openTimeoutMs
   let heard ← IO.mkRef false
   let start ← IO.monoMsNow
   let saved ← (if pipe then throw (IO.userError "pipe") else termRaw 0).toBaseIO
@@ -872,9 +929,9 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
         if t.acked < t.hi && t.rtxAt ≤ now then
           let from_ := max t.lo t.acked
           set { a with inTx := { t with rtxAt := now + inCfg.rto } }
-          try sendRaw (sliceFrames streamIn t from_ (t.hi - from_)) catch _ => pure ()
+          try sendRaw (sliceFrames streamIn t from_ (min resend (t.hi - from_))) catch _ => pure ()
       predWrite fun p => (p.expire now).refresh false
-      if pipe && !(← heard.get) && now - start > 30000 && (← done.get).isNone then
+      if openTimeoutMs != 0 && !(← heard.get) && now - start > openTimeoutMs && (← done.get).isNone then
         note s!"{sess}: no answer from the host"
         done.set (some 254)
       if ackAt ≤ now then
@@ -882,7 +939,11 @@ def attachWith (sess : String) (connect : IO UInt32) (first : List Wire.Frame :=
         st.atomically do
           let a ← get
           try sendRaw ([.ack 0 streamOut inc a.next] ++ (if ended then [.eof 0 a.inTx.hi] else [])) catch _ => pure ()
-        ackAt := now + 500
+        -- Every 50 ms until the holder is heard from: the first ack can reach
+        -- the host before the session's channel is open there (a holder being
+        -- started) and is dropped; at 500 ms that cost every new session over half
+        -- a second (traced: `true` took 0.7 s, the holder was up at 52 ms).
+        ackAt := now + (if ← heard.get then 500 else 50)
   -- Output, and reconnecting when the connection drops.
   let reader ← IO.asTask (prio := .dedicated) do
     let mut rx : Reasm.RS := { rx := { inc } }
