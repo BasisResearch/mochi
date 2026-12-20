@@ -430,6 +430,15 @@ structure Job where
   refused : IO.Ref (Option String)
   /-- The exact heads of a joined tree checked before this request was sent. -/
   checkedHead : Option (List Nat) := none
+  /-- Why this request was refused, for its journal line, or `none` if it was answered.
+  Separate from `refused`, which the watchdog uses to make a refusal terminal: this one
+  only records what to SAY, so setting it cannot change what the daemon does.
+
+  C27's line said `outcome=answered` for every request that got a reply at all, and a
+  refusal is a reply. Three production refusals in two days were read as successes
+  because of it: a Mochi land and a Kensa resolve refused at the per-child cap, and a
+  Kensa resolve refused for open conflicts, all logged `answered`. -/
+  endedAs : IO.Ref (Option String)
 
 /-- A request in flight, for its journal line (C27): its kind, when it started
 (monotonic ms), resident memory then and the most seen since (bytes, sampled
@@ -724,6 +733,13 @@ def headReason : Nat → String
   | 413 => "too-large"
   | _ => "refused-head"
 
+
+/-- `refused:<why>` when a request was refused, `answered` otherwise. The reason goes in
+the same field rather than a new one so that `grep outcome=refused` finds every refusal
+whatever its cause. -/
+def outcomeOf : Option String → String
+  | some why => "refused:" ++ why
+  | none => "answered"
 
 /-- The journal line of a finished request (C27, one per request). `phase` is the
 lane's own split of that time (C27-R-planlane): `queue_ms` waiting for its FIFO
@@ -1801,7 +1817,9 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     match cand with
     | .capped what =>
       logD (plannedEndLine (reqKind job.req) what)
-      job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
+      job.endedAs.set (some what)
+      job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)
+")))
       worker d s none pend
     | .ws _ srv bytes =>
       -- the `workspace new` reply the machine would deliver on this same snapshot
@@ -1815,6 +1833,7 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
       if tookMs > d.L.landHardMs then
         -- planned past the cap (the watchdog stops a plan still running; this one
         -- ended): refuse it, as if it never arrived; nothing was written
+        job.endedAs.set (some "time")
         job.answer.resolve (renderB job.rt (.fail (capRefusal job.req "time")))
         worker d s none pend
       else match Mochi.Remote.ReplanDeadline.enter 0 d.L.landHardMs tookMs s job.now req (some p) with
@@ -2308,6 +2327,7 @@ def readOnly (d : Daemon) (c : TCP.Socket.Client) (job : Job) : IO Bool := do
       return false
   | .capped what =>
     logD (plannedEndLine (reqKind job.req) what)
+    job.endedAs.set (some what)
     job.phase.set s!" read_ms={ms} lane=read"
     sendCloseB c (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
     return true
@@ -2480,7 +2500,8 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           let phase ← IO.mkRef ""
           let memo ← IO.mkRef Mochi.Remote.ReplanViews.empty
           let job : Job := ⟨← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase, memo,
-            Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target, ← IO.mkRef none, checkedHead⟩
+            Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target, ← IO.mkRef none, checkedHead,
+            ← IO.mkRef none⟩
           -- C27-R-readlane: a request that writes nothing commutes with the commit
           -- order (`ReadLane.readOnly_outside_commit`), so it is answered from the
           -- bundle it pinned and never takes a ticket. This is what stops a
@@ -2506,7 +2527,7 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
                 cand.resolve .unplanned
             let _ ← d.jobs.send job
             sendCloseB c (← IO.wait p.result!)
-          endReq d rid (← pathRef.get) "answered" (← phase.get)
+          endReq d rid (← pathRef.get) (outcomeOf (← job.endedAs.get)) (← phase.get)
         | _, _ =>
           let rid ← beginReq d (reqKind req) true (reqWs req)
           serveRead d rid c rt reqB.toReq
@@ -3758,7 +3779,9 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     match result with
     | .error what =>
       logD (plannedEndLine (reqKind job.req) what)
-      job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)\n")))
+      job.endedAs.set (some what)
+      job.answer.resolve (renderB job.rt (.fail (capRefusal job.req what ++ "(the server kept running)
+")))
       workerFoot d f F s none
     | .ok (.ws server bytes) =>
       discard <| performAll server
@@ -3965,7 +3988,7 @@ def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false)
   cand.resolve .unplanned
   return ⟨← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
     ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty,
-    adoptWorkspace, ← IO.mkRef none, checkedHead⟩
+    adoptWorkspace, ← IO.mkRef none, checkedHead, ← IO.mkRef none⟩
 
 /-- The compact status route's canonical basis in mapped mode. The loaded
 route takes it from the pinned state; this reads exactly the same workspace
