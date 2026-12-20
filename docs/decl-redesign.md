@@ -813,3 +813,57 @@ What the review did not change: the three-part shape of D3, the decision to put
 the declaration layer over `Lines`, and the finding of §14 that no write-set
 granularity meets the old merge criterion. What it did change is that the
 statements now say what they were advertised as saying.
+
+## 18. W-M completed: granularity is the whole measured win
+
+The 200-landing arm, finished on a clone of the production store with no server
+call. 20 of the 60 Lean landings, each with its before and after text; the 40
+excluded are those writing four or more Lean files, so **the sample is biased
+toward smaller changes** and n is 20. Read sets are the declarations a landing
+actually *changed*, not every declaration in the files it touched.
+
+| arm | reads keyed at | stale | read set (median) |
+|---|---|---|---|
+| F, all witnesses (today) | the import closure of the files written | **5/20 (25%)** | 568 paths |
+| F, Lean witnesses only | the same, comparable pool | 3/20 (15%) | 568 paths |
+| I | the declaration's interface | **0/20 (0%)** | **25 declarations** |
+| I− | the same, with the proof body **in** the hash | **0/20 (0%)** | 25 declarations |
+
+The refinement check (c0) holds with zero violations, as it does on all 60.
+
+### The negative result: early cutoff bought nothing here
+
+**Arm I and arm I− are identical, and no landing was proof-only.** I− is the
+control that isolates early cutoff, so on this sample the unfoldable/proof split
+— the thing §4 and §16 are largely about — contributed **nothing**. The whole
+25% → 0% came from *granularity*: keying reads on declarations rather than on
+paths.
+
+Three measurements now say the same thing about Mochi's own store. Proof bodies
+are 13% of declaration lines on the files more than one landing wrote (§13). No
+landing in the collected set adds a `@[simp]` lemma or an instance, so D3's
+discrimination-tree part is unexercised (§16). And arm I− equals arm I here.
+
+That reorders the implementation's value *for Mochi*: slices 1–3 (the layer, the
+`@iface` encoding, the flag refinement — all granularity) deliver everything
+measured, while slices 5–6 (info-tree recording, discrimination-tree queries)
+deliver nothing measurable on this store. Their case rests on repositories like
+Kensa, which is mostly proofs over a verified x86 semantics — and I have **not**
+measured Kensa's landings, only its L367/L374 conflict. Until that is measured,
+"early cutoff is worth building" is a hypothesis about a repository Mochi is not.
+
+### A measurement bug worth recording
+
+The first run of this table reported change 1887 as proof-only. It is not: 1887
+edits a **string literal** — a refusal message — inside a `def` in
+`spec/Mochid.lean`. `Search.scan` replaces string contents with a space, which is
+right for tokenising and wrong for an interface hash, because a string literal is
+part of a definition's elaborated value. The harness now strips comments while
+keeping strings (`leanparse.scan_comments_only`), and the proof-only count fell
+to zero.
+
+This is a small argument for D2 with a concrete instance behind it. A text
+classifier has to be told that strings matter and comments do not; the elaborator
+never faces the question, because two different string literals are two different
+`Expr`s. Anything built on the classifier inherits this class of bug, which is
+why it stays a measurement tool and not the shipped extractor.

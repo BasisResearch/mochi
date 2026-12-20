@@ -137,8 +137,14 @@ structure Extract where
   cand : Src → Cand
 
 /-- Two sources differ only in the proof of a theorem-like declaration. -/
-def ProofOnlyEdit (s s' : Src) : Prop :=
-  s.kw ∈ Statements.proofKinds ∧ s.kw = s'.kw ∧ s.sig = s'.sig
+def ProofOnlyEdit (X : Extract) (s s' : Src) : Prop :=
+  s.kw ∈ Statements.proofKinds ∧ s.kw = s'.kw ∧ s.sig = s'.sig ∧
+    -- the elaborated TYPE must be unchanged, not merely the signature text. An
+    -- unchanged signature can hold inference holes whose elaborated type depends
+    -- on the proof — `theorem t : _ := True.intro` against
+    -- `theorem t : _ := (Eq.refl (0 : Nat))` (2026-12-20 round-2 review,
+    -- finding 2). Restricting the domain is what makes the obligation meetable.
+    (X.node s).stmt = (X.node s').stmt ∧ (X.node s).deps = (X.node s').deps
 
 /-- **(h) A proof-only edit changes no exported node.** The obligation on the
 extractor that early cutoff rests on, and the one `Facts.Fp.nodeOf` meets: a
@@ -152,7 +158,7 @@ and the model `K.check E p := (E p).bind Node.body` broke it while satisfying
 (g). It was false. This states the real obligation at the extraction boundary
 instead, which is also what finding 9 asks for. -/
 def ProofExportStable (X : Extract) : Prop :=
-  ∀ s s' : Src, ProofOnlyEdit s s' → X.node s = X.node s'
+  ∀ s s' : Src, ProofOnlyEdit X s s' → X.node s = X.node s'
 
 /-- **(h′) …so a proof-only edit changes no reader's verdict.** Replacing one
 constant's source by a proof-only edit of it leaves every *other* candidate's
@@ -163,7 +169,7 @@ says nothing about the edited declaration itself, whose own verdict of course
 may change — that is what re-checking it is for. -/
 def ProofOnlyNoReaderFlag (X : Extract) (K : KernelModel) : Prop :=
   ProofExportStable X →
-    ∀ (E : Env) (m : CName) (s s' : Src) (c : Cand), ProofOnlyEdit s s' →
+    ∀ (E : Env) (m : CName) (s s' : Src) (c : Cand), ProofOnlyEdit X s s' →
       K.check (fun k => if k = m then some (X.node s) else E k) c =
       K.check (fun k => if k = m then some (X.node s') else E k) c
 
@@ -250,6 +256,12 @@ the constant to be new. Both are now premises. -/
 def DiscrMiss (D : Discr) (M : ElabModel) : Prop :=
   ∀ (c : Ctx) (cd : Cand) (e : Entry) (nd : Node),
     c.env e.name = none →
+    -- the name must be UNOBSERVED, not merely fresh: a recorder may observe its
+    -- absence through `looked`, and adding it then changes the result even
+    -- though every indexed-query premise holds vacuously (2026-12-20 round-2
+    -- review, finding 3)
+    e.name ∉ (M.reads c cd).looked →
+    (∀ m, ¬ Reads c.env cd m ∨ m ≠ e.name) →
     (∀ q ∈ (M.reads c cd).queries, D.covers q e.key = false) →
     M.run { c with simps := e :: c.simps,
                    env := fun k => if k = e.name then some nd else c.env k } cd
@@ -259,6 +271,12 @@ def DiscrMiss (D : Discr) (M : ElabModel) : Prop :=
 def DiscrMissInst (D : Discr) (M : ElabModel) : Prop :=
   ∀ (c : Ctx) (cd : Cand) (e : Entry) (nd : Node),
     c.env e.name = none →
+    -- the name must be UNOBSERVED, not merely fresh: a recorder may observe its
+    -- absence through `looked`, and adding it then changes the result even
+    -- though every indexed-query premise holds vacuously (2026-12-20 round-2
+    -- review, finding 3)
+    e.name ∉ (M.reads c cd).looked →
+    (∀ m, ¬ Reads c.env cd m ∨ m ≠ e.name) →
     (∀ q ∈ (M.reads c cd).queries, D.covers q e.key = false) →
     M.run { c with insts := e :: c.insts,
                    env := fun k => if k = e.name then some nd else c.env k } cd
@@ -272,14 +290,22 @@ lists** rather than by membership, so a permutation or a priority change is a
 difference; the **nodes** of the candidates those queries reach are compared, so
 a queried candidate's type cannot change silently; and `looked` is compared, for
 ordinary lookups, unfoldings and rejected attempts. -/
-def AgreesOn (D : Discr) (M : ElabModel) (c c' : Ctx) (cd : Cand) : Prop :=
+def AgreesOnRec (D : Discr) (r : ElabReads) (c c' : Ctx) (cd : Cand) : Prop :=
   (∀ m, Reads c.env cd m → c.env m = c'.env m) ∧
-  (∀ q ∈ (M.reads c cd).queries, matching D q c.simps = matching D q c'.simps) ∧
-  (∀ q ∈ (M.reads c cd).queries, matching D q c.insts = matching D q c'.insts) ∧
-  (∀ q ∈ (M.reads c cd).queries, ∀ e ∈ matching D q c.simps, c.env e.name = c'.env e.name) ∧
-  (∀ q ∈ (M.reads c cd).queries, ∀ e ∈ matching D q c.insts, c.env e.name = c'.env e.name) ∧
-  (∀ n ∈ (M.reads c cd).looked, c.env n = c'.env n) ∧
-  (∀ x ∈ (M.reads c cd).coarse, c.exts x = c'.exts x)
+  (∀ q ∈ r.queries, matching D q c.simps = matching D q c'.simps) ∧
+  (∀ q ∈ r.queries, matching D q c.insts = matching D q c'.insts) ∧
+  (∀ q ∈ r.queries, ∀ e ∈ matching D q c.simps, c.env e.name = c'.env e.name) ∧
+  (∀ q ∈ r.queries, ∀ e ∈ matching D q c.insts, c.env e.name = c'.env e.name) ∧
+  (∀ n ∈ r.looked, c.env n = c'.env n) ∧
+  (∀ x ∈ r.coarse, c.exts x = c'.exts x)
+
+/-- Agreement judged against the record the *left* context produced. Useful at a
+single step; **not transitive**, which is why `ChainReachesMain` fixes the
+record instead (2026-12-20 round-2 review, finding 4: with coarse values
+`(x,y) = (0,0), (0,1), (1,1)` and a recorder that observes `x` exactly when
+`y = 0`, A→B and B→C are both clean while A→C is stale). -/
+def AgreesOn (D : Discr) (M : ElabModel) (c c' : Ctx) (cd : Cand) : Prop :=
+  AgreesOnRec D (M.reads c cd) c c' cd
 
 /-- **(i) THE RESIDUAL ASSUMPTION.** All that is left of stage 1's
 `Statements.IfaceComplete`: the elaborator's output depends only on what its info
@@ -317,6 +343,11 @@ def FlagSound (D : Discr) (K : KernelModel) (M : ElabModel) : Prop :=
 it checked as evidence. -/
 structure Promoter (K : KernelModel) where
   mayPromote : Env → List Cand → Prop
+  /-- The declarations the promoted state actually contains. Without this the
+  invariant is satisfied by a promoter that checks nothing: `mayPromote E cands
+  := cands = []` meets a bound on the supplied list for every environment
+  (2026-12-20 round-2 review, finding 5). -/
+  inventory : Env → List CName
 
 /-- **(m) Promotion checked the state it promoted.** Whatever a promoter allows,
 the kernel accepted every candidate **in that very environment**.
@@ -330,27 +361,50 @@ gathered in a different environment. It does **not** excuse a missed stale flag:
 that is `FlagSound`'s job, and the two guarantees are separate. -/
 def PromotionSound (K : KernelModel) (acc : K.Result → Bool) (P : Promoter K) : Prop :=
   ∀ (E : Env) (cands : List Cand), P.mayPromote E cands →
-    ∀ cd ∈ cands, acc (K.check E cd) = true
+    -- the checked candidates cover the promoted state's whole inventory …
+    (∀ n ∈ P.inventory E, ∃ cd ∈ cands, cd.name = n) ∧
+    -- … and every one of them was accepted in that very environment
+    (∀ cd ∈ cands, acc (K.check E cd) = true)
 
-/-- **(n) The rule refines the export-graph flag.** Everything a change to a
-reachable export would show, the D3 rule shows too: it is `AgreesOn`'s first
-conjunct. So D3 cannot regress P1's statement pinning.
+/-- Export-graph reachability from a constant's own node (`Facts.Fp.Reach`). -/
+inductive ReachNode (E : Env) : CName → CName → Prop
+  | refl (a : CName) : ReachNode E a a
+  | tail {a b c : CName} : ReachNode E a b → Step E b c → ReachNode E a c
 
-The counterpart of `Statements.IStale_le`, and the kind of statement that earned
-its keep: the analogous check caught a real bug in the measurement harness
-(`docs/decl-redesign.md` §13). -/
+/-- **(n) Candidate reads cover export reachability, and for a theorem they are
+strictly larger.** Everything the export graph reaches from a declaration's own
+node, checking that declaration also reads — so the D3 rule flags everything
+`Facts.Fp.Flag` would, and cannot regress P1's statement pinning. The converse
+fails exactly for theorems, whose node omits the proof: that gap is the review's
+finding 1 and the reason `Cand` exists.
+
+What changed on 2026-12-20: the earlier `RefinesExportFlag` concluded `Stale`
+from a premise that directly contradicts `AgreesOn`'s first conjunct, so it was
+one unfolding. This states the containment the refinement actually rests on,
+which is a fact about the two graphs rather than about the definition of
+`Stale`. -/
+def ReadsCoverExports : Prop :=
+  ∀ (E : Env) (c : Cand) (nd : Node), E c.name = some nd →
+    (∀ b ∈ nd.deps, b ∈ c.typeRefs ∨ b ∈ c.termRefs) →
+    ∀ m, ReachNode E c.name m → m = c.name ∨ Reads E c m
+
+/-- **(n′) …so the rule refines the export-graph flag.** With (n), a change to
+anything the export graph reaches is a change to something the candidate reads,
+hence a difference in `AgreesOn`'s first conjunct, hence stale. -/
 def RefinesExportFlag (D : Discr) (M : ElabModel) : Prop :=
-  ∀ (c c' : Ctx) (cd : Cand), (∃ m, Reads c.env cd m ∧ c.env m ≠ c'.env m) →
-    Stale D M c c' cd
+  ReadsCoverExports →
+    ∀ (c c' : Ctx) (cd : Cand) (nd : Node), c.env cd.name = some nd →
+      (∀ b ∈ nd.deps, b ∈ cd.typeRefs ∨ b ∈ cd.termRefs) →
+      (∃ m, ReachNode c.env cd.name m ∧ m ≠ cd.name ∧ c.env m ≠ c'.env m) →
+      Stale D M c c' cd
 
-/-- Identical observations agree. Kept as a reflexivity lemma, which is all it
-ever was: the review's finding 9 is right that the earlier `ProofOnlyClean`
-assumed every field of `Ctx` equal and so proved nothing about a proof edit.
-The statement that *does* carry the early cutoff is `ProofExportStable` with
-`ProofOnlyNoReaderFlag`. -/
-def ObservationsReflexive (D : Discr) (M : ElabModel) : Prop :=
-  ∀ (c c' : Ctx) (cd : Cand), c.env = c'.env → c.simps = c'.simps →
-    c.insts = c'.insts → (∀ x, c.exts x = c'.exts x) → ¬ Stale D M c c' cd
+/- **`ObservationsReflexive` was dropped on 2026-12-20**, at Kiran's
+instruction. It assumed every field of `Ctx` equal and concluded the
+observations agree, which is reflexivity with extra steps. The claim it was
+standing in for — an allowed proof-only source edit preserves what other
+declarations read — is `ProofExportStable` with `ProofOnlyNoReaderFlag`, where
+the content is the obligation on the extractor rather than the equality of two
+identical contexts. -/
 
 /-! ## 5. The bridges to the engine, which are still missing
 
@@ -383,9 +437,11 @@ flagged `cd` makes `cd`'s observations agree between the two ends — the
 telescoping `Statements.IfaceStableAlongChain` gestures at and this design still
 owes. -/
 def ChainReachesMain (D : Discr) (M : ElabModel) : Prop :=
-  ∀ (chain : List Ctx) (cd : Cand),
-    (∀ i a b, chain[i]? = some a → chain[i+1]? = some b → ¬ Stale D M a b cd) →
-    ∀ a b, chain.head? = some a → chain.getLast? = some b → AgreesOn D M a b cd
+  ∀ (chain : List Ctx) (cd : Cand) (a : Ctx), chain.head? = some a →
+    -- every step is judged against the record `a` actually stored, not against
+    -- each step's own left context
+    (∀ i x y, chain[i]? = some x → chain[i+1]? = some y → AgreesOnRec D (M.reads a cd) x y cd) →
+    ∀ b, chain.getLast? = some b → AgreesOnRec D (M.reads a cd) a b cd
 
 /-! ## 6. Axioms -/
 
@@ -394,13 +450,14 @@ def ChainReachesMain (D : Discr) (M : ElabModel) : Prop :=
 #print axioms ProofOnlyNoReaderFlag
 #print axioms DiscrMiss
 #print axioms DiscrMissInst
+#print axioms AgreesOnRec
 #print axioms AgreesOn
 #print axioms ElabFaithful
 #print axioms Stale
 #print axioms FlagSound
 #print axioms PromotionSound
 #print axioms RefinesExportFlag
-#print axioms ObservationsReflexive
+#print axioms ReadsCoverExports
 #print axioms EncodingFaithful
 #print axioms EngineFlagIsRule
 #print axioms ChainReachesMain

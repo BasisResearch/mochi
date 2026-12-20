@@ -426,3 +426,53 @@ def used_by_keyed(d, visible_by_name):
                 s.add((visible_by_name[c], c))
                 break
     return s
+
+
+def scan_comments_only(d, b):
+    """Strip comments but KEEP string literals.
+
+    `Search.scan` replaces string contents with a space, which is right for
+    tokenising but wrong for an interface hash: a string literal is part of a
+    definition's elaborated value, so changing one changes what dependents can
+    unfold. Measured consequence: Mochi's change 1887 edits a refusal message
+    inside a `def` in `spec/Mochid.lean`, and against `scan` the declaration
+    looks untouched, so it was counted proof-only when it is not. The elaborator
+    (D2) never has this problem — it compares `Expr`s, and two different string
+    literals are different expressions."""
+    out = bytearray()
+    i, n = 0, len(b)
+    instr = False
+    while i < n:
+        if instr:
+            out.append(b[i])
+            if b[i] == 92 and i + 1 < n:
+                out.append(b[i + 1]); i += 2; continue
+            if b[i] == 34:
+                instr = False
+            i += 1; continue
+        if d == 0:
+            if b[i] == 45 and i + 1 < n and b[i + 1] == 45:
+                return bytes(out), 0
+            if b[i] == 47 and i + 1 < n and b[i + 1] == 45:
+                out.append(32); d = 1; i += 2; continue
+            if b[i] == 34:
+                out.append(b[i]); instr = True; i += 1; continue
+            out.append(b[i]); i += 1; continue
+        if b[i] == 47 and i + 1 < n and b[i + 1] == 45:
+            d += 1; i += 2; continue
+        if b[i] == 45 and i + 1 < n and b[i + 1] == 47:
+            out.append(32); d -= 1; i += 2; continue
+        i += 1
+    return bytes(out), d
+
+
+def iface_lines(decl, raw_lines):
+    """The unit's lines with comments stripped but strings kept, for hashing."""
+    out, depth = [], 0
+    for lid in decl.ids:
+        txt = raw_lines.get(lid)
+        if txt is None:
+            continue
+        code, depth = scan_comments_only(depth, txt)
+        out.append(code)
+    return out

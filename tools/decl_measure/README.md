@@ -71,3 +71,20 @@ require `--remote`. One call replays the store and takes about 96 s.
   planner — it demanded `[(0,0),(0,1)]`, and `validPairs` rejects it.
 
 Keep these: they are the regression tests for two statements that were false.
+
+## The 200-landing arm
+
+`wm.py` is the completed W-M measurement (§18): per landing, the interface write
+set from its before/after text, the declarations its changed declarations name,
+and the stale flag under arms F, I and I−. It reads texts fetched beforehand into
+`wm/text/<change>__<path with / as _>` with `mochi show --at`.
+
+**Fetch them one at a time.** One `mochi show --at` on the production clone
+replays the whole store and **peaks around 10 GB** — an early RSS reading of
+3.5 GB is misleading, and six concurrent ones OOM-killed another agent's linker
+on 2026-12-20. The driver that collected this data holds one worker and refuses
+to start another unless 24 GB is available.
+
+`upper.py` computes arms F and I-upper for **all 60** Lean landings with no
+replay at all, by bounding arm I with "an unseen landing wrote a file holding a
+declaration this one reads". Prefer it when the question is granularity alone.

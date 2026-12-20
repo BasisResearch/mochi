@@ -1,4 +1,5 @@
 import Mochi.Impl.Agent.RefreshModePolicy
+import Mochi.Impl.Agent.BaseFiles
 
 /-! # Overlap warnings: which other open workspaces touch what I touch
 
@@ -27,6 +28,8 @@ so a private project does not leak who is editing what through the forge's files
 -/
 
 namespace Mochi.Impl.Agent.Overlap
+
+open Mochi.Impl.Cli Mochi.Impl.Agent
 
 /-- One workspace's claim on one path, as of `seen` (milliseconds). -/
 structure Entry where
@@ -134,5 +137,52 @@ def samples : List (List Entry) :=
 
 #guard samples.all fun es => parse (render es) == some es
 #guard samples.all fun es => es.all (fun e => lineOf (line e) == some e)
+
+/-! ## A request's own footprint
+
+Every agent request carries the workspace's files and its base (`Req.agent cmd inp`), so the
+daemon can take a footprint on `status`, `refresh` or `land` alike without anything new on the
+wire. The paths are `wsDiff`'s changed and added -- the same two lists `workspace status`
+reports, which `footOf_eq_status` states -- so a warning can never disagree with the status
+the same agent is shown. Removed paths are deliberately not claimed: deleting a file does not
+contend for its content.
+
+THE QUIET-EDITOR GAP, stated rather than papered over: a workspace acquires a footprint only
+when its agent runs one of those commands. An agent that checks out, edits, and runs nothing
+is invisible to the warning until it does. The warning therefore says what it knows ("as of
+its last report"), and is a warning, never a refusal. -/
+def footOf (ws : String) (now : Nat) (mine base : List (List String × Bytes)) : List Entry :=
+  let (chg, add, _) := wsDiff mine base
+  (chg ++ add).map fun p => ⟨wsId ws, now, pathStr p⟩
+
+/-- **The footprint is what `status` reports.** Both sides are `wsDiff`'s changed and added
+of the same two workspaces, so the warning and the status cannot disagree. -/
+theorem footOf_eq_status (ws : String) (now : Nat) (mine base : List (List String × Bytes)) :
+    (footOf ws now mine base).map (·.path)
+      = ((wsDiff mine base).1 ++ (wsDiff mine base).2.1).map pathStr := by
+  simp [footOf, List.map_map, Function.comp_def]
+
+/-- Replace one workspace's claims, keeping every other workspace's, so a table is rewritten
+by the workspace that reported and by nobody else. -/
+def replace (es : List Entry) (ws : String) (fresh : List Entry) : List Entry :=
+  es.filter (fun e => e.ws != wsId ws) ++ fresh
+
+theorem replace_keeps_others (es : List Entry) (ws : String) (fresh : List Entry)
+    (e : Entry) (h : e ∈ es) (hne : e.ws ≠ wsId ws) : e ∈ replace es ws fresh := by
+  simp only [replace, List.mem_append, List.mem_filter, bne_iff_ne, ne_eq]
+  exact Or.inl ⟨h, hne⟩
+
+/-! ## What the agent is told -/
+
+/-- One line per other workspace, naming up to `cap` of the paths you both have. -/
+def warnLines (cap : Nat) (overlaps : List (String × List String)) : List String :=
+  overlaps.map fun (w, ps) =>
+    let shown := ps.take cap
+    let more := ps.length - shown.length
+    let names := ", ".intercalate shown
+    if more == 0 then s!"note: {w} has unlanded edits to {names} (as of its last report)"
+    else s!"note: {w} has unlanded edits to {names} and {more} more (as of its last report)"
+
+theorem warnLines_none (cap : Nat) : warnLines cap [] = [] := rfl
 
 end Mochi.Impl.Agent.Overlap

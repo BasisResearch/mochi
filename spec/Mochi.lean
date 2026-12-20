@@ -180,6 +180,9 @@ import Mochi.Decl.Stored
 import Mochi.Decl.FlagsS
 import Mochi.Decl.Statements
 import Mochi.Decl.Reads
+import Mochi.Decl.Layer
+import Mochi.Decl.IfaceStore
+import Mochi.Decl.FlagsI
 import Mochi.Fields.Resolve
 import Mochi.Fields.Merge3
 import Mochi.Fields.ResolvePlan

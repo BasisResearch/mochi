@@ -267,6 +267,32 @@ def Partitioned (L : Layer) (H : List Lines.Op) : Prop :=
   ∀ o ∈ H, (∃ u, u ∈ L.units ∧ touches u o = true) ∧
     ∀ u v, u ∈ L.units → v ∈ L.units → touches u o = true → touches v o = true → u = v
 
+/-! ### Out of the accepted contract (D4)
+
+`K-decl-read-write-sets` claims the staleness gain only, by Kiran's decision of
+2026-12-19 (`K-decl-D4`), and §14 measured that no write-set granularity meets
+the merge criterion it was filed with. The two propositions below are the merge
+half. They are **not** part of what this item asks anyone to prove, and they are
+**known incomplete**, so they are fenced here rather than left looking active:
+
+* The per-fibre premise of `FibrewiseAgrees` excludes the ordinary
+  adjacent-declaration case: after inserting line 1 and then line 2 anchored
+  after it, unit `[2]`'s filtered fibre still references the absent line 1 and
+  cannot execute from an empty state. Fibre semantics need base-seeded or
+  boundary-remapped execution, which is not specified here.
+* `DisjointDeclsClean` is still false even with clean branches and
+  `LayerDistinct`: with an empty base, units `[1]` and `[2]`, and A and B each
+  inserting its own line between the same sentinels, each branch is clean and
+  `Partitioned` is vacuous, yet the union admits both `[1,2]` and `[2,1]`. The
+  layer is not tied to the base document and nothing excludes competing new
+  insertions.
+
+Both were reported by the round-2 review of 2026-12-20. Repairing them belongs
+with proof-irrelevant merge (P4) and `K-overlap-warnings`, where the L367/L374
+criterion went; keeping them here as live obligations would misrepresent what is
+being accepted.
+-/
+
 /-- **(a) Conservativity.** When the operations of a Lean file partition by
 declaration, the file's document is the concatenation, in unit order, of the
 per-unit documents. So where the per-declaration merge commits to a result, it
@@ -309,16 +335,27 @@ def DisjointDeclsClean : Prop :=
     (∀ o ∈ B, touches uB o = true ∧ ∀ u ∈ L.units, touches u o = true → u.key = uB.key) →
     ∃ d', Lines.SpecDenotes (H ++ A ++ B) d' ∧ Lines.SpecDenotes (H ++ B ++ A) d'
 
-/-- **(b′) The same at the repository level.** A landing whose Lean reads are
-all recorded per declaration, and none of whose interface pairs the other
-landing wrote, is not stale because of it. This is the "no" side of
-`predictConflict` (`architecture.md` Level C) at declaration granularity.
+/-- **(b′) Two landings that changed disjoint declarations do not flag each
+other.** The reader's Lean reads are all recorded per declaration, the writer's
+stored interface pairs are the ones its own step changed (`IWritesOK`), and the
+two touched *disjoint sets of declaration keys* — then the reader is not stale
+because of the writer.
 
-Why it matters: it is what an agent sees. Two agents proving two lemmas of one
-file both land clean. -/
-def DisjointLandingsFlagFree : Prop :=
-  ∀ (r : Repo Impl.R) (c c' : Change Impl.R) (L : List Path) (D : List IRead) (w : IWrites),
-    (∀ p ∈ c.reads, p ∈ L) → (∀ x ∈ D, ¬ w c' x) →
+What changed on 2026-12-20: the earlier version assumed directly that no pair
+the reader read was written by the writer, which is the second disjunct of
+`IStaleBy` negated, so the conclusion was its own premise unfolded. The premise
+is now about the two changes' *declaration sets*, and getting from there to the
+pairs is what `IWritesOK` is for — which is the work the statement is supposed to
+name. -/
+def DisjointLandingsFlagFree (E : Extractor) : Prop :=
+  ∀ (T : Content) (S : List (Change Impl.R)) (w : IWrites) (r : Repo Impl.R)
+    (c c' : Change Impl.R) (base : List (Change Impl.R)) (L : List Path) (D : List IRead),
+    IWritesOK E T S w → c' ∈ S →
+    (∀ e, e ∈ base ↔ e ∈ S ∧ InPast S c'.id e.id) →
+    (∀ p ∈ c.reads, p ∈ L) →
+    -- the reader read these declaration keys; the writer changed those
+    (∀ x ∈ D, ∀ p ∈ c'.writes,
+      x.key ∉ (ifaceWrites (E.layer p (T base p)) (E.layer p (T (base ++ [c']) p))).map (·.key)) →
     ¬ IStaleBy r c L D w c'
 
 /-! ## 5. (c) Staleness soundness -/
@@ -377,31 +414,22 @@ def IfaceComplete (E : Extractor) (M : ElabModel) (D : List IRead) (d : DKey) : 
     (∀ x ∈ D, (E.layer x.key.file (g x.key.file)).ifaceAt x.key = x.iface) →
     M.run f d = M.run g d
 
-/-- **(c2) Elaboration-level S1, under the trust point.** If a change is not
-interface-stale — so, by (c1), every pair it read still holds on main — and
-the trust point holds for what it read, then every declaration it wrote
-elaborates on main exactly as it did in the change's own causal past. This is
-`serializable`'s meaning ("`c` ran on the state it observed") lifted from file
-content to elaboration.
-
-Why it matters: it is the *whole* claim of the redesign, and it says exactly
-where the claim is bought on credit. The first hypothesis is the trust point;
-every other hypothesis is discharged by (c1). -/
-def IElabSerializable (E : Extractor) : Prop :=
-  ∀ (M : ElabModel) (T : Content) (past main : List (Change Impl.R)) (D : List IRead) (d : DKey),
-    IfaceComplete E M D d →
-    (∀ x ∈ D, (E.layer x.key.file (T past x.key.file)).ifaceAt x.key = x.iface) →
-    (∀ x ∈ D, (E.layer x.key.file (T main x.key.file)).ifaceAt x.key = x.iface) →
-    M.run (T past) d = M.run (T main) d
+/- **(c2) `IElabSerializable` was dropped on 2026-12-20.** It assumed every read
+interface already agrees on both the past and main, which is exactly
+`IfaceComplete`'s premise, so its conclusion was that assumption applied and
+nothing more (the specification review's finding 4). The claim it was meant to
+carry — an unflagged declaration elaborates and checks the same — is
+`Reads.FlagSound`, which takes non-staleness as its hypothesis instead, and the
+bridge it was missing is `Reads.ChainReachesMain`. -/
 
 /-! ## 6. (d) A proof-only change flags nobody -/
 
-/-- **(d1) A theorem's interface does not depend on its proof.** Immediate from
-`ifaceOf`, and stated anyway because it is the definitional fact the whole
-early cutoff rests on: `Prop` is proof-irrelevant, so no dependent's
-elaboration can observe the proof term. -/
-def ProofBlind : Prop :=
-  ∀ (u : DUnit) (b : List Text), u.kw ∈ proofKinds → ifaceOf { u with body := b } = ifaceOf u
+/- **(d1) `ProofBlind` was dropped on 2026-12-20.** It said a theorem's interface
+does not depend on its proof, which is immediate from `ifaceOf`'s own `if
+unfoldable u.kw then u.body else []` — a definitional unfolding, not a theorem.
+The `#guard`s below check it by computation, and the substantive obligation now
+lives in `Reads.ProofExportStable`, which says the same thing about the
+*elaborated* node, where it is not definitional. -/
 
 /-- A proof-only edit of one file: the same units in the same order, with the
 same key, keyword, scope, attributes and signature, differing only in the body
@@ -454,39 +482,65 @@ their dependents. -/
 def planKeys (G : DepGraph) (c : PlanInput) : List DKey :=
   (c.wrote ++ c.wrote.flatMap G.dependents).eraseDups
 
-/-- **(e) Planning cost is bounded by the size of the change plus the touched
-declarations' dependents.**
+/-- **The work a planner actually does**, counted: the change's own operations,
+each declaration it wrote, each dependent of those it must visit, and one lookup
+per interface pair it records. A *definition*, not a parameter — which is the
+point. The earlier `PlanCostBounded` quantified over an arbitrary `cost`
+function, so the constant-zero function satisfied it and its companion for every
+`k` (2026-12-20 review, finding 10). Bounding a function that is defined is a
+statement about planning; bounding an arbitrary one is not. -/
+def planWork (G : DepGraph) (c : PlanInput) : Nat :=
+  c.delta + c.wrote.length + (c.wrote.flatMap G.dependents).length + c.ireads.length
+
+/-- **(e) Planning cost is the change plus the touched declarations' dependents.**
 
 Why it matters: `land_cost` (`Impl/LandingIndexed.lean:1257`) today bounds a
 landing by `9·(1 + |deps| + |reads| + |writes| + absorbSize)`, and `|reads|` is
-the import closure — median 415 paths and max 2,358 on Mochi's own store. This
-replaces that term with the dependents of what actually changed.
+the import closure — median 612 paths and max 981 on the landings measured in
+§13. This replaces that term with the dependents of what actually changed.
 
-**This is a placeholder interface, not yet a contract on an implementation.**
-`cost` is an arbitrary function, so the constant-zero function satisfies this and
-`PlanCostIgnoresImports` for every `k` (2026-12-20 review, finding 10). What it
-still owes: which work is charged — extraction, read recording, key matching,
-index maintenance, flag lookup — and a reverse-index correctness invariant. The
-`1 +` is there because planning a change that touches nothing is not free, which
-the earlier bound forced it to be.
+**This bound was false as first written** and is the regression the round-2
+review found (finding 10): with `delta = 0`, `wrote = []` and `ireads` of length
+`k+1`, `planWork` is `k+1` while `planKeys` is empty, so the right side was `k`.
+Two things were wrong — the recorded reads `planWork` charges for were missing
+from the bound, and `planKeys` deduplicates while `planWork` counts written keys
+and dependent visits with multiplicity. The right side now charges the same
+quantities the left side does, with multiplicity.
 
-Reusing C17 does **not** by itself supply this bound: `Facts.Fp.changedSet`
-scans both environments and `grow` and `closed` scan the environment, so an
-incremental implementation needs its own bound and its own refinement proof. -/
-def PlanCostBounded (k : Nat) (cost : DepGraph → PlanInput → Nat) : Prop :=
-  ∀ G c, cost G c ≤ k * (1 + c.delta + (planKeys G c).length)
+Still owed, and stated so rather than implied: the reverse-index correctness
+invariant, and a refinement showing an implementation meets `planWork`. Reusing
+C17 does **not** supply it — `Facts.Fp.changedSet` scans both environments and
+`grow` and `closed` scan the environment, so an incremental implementation needs
+its own bound. -/
+def PlanCostBounded (k : Nat) : Prop :=
+  ∀ G c, planWork G c ≤
+    k * (1 + c.delta + c.ireads.length + (c.wrote ++ c.wrote.flatMap G.dependents).length)
 
-/-- **(e′) …and the bound does not grow with the import closure.** Adding an
-import whose declarations the change did not elaborate against leaves the
-planning cost unchanged.
+/-- **(e′) …and it does not grow with the import closure.** Adding an import
+whose declarations the change did not elaborate against leaves the work
+unchanged.
 
-Why it matters: this is the half of (e) that can fail, and the half that is
-false today — opening one more file adds every path in its closure to the read
-set. Without (e′), (e) is satisfied by any cost function that quietly keeps
-charging for imports. -/
+This is the half that can fail and the half that is false today: opening one more
+file adds every path in its closure to the read set. It is stated over an
+implementation's `cost`, not over `planWork` — against `planWork` it would hold
+by `rfl`, since `imported` appears nowhere in it, and a definitional check is not
+a claim about Mochi.
+
+**An upper bound alone cannot be made non-vacuous.** The constant-zero function
+satisfies this and `PlanCostBounded` and `PlanCostRefines`, and no upper bound
+can exclude a planner that does no work. What excludes it is the *correctness*
+obligation, `Reads.EngineFlagIsRule`: a planner that computes the flags the rule
+specifies cannot also do nothing. These three are meaningful only alongside it,
+and that is a limitation of the contract rather than something to word around. -/
 def PlanCostIgnoresImports (cost : DepGraph → PlanInput → Nat) : Prop :=
   ∀ G c p, (∀ x ∈ c.ireads, x.key.file ≠ p) →
     cost G { c with imported := p :: c.imported } = cost G c
+
+/-- **(e″) An implementation meets the bound.** The obligation a real planner
+owes: its own step count is at most `planWork`. Without this the previous two are
+about a counting function and not about Mochi. -/
+def PlanCostRefines (cost : DepGraph → PlanInput → Nat) : Prop :=
+  ∀ G c, cost G c ≤ planWork G c
 
 /-! ## 8. (f) The planner: the no-op law and a canonical tie-break -/
 
@@ -542,7 +596,7 @@ def leLex : Plan → Plan → Prop
       x.1 < y.1 ∨ (x.1 = y.1 ∧ (x.2 < y.2 ∨ (x.2 = y.2 ∧ leLex xs ys)))
 
 /-- **(f2) The canonical tie-break**: valid, longest, and among the longest the
-least in base indices.
+least in the full-pair order `leLex`.
 
 Why it matters: `DiffPlans.provenance` exhibits two equally long valid
 alignments of `[A₇,A₈] → [A]` that delete *different* line ids (8 and 7), so
@@ -588,7 +642,16 @@ unit boundaries first, as `Impl.lcsPairs` already anchors on the common prefix
 and suffix before calling Myers. -/
 def UnitStable (E : Extractor) (P : Planner) : Prop :=
   ∀ (p : Path) (old : FileText) (new : List Text),
-    ∃ at? : DKey → Option Nat, ∀ u ∈ (E.layer p old).units,
+    ∃ at? : DKey → Option Nat,
+      -- the chosen occurrences must be JOINTLY feasible: distinct units map to
+      -- distinct offsets and the correspondence preserves order. Without this
+      -- the obligation is still unsatisfiable for valid planners — old `[A,B]`
+      -- with new `[B,A]` demands `(0,1)` and `(1,0)`, and old `[A,A]` collapsing
+      -- to `[A]` demands target 0 twice (2026-12-20 round-2 review, finding 6).
+      (∀ u ∈ (E.layer p old).units, ∀ v ∈ (E.layer p old).units,
+        ∀ i j, at? u.key = some i → at? v.key = some j →
+          (u.key ≠ v.key → i ≠ j) ∧ (u.start < v.start → i < j)) ∧
+    ∀ u ∈ (E.layer p old).units,
       -- if the unit's text survives anywhere, an occurrence is designated
       ((∃ i, ∀ j, j < u.ids.length → (old.map (·.2))[u.start + j]? = new[i + j]?) →
         (at? u.key).isSome) ∧
@@ -610,6 +673,10 @@ def NoChurn (E : Extractor) : Prop :=
   ∀ (P : Planner) (p : Path) (base : List Nat) (old : FileText) (new : List Text)
     (next : Nat) (u : DUnit) (i : Nat),
     UnitStable E P → (∀ a b, Impl.validPairs a b (P a b) = true) →
+    -- ids handed to inserts must be fresh, or an inserted line can take a
+    -- preserved unit's id and `edgeAtoms` then reports a touch of it
+    -- (2026-12-20 round-2 review, finding 6)
+    (∀ z ∈ old.map (·.1), z < next) →
     LayerOK E p old → u ∈ (E.layer p old).units →
     (∀ j, j < u.ids.length → (old.map (·.2))[u.start + j]? = new[i + j]?) →
     ∀ o ∈ (emitWith P base old new next).1, touches u o = false
@@ -624,7 +691,10 @@ keys, which come from the text, do not. So Mochi's per-declaration staleness
 stops being a function of `lcsPairs`. -/
 def WritesPlanFree (E : Extractor) : Prop :=
   ∀ (P Q : Planner) (p : Path) (base : List Nat) (old : FileText) (new : List Text) (next : Nat),
-    UnitStable E P → UnitStable E Q → LayerOK E p old →
+    UnitStable E P → UnitStable E Q →
+    (∀ a b, Impl.validPairs a b (P a b) = true) →
+    (∀ a b, Impl.validPairs a b (Q a b) = true) →
+    LayerOK E p old →
     ((E.layer p old).units.filter fun u =>
         (emitWith P base old new next).1.any (touches u)) =
       ((E.layer p old).units.filter fun u =>
@@ -672,12 +742,12 @@ depend on an axiom. Printed for the record, as the project's rule asks: no
 #print axioms IStale_le
 #print axioms IfaceStableAlongChain
 #print axioms IfaceComplete
-#print axioms IElabSerializable
-#print axioms ProofBlind
 #print axioms ProofOnlyNoWrite
 #print axioms ProofOnlyNotStale
+#print axioms planWork
 #print axioms PlanCostBounded
 #print axioms PlanCostIgnoresImports
+#print axioms PlanCostRefines
 #print axioms EmitIsDiffLines
 #print axioms NoOpLaw
 #print axioms Canonical
