@@ -867,3 +867,79 @@ classifier has to be told that strings matter and comments do not; the elaborato
 never faces the question, because two different string literals are two different
 `Expr`s. Anything built on the classifier inherits this class of bug, which is
 why it stays a measurement tool and not the shipped extractor.
+
+## 19. W-K completed: early cutoff pays on Kensa, the simp index does not
+
+Kiran asked for Kensa to be measured before slices 4–6 were built, because §18
+found early cutoff bought nothing on Mochi's own store. It was the right call:
+Kensa is a different repository and the answer splits.
+
+Measured on a clone of the kensa store plus the forge's tree and `file-at`
+endpoints — no store replay, one request at a time. The last 200 landed changes
+(216–415) and the 92 `.lean` files they touched, at head.
+
+### Reach: the opposite of what I predicted
+
+| last 200 landings | Mochi | Kensa |
+|---|---|---|
+| touching ≥1 `.lean` file | 60 (30%) | **12 (6%)** |
+| `.lean` files per Lean landing | median 2 | **median 16, max 35** |
+| touched `.lean` files | 239 | 92 |
+| of those, written by >1 landing | 27 (11%) | **50 (54%)** |
+
+I assumed a proof-heavy repository would show *more* Lean landings. It shows
+far fewer, but each is five to eight times broader, and concurrent writes to one
+file are five times more common. That 54% bears on the **merge** half, which D4
+moved out of scope, so it does not by itself justify slices 4–6.
+
+### Early cutoff: 40% of hand-written Lean is proof body
+
+Splitting generated certificates from hand-written Lean matters, and it cuts the
+*opposite* way to the obvious guess — the certificates were **diluting** the
+result:
+
+| | files | declarations | proof bodies (of decl lines) | of all lines |
+|---|---|---|---|---|
+| `certs/` (generated) | 18 | 3,650 | 11% | 7% |
+| `lean-core`, `lean-x64`, `lean-a64` (hand-written) | 70 | 3,213 | **46%** | **40%** |
+
+So in the Lean that agents actually edit, **40% of all lines are proof bodies no
+dependent can observe** — against 13% on the Mochi files more than one landing
+wrote (§13). That is the early-cutoff headroom, and on Kensa it is real.
+
+### The simp index: 29 lemmas in 3,213 declarations
+
+| | Kensa hand-written | Mochi |
+|---|---|---|
+| declarations carrying a simp attribute | 29 (0.9%) | 0 |
+| instances | 3 (0.1%) | 0 |
+
+Every attribute in the whole touched set: 26 `@[simp]`, 8 `@[reducible]`, 3
+`@[csimp]`, 1 `@[noinline]`, 1 `@[instance_reducible]`. Kensa proves over a
+concrete machine semantics with `decide`, `omega` and its own tactics, not over a
+simp set.
+
+### What this changes about the plan
+
+§16 ordered the work kernel reads, then info trees for simp and instances, then
+discrimination-tree keys. The measurement says that middle step was designed
+around the wrong thing.
+
+- **Slice 4, kernel candidates and `ProofExportStable`: build it.** 40% of
+  hand-written Kensa lines are proof bodies, so a proof-only edit flagging
+  nobody is the bulk of what that repository does.
+- **Slice 5, info-tree recording: build the right half.** `simpUsed` and
+  `instUsed` have almost nothing to record here. What Kensa's proofs depend on
+  is `looked` — ordinary constant lookups and unfoldings — and `coarse`, the
+  `decide`/`omega`/custom-tactic extensions. Those are the fields worth the
+  instrumentation; the simp recording is not.
+- **Slice 6, the discrimination-tree query index: do not build it.** It exists to
+  stop a new `@[simp]` lemma flagging everyone in scope. With 29 simp lemmas in
+  3,213 declarations that problem is rare, and the index, its recording and its
+  `DiscrMiss` obligation cost more than they save. `DiscrMiss` and
+  `DiscrMissInst` stay as statements — they are true and cheap to keep — but
+  nothing should be built against them until a repository is measured that
+  actually leans on simp.
+
+The honest summary of §18 and §19 together: **granularity is the win on Mochi,
+early cutoff is the win on Kensa, and the simp machinery is the win on neither.**

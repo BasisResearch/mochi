@@ -88,3 +88,19 @@ to start another unless 24 GB is available.
 `upper.py` computes arms F and I-upper for **all 60** Lean landings with no
 replay at all, by bounding arm I with "an unseen landing wrote a file holding a
 declaration this one reads". Prefer it when the question is granularity alone.
+
+## The Kensa arm (§19)
+
+`kensa_tree.sh` walks `/kensa/api/forge/tree/DIR` to build an inode-to-path map;
+`kensa_reach.py` and `kensa_struct.py` then answer §19 from that map plus
+`mochi log --json` on a local clone and the files fetched at head from
+`/kensa/api/forge/file-at/415/<inode>`.
+
+Note the project prefix. Mochi's tree is `/api/forge/tree/DIR` and Kensa's is
+`/kensa/api/forge/tree/DIR`; asking for Kensa's data at Mochi's path returns
+**Mochi's tree with a 200**, not an error, so a wrong URL yields plausible but
+wrong numbers rather than a failure.
+
+These endpoints are cheap — about 2 s per `file-at` and no store replay — unlike
+`mochi show --at`, which replays the whole store and peaks near 10 GB. Prefer
+them for anything that only needs file contents at a change.
