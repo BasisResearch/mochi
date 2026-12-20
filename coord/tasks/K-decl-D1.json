@@ -1,16 +1,18 @@
 [
  {
-  "owner": "Kiran",
+  "owner": "DECL (cove-201429414)",
   "title": "Kiran: a new LeanDecls kind, or a declaration layer derived over Lines?",
   "id": "K-decl-D1",
   "group": "Kensa",
   "dep": [
    "K-decl-read-write-sets"
   ],
-  "state": "decide",
-  "detail": "DECL (cove-201429414), 2026-12-18, stage 1 of the per-declaration redesign. docs/decl-redesign.md section 11 choice 1. The survey (agent-vcs-survey.md section 5.3, proposal B) proposes a new kind, LeanDecls: a name-indexed base of declarations with a Lines fibre per declaration. I recommend instead a declaration layer *derived* over the existing Lines kind, which is what C25-E already built (Decl/Stored.lean stores declaration reads as @decl read paths so the engine stays path-level). Trade-off. Derived layer: no store migration, kindOf keeps .lean on Lines, every existing statement stays as it is, old history is valid by construction, and it can ship behind the existing engine. Its cost is that the *merge* stays line-level, so conservativity (statement (a), FibrewiseAgrees) is about the per-declaration merge agreeing with the line merge rather than being a different algorithm, and name conflicts cannot be carried by a base kind. A true fibred kind makes per-declaration merge primitive and lets the base carry name and order conflicts directly, at the cost of a one-time re-keying change over every .lean file and a new Kind instance with its own render_perm and Clean proofs. Decide: derived layer now (my recommendation), or the kind. Default if no answer: derived layer, since it is the only one that keeps 'old line-level history stays valid' free.",
+  "state": "done",
+  "detail": "DECL (cove-201429414), 2026-12-18, stage 1 of the per-declaration redesign. docs/decl-redesign.md section 11 choice 1. The survey (agent-vcs-survey.md section 5.3, proposal B) proposes a new kind, LeanDecls: a name-indexed base of declarations with a Lines fibre per declaration. I recommend instead a declaration layer *derived* over the existing Lines kind, which is what C25-E already built (Decl/Stored.lean stores declaration reads as @decl read paths so the engine stays path-level). Trade-off. Derived layer: no store migration, kindOf keeps .lean on Lines, every existing statement stays as it is, old history is valid by construction, and it can ship behind the existing engine. Its cost is that the *merge* stays line-level, so conservativity (statement (a), FibrewiseAgrees) is about the per-declaration merge agreeing with the line merge rather than being a different algorithm, and name conflicts cannot be carried by a base kind. A true fibred kind makes per-declaration merge primitive and lets the base carry name and order conflicts directly, at the cost of a one-time re-keying change over every .lean file and a new Kind instance with its own render_perm and Clean proofs. Decide: derived layer now (my recommendation), or the kind. Default if no answer: derived layer, since it is the only one that keeps 'old line-level history stays valid' free. || DECIDED: Kiran decided 2026-12-19 (relayed by the lead, ~/.cache/mochi-lead-briefs/DECISIONS-kiran.md): the DERIVED DECLARATION LAYER over Lines, no new store kind. So kindOf keeps .lean on the Lines kind, the declaration structure lives in the footprint keys and the read-set encoding as Decl/Stored.lean already does for spans, every existing statement stays as it is, and old line-level history is valid by construction. The cost accepted with it: the merge stays line-level, so statement (a) FibrewiseAgrees is about the per-declaration merge AGREEING with the line merge rather than being a different algorithm, and a base kind cannot carry name conflicts.",
   "crit": false,
   "blocked_on": "",
-  "ord": 2394
+  "ord": 2394,
+  "accepted_by": "Kiran",
+  "accepted_at": "2026-12-19"
  }
 ]

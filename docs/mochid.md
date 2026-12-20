@@ -42,7 +42,11 @@ mochi clone https://mochi.kirancodes.me/cove cove
 ```
 
 The registry `tools/site/mochid/projects` (installed as `/etc/mochid/projects`) lists
-the projects. Each line is `NAME PORT GITHUB-REPO BRANCH`. `mochid projects
+the projects. Each line is `NAME PORT GITHUB-REPO BRANCH [private|public]`, the fifth
+field optional and **defaulting to public**, so every registry written before it existed
+parses unchanged (`lineOfP_of_lineOf`), and a malformed row is refused with the message it
+always had (`lineOfP_of_lineOf_error`). A typo in the fifth field is refused rather than
+read as public: a typo that silently meant public is how a private store gets published. `mochid projects
 check|list|caddy|route FILE` reads it (`Remote/Projects.lean`). Each project gets:
 
 | What | Where |
@@ -53,6 +57,36 @@ check|list|caddy|route FILE` reads it (`Remote/Projects.lean`). Each project get
 | Token | `/etc/mochid/tokens/NAME` (the daemon checks it; `install.sh` starts it as a copy of mochi's token). The client sends `MOCHI_TOKEN`, else `~/.config/mochi/tokens/NAME`, else `~/.config/mochi/token` |
 | Forge | `/NAME/` (`mochi-mirror@NAME.path` runs `mochi-after-land NAME`: that project's pages and the project list, from the others' `summary.json`) |
 | GitHub mirror | hourly `mochi-github-sync@NAME.timer`: `mogi export` of a snapshot into `/srv/mirrors/NAME`, pushed to `GITHUB-REPO` `BRANCH` as a fast-forward with the deploy key `/var/lib/mochi/.ssh/mirror-NAME.pub` (mochi: `id_ed25519.pub`), which needs write access to that repository. Two guards stand before the commit, because a fast-forward can still delete content: a store with **no changes** mirrors nothing (its export is git's empty tree), and an export that **drops more than a fifth of the branch's paths** — or drops any path while having none of its own and the branch has 50 or more — is refused and logged, and the unit fails. `/etc/mochid/allow-shrink/NAME` overrides the second for a deletion that is meant. Tests: `tools/remote/mirror_guard_test.sh`, `tools/remote/keepmodes_test.sh` |
+
+### Private projects (board H12)
+
+Kiran, 2026-12-19: "add support for private". A private project **answers nothing without
+its token** -- a read as much as a landing -- and **is not published at all**.
+
+The daemon half is one function beside `checkHead`, which asked for the token only for a
+landing: `Remote.checkHeadP L tok priv h` asks for it for every class when `priv`.
+`checkHead` itself is unchanged, so `checkHead_cap` and `checkHead_auth` hold verbatim and
+every proof through them is undisturbed; `checkHeadP_public` proves the two are the same
+function on a public project, which is what makes it safe on the request path, and
+`checkHeadP_auth` is the one that makes a store private: a private project admits no class
+without the token.
+
+The registry half is a wrapper, not an edit: `ProjectP` holds a `Project` plus the flag,
+`dropPriv` forgets it, and `parseP` reads the fifth field. `Project`, `Valid`, `parse`,
+`route` and `caddy` are untouched, and so are `parse_valid`, `route_default`,
+`route_project`, `route_sound` and `route_injective`. `parseP_valid` is what carries them
+over: dropping the flags from a registry `parseP` accepts gives a `Valid` list, so all four
+routing theorems apply to it unchanged. `ProjectP` holds a `Project` rather than restating
+its fields, so the validation lives in `lineOf` only and the two cannot drift.
+
+**Routing deliberately does not change.** A private project still routes to its port;
+`checkHeadP` is what refuses it. Privacy is kept out of `route` because `route` is where
+those four theorems live, and a flag that altered it would put all of them in scope.
+
+What is not published, for a project whose fifth field is `private`: `caddyP` leaves it out
+of the generated Caddy routes entirely, so it has no route under the public host;
+`publicNames` is what a public artefact may name, and the forge's project list, the site
+build and the health page take their names from it.
 
 An operator can hold one project's GitHub mirror by creating
 `/etc/mochid/mirror-hold/NAME`. Deploys preserve that marker and disable the

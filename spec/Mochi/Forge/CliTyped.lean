@@ -37,7 +37,8 @@ def editText (e : EditOut) : String :=
   let label := match e.path with
     | some p => "/".intercalate p
     | none => if e.tree then "(tree)" else "(" ++ "/".intercalate e.key ++ ")"
-  s!"--- {label}\n" ++ String.join (e.del.map fun l => "-" ++ l.text ++ "\n") ++
+  s!"--- {label}\n" ++ String.join (e.ops.map fun o => o.text ++ "\n") ++
+    String.join (e.del.map fun l => "-" ++ l.text ++ "\n") ++
     String.join (e.ins.map fun l => "+" ++ l.text ++ "\n")
 
 def changeText (info : Option ChangeInfo) (edits : List EditOut) : String :=
@@ -61,7 +62,7 @@ theorem changeText_eq (i : Nat) (info : Option ChangeInfo) (edits : List EditOut
     intro e _
     cases hp : e.path <;> cases ht : e.tree <;>
       simp [editText, editJ, hp, ht, CliText.field, CliText.str, CliText.arr,
-        optJ, strsJ, CliText.strs, lineJ, List.map_map, Function.comp_def]
+        optJ, strsJ, CliText.strs, lineJ, opJ, List.map_map, Function.comp_def]
 
 theorem rawBytes_eq (p : String) (b : ByteArray) :
     CliText.rawBytes (toJ (.raw p (some (Api.bytesOut b.toList)))) = some b := by

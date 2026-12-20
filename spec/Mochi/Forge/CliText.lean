@@ -51,7 +51,8 @@ def changeText (j : J) : String :=
         | _ => match field e "tree" with
           | some (.bool true) => "(tree)"
           | _ => "(" ++ "/".intercalate (strs ((field e "key").getD (.arr []))) ++ ")"
-      s!"--- {lab}\n" ++ String.join ((arr e "del").map fun l => "-" ++ str l "text" ++ "\n") ++
+      s!"--- {lab}\n" ++ String.join ((arr e "ops").map fun o => str o "text" ++ "\n") ++
+        String.join ((arr e "del").map fun l => "-" ++ str l "text" ++ "\n") ++
         String.join ((arr e "ins").map fun l => "+" ++ str l "text" ++ "\n"))
   | _ => ""
 

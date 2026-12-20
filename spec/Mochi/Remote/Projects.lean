@@ -251,6 +251,178 @@ def caddy (ps : List Project) : String :=
     s!"handle /{p.name}/api/* \{\n\turi strip_prefix /{p.name}\n\treverse_proxy 127.0.0.1:{p.port}\n}\n" ++
     s!"handle /{p.name}/dl/* \{\n\turi strip_prefix /{p.name}\n\troot * /var/www/mochi\n\tfile_server\n}\n")
 
+/-! ## Public and private projects (board H12)
+
+Kiran, 2026-12-19: "add support for private". A private project answers nothing without
+its token and is not published: no Caddy route under the public host, no forge pages, no
+GitHub mirror, no statement page.
+
+`Project`, `Valid`, `parse`, `route` and `caddy` are NOT touched, and neither are
+`parse_valid`, `route_default`, `route_project`, `route_sound` or `route_injective`. The
+flag rides in a wrapper instead, so the five theorems keep their statements exactly and
+every proof through them is undisturbed. `ProjectP` holds a `Project` rather than
+restating its fields, so the validation lives in `lineOf` only and the two cannot drift.
+
+Routing deliberately does not change: a private project still routes to its port, and
+`Remote.checkHeadP` is what refuses it without the token. Privacy is kept out of `route`
+on purpose, because `route` is where those four theorems live. -/
+
+/-- A registry row, with whether the project is private. -/
+structure ProjectP where
+  proj : Project
+  priv : Bool := false
+  deriving Repr, DecidableEq, BEq
+
+/-- Forget the flag: what the existing definitions see. -/
+def dropPriv (q : ProjectP) : Project := q.proj
+
+/-- A row's fifth field, when it has one. `private` and `public` only: anything else is
+a typo, and a typo that silently meant "public" is how a private store gets published. -/
+def privField (f : String) : Option Bool :=
+  if f == "private" then some true else if f == "public" then some false else none
+
+/-- `lineOf`, plus the optional fifth field. **A row that is not five fields is handed
+to `lineOf` unchanged**, so every registry written before this parses exactly as it did,
+and a malformed row is refused with the message it always had
+(`lineOfP_of_lineOf`, `lineOfP_of_lineOf_error`).
+
+For a five-field row the first four are handed to `lineOf` as a rebuilt line, which is
+why such a refusal's message quotes that rather than the original: the fields are
+unchanged, the spacing may not be. -/
+def lineOfP (l : String) : Except String ProjectP :=
+  match (l.splitOn " ").filter (· ≠ "") with
+  | [n, p, g, b, f] =>
+    match privField f with
+    | none => .error s!"the fifth field of a project line is `private` or `public`; got: {f}"
+    | some v => (lineOf s!"{n} {p} {g} {b}").map (ProjectP.mk · v)
+  | _ => (lineOf l).map (ProjectP.mk · false)
+
+/-- A line `lineOf` accepts has four fields, so the five-field arm cannot apply to it. -/
+theorem lineOf_four {l : String} {p : Project} (h : lineOf l = .ok p) :
+    ∀ n pt g b f, (l.splitOn " ").filter (· ≠ "") ≠ [n, pt, g, b, f] := by
+  intro n pt g b f he
+  unfold lineOf at h
+  rw [he] at h
+  simp at h
+
+/-- A row that `lineOf` accepts parses to the same project, public. -/
+theorem lineOfP_of_lineOf {l : String} {p : Project} (h : lineOf l = .ok p) :
+    lineOfP l = .ok ⟨p, false⟩ := by
+  unfold lineOfP
+  split
+  · rename_i n pt g b f he; exact absurd he (lineOf_four h n pt g b f)
+  · simp [h, Except.map]
+
+/-- And a row it refuses is refused with the same message -- unless it has five fields,
+which `lineOf` never accepted either. -/
+theorem lineOfP_of_lineOf_error {l : String} {e : String} (h : lineOf l = .error e)
+    (h5 : ∀ n pt g b f, (l.splitOn " ").filter (· ≠ "") ≠ [n, pt, g, b, f]) :
+    lineOfP l = .error e := by
+  unfold lineOfP
+  split
+  · rename_i n pt g b f he; exact absurd he (h5 n pt g b f)
+  · simp [h, Except.map]
+
+/-- A row `lineOfP` accepts is a valid project, by `lineOf_valid`. -/
+theorem lineOfP_valid {l : String} {q : ProjectP} (h : lineOfP l = .ok q) :
+    validName (dropPriv q).name ∧ validPort (dropPriv q).port ∧
+      validRepo (dropPriv q).github ∧ validBranch (dropPriv q).branch := by
+  unfold lineOfP at h
+  split at h
+  · rename_i n pt g b f _
+    split at h
+    · simp at h
+    · rename_i v _
+      cases hl : lineOf s!"{n} {pt} {g} {b}" with
+      | error e => rw [hl] at h; simp [Except.map] at h
+      | ok pr =>
+        rw [hl] at h
+        simp only [Except.map, Except.ok.injEq] at h
+        subst h; exact lineOf_valid hl
+  · cases hl : lineOf l with
+    | error e => rw [hl] at h; simp [Except.map] at h
+    | ok pr =>
+      rw [hl] at h
+      simp only [Except.map, Except.ok.injEq] at h
+      subst h; exact lineOf_valid hl
+
+/-- As `mapM_lineOf`, for `lineOfP`. -/
+theorem mapM_lineOfP {ls : List String} {qs : List ProjectP} (h : ls.mapM lineOfP = .ok qs) :
+    ∀ q ∈ qs, ∃ l, lineOfP l = .ok q := by
+  induction ls generalizing qs with
+  | nil =>
+    simp only [List.mapM_nil, pure, Except.pure, Except.ok.injEq] at h
+    subst h; simp
+  | cons l ls ih =>
+    simp only [List.mapM_cons, bind, Except.bind, pure, Except.pure] at h
+    split at h
+    · simp at h
+    · rename_i q hq
+      split at h
+      · simp at h
+      · rename_i rs hrs
+        simp only [Except.ok.injEq] at h
+        subst h
+        intro x hx
+        rcases List.mem_cons.mp hx with rfl | hx
+        · exact ⟨l, hq⟩
+        · exact ih hrs x hx
+
+/-- The registry, with the flags. -/
+def parseP (s : String) : Except String (List ProjectP) := do
+  let ls := (s.splitOn "\n").map (fun l => ((l.splitOn "#").headD "").trimAscii.toString) |>.filter (· ≠ "")
+  let ps ← ls.mapM lineOfP
+  let ns := ps.map (fun q => (dropPriv q).name)
+  if !ns.Nodup then throw "a project name is listed twice"
+  if !(ps.map (fun q => (dropPriv q).port)).Nodup then throw "a port is listed twice"
+  if !ns.contains defaultName then throw s!"the default project {defaultName} is not listed"
+  return ps
+
+/-- **The one that matters.** Dropping the flags from a registry `parseP` accepts gives a
+`Valid` project list -- the same property `parse_valid` gives -- so `route_default`,
+`route_project`, `route_sound` and `route_injective` apply to it unchanged. -/
+theorem parseP_valid {s : String} {qs : List ProjectP} (h : parseP s = .ok qs) :
+    Valid (qs.map dropPriv) := by
+  unfold parseP at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · simp at h
+  · rename_i rs hq
+    by_cases h1 : (rs.map (fun q => (dropPriv q).name)).Nodup <;>
+      by_cases h2 : (rs.map (fun q => (dropPriv q).port)).Nodup <;>
+      by_cases h3 : (rs.map (fun q => (dropPriv q).name)).contains defaultName = true <;>
+      simp_all [throw, throwThe, MonadExceptOf.throw]
+    have hn : ¬ (∀ x, x ∈ rs → ¬ (dropPriv x).name = defaultName) := fun hall => by
+      obtain ⟨a, ha, hne⟩ := h3; exact hall a ha hne
+    simp only [hn, ite_false, Except.ok.injEq] at h
+    subst h
+    refine ⟨fun pr hp => ?_, ?_, ?_, ?_⟩
+    · obtain ⟨q, hq', rfl⟩ := List.mem_map.mp hp
+      obtain ⟨l, hl⟩ := mapM_lineOfP hq q hq'
+      exact lineOfP_valid hl
+    · simpa [List.map_map, Function.comp_def] using h1
+    · simpa [List.map_map, Function.comp_def] using h2
+    · obtain ⟨a, ha, hne⟩ := h3
+      exact List.mem_map.mpr ⟨dropPriv a, List.mem_map.mpr ⟨a, ha, rfl⟩, hne⟩
+
+/-- The names a public artefact may carry: the forge's project list, the site build, the
+generated Caddy routes, the health page. -/
+def publicNames (qs : List ProjectP) : List String :=
+  (qs.filter (!·.priv)).map (fun q => (dropPriv q).name)
+
+/-- The Caddy rules, with private projects left out entirely: a private project gets no
+route under the public host, so it is not reachable there at all. -/
+def caddyP (qs : List ProjectP) : String := caddy ((qs.filter (!·.priv)).map dropPriv)
+
+/-- With nothing private, the generated routes are byte for byte the ones before. -/
+theorem caddyP_public (ps : List Project) :
+    caddyP (ps.map (ProjectP.mk · false)) = caddy ps := by
+  unfold caddyP
+  congr 1
+  induction ps with
+  | nil => simp
+  | cons a as ih => simpa [dropPriv] using ih
+
 /-- The client side: the project of a remote URL or of its endpoint (`URL/api/...`):
 its one path segment before `api`, if any. -/
 def projectOfUrl (url : String) : Option String :=
@@ -291,6 +463,49 @@ def sample : String := "# NAME PORT GITHUB BRANCH\nmochi 7878 BasisResearch/moch
       | "mochi" :: "api" :: r :: rs => some (7878, "api" :: r :: rs)
       | "cove" :: "api" :: r :: rs => some (7879, "api" :: r :: rs)
       | _ => none)
+  | .error _ => false
+
+-- Private projects (board H12). The registry's fifth field, and what it changes.
+def sampleP : String :=
+  "# NAME PORT GITHUB BRANCH [private|public]\nmochi 7878 BasisResearch/mochi main\n" ++
+  "cove 7879 kiranandcode/cove cove public\nnotes 7881 - main private  # Kiran's\n"
+
+-- every row of the OLD registry still parses, and to the same projects, all public
+#guard (parseP sample).toOption == some
+  [⟨⟨"mochi", 7878, "BasisResearch/mochi", "main"⟩, false⟩,
+   ⟨⟨"cove", 7879, "kiranandcode/cove", "cove"⟩, false⟩]
+#guard (parseP sample).toOption.map (List.map dropPriv) == (parse sample).toOption
+-- the fifth field is read
+#guard (parseP sampleP).toOption.map (List.map (·.priv)) == some [false, false, true]
+#guard (parseP sampleP).toOption.map publicNames == some ["mochi", "cove"]
+-- a typo in the fifth field is refused, NOT silently taken as public: that is how a
+-- private store gets published
+#guard (parseP "mochi 7878 a/b c\nnotes 7881 - main privte\n").toOption == none
+#guard (parseP "mochi 7878 a/b c\nnotes 7881 - main PRIVATE\n").toOption == none
+#guard (parseP "mochi 7878 a/b c\nnotes 7881 - main private extra\n").toOption == none
+-- every refusal the old registry had, parseP still has
+#guard (parseP "cove 7879 a/b c\n").toOption == none            -- no default project
+#guard (parseP "mochi 7878 a/b c\nmochi 7879 a/b c\n").toOption == none
+#guard (parseP "mochi 7878 a/b c\ncove 7878 a/b c\n").toOption == none
+#guard (parseP "mochi 7878 a/b c\ndl 7879 a/b c\n").toOption == none
+#guard (parseP "mochi 7878 a/b c\ncove 80 a/b c\n").toOption == none
+#guard (parseP "mochi 7878 a/b;rm c\n").toOption == none
+#guard (parseP "mochi 7878 a/b c\nCove 7879 a/b c private\n").toOption == none
+-- a private project is absent from the generated Caddy routes, and a public one is not
+#guard match parseP sampleP with
+  | .ok qs => ((caddyP qs).splitOn "notes").length == 1   -- the name does not appear
+  | .error _ => false
+#guard match parseP sampleP with
+  | .ok qs => ((caddyP qs).splitOn "handle /cove/api/*").length == 2
+  | .error _ => false
+-- with nothing private the routes are byte for byte the old ones
+#guard match parse sample, parseP sample with
+  | .ok ps, .ok qs => caddyP qs == caddy ps
+  | _, _ => false
+-- and routing itself is unchanged: a private project still routes to its port, and
+-- checkHeadP is what refuses it without the token
+#guard match parseP sampleP with
+  | .ok qs => route (qs.map dropPriv) ["notes", "api", "v1"] == some (7881, ["api", "v1"])
   | .error _ => false
 
 end Mochi.Remote.Projects

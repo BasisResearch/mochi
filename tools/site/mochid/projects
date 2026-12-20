@@ -1,8 +1,14 @@
 # The projects this server hosts (docs/mochid.md, "Projects"); installed as /etc/mochid/projects.
-# NAME PORT GITHUB-REPO BRANCH
+# NAME PORT GITHUB-REPO BRANCH [private|public]
 #   NAME    the URL path: https://mochi.kirancodes.me/NAME (mochi is also the bare URL)
 #   PORT    its mochid daemon on 127.0.0.1
 #   GITHUB  the hourly mirror's repository (owner/repo, or - for none), pushed to BRANCH
+#   PRIVATE the fifth field, optional, DEFAULT public. A private project answers nothing
+#           without its token -- a read as much as a landing (Remote.checkHeadP) -- and is
+#           not published: no Caddy route under the public host, no forge pages, no GitHub
+#           mirror, no statement page. A row written before this field existed is public,
+#           and a typo in it is REFUSED rather than taken as public, because a typo that
+#           silently meant public is how a private store gets published.
 # Its store is /srv/projects/NAME (mochi: /srv/mochi), its mirror clone /srv/mirrors/NAME.
 mochi 7878 BasisResearch/mochi main
 cove  7879 kiranandcode/cove   cove

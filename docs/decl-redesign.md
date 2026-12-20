@@ -400,40 +400,63 @@ signatures, not proofs. Early cutoff therefore has materially less headroom on
 Mochi's store than a proof-heavy repository would, which raises rather than
 lowers the value of the Kensa replay for prediction 4.
 
-### Read sets: prediction 2, as first written, is false
+### Read sets, and a bug the refinement check caught
 
-The repository has 26,266 distinct qualified declaration names. Resolving each
-declaration's tokens by Mochi's own rule (`Search.Decl.scopes`):
+**The first version of these numbers was wrong, and statement (c0) is what
+found it.** Resolving a declaration's tokens against *every* declaration name in
+the repository is not an approximation of Lean's name resolution, it is a
+different thing: 133 files here declare something called `main`, so every local
+variable or binder named `main`, `mem`, `f` or `d` resolved to an unrelated
+global. The symptom was arm I flagging landings arm F did not — a measured
+failure of (c0), `IStale → Stale`. Two fixes, both of which the design already
+implies: resolve a token only against the import closure of the file it is
+written in, and key a read on `(file, name)` — the `DKey` of §3 — not on the
+name alone. With both, the refinement holds with **zero** violations across all
+60 landings, which is the first thing in this document that (c0) has earned.
+
+That bug is also an argument for Kiran's D2/D3 direction (§16). A text
+classifier cannot tell a bound variable from a global constant; the elaborator
+knows the difference for free, and never had this failure mode.
+
+Corrected, with 26,514 declarations across 2,516 files:
 
 | quantity | median | mean | p90 | max |
 |---|---|---|---|---|
-| declarations named by **one** declaration (arm I, one-declaration change) | 5 | 6.6 | 13 | 112 |
-| dependents of **one** declaration (the other term of bound (e)) | 1 | 6.6 | 8 | 3,731 |
+| declarations named by **one** declaration (arm I, one-declaration change) | 3 | 4.9 | 11 | 95 |
+| dependents of **one** declaration (the other term of bound (e)) | 1 | 4.9 | 7 | 3,655 |
 | import closure of a `.lean` file a landing wrote (arm F) | 612 | 565 | — | 981 |
-| arm I summed over **every** declaration in the files a landing wrote | 224 | 332 | — | 1,086 |
+| arm I summed over every declaration in the files a landing wrote | 204 | — | — | 1,066 |
+| the files those declarations live in | 66 | — | — | 274 |
 
-Read the last two rows together. For a change that touches **one**
-declaration, the read set falls from about 612 paths to about 5 declarations —
-two orders of magnitude, which is the case §8 was written for. But Mochi's
-landings rewrite whole files (median 2 `.lean` files each), and the union over
-every declaration in those files is 224 keys: still smaller than 612, but only
-by 2.7×, and for the four largest landings arm I is **larger** than arm F
-(L1845: 1,086 declaration keys against 981 paths).
+Read the last three rows together. For a change touching **one** declaration the
+read set is about 3 declarations against a 612-path closure. But Mochi's
+landings rewrite whole files, and the union over every declaration in them is
+204 keys — in 66 distinct files. So the honest statement is the conditional one:
+**declaration granularity does not shrink a read set by itself.** A path holds
+about 11 declarations, so keying finer multiplies the count unless the change
+touches few of them. §8 claims the shape of the cost bound rather than the size
+of the read set for this reason. The dependents term is heavy-tailed: median 1,
+27% of declarations have none, but `Mochi.ChangeId` has 3,655, so a change to a
+core type is expensive under any granularity.
 
-So the honest statement is the conditional one: **declaration granularity does
-not shrink a read set by itself.** A path holds about 11 declarations, so
-keying finer multiplies the count unless the change touches few of them. The
-reduction comes from two other places — the change being declaration-scoped,
-and early cutoff removing proof-only writes — and not from granularity. §8 as
-first written overstated this; the cost bound (e) is the statement that
-survives, because it is about the touched declarations and their dependents
-rather than about read-set size. The dependents term is heavy-tailed: median 1
-and 18% of declarations have none, but `Mochi.Impl.R` has 3,731, so a change to
-a core type is expensive under any granularity.
+### Stale flags: granularity alone removes 30%
 
-A live example arrived while this was being written. Landing 1899 — the change
-that added this document and `spec/Mochi/Decl/Statements.lean`, six files —
-reported: `build graph: 971 imported file(s) added to the read set`.
+All 60 Lean landings, same history, no sampling and no store replay. Arm
+I-upper is an upper bound on arm I: a real arm I flag also needs the unseen
+landing to have changed the **interface** of a declaration the reader used,
+which needs the texts. So the gap below is the effect of *granularity alone*,
+and the gap between it and the sampled arm I is the effect of *early cutoff*.
+Separating the two is the point.
+
+| arm | reads keyed at | flagged stale |
+|---|---|---|
+| F | the path (today: the import closure of the files written) | **20 / 60  (33%)** |
+| I-upper | the declaration key `(file, name)` | **14 / 60  (23%)** |
+
+Granularity alone removes **6 of the 20 flags, 30%**. Arm F's 33% is itself a
+check on the reconstruction: the survey measured 35% on the whole store. Median
+witnesses per flagged landing is 2 in both arms, so the flags that remain are
+not concentrated in one noisy landing.
 
 ### Still to do on W-M
 
@@ -513,3 +536,180 @@ Recommendation: re-scope `K-decl-read-write-sets` to the staleness claim, which
 is where the measured headroom is, and move the L367/L374 criterion to P4 plus
 `K-overlap-warnings`. Filed for Kiran as `K-decl-D4`.
 
+## 15. A false alarm caught in the act
+
+While this document was being landed, change **1909** — which writes
+`docs/decl-redesign.md` and `tools/decl_measure/` and **no `spec/` file at all** —
+came back `flags: stale`. The witness was change 1906 (itemsc), which wrote
+`Forge/Thin.lean`, `Foot/ForgeRead.lean`, `Forge/Api.lean` and
+`Remote/FlatReads.lean`. Mochi reported the path honestly:
+
+```
+build graph: 829 imported file(s) added to the read set
+stale through imports: spec/Mochid.lean -> spec/Mochi/Remote/HistoriesP.lean
+                    -> spec/Mochi/Forge/Fast.lean -> spec/Mochi/Forge/Thin.lean
+```
+
+The only Lean file 1909 adds is `tools/decl_measure/DeclDump.lean`, one
+`def main` that names `Mochi.Search.fileDecls`, `IO.FS.readBinFile`,
+`IO.println`, `List.range` and nothing else. Its single `import` pulled the
+package's build graph — 829 files — into the read set, and four of those files
+moved.
+
+Under arm I the read set is those few declarations. Change 1906 changed the
+interface of none of them: `Forge.Thin`, `Foot.ForgeRead`, `Forge.Api` and
+`Remote.FlatReads` are not in `main`'s read set at any granularity, and nothing
+`main` names went near them. So arm I calls 1909 **clean**, and today's rule
+calls it stale and costs a `refresh` and a `resolve` on a six-file
+documentation change.
+
+This is not a new argument; it is the 35%-of-landings figure happening once,
+observably, with the witness named. It is worth recording because it is the
+clearest case the design can claim: the change touched no declaration anyone
+reads, the staleness came entirely from the import closure, and the cost was
+two extra round trips against a server that was already saturated.
+
+It also marks the boundary. 1906 *did* change `Forge.Api.editsOut`'s definition
+and add `opOut` and `withOps`. Any landing that really does read
+`Forge.Api.editsOut` should be flagged, and under arm I it still is — an
+interface changed. The redesign is trying to separate those two cases, and this
+pair is one of each.
+
+## 16. D3: exact reads from Lean's own internals
+
+Kiran's decisions of 2026-12-19 settle §11: **D1** the derived declaration layer
+over `Lines`, no new store kind; **D2** fingerprints from the **elaborator**,
+not the text classifier, because Mochi already pins and runs Lean v4.34.1 and
+C17 already reads its `Environment`; **D4** this item claims the staleness gain
+only. **D3** rejects the advisory-flags escape hatch of §10 and asks for Lean's
+internals to be used instead. This section is that design. Statements:
+`spec/Mochi/Decl/Reads.lean`. Nothing is implemented yet.
+
+### The first thing to say is that part 1 already exists
+
+C17 built it. `Mochi/Facts/Fingerprint.lean` represents each constant as an
+`FNode` — the hash of its elaborated type, the hash of its body **only for what
+Lean may unfold**, and the constants its type mentions (and its body's, for a
+definition) — reads one off a `ConstantInfo` without elaborating anything, and
+proves `unflagged_same`, `fp_eq_of_unflagged`, `flag_symm`, `flagged_complete`
+and `flagged_exact`. Its own docstring already says the thing this redesign
+wanted: *"a proof-only landing changes no node, so nothing is flagged."*
+
+It is used today for one purpose, P1 statement pinning: is a *pinned* statement's
+meaning still the same? D3 part 1 is not new theory. It is pointing the same
+machinery at **every declaration a change read**, not only the pinned ones.
+That is a smaller piece of work than §5 assumed and it arrives with its laws
+already proved.
+
+It is also *better* than the text fingerprint of §4. §4 had to decide which
+keywords are unfoldable and hash the body only for those — a rule about
+syntax. A node carries the hash of the elaborated **type** and the constants the
+**type** mentions; for a theorem there is no body field at all. So no proof can
+reach a reader by any route, whatever the proof text did, and the
+unfoldable/proof split stops being a judgement call. `ProofUnread` states it.
+
+### What becomes exact
+
+**Kernel reads (part 1).** `KernelReadsExact`: the kernel's verdict on `p` is a
+function of the nodes `p` reaches. This is the half of §10's trust point that is
+*true* rather than hoped for — the kernel is a pure function of the declaration
+and the reachable environment, which is why reads taken at this level cannot be
+incomplete. con-agua checks the kernel, so it is in principle provable rather
+than merely believed.
+
+**Used simp theorems and instances (part 2).** Lean already records which simp
+theorems fired (`Simp.UsedSimps` — what `simp?` prints) and the synthesised
+instance is a constant in the elaborated term, so part 1 covers *which* instance
+was chosen. `ElabReads.instUsed` adds what part 1 cannot see: that instance
+resolution was consulted at all, which is what a new higher-priority instance
+changes.
+
+**New lemmas (part 3).** `DiscrMiss`, and `DiscrMissInst` for instances: record,
+per declaration, the discrimination-tree key paths its simp and instance queries
+asked about; then a theorem added under key path `k` flags only the declarations
+some recorded query could match. `DiscrTree` matching is a sound pre-filter — it
+may say yes where the real match fails, never no where it succeeds — so a miss
+is a genuine miss. This replaces the worst rule in stage 1, "adding one
+`@[simp]` lemma flags everything in scope", which is most of the repository.
+
+### What stays approximate, and why
+
+Listed plainly, because the design is only worth as much as this list is honest.
+All of it lives in one field, `ElabReads.coarse`, and a change to anything in it
+flags the declaration wholesale.
+
+- **Tactics with their own indices.** `omega`, `decide`, `norm_num`, `grind`,
+  `aesop`, `exact?` each consult environment extensions that are not
+  discrimination-tree queries, or not recorded as such. Covering each means
+  per-tactic instrumentation. Until then a change to one of their extensions
+  flags every declaration that used that tactic — far better than everything in
+  scope, far worse than exact.
+- **Parsing.** `macro_rules`, `notation`, `syntax` and `set_option` act *before*
+  elaboration, so they leave no trace in the info tree of the term they
+  produced. A change to one must flag every declaration in its scope. This is
+  the one place where the text-level fallback of §2 (context units) is still the
+  right answer.
+- **Reducibility and defeq.** `@[reducible]`, `@[irreducible]` and
+  `set_option maxHeartbeats` change what `whnf` will unfold. Part 1 is
+  conservative here: a definition's body hash is in the node, so a reader that
+  could unfold it is flagged when it changes. What is not captured is a change
+  to *how far* unfolding goes.
+- **Simp firing on intermediate terms.** `simp` rewrites subterms it produced
+  itself, so the recorded query paths must include the intermediate goals, not
+  only the original. If the recording only captures the initial goal, part 3
+  becomes unsound; the recording must hook the simp procedure, not the tactic
+  invocation. This is the main implementation risk and it should be the first
+  thing a prototype checks.
+- **Elaboration order and auto-bound implicits.** Two declarations in one file
+  can elaborate differently depending on order; `variable` and auto-bound
+  implicits are scope, which §2 already keeps at line granularity.
+
+### What it changes in the statements
+
+Stage 1's `Statements.IfaceComplete` is one assumption covering the whole
+dependence of a declaration on its environment, and §10 admitted it is false for
+Lean. D3 splits it in three:
+
+| | stage 1 | D3 | status |
+|---|---|---|---|
+| kernel | inside `IfaceComplete` | `KernelReadsExact` | **true**, and provable against con-agua |
+| used simp/instances | inside `IfaceComplete` | `ElabFaithful`, over `ElabReads` | assumption, but **recorded and auditable** |
+| new lemma in scope | not covered at all | `DiscrMiss`, `DiscrMissInst` | **true**, `DiscrTree` is a sound pre-filter |
+| parsing, other tactics | not covered at all | `ElabReads.coarse` | flagged wholesale, honestly |
+
+`TrustPointSplit` is the claim that this is a refinement and not a change of
+subject: `KernelReadsExact` and `ElabFaithful` together give what stage 1
+assumed, so **every statement landed in change 1899 still applies and none of
+them had to change.** That is only true because those statements were written
+against a *parameter*, `Statements.Extractor`, rather than against the text
+classifier — which is what makes D2's reversal of my stage-1 recommendation
+cost nothing.
+
+Three statements carry the payoff. `FlagSound`: under (g) and (i), a declaration
+the rule leaves clean elaborates the same and gets the same kernel verdict —
+`IElabSerializable` with its hypothesis discharged down to (i) alone.
+`RefinesKernelFlag`: everything `Facts.Fp.Flag` reports, the D3 rule reports
+too, so this cannot regress P1. `ProofOnlyClean`: a proof-only landing flags
+nobody, now as a consequence of nodes rather than of a keyword list.
+
+### The failure mode is one-sided, which is why §10's escape hatch can go
+
+If `ElabFaithful` is wrong for some declaration, that declaration elaborates
+differently on main than in the change's past. The kernel still runs on main, so
+either it still checks — and nothing was wrong — or it does not, and promotion
+fails. What cannot happen is a green head naming a state whose kernel check did
+not pass, because promotion asks the kernel and `KernelReadsExact` makes that a
+function of the environment, not of any recorded read set. This is a structural
+property rather than a theorem — there is no proposition to state, because no
+read set appears in the kernel's signature — and it is exactly why §10's
+"staleness becomes advisory, green becomes the guarantee" can be strengthened to
+"staleness becomes precise *and* green stays the guarantee".
+
+### What to build first
+
+1. Record `ElabReads` for one file, from the info trees, and check the simp
+   recording captures intermediate goals (the risk named above).
+2. Point `Facts.Fp.Flag` at a change's read set rather than at the pinned list,
+   and measure the flags on Mochi's own store against §13's arms.
+3. Only then the discrimination-tree query index, which is the part that needs
+   new recording rather than new use of what Lean already gives.

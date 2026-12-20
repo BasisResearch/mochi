@@ -352,3 +352,77 @@ def iface_writes(before, after, minus=False):
             out.append((key, x)); out.append((key, y))
     return out
 
+
+# ---------------------------------------------------------------------------
+# Name resolution.
+#
+# A token may only name a declaration Lean can see, i.e. one in the import
+# closure of the file it is written in. Resolving against every declaration in
+# the repository instead is WRONG and not subtly so: `main` is declared in 133
+# files of this repository and `mem` in one, so every local variable or binder
+# called `main`, `mem`, `f` or `d` resolved to an unrelated declaration. That
+# inflated read sets by two orders of magnitude and made arm I flag landings
+# arm F did not, which is how the bug was caught -- the refinement check of
+# statement (c0), IStale -> Stale, failing on measured data.
+
+def prefixes(n):
+    return [tuple(n[:k]) for k in range(len(n) + 1)]
+
+
+def scopes(d):
+    """`Search.Decl.scopes`: the namespaces a token written in `d` resolves in."""
+    ps = prefixes(d.ns) + prefixes(list(d.name)[:-1])
+    out = list(ps)
+    for o in d.opens:
+        for p in ps:
+            out.append(tuple(list(p) + list(o)))
+    return out
+
+
+def tokens_of(d):
+    out = []
+    for code in d.code_lines:
+        for t in raw_tokens(code):
+            if t[0:1].isdigit():
+                continue
+            n = components(t)
+            if n:
+                out.append(tuple(n))
+    return out
+
+
+def used_by(d, visible):
+    """The declarations `d` names, resolved only against `visible` -- the names
+    in the import closure of `d`'s own file."""
+    sc = scopes(d)
+    s = set()
+    for t in tokens_of(d):
+        for pfx in sc:
+            c = tuple(list(pfx) + list(t))
+            if c in visible and c != tuple(d.name):
+                s.add(c)
+                break
+    return s
+
+
+def used_by_keyed(d, visible_by_name):
+    """As `used_by`, but returns (file, name) pairs: the DECLARATION KEY, not
+    just the name. `visible_by_name` maps a visible qualified name to the file
+    that declares it.
+
+    The file component is not decoration. 133 files of this repository declare
+    something called `main`, so a read set keyed on names alone lets a landing
+    be flagged by a write to an unrelated file that happens to declare the same
+    name -- which showed up as arm I flagging two landings arm F did not, i.e.
+    as a failure of statement (c0). Keying on (file, name), as `DKey` does,
+    makes the refinement hold by construction: the file is in the reader's
+    import closure, so any write to it is an arm F witness too."""
+    sc = scopes(d)
+    s = set()
+    for t in tokens_of(d):
+        for pfx in sc:
+            c = tuple(list(pfx) + list(t))
+            if c in visible_by_name and c != tuple(d.name):
+                s.add((visible_by_name[c], c))
+                break
+    return s

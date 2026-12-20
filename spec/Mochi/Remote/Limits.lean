@@ -144,6 +144,112 @@ theorem checkHead_auth {L h c} {t : String} (hc : checkHead L (some t) h = .ok c
         simp only [Option.isSome_some, Option.map_some, true_and] at hn
         exact Classical.byContradiction fun hne => hn ⟨hl, hne⟩
 
+/-! ## Private projects (board H12)
+
+A private project answers nothing without its token: not a landing, and not a read
+either. `checkHead` asks for the token only for a landing, so the whole daemon half of
+privacy is this one function beside it.
+
+`checkHead` itself is NOT changed, so `checkHead_cap` and `checkHead_auth` hold
+verbatim and every proof that goes through them is undisturbed. What makes it safe to
+put `checkHeadP` on the request path instead is `checkHeadP_public`: on a public
+project it IS `checkHead`, so a public project's behaviour cannot have moved. -/
+
+/-- `checkHead`, except that a private project needs the token for every class.
+`priv = false` is exactly `checkHead` (`checkHeadP_public`). -/
+def checkHeadP (L : Limits) (tok : Option String) (priv : Bool) (h : Http.Head) :
+    Except (Nat × String) Class :=
+  let c := classOf h
+  if h.chunked then .error (411, "send Content-Length, not chunked bodies\n")
+  else if (c = .land ∨ priv = true) ∧ tok.isSome ∧ h.auth ≠ tok.map ("Bearer " ++ ·) then
+    .error (401, if c = .land then "a landing needs the token\n"
+                 else "this project is private: set MOCHI_TOKEN or ~/.config/mochi/tokens/NAME\n")
+  else if h.contentLength > bodyCap L c then .error (413, "request too large\n")
+  else .ok c
+
+/-- On a public project, `checkHeadP` is `checkHead`. -/
+theorem checkHeadP_public (L : Limits) (tok : Option String) (h : Http.Head) :
+    checkHeadP L tok false h = checkHead L tok h := by
+  unfold checkHeadP checkHead
+  by_cases hc : h.chunked = true
+  · simp [hc]
+  · by_cases hl : classOf h = Class.land
+    · simp [hc, hl]
+    · simp [hc, hl]
+
+/-- The body caps do not move: what `checkHeadP` accepts is within its class's cap,
+and the class is `classOf`, exactly as `checkHead_cap` says. -/
+theorem checkHeadP_cap {L tok priv h c} (hc : checkHeadP L tok priv h = .ok c) :
+    h.contentLength ≤ bodyCap L c ∧ c = classOf h := by
+  unfold checkHeadP at hc
+  simp only at hc
+  split at hc
+  · cases hc
+  · split at hc
+    · cases hc
+    · split at hc
+      · cases hc
+      · rename_i hle; cases hc; exact ⟨by omega, rfl⟩
+
+/-- A private project admits NO class without the token -- a read as much as a
+landing. This is the one that makes a store private. -/
+theorem checkHeadP_auth {L h c} {t : String} (hc : checkHeadP L (some t) true h = .ok c) :
+    h.auth = some ("Bearer " ++ t) := by
+  by_cases ha : h.auth = some ("Bearer " ++ t)
+  · exact ha
+  · exfalso
+    -- with `priv = true` the disjunction holds and the token is set, so a header that
+    -- does not match makes the second branch refuse: there is no `.ok` to be had.
+    unfold checkHeadP at hc
+    simp only [ha, Option.isSome_some, Option.map_some, or_true, ne_eq,
+      not_false_eq_true, and_self, ite_true] at hc
+    split at hc <;> simp_all
+
+/-- A public project with no token behaves as it always did; stated separately
+because it is what a reader of the registry wants to know. -/
+theorem checkHeadP_none (L : Limits) (priv : Bool) (h : Http.Head) :
+    checkHeadP L none priv h = checkHead L none h := by
+  unfold checkHeadP checkHead
+  by_cases hc : h.chunked = true
+  · simp [hc]
+  · simp [hc]
+
+-- `checkHeadP false` is `checkHead` on concrete heads too, not only as a theorem.
+-- `Head` has no defaults for method/target/contentLength/chunked, so they are given, and
+-- `Except (Nat x String) Class` has no `BEq`, so the guards compare its two observables:
+-- the status it refuses with, and the class it admits.
+private def hGet : Http.Head :=
+  { method := "GET", target := "/api/cli/log-json", contentLength := 0, chunked := false }
+private def hLand : Http.Head :=
+  { method := "POST", target := "/api/v1", contentLength := 10, chunked := false }
+private def hRead : Http.Head :=
+  { method := "POST", target := "/api/v1/read", contentLength := 10, chunked := false }
+private def hReadTok : Http.Head := { hRead with auth := some "Bearer t" }
+
+/-- The status a check refuses with, or 200 when it admits. -/
+private def statusOf : Except (Nat × String) Class → Nat
+  | .error (c, _) => c
+  | .ok _ => 200
+
+#guard statusOf (checkHeadP { } none false hGet) == statusOf (checkHead { } none hGet)
+#guard (checkHeadP { } none false hGet).toOption == (checkHead { } none hGet).toOption
+#guard statusOf (checkHeadP { } (some "t") false hLand) == statusOf (checkHead { } (some "t") hLand)
+#guard statusOf (checkHeadP { } (some "t") false hRead) == statusOf (checkHead { } (some "t") hRead)
+#guard statusOf (checkHeadP { } (some "t") false hGet) == statusOf (checkHead { } (some "t") hGet)
+
+-- a private project refuses the reads a public one answers, with 401, and takes them
+-- with the token
+#guard statusOf (checkHeadP { } (some "t") true hRead) == 401
+#guard statusOf (checkHeadP { } (some "t") false hRead) == 200
+#guard (checkHeadP { } (some "t") false hRead).toOption == some Class.read
+#guard statusOf (checkHeadP { } (some "t") true hGet) == 401
+#guard statusOf (checkHeadP { } (some "t") false hGet) == 200
+#guard (checkHeadP { } (some "t") true hReadTok).toOption == some Class.read
+
+-- a landing on a private project is refused exactly as it is on a public one: the
+-- landing already needed the token, so privacy adds nothing to that case
+#guard statusOf (checkHeadP { } (some "t") true hLand) == statusOf (checkHead { } (some "t") hLand)
+
 /-! ## Admission -/
 
 structure Load where
