@@ -248,10 +248,21 @@ def touches (u : DUnit) (o : Lines.Op) : Bool :=
 /-- The operations of `H` that fall inside unit `u`: its fibre. -/
 def opsIn (u : DUnit) (H : List Lines.Op) : List Lines.Op := H.filter (touches u)
 
+/-- The layer is well formed as a partition: distinct keys, and units whose
+line sets do not overlap.
+
+Without this `Partitioned` accepts `L.units = [u, u]` — its uniqueness clause is
+`u = v`, which two copies satisfy — and `FibrewiseAgrees` then concludes
+`[1] = [1,1]`. Checked against the 2026-12-20 review (finding 8). -/
+def LayerDistinct (L : Layer) : Prop :=
+  (L.units.map (·.key)).Nodup ∧
+    ∀ u ∈ L.units, ∀ v ∈ L.units, u.key ≠ v.key → ∀ y ∈ u.ids, y ∉ v.ids
+
 /-- The clean-base hypothesis of the fibred merge: every operation falls inside
 exactly one unit, and none falls in a context unit. When this fails — a
 context edit, a parse failure, an order conflict between two new declarations —
-the file falls back to lines, as it does today. -/
+the file falls back to lines, as it does today. Pair it with `LayerDistinct`:
+on its own this accepts a layer listing the same unit twice. -/
 def Partitioned (L : Layer) (H : List Lines.Op) : Prop :=
   ∀ o ∈ H, (∃ u, u ∈ L.units ∧ touches u o = true) ∧
     ∀ u v, u ∈ L.units → v ∈ L.units → touches u o = true → touches v o = true → u = v
@@ -268,7 +279,7 @@ are computed componentwise", and it is the precise sense in which two changes
 to disjoint declarations reduce to Mochi's proved line merge. -/
 def FibrewiseAgrees : Prop :=
   ∀ (L : Layer) (H : List Lines.Op) (ds : DKey → Lines.Doc) (d : Lines.Doc),
-    Lines.Hist H → Partitioned L H →
+    Lines.Hist H → LayerDistinct L → Partitioned L H →
     (∀ u ∈ L.units, Lines.SpecDenotes (opsIn u H) (ds u.key)) →
     Lines.SpecDenotes H d →
     d = L.units.flatMap fun u => ds u.key
@@ -288,7 +299,11 @@ declarations, which the replay in `docs/decl-redesign.md` §12 has to show. -/
 def DisjointDeclsClean : Prop :=
   ∀ (L : Layer) (H A B : List Lines.Op) (uA uB : DUnit) (d : Lines.Doc),
     Lines.Hist (H ++ A ++ B) → Lines.Hist (H ++ B ++ A) →
-    Lines.SpecDenotes H d → Partitioned L H →
+    Lines.SpecDenotes H d → LayerDistinct L → Partitioned L H →
+    -- each branch must itself be clean: two concurrent inserts between the same
+    -- two lines are an order conflict *within* a branch, and no statement about
+    -- declaration disjointness can resolve that (2026-12-20 review, finding 8)
+    (∃ dA, Lines.SpecDenotes (H ++ A) dA) → (∃ dB, Lines.SpecDenotes (H ++ B) dB) →
     uA ∈ L.units → uB ∈ L.units → uA.key ≠ uB.key →
     (∀ o ∈ A, touches uA o = true ∧ ∀ u ∈ L.units, touches u o = true → u.key = uA.key) →
     (∀ o ∈ B, touches uB o = true ∧ ∀ u ∈ L.units, touches u o = true → u.key = uB.key) →
@@ -445,9 +460,21 @@ declarations' dependents.**
 Why it matters: `land_cost` (`Impl/LandingIndexed.lean:1257`) today bounds a
 landing by `9·(1 + |deps| + |reads| + |writes| + absorbSize)`, and `|reads|` is
 the import closure — median 415 paths and max 2,358 on Mochi's own store. This
-replaces that term with the dependents of what actually changed. -/
+replaces that term with the dependents of what actually changed.
+
+**This is a placeholder interface, not yet a contract on an implementation.**
+`cost` is an arbitrary function, so the constant-zero function satisfies this and
+`PlanCostIgnoresImports` for every `k` (2026-12-20 review, finding 10). What it
+still owes: which work is charged — extraction, read recording, key matching,
+index maintenance, flag lookup — and a reverse-index correctness invariant. The
+`1 +` is there because planning a change that touches nothing is not free, which
+the earlier bound forced it to be.
+
+Reusing C17 does **not** by itself supply this bound: `Facts.Fp.changedSet`
+scans both environments and `grow` and `closed` scan the environment, so an
+incremental implementation needs its own bound and its own refinement proof. -/
 def PlanCostBounded (k : Nat) (cost : DepGraph → PlanInput → Nat) : Prop :=
-  ∀ G c, cost G c ≤ k * (c.delta + (planKeys G c).length)
+  ∀ G c, cost G c ≤ k * (1 + c.delta + (planKeys G c).length)
 
 /-- **(e′) …and the bound does not grow with the import closure.** Adding an
 import whose declarations the change did not elaborate against leaves the
@@ -501,11 +528,18 @@ def NoOpLaw (P : Planner) : Prop :=
   ∀ (base : List Nat) (old : FileText) (next : Nat),
     emitWith P base old (old.map (·.2)) next = ([], [], next)
 
-/-- Lexicographic order on the base indices of two plans. -/
-def leLexFst : Plan → Plan → Prop
+/-- Lexicographic order on both components of a plan's pairs.
+
+Comparing only the base indices does **not** determine the alignment: for old
+`[A]` and new `[A,A]` the two longest valid plans `[(0,0)]` and `[(0,1)]` have
+the same base indices, so each is below the other and two canonical planners may
+differ. Proved against the 2026-12-20 review (`leLexFst_cannot_separate`), which
+is why the target index is now part of the order. -/
+def leLex : Plan → Plan → Prop
   | [], _ => True
   | _ :: _, [] => False
-  | x :: xs, y :: ys => x.1 < y.1 ∨ (x.1 = y.1 ∧ leLexFst xs ys)
+  | x :: xs, y :: ys =>
+      x.1 < y.1 ∨ (x.1 = y.1 ∧ (x.2 < y.2 ∨ (x.2 = y.2 ∧ leLex xs ys)))
 
 /-- **(f2) The canonical tie-break**: valid, longest, and among the longest the
 least in base indices.
@@ -518,7 +552,7 @@ rather than inherited from a heuristic. -/
 def Canonical (P : Planner) : Prop :=
   (∀ a b, Impl.validPairs a b (P a b) = true) ∧
   (∀ a b q, Impl.validPairs a b q = true → q.length ≤ (P a b).length) ∧
-  (∀ a b q, Impl.validPairs a b q = true → q.length = (P a b).length → leLexFst (P a b) q)
+  (∀ a b q, Impl.validPairs a b q = true → q.length = (P a b).length → leLex (P a b) q)
 
 /-- **(f2′) Determinism.** Any two canonical planners agree, so the emitted
 operations, line identity, blame and per-line provenance are functions of
@@ -529,32 +563,54 @@ imposing. A tie-break nobody can reproduce is no better than a heuristic. -/
 def CanonicalUnique : Prop :=
   ∀ P Q, Canonical P → Canonical Q → ∀ a b, P a b = Q a b
 
-/-- **The planner obligation the declaration layer needs**: a unit whose lines
-appear unchanged in the new text, contiguously and in order, is matched to
-itself line by line.
+/-- **(f2″) …and a canonical planner exists.** Uniqueness is empty if nothing
+satisfies the condition, so the order must also be shown to have a least element
+among the longest valid alignments. Asked for by the 2026-12-20 review together
+with the tie-break fix. -/
+def CanonicalExists : Prop := ∃ P, Canonical P
 
-Stated as a condition and not derived, because it does **not** follow from
-"longest, then least": with duplicate lines a longest alignment may match a
-unit's line against an equal line elsewhere in the file. The intended planner
-anchors on unit boundaries first, as `Impl.lcsPairs` already anchors on the
-common prefix and suffix before calling Myers. -/
+/-- **The planner obligation the declaration layer needs**: for each unit, a
+*designated* occurrence in the new text, which the plan matches line by line.
+
+Stated with a chosen occurrence, not with every occurrence. Quantifying over
+every offset where a unit's text happens to appear is **unsatisfiable for any
+valid planner**: for a one-line unit `[A]` and new text `[A,A]` it demands both
+`(0,0)` and `(0,1)`, and `Impl.validPairs` requires strictly increasing indices
+on both sides, so it rejects that plan (checked: `validPairs [[65]]
+[[65],[65]] [(0,0),(0,1)] = false`). That was the 2026-12-20 review's finding 6,
+and the earlier version of this statement was vacuous for the planners it was
+meant to constrain.
+
+It is also stated as a condition and not derived, because it does not follow
+from "longest, then least": with duplicate lines a longest alignment may match a
+unit's line against an equal line elsewhere. The intended planner anchors on
+unit boundaries first, as `Impl.lcsPairs` already anchors on the common prefix
+and suffix before calling Myers. -/
 def UnitStable (E : Extractor) (P : Planner) : Prop :=
-  ∀ (p : Path) (old : FileText) (new : List Text) (u : DUnit) (i : Nat),
-    u ∈ (E.layer p old).units →
-    (∀ j, j < u.ids.length → (old.map (·.2))[u.start + j]? = new[i + j]?) →
-    ∀ j, j < u.ids.length → (u.start + j, i + j) ∈ P (old.map (·.2)) new
+  ∀ (p : Path) (old : FileText) (new : List Text),
+    ∃ at? : DKey → Option Nat, ∀ u ∈ (E.layer p old).units,
+      -- if the unit's text survives anywhere, an occurrence is designated
+      ((∃ i, ∀ j, j < u.ids.length → (old.map (·.2))[u.start + j]? = new[i + j]?) →
+        (at? u.key).isSome) ∧
+      -- and at the designated occurrence the plan matches it line by line
+      (∀ i, at? u.key = some i →
+        (∀ j, j < u.ids.length → (old.map (·.2))[u.start + j]? = new[i + j]?) ∧
+        (∀ j, j < u.ids.length → (u.start + j, i + j) ∈ P (old.map (·.2)) new))
 
-/-- **(f3) No churn per declaration.** Under a unit-stable planner, no emitted
-operation touches a unit whose text is unchanged — so its line ids survive,
-its interface is not written, and no reader of it is flagged.
+/-- **(f3) Stable units are not churned.** Under a **valid** unit-stable
+planner, no emitted operation touches a unit whose text is unchanged — so its
+line ids survive, its interface is not written, and no reader of it is flagged.
 
-Why it matters: this is `DiffPlans.churn` lifted to the declaration layer, and
-it is what makes "a landing elsewhere in my file does not flag me" true rather
-than merely usual. -/
+The validity premise is not decoration. Without it a planner can satisfy
+`UnitStable` and still include an invalid pair, in which case `emitWith`
+discards the whole plan and emits a full replacement — so the matching
+obligation would not justify the conclusion at all (2026-12-20 review,
+finding 6). -/
 def NoChurn (E : Extractor) : Prop :=
   ∀ (P : Planner) (p : Path) (base : List Nat) (old : FileText) (new : List Text)
     (next : Nat) (u : DUnit) (i : Nat),
-    UnitStable E P → LayerOK E p old → u ∈ (E.layer p old).units →
+    UnitStable E P → (∀ a b, Impl.validPairs a b (P a b) = true) →
+    LayerOK E p old → u ∈ (E.layer p old).units →
     (∀ j, j < u.ids.length → (old.map (·.2))[u.start + j]? = new[i + j]?) →
     ∀ o ∈ (emitWith P base old new next).1, touches u o = false
 

@@ -1,13 +1,25 @@
-# The per-declaration redesign: interface-hash read sets
+# The per-declaration redesign: declaration-level read sets
 
 Board item `K-decl-read-write-sets` (Kensa's request 4, filed as change 1884).
-Done-when: replaying Kensa's L367/L374 gives fewer file conflicts than today's
-three (x64 `Isa.lean`, `BufSeg.lean`, `Prod.lean`).
 
-This is **stage 1: the design and the theorem statements only.** Nothing on the
-landing path changes, and no existing statement changes. The statements are in
-`spec/Mochi/Decl/Statements.lean`, each as a `def NAME : Prop`, type-checked
-with no `sorry`. The open choices for Kiran are in §9.
+**Scope, as decided by Kiran on 2026-12-19.** This item claims the **staleness**
+gain only (D4). The merge criterion it was filed with — "replaying Kensa's
+L367/L374 gives fewer file conflicts than today's three" — was measured
+unachievable by any write-set granularity and moved to proof-irrelevant merge
+(P4) plus `K-overlap-warnings`; §14 is that measurement. The declaration layer
+is **derived over `Lines`**, with no new store kind (D1), and its fingerprints
+come from the **Lean elaborator**, not from the text classifier (D2) — §16 is
+that design, and it supersedes the classifier-first proposal §4 and §11 were
+written around. §12's predictions were written before any of this was measured;
+§13 and §14 are what replaced them.
+
+**Status: statements only.** Nothing on the landing path changes and no existing
+statement changes. `spec/Mochi/Decl/Statements.lean` and
+`spec/Mochi/Decl/Reads.lean` hold them, each as a `def NAME : Prop`, type-checked
+with no `sorry`. Both were **revised on 2026-12-20** after a specification review
+found seven of them false, vacuous or about a different guarantee; the response
+is `~/.cache/mochi-lead-briefs/DECL-review-response.md` and each change is noted
+in the statement's own docstring.
 
 ## 1. Why the existing declaration work is not enough
 
@@ -29,8 +41,13 @@ It does not buy:
 1. **Early cutoff.** A proof-only change to `theorem t` rewrites lines inside
    `t`'s span, so every change that read `t` is flagged — even though no
    dependent's elaboration can see a proof term, because `Prop` is
-   proof-irrelevant. This is the single largest source of false alarms in a
-   proof repository, where most landings are proof edits.
+   proof-irrelevant. How much this costs is a hypothesis, not a measurement:
+   12.2% of landings on Mochi's store are stale and 231 of the 661 carrying a
+   read set (35%) are, but nobody has measured how many of those flags pointed
+   at a real semantic interaction, and the survey says so explicitly. §13
+   measures the headroom instead: proof bodies are 32% of declaration lines
+   across the Lean files the last 200 landings touched, but 13% on the files
+   more than one landing wrote.
 2. **Identity that survives the diff planner.** A span is a list of line ids,
    and line ids are chosen by `lcsPairs`. Kiran's `DiffPlans.provenance` shows
    two equally long valid alignments of `[A₇,A₈] → [A]` that delete *different*
@@ -186,22 +203,29 @@ What falls back to lines, unchanged:
 
 **`provenance` (line identity depends on the planner).** The declaration layer
 does not read line identity: keys come from text (§3), interfaces come from
-text (§4). Statement (f3) says this in the form that can fail: for *any*
-validated plan, the declaration write set computed from the emitted operations
-is the set of units whose text changed. So Mochi's per-declaration staleness
-stops being a function of `lcsPairs`.
+text (§4). Statement (f4) says this in the form that can fail: two
+**unit-stable** planners touch the same set of declaration units. Not *any*
+validated plan — that stronger claim is false, and `UnitStable` exists precisely
+because canonicality is not enough (2026-12-20 review, finding 6). So
+per-declaration staleness stops being a function of `lcsPairs` only for planners
+that meet that obligation.
 
 For blame *inside* a unit, which still needs line identity, statement (f2) pins
 a canonical planner: among the longest valid alignments, the lexicographically
-least in base indices. On `[A₇,A₈] → [A]` that is `[(0,0)]`, which keeps line 7
-and deletes line 8 — a choice, but now a *specified* one, and (f2') says any
-two planners meeting the condition agree, so blame is reproducible by anyone
-(G7).
+least **in both components**. Base indices alone do not determine the alignment —
+for `[A] → [A,A]` the two longest valid plans have the same base indices, so each
+is below the other and two canonical planners may differ. That was proved against
+the review (`leLexFst_cannot_separate`), and the target index is now part of the
+order. On `[A₇,A₈] → [A]` the choice is `[(0,0)]`, which keeps line 7 and deletes
+line 8 — a choice, but a *specified* one. (f2′) says any two planners meeting the
+condition agree and (f2″) that one exists, so blame is reproducible by anyone (G7).
 
 **`churn` (a valid empty plan churns an unchanged line).** Statement (f1)
-lifts `keepUnchanged`/`guarded` to declarations: under a canonical planner, a
-unit whose text is unchanged keeps every line id and emits no operation that
-touches it — hence no interface write, hence no dependent flagged. Note the
+lifts `keepUnchanged`/`guarded` to declarations, and (f3) carries it per unit:
+under a **valid, unit-stable** planner, a unit whose text is unchanged keeps
+every line id and emits no operation that touches it — hence no interface write,
+hence no dependent flagged. Both premises are load-bearing: without validity the
+emitter discards the plan and replaces the file wholesale. Note the
 order of quantifiers: this is **false** for an arbitrary validated plan, which
 is exactly what `churn` exhibits, so the canonical condition is doing work.
 
@@ -599,14 +623,40 @@ It is used today for one purpose, P1 statement pinning: is a *pinned* statement'
 meaning still the same? D3 part 1 is not new theory. It is pointing the same
 machinery at **every declaration a change read**, not only the pinned ones.
 That is a smaller piece of work than §5 assumed and it arrives with its laws
-already proved.
+already proved — checked, not taken from the docstring:
+
+```
+'Mochi.Facts.Fp.unflagged_same'      depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mochi.Facts.Fp.fp_eq_of_unflagged'  depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mochi.Facts.Fp.flagged_complete'    depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mochi.Facts.Fp.flagged_exact'       depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mochi.Facts.Fp.flag_symm'           depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mochi.Facts.Fp.unflagged_fwd'       depends on axioms: [propext, Classical.choice, Quot.sound]
+```
+
+Standard axioms only, no `sorry`.
 
 It is also *better* than the text fingerprint of §4. §4 had to decide which
-keywords are unfoldable and hash the body only for those — a rule about
-syntax. A node carries the hash of the elaborated **type** and the constants the
-**type** mentions; for a theorem there is no body field at all. So no proof can
-reach a reader by any route, whatever the proof text did, and the
-unfoldable/proof split stops being a judgement call. `ProofUnread` states it.
+keywords are unfoldable and hash the body only for those — a rule about syntax.
+A node carries the hash of the elaborated **type** and the constants the **type**
+mentions; for a theorem there is no body field at all. So no proof can reach a
+*reader* by any route, whatever the proof text did, and the unfoldable/proof
+split stops being a judgement call. `ProofExportStable` states it.
+
+**But "part 1 already exists" is only half right, and the other half is the
+2026-12-20 review's first finding.** `FNode` answers *what a reader of this
+declaration needs* — the exported meaning, correctly proof-insensitive. It does
+not answer *what checking this declaration reads*, and for a theorem those differ:
+`nodeOf` builds a theorem's node from its **type** alone, so with
+`axiom h : True` and `theorem p : True := h` the node of `p` never mentions `h`,
+and changing `h` to `axiom h : False` breaks `p` with nothing flagged. The
+asymmetry is exactly where early cutoff lives: a **definition**'s node *does*
+carry its body's constants, a theorem's does not.
+
+So D3 needs both halves. `Cand` carries a declaration's own type **and term**
+references and `Reads` closes over the export graph from there, which is what
+`KernelReadsExact` now quantifies over. C17 supplies the export half, proved; the
+candidate half is new work.
 
 ### What becomes exact
 
@@ -672,10 +722,17 @@ Lean. D3 splits it in three:
 
 | | stage 1 | D3 | status |
 |---|---|---|---|
-| kernel | inside `IfaceComplete` | `KernelReadsExact` | **true**, and provable against con-agua |
+| kernel | inside `IfaceComplete` | `KernelReadsExact` | exact, and provable against con-agua |
 | used simp/instances | inside `IfaceComplete` | `ElabFaithful`, over `ElabReads` | assumption, but **recorded and auditable** |
-| new lemma in scope | not covered at all | `DiscrMiss`, `DiscrMissInst` | **true**, `DiscrTree` is a sound pre-filter |
+| new lemma in scope | not covered at all | `DiscrMiss`, `DiscrMissInst` | **obligation on the instance**, discharged by `DiscrTree` soundness |
 | parsing, other tactics | not covered at all | `ElabReads.coarse` | flagged wholesale, honestly |
+
+The third row said "true" until the 2026-12-20 review pointed out that
+`Discr.covers` is an arbitrary Boolean function in these statements, so
+`DiscrMiss` is an obligation on whatever instance supplies it and not a theorem
+of the file. The intent was "true of the intended instance, rather than an
+assumption about the user's code" — a real distinction from `ElabFaithful`, but
+not what the word "true" says.
 
 `TrustPointSplit` is the claim that this is a refinement and not a change of
 subject: `KernelReadsExact` and `ElabFaithful` together give what stage 1
@@ -692,18 +749,33 @@ the rule leaves clean elaborates the same and gets the same kernel verdict —
 too, so this cannot regress P1. `ProofOnlyClean`: a proof-only landing flags
 nobody, now as a consequence of nodes rather than of a keyword list.
 
-### The failure mode is one-sided, which is why §10's escape hatch can go
+### Two guarantees, stated separately
 
-If `ElabFaithful` is wrong for some declaration, that declaration elaborates
-differently on main than in the change's past. The kernel still runs on main, so
-either it still checks — and nothing was wrong — or it does not, and promotion
-fails. What cannot happen is a green head naming a state whose kernel check did
-not pass, because promotion asks the kernel and `KernelReadsExact` makes that a
-function of the environment, not of any recorded read set. This is a structural
-property rather than a theorem — there is no proposition to state, because no
-read set appears in the kernel's signature — and it is exactly why §10's
-"staleness becomes advisory, green becomes the guarantee" can be strengthened to
-"staleness becomes precise *and* green stays the guarantee".
+The earlier version of this section argued that if `ElabFaithful` is wrong, the
+kernel still runs on main, so "either it still checks — and nothing was wrong —
+or it does not". **That is false and it is the same substitution this document
+criticises stage 1 for.** A newly selected instance can change a definition's
+value with both versions well typed. "It still kernel-checks" is strictly weaker
+than "its elaboration is preserved", and a missed stale flag still matters.
+
+So the two guarantees are separate and neither covers the other.
+
+- **Sound stale detection**, conditional on the observation contract:
+  `FlagSound`. A declaration the rule leaves clean elaborates to the same term
+  *and* gets the same verdict. This is what `ElabFaithful` buys and what its
+  failure costs.
+- **Promotion correctness**, conditional on checking the promoted state:
+  `PromotionSound`. Whatever a promoter may advance green to, the kernel accepted
+  every candidate **in that very environment**. It mentions no read set, so an
+  incomplete record cannot weaken it, and it forbids the real failure — promoting
+  on evidence gathered in a different environment.
+
+The earlier claim that green's independence from reads is "a structural property
+with no proposition to state" was also wrong: `PromotionSound` is the
+proposition. What it does **not** do is excuse a missed flag, which is why §10's
+"staleness becomes advisory, green becomes the guarantee" cannot simply be
+inverted either. The honest summary is that D3 makes staleness *more* precise and
+leaves promotion as the independent backstop.
 
 ### What to build first
 
@@ -713,3 +785,31 @@ read set appears in the kernel's signature — and it is exactly why §10's
    and measure the flags on Mochi's own store against §13's arms.
 3. Only then the discrimination-tree query index, which is the part that needs
    new recording rather than new use of what Lean already gives.
+
+## 17. The 2026-12-20 specification review, and what it changed
+
+Kiran had Codex (gpt-6-astra, high) review the statements. Verdict: revise before
+implementation, with seven P1 findings and five P2s. **I agreed with all twelve.**
+Four of the counterexamples I reproduced mechanically before answering and one I
+proved; the full response is
+`~/.cache/mochi-lead-briefs/DECL-review-response.md`.
+
+| finding | what it was | change |
+|---|---|---|
+| 1 P1 | exported fingerprints used as the checked declaration's own reads | `Cand` + `Reads` separate candidates from exports; `KernelReadsExact` restated |
+| 2 P1 | `ProofUnread` false — its premise let definition bodies differ | replaced by `ProofExportStable` + `ProofOnlyNoReaderFlag`, stated at the extractor |
+| 3 P1 | `AgreesOn` blind to order, priority and candidate contents | `Entry.prio`; matching entries compared as **ordered lists**; queried candidates' nodes compared; new `looked` field |
+| 4 P1 | no bridge from context lemmas to stored flags or a landing sequence | `EncodingFaithful`, `EngineFlagIsRule`, `ChainReachesMain` added as explicit open obligations |
+| 5 P1 | green argument substituted "still builds" for "elaboration preserved" | §16 rewritten; `PromotionSound` added — the proposition I wrongly said did not exist |
+| 6 P1 | `UnitStable` unsatisfiable for valid planners on duplicates | restated with a designated occurrence; `NoChurn` gains the validity premise |
+| 7 P1 | `CanonicalUnique` false — tie-break read only base indices | `leLex` orders both components; `CanonicalExists` added |
+| 8 P2 | `Partitioned` accepted duplicate units; branches not required clean | `LayerDistinct` added and required; `DisjointDeclsClean` requires clean branches |
+| 9 P2 | `ProofOnlyClean` was context reflexivity | renamed `ObservationsReflexive`; the real claim is (h)/(h′) |
+| 10 P2 | cost contract satisfiable by zero | disclosed as a placeholder; `1 +` so a no-op change is not free; C17's scanning noted |
+| scope P2 | document opened with the rejected merge scope | opening rewritten to the decided scope |
+| evidence P2 | 35% treated as a false-alarm rate | §1 corrected: it is a stale rate; the false-alarm share is unmeasured |
+
+What the review did not change: the three-part shape of D3, the decision to put
+the declaration layer over `Lines`, and the finding of §14 that no write-set
+granularity meets the old merge criterion. What it did change is that the
+statements now say what they were advertised as saying.

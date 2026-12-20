@@ -53,3 +53,21 @@ no longer live at head come back unknown and are reported as such.
 `kensa/<change>/<path with / replaced by _>`. That subcommand answers from a
 local store, which `mochi show N`, `blame` and `history` do not — they all
 require `--remote`. One call replays the store and takes about 96 s.
+
+## The review counterexamples
+
+`ReviewCounterexamples.lean` proves the two mechanical findings of the
+2026-12-20 specification review that bear on
+`spec/Mochi/Decl/Statements.lean`:
+
+    cd spec && LEAN_PATH=.lake/build/lib/lean lean \
+      ../tools/decl_measure/ReviewCounterexamples.lean
+
+- `leLexFst_cannot_separate` (no axioms): the old tie-break held in **both**
+  directions between the two longest valid alignments of `[A] → [A,A]`, so
+  `CanonicalUnique` was false. Fixed by ordering both components (`leLex`).
+- `both_valid_and_longest`: both of those plans are valid and no valid plan is
+  longer, which is also why the old `UnitStable` was unsatisfiable for any valid
+  planner — it demanded `[(0,0),(0,1)]`, and `validPairs` rejects it.
+
+Keep these: they are the regression tests for two statements that were false.
