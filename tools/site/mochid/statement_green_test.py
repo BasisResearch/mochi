@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""The green head is published, and a head that cannot be confirmed is not a red head.
+
+Three things, on the real box checker with the same IO fixtures
+`statement_baseline_test.py` uses:
+
+  1. K-green-head: when green advances, the revision is PUBLISHED to
+     www/statements/green.json so a client can base a workspace on it without
+     reading the box -- carrying the revision and what justifies it, and not the
+     node file names, which are the state directory's business.
+
+  2. `main_head()` is called a third time only to confirm main has not moved. On a
+     loaded box that `mochi log` fails, and raising turned a GREEN head into a
+     failed service run: the published history showed `at=1954 ok=True exit=0`
+     followed by `at=1954 ok=False exit=5 'mochi log failed (exit 1)'`, and the
+     journal showed a green line and then a bare exit 1. An unconfirmed head is not
+     red -- it is not KNOWN to be whole, which is what `numbered_only` already
+     means -- so the verdict stays ok, green does not advance, and the run says so.
+
+  3. A head that throws was published but never printed, so an operator saw exit 1
+     with no reason. It must name the head and the error.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+
+def executable(path, text):
+    path.write_text(text)
+    path.chmod(0o755)
+
+
+def fixture(root):
+    """The box checker's world: fake mochi, leanfacts and toolchain."""
+    bindir = root / "bin"; bindir.mkdir()
+    store = root / "store/.mochi"; store.mkdir(parents=True)
+    (store / "log").write_text("stable log\n")
+    state = root / "state"; state.mkdir()
+    (state / "last.nodes").write_text("1781")
+    (state / "last.nodes.decls").write_text("decls1781")
+    (state / "green.json").write_text(json.dumps(dict(
+        schema=2, at=1781, heads=[1781], context=None, nodes="last.nodes",
+        nodes_sha256=hashlib.sha256(b"1781").hexdigest(),
+        decls_sha256=hashlib.sha256(b"decls1781").hexdigest())))
+    (bindir / "mochi-project-env").write_text(
+        "\nproject() {{ NAME=mochi; PORT=7890; STORE='{s}'; BIN='{b}'; }}\n".format(
+            s=store.parent, b=bindir))
+    # `log` can be made to fail from the Nth call, which is how the unconfirmable
+    # case is reached: the confirmation is the last `log` of a run.
+    executable(bindir / "mochi", r'''#!/usr/bin/env python3
+import json, os, pathlib, sys
+at = int(os.environ['CASE_AT'])
+if sys.argv[1] == 'log':
+    n = pathlib.Path(os.environ['LOGS'])
+    k = int(n.read_text()) + 1 if n.exists() else 1
+    n.write_text(str(k))
+    if k > int(os.environ.get('FAIL_LOG_AFTER', '0') or '0') > 0:
+        sys.exit(1)
+    print(json.dumps({'changes': [dict(id=1781, deps=[], landed=True)] +
+        ([dict(id=at, deps=[1781], landed=True)] if at != 1781 else [])}))
+elif sys.argv[1:3] == ['workspace', 'new']:
+    n = sys.argv[3]; root = pathlib.Path('ws') / n
+    (root / '.mochi').mkdir(parents=True)
+    b = sys.argv[sys.argv.index('--base') + 1]
+    marker = 'view ' + str(at) if b == 'head' else b
+    base = {'view': [at]} if b == 'head' else int(b)
+    (root / '.mochi/base').write_text(marker)
+    (root / 'spec/Mochi').mkdir(parents=True)
+    (root / 'spec/lean-toolchain').write_text('leanprover/lean4:v4.34.1')
+    (root / 'spec/Mochi.lean').touch()
+    conflicted = ['spec/Mochid.lean'] if os.environ.get('CASE_CONFLICT') else []
+    print(json.dumps(dict(base=base, conflicted=conflicted)))
+''')
+    toolchain = root / "lean/leanprover--lean4---v4.34.1/bin"; toolchain.mkdir(parents=True)
+    executable(toolchain / "lake", '#!/bin/sh\nexit "${BUILD_RC:-0}"\n')
+    executable(bindir / "leanfacts", '''#!/bin/sh
+case "$1" in
+ tree-nodes) echo "$CASE_AT" > "$4"; echo "decls$CASE_AT" > "$4.decls" ;;
+ tree-check)
+   ok=false; [ "$CASE_RC" != 0 ] || ok=true
+   printf '{"ok": %s, "statements_changed": [], "spec_defs_changed": []}\\n' "$ok"
+   exit "$CASE_RC" ;;
+ *) exit 99 ;;
+esac
+''')
+    for name in ("rsync", "find", "sed", "sort", "date", "cat", "mv", "stat", "rm", "python3"):
+        target = shutil.which(name)
+        if target:
+            (toolchain / name).symlink_to(target)
+    return bindir, state
+
+
+def run(script, root, bindir, state, **case):
+    env = dict(os.environ, MOCHI_BIN_DIR=str(bindir), MOCHI_STATEMENTS_DIR=str(state),
+               MOCHI_WWW=str(root / "www"), MOCHI_BUILD_CACHE=str(root / "cache"),
+               MOCHI_LEAN=str(root / "lean"), LOGS=str(root / "logs"))
+    env.update({k: str(v) for k, v in case.items()})
+    (root / "logs").unlink(missing_ok=True)
+    return subprocess.run(["sh", str(script)], env=env, capture_output=True, text=True)
+
+
+def case(name, fn):
+    script = Path(__file__).resolve().with_name("mochi-statement-check")
+    with tempfile.TemporaryDirectory(prefix="mochi-statement-green-") as tmp:
+        root = Path(tmp).resolve()
+        bindir, state = fixture(root)
+        fn(script, root, bindir, state)
+    print("ok:", name)
+
+
+def published_green(script, root, bindir, state):
+    r = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0)
+    assert r.returncode == 0, (r.returncode, r.stderr[-400:])
+    assert json.loads((state / "green.json").read_text())["at"] == 1786, "green did not advance"
+    pub = root / "www/statements/green.json"
+    assert pub.exists(), "green was not published for clients to read"
+    g = json.loads(pub.read_text())
+    assert g["at"] == 1786 and g["heads"] == [1786], g
+    assert "checked" in g and g.get("schema") == 2, g
+    for secret in ("nodes", "nodes_sha256", "decls_sha256"):
+        assert secret not in g, "the published pointer carries %s, which is the state dir's" % secret
+
+
+def unconfirmed_is_not_red(script, root, bindir, state):
+    # fail every `log` after the second, so the head is checked and only the
+    # confirmation that main is unmoved fails
+    r = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0, FAIL_LOG_AFTER=2)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, ("an unconfirmable head reddened the run", r.returncode, out[-500:])
+    rows = [x for x in json.loads((root / "www/statements/mochi.json").read_text())
+            if not x.get("checking")]
+    assert rows and rows[-1]["ok"] is True, ("the verdict was not kept green", rows[-1:])
+    assert rows[-1].get("numbered_only") is True, ("not marked numbered_only", rows[-1:])
+    assert json.loads((state / "green.json").read_text())["at"] == 1781, \
+        "green advanced on a head it could not confirm"
+    assert "could not confirm main is unmoved" in out, ("the run did not say so", out[-400:])
+
+
+def failing_head_is_named(script, root, bindir, state):
+    r = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0, CASE_CONFLICT=1)
+    out = r.stdout + r.stderr
+    assert r.returncode == 1, ("a conflicted checkout did not fail the run", r.returncode)
+    assert "1786" in out and "conflict" in out.lower(), \
+        ("the failing head was not named with its reason", out[-400:])
+
+
+def main():
+    case("green is published for clients", published_green)
+    case("an unconfirmable head stays green and does not advance it", unconfirmed_is_not_red)
+    case("a failing head is named with its reason", failing_head_is_named)
+    print("PASS: 3 green-head cases")
+
+
+if __name__ == "__main__":
+    main()

@@ -26,6 +26,10 @@ bin_dir, name, port, www, work, cache, lf, lean, threads, store = sys.argv[1:]
 w = Path(work).resolve()
 w.mkdir(parents=True, exist_ok=True)
 public = Path(www) / 'statements' / 'mochi.json'
+# K-green-head: the green revision, published so a client can base a workspace on it
+# without reading this box. Only the revision and what justifies it -- the node file
+# names and their digests are this directory's business, not a client's.
+public_green = Path(www) / 'statements' / 'green.json'
 public.parent.mkdir(parents=True, exist_ok=True)
 lock = (w / 'lock').open('a')
 try:
@@ -202,6 +206,9 @@ def save_green(head, out):
     g = dict(head, schema=2, nodes=new.name, nodes_sha256=digest(new),
              decls_sha256=digest(decls))
     atomic(receipt, g)
+    atomic(public_green, dict(at=head['at'], heads=head['heads'], context=head['context'],
+                              checked=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+                              schema=2))
     if old:
         for suffix in ('', '.decls'):
             (w / (old['nodes'] + suffix)).unlink(missing_ok=True)
@@ -303,7 +310,23 @@ try:
                     verdict, rc = dict(ok=True, baseline=True), 0
                 verdict['ok'] = rc == 0 and verdict.get('ok') is True
                 verdict['exit'] = rc if rc or verdict['ok'] else 4
-                whole = len(frontier['heads']) == 1 and main_head() == frontier
+                # `main_head()` here only confirms main has not moved. On a loaded box
+                # that `mochi log` can fail or time out, and raising turned a GREEN head
+                # into a failed service run with nothing in the journal to say why
+                # (C27-R-retry-trap's sibling: at=1954 published ok exit 0, then ok=False
+                # exit=5 'mochi log failed (exit 1)'). An unconfirmed head is not a red
+                # head: it is simply not known to be whole, which is what numbered_only
+                # already means, and green does not advance on it.
+                whole = len(frontier['heads']) == 1
+                if whole:
+                    try:
+                        whole = main_head() == frontier
+                    except Exception as confirm_error:
+                        whole = False
+                        verdict_note = str(confirm_error)
+                        print('mochi-statement-check: could not confirm main is unmoved at',
+                              number, '(' + verdict_note + '); not advancing green',
+                              flush=True)
                 verdict['numbered_only'] = not whole
                 if green is None and not whole:
                     verdict.update(ok=False, baseline=False, exit=6, stale=True,
@@ -321,6 +344,8 @@ try:
         except Exception as error:
             publish(dict(ok=False, exit=5, error=str(error)), head, base, started)
             all_ok = False
+            print('mochi-statement-check: numbered', number, 'from', base,
+                  'FAILED exit 5:', str(error), file=sys.stderr, flush=True)
     sys.exit(0 if all_ok else 1)
 except Exception as error:
     signal.setitimer(signal.ITIMER_REAL, 0)
