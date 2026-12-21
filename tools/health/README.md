@@ -42,7 +42,9 @@ hundreds of them rather than the three that exist today:
 Everything is written under `/srv/mochi-health` and `/var/lib/mochi-health`,
 both `0700`, and **neither is under `/var/www/mochi`**, so the public forge
 never serves it. The agent reports in particular quote whatever an agent pasted.
-A project named in `projects.private` beside the registry is not named on the
+A project the registry marks `private` (its fifth field, board H12) -- or one named
+in the pre-column `projects.private` beside the registry, which is still honoured and
+unioned with it -- is not named on the
 page at all. Read it over ssh, or put it behind an authenticated vhost of its
 own.
 

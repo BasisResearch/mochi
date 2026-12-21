@@ -23,6 +23,29 @@ is_private() {
     *) echo "mochi-project-env: $NAME: unknown privacy '$PRIVATE'; treating as private" >&2; return 0 ;;
   esac
 }
+# unpublish_pages NAME: remove a project's PUBLISHED artefacts from the public tree.
+#
+# Disabling mochi-mirror@NAME.path stops the REBUILDS; it does not take the last build
+# off the disk, and Caddy serves $WWW as static files, so a project switched from public
+# to private would keep serving its whole forge -- index, change/, blame/, hl/, outline/,
+# bundle.json, summary.json and raw/, which is every live file's bytes. That is exactly
+# what privacy is for, so the switch has to remove them.
+#
+# Safe to do and safe to repeat: every one of these is DERIVED from the store and
+# `mochi-after-land NAME` rebuilds all of it, so marking a project public again and
+# touching its log restores the pages. Nothing here touches a store.
+unpublish_pages() {
+  up_n=$1; up_www=${MOCHI_WWW:-/var/www/mochi}
+  [ -n "$up_n" ] || return 1
+  case "$up_n" in */*|.|..|"") echo "unpublish_pages: bad project name '$up_n'" >&2; return 1 ;; esac
+  for up_p in "$up_www/$up_n" "$up_www/.old-$up_n" "$up_www/.build-$up_n" \
+              "$up_www/statements/$up_n.json" "$up_www/statements/$up_n-heads.json"; do
+    if [ -e "$up_p" ]; then
+      rm -rf "$up_p" && echo "  removed $up_p"
+    fi
+  done
+}
+
 # snapshot DIR: a copy of $STORE's store in DIR/.mochi (and mochid's flags table beside it). The mochid daemon holds the store
 # lock for its whole life, so nothing that takes the lock (mogi export, a locked mochi
 # command) may run on the live store. The files are append-only: copying the log before

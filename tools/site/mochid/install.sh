@@ -112,6 +112,12 @@ ln -sfn /srv/mochi-mirror /srv/mirrors/mochi
   if [ "$priv" = private ]; then
     systemctl disable --now mochi-mirror@$n.path 2>/dev/null || true
     echo "project $n: private; no forge pages (mochi-mirror@$n.path disabled)"
+    # Disabling the path unit stops the rebuilds but leaves the LAST build on disk, which
+    # Caddy keeps serving as static files. A project switched from public to private
+    # would therefore keep publishing its whole forge. Everything removed here is derived
+    # from the store and `mochi-after-land $n` rebuilds it, so this is reversible.
+    . /srv/mochid/bin/mochi-project-env
+    unpublish_pages "$n"
   else
     systemctl enable --now mochi-mirror@$n.path
   fi

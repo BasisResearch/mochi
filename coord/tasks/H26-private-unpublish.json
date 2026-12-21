@@ -1,0 +1,17 @@
+[
+ {
+  "group": "Hosting move",
+  "id": "H26-private-unpublish",
+  "state": "review",
+  "owner": "host",
+  "ord": 190260,
+  "crit": true,
+  "title": "A project switched to private kept serving its whole forge; closed, with the health view moved onto the column",
+  "detail": "Found by reading back what I landed in 1958, not by a report. Disabling mochi-mirror@NAME.path stops the REBUILDS; it does not take the last build off the disk, and the Caddyfile's final handle serves /var/www/mochi as static files. caddyP removes /NAME/api/* and /NAME/dl/*, but NOT the static fallback -- so a project switched from public to private kept publishing /NAME/index.html, /NAME/change/*, /NAME/blame/*, /NAME/hl/*, /NAME/outline/*, /NAME/bundle.json, /NAME/summary.json and /NAME/raw/*, which is every live file's bytes, plus statements/NAME.json. That is exactly what the feature exists to prevent, and a new private project never hits it, which is why it was easy to miss.",
+  "fix": "unpublish_pages NAME in mochi-project-env, called by install.sh when a project is private: removes $WWW/NAME, $WWW/.old-NAME, $WWW/.build-NAME and the two statements files, prints what it removed, and refuses a name containing a slash or . or .. so it cannot escape the tree. Safe to repeat (install.sh runs on every deploy) and reversible: every one of those is DERIVED from the store, so marking a project public again and touching its log rebuilds all of it. Nothing it touches is a store.",
+  "health_view": "tools/health/registry.py now reads the registry's column instead of only the projects.private sidecar, and UNIONS the two -- a project named in either is private -- so neither an old mochid that prints no seventh field nor a half-done migration can turn a private project public. The sidecar can go once no box has one.",
+  "second_hole": "My own test of that found a second fail-open: _rows_from_file, the fallback taken when `mochid projects list` cannot run, did not read the fifth field at all, so a private project read as PUBLIC on exactly the path that exists for when things are already wrong. Fixed: the fallback reads the field, and anything that is not exactly `public` counts as private, as is_private does in the shell.",
+  "gate": "tools/remote/private_test.sh extended and passing: the pages of a project turned private are removed while a public project's are kept, repeating is fine, a name with a slash is refused and does not escape the tree; and the health view's four privacy cases including a typo reading as private.",
+  "box": "Needs the box once, on the next deploy: install.sh will call unpublish_pages for any private project. Today there are none (mochi, cove and kensa are all public), so on the current registry it is a no-op and there is NOTHING to do on the box. It matters the first time a project is marked private."
+ }
+]

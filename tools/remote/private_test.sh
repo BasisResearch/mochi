@@ -106,5 +106,81 @@ if "$BIN" projects check "$T/typo" >/dev/null 2>&1; then
   echo "  FAIL a typo in the fifth field was accepted"; fail=1
 else printf '  ok   %-30s refused\n' "a typo in the fifth field"; fi
 
+echo "== a project switched to private stops publishing its pages =="
+# Disabling mochi-mirror@NAME.path stops the rebuilds; it does not take the last build off
+# the disk, and Caddy serves the tree as static files. unpublish_pages is what closes that,
+# and this is the half of the feature that DELETES, so it is tested rather than trusted.
+W=$T/www
+mkdir -p "$W/notes/raw/a" "$W/notes/change" "$W/.old-notes" "$W/statements" "$W/mochi/raw"
+echo secret   > "$W/notes/index.html"
+echo secret   > "$W/notes/raw/a/file.txt"
+echo secret   > "$W/notes/bundle.json"
+echo secret   > "$W/statements/notes.json"
+echo public-ok > "$W/mochi/index.html"
+echo public-ok > "$W/statements/mochi.json"
+# `project` needs a registry and a mochid; call the function directly instead, which is
+# what install.sh does, with MOCHI_WWW pointing at the scratch tree.
+MOCHI_BIN_DIR=$(dirname "$BIN") MOCHI_WWW="$W" sh -c '
+  . "'"$(cd "$(dirname "$0")/../site/mochid" && pwd)"'/mochi-project-env"
+  unpublish_pages notes' > "$T/unpub.out" 2>&1 || { echo "  FAIL unpublish_pages errored"; cat "$T/unpub.out"; fail=1; }
+for gone in "$W/notes" "$W/.old-notes" "$W/statements/notes.json"; do
+  if [ -e "$gone" ]; then printf '  FAIL %-30s still there\n' "${gone#$W/}"; fail=1
+  else printf '  ok   %-30s removed\n' "${gone#$W/}"; fi
+done
+for kept in "$W/mochi/index.html" "$W/statements/mochi.json"; do
+  if [ -e "$kept" ]; then printf '  ok   %-30s kept\n' "${kept#$W/}"
+  else printf '  FAIL %-30s was removed, and it is PUBLIC\n' "${kept#$W/}"; fail=1; fi
+done
+# repeating it is not an error: install.sh runs on every deploy
+MOCHI_WWW="$W" sh -c '
+  . "'"$(cd "$(dirname "$0")/../site/mochid" && pwd)"'/mochi-project-env"
+  unpublish_pages notes' >/dev/null 2>&1 &&
+  printf '  ok   %-30s repeating is fine\n' "unpublish_pages" ||
+  { echo "  FAIL repeating unpublish_pages failed"; fail=1; }
+# and it refuses a name that would escape the tree
+MOCHI_WWW="$W" sh -c '
+  . "'"$(cd "$(dirname "$0")/../site/mochid" && pwd)"'/mochi-project-env"
+  unpublish_pages ../mochi' >/dev/null 2>&1 &&
+  { echo "  FAIL unpublish_pages accepted ../mochi"; fail=1; } ||
+  printf '  ok   %-30s refused\n' "a name with a slash"
+[ -e "$W/mochi/index.html" ] || { echo "  FAIL ../mochi escaped the tree"; fail=1; }
+
+echo "== the health view reads the registry's column, and fails closed =="
+# tools/health/registry.py used a `projects.private` sidecar before the column existed.
+# It reads the column now and unions the sidecar with it. The case that matters is the
+# FILE FALLBACK -- the path taken when `mochid projects list` cannot run, which is when
+# things are already wrong and is exactly where reading a private project as public
+# would be worst.
+python3 - "$T" <<'PYEOF' || { echo "  FAIL the health view's privacy checks failed"; fail=1; }
+import os, sys
+sys.path.insert(0, os.path.join(os.getcwd(), "tools/health"))
+import registry
+d = sys.argv[1]
+reg = os.path.join(d, "hreg")
+ok = True
+def check(what, got, want):
+    global ok
+    if got == want: print("  ok   %-30s %s" % (what, got))
+    else: print("  FAIL %-30s got %r want %r" % (what, got, want)); ok = False
+
+open(reg, "w").write("mochi 7878 BasisResearch/mochi main\n"
+                     "cove  7879 kiranandcode/cove cove public\n"
+                     "notes 7881 - main private\n")
+rows = registry.projects(registry=reg, mochid="/nonexistent")
+check("file fallback: notes", [r["private"] for r in rows if r["name"] == "notes"], [True])
+check("file fallback: public ones", registry.public_names(rows), ["mochi", "cove"])
+
+open(os.path.join(d, "projects.private"), "w").write("cove\n")
+rows = registry.projects(registry=reg, mochid="/nonexistent")
+check("the sidecar still counts", sorted(r["name"] for r in rows if r["private"]), ["cove", "notes"])
+os.remove(os.path.join(d, "projects.private"))
+
+# A typo the binary would have refused outright must NOT read as public here.
+open(reg, "w").write("mochi 7878 a/b main\nnotes 7881 - main privte\n")
+rows = registry.projects(registry=reg, mochid="/nonexistent")
+check("a typo reads as private", [r["private"] for r in rows if r["name"] == "notes"], [True])
+sys.exit(0 if ok else 1)
+PYEOF
+
 [ $fail -eq 0 ] && echo "private_test: ok" || echo "private_test: FAILED"
 exit $fail

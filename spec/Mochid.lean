@@ -6,6 +6,7 @@ import Mochi.Disk.BootLocated
 import Mochi.Disk.LocatedDense
 import Mochi.Foot.ReaderIxFuse
 import Mochi.Disk.BootVerifyText
+import Mochi.Impl.Agent.Overlap
 import Mochi.Disk.BootTexts
 import Mochi.Remote.ReplanViews
 import Mochi.Remote.ReplanDeadline
@@ -811,6 +812,52 @@ def saveKept (k : FlagsKept) : IO Unit := do
     IO.FS.writeFile tmp t
     IO.FS.rename tmp flagsFile
   catch e => logD s!"flags table: not saved: {e}"
+
+/-! ## Overlap warnings: the footprint table (`.mochi-footprints`)
+
+Kensa's ask (3). Which other OPEN workspaces have unlanded edits to the files you are about
+to touch -- told at `workspace new` and before a `land` plans, as a warning and never a
+refusal. The table lives beside the store exactly as `.mochi-flags` does, is written only by
+the workspace that reported, and is NEVER published: agents learn of an overlap from the
+daemon's reply, so a private project does not leak who is editing what through a file the
+forge serves.
+
+Every agent request carries the workspace's files and base, so a footprint is taken on
+`status`, `refresh` and `land` alike with nothing new on the wire. A workspace that checks
+out, edits and runs none of those is invisible until it does -- the warning says "as of its
+last report" rather than pretending otherwise. -/
+
+def footprintsFile : System.FilePath := ".mochi-footprints"
+
+/-- Read the table; an absent or unreadable table is no claims at all, never an error: a
+warning that cannot be computed is simply not given. -/
+def loadFootprints : IO (List Mochi.Impl.Agent.Overlap.Entry) := do
+  try
+    if ← footprintsFile.pathExists then
+      pure ((Mochi.Impl.Agent.Overlap.parse (← IO.FS.readFile footprintsFile)).getD [])
+    else pure []
+  catch _ => pure []
+
+/-- Write the table next to the store, only if it reads back as itself (`saveKept`'s rule). -/
+def saveFootprints (es : List Mochi.Impl.Agent.Overlap.Entry) : IO Unit := do
+  let t := Mochi.Impl.Agent.Overlap.render es
+  if Mochi.Impl.Agent.Overlap.parse t != some es then logD "footprints: not saved (it does not read back)"; return
+  try
+    let tmp : System.FilePath := ".mochi-footprints.tmp"
+    IO.FS.writeFile tmp t
+    IO.FS.rename tmp footprintsFile
+  catch e => logD s!"footprints: not saved: {e}"
+
+/-- Record this request's footprint and say what it overlaps. The table is read, this
+workspace's claims are replaced by the ones its files give, the result is written back, and
+the OTHER workspaces' claims on the same paths become the warning's lines. -/
+def footprintWarnings (now : Nat) (ws : String) (mine base : List (List String × Bytes)) :
+    IO (List Action) := do
+  let fresh := Mochi.Impl.Agent.Overlap.footOf ws now mine base
+  let es ← loadFootprints
+  saveFootprints (Mochi.Impl.Agent.Overlap.replace es ws fresh)
+  let overlaps := Mochi.Impl.Agent.Overlap.predictConflict (Mochi.Impl.Agent.wsId ws) (fresh.map (·.path)) es
+  pure ((Mochi.Impl.Agent.Overlap.warnLines 5 overlaps).map fun l => Action.out (l ++ "\n").toUTF8.toList)
 
 /-- The hash of a log (the same as `hash` of its list of bytes). -/
 def logHash (b : ByteArray) : UInt64 := b.foldl (fun r a => mixHash r (hash a)) 7
