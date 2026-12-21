@@ -2,7 +2,7 @@
 
 These are the commands that arm C of `docs/experiment-plan.md` runs on, covering parts 2, 4 and 5 of `docs/c13-spec.md`. Each agent works in its own workspace checked out from a base. It lands through the proved landing engine and hands conflicts and stale flags to one resolver. Landing never blocks.
 
-Every command also runs against the canonical store at `https://mochi.kirancodes.me` with `--remote URL`. The output, exit codes and JSON are identical to the local command's (proved: `Remote.remote_eq_local`), and no local store is needed. `mochi clone` and `mochi pull` copy the store (`docs/mochid.md`, C18). If a landing fails with a transport error, run the same `land` (or `resolve`) again without touching the workspace. If the first attempt landed, the retry lands nothing and prints the original reply, with the same change id (`Remote.land_twice`).
+Every command also runs against the canonical store at `https://mochi.kirancodes.me` with `--remote URL`. The output, exit codes and JSON are identical to the local command's (proved: `Remote.remote_eq_local`), and no local store is needed. `mochi clone` and `mochi pull` copy the store (`docs/mochid.md`, C18). Retry a transport failure with the same input. A closed resolve returns a read-only receipt and checks the original edits on current head. Claim before resolving. See [conflict coordination](conflict-coordination.md).
 
 All commands are non-interactive. With `--json`, a command prints exactly one JSON object on stdout; errors also go to stderr without `--json`. Run `mochi` from the directory that holds `.mochi`. A workspace named `NAME` lives in `ws/NAME`. A workspace command started inside `ws/NAME` runs from the store's directory as if started there. A workspace made with `--remote URL` records it in `ws/NAME/.mochi/remote`, and later workspace commands without `--remote` and without a local store use it (else `MOCHI_REMOTE`); `docs/agent-skill.md`.
 
@@ -78,7 +78,8 @@ The hunks come from a checked diff: `segsOld_segsOf` and `segsNew_segsOf` prove 
 | 2 | Usage error. |
 | 3 | `land`/`resolve`: landed, and the landing is flagged stale or conflicted. `refresh`: refused, the edits conflict with `main`. |
 | 4 | `conflicts`: some item is open. `refresh`: refused, `main` has an open conflict (not from the workspace's edits), so there is no single `main` to refresh onto. |
-| 5 | `resolve`: landed, but some named item is still open. |
+| 5 | A resolve was refused or a closed retry requires review. Inspect remaining IDs and reconciliation. |
+| 6 | A claim is contended or expired, or the requested wait timed out. |
 
 For `land`/`resolve`, exit 3 also covers `decl_stale`, C17's proof gate and C15c's `field_conflicts`. For `obligations`, 4 means some obligation is open.
 

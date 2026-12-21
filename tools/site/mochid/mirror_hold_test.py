@@ -117,6 +117,17 @@ class Holds(unittest.TestCase):
         _,calls = self.install_run(script)
         self.assertIn(['enable','--now','mochi-github-sync@cove.timer'],calls)
 
+    def test_existing_mirrors(self):
+        script = self.install_fixture()
+        self.env["MOCHI_EXISTING_MIRRORS"] = "1"
+        executable(self.root / "commands/runuser", "#!/bin/sh\nexit 33\n")
+        executable(self.root / "commands/git", "#!/bin/sh\nexit 34\n")
+        self.install_run(script)
+        (self.root / "srv/mirrors/cove/.git").rmdir()
+        p = subprocess.run(["sh",script], env=self.env, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1, p.stderr)
+        self.assertIn("missing existing mirror", p.stderr)
+
     def test_deploy_preserves_hold_and_other_projects_and_release(self):
         self.check_install_hold()
 

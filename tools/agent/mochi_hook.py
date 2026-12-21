@@ -8,7 +8,7 @@ on stdin: cwd, tool_input.command, tool_response, stop_hook_active):
            workspace's name filled in. Nothing outside a workspace.
   pre      PreToolUse on shell commands: refuses `git` inside a Mochi workspace
            or store (exit 2, the reason on stderr), naming the mochi command.
-  post     PostToolUse on shell commands: after a flagged `mochi land` or
+  post     PostToolUse polls a tracked conflict. On shell commands: after a flagged `mochi land` or
            `resolve`, or a `refresh`, the one next command with its ids filled
            in. The report itself already carries the hunks; this adds nothing
            else, and nothing after a clean landing or any other command.
@@ -20,7 +20,7 @@ JSON. Every mode prints nothing outside Mochi and never fails the tool call,
 except `pre`, which exits 2 to refuse. `MOCHI_CMD` shows the commands as a
 harness's wrappers (e.g. `../bin` gives `../bin/land`).
 """
-import json, os, pathlib, re, subprocess, sys, time
+import json, os, pathlib, re, shlex, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 SKIP_DIRS = {".mochi", ".lake", ".git", "__pycache__", "node_modules", ".pytest_cache", "build", "target", ".venv"}
@@ -88,6 +88,10 @@ def session_block():
 def session(ev):
     w = workspace(ev.get("cwd") or os.getcwd())
     block = session_block()
+    if w and os.environ.get("MOCHI_COORDINATE") == "1" and os.environ.get("MOCHI_CMD"):
+        return (f"After a conflicted landing in {w[1]}, stay here. Check that the hook claimed the group "
+                "before editing. Use ../bin/refresh and ../bin/resolve with the claimed IDs. "
+                "If contended, wait or work independently. Keep edits and check reconciliation on closure.")
     if not w or not block:
         return None
     return show(block.replace("NAME", w[1]))
@@ -169,7 +173,150 @@ def open_ids(root, name):
             (i["id"].startswith("F") or i.get("workspace") == name)]
 
 
+# Only the opt-in coordinated harness automatically claims a direct, flagged landing.
+# Keep one seed per working workspace. Poll its expanded group, never all open files.
+def coord_cmd(name, action, seed):
+    return f"{shlex.quote(os.environ.get('MOCHI_COORD_BIN', 'mochi'))} conflict {action} {seed} --workspace {shlex.quote(name)} --json"
+
+
+def conflict_status(ws, seed, claim=False):
+    try:
+        p = subprocess.run([os.environ.get("MOCHI_COORD_BIN", "mochi"), "conflict", "claim" if claim else "status",
+                            seed, "--workspace", ws.name, "--json"], cwd=ws, capture_output=True,
+                           timeout=4, text=True)
+        report = json.loads(p.stdout)
+        if report.get("status") in {"open", "contended", "expired", "already_resolved", "unknown", "claimed"}:
+            return report
+    except (OSError, ValueError, subprocess.TimeoutExpired, AttributeError):
+        pass
+    return None
+
+
+def valid_id(x):
+    return isinstance(x, str) and re.fullmatch("[FL][0-9]+", x)
+
+
+def watch_file(ws):
+    return ws / ".mochi" / "agent-watch.json"
+
+
+def notice(ws, seed=None, action=None, claim=False):
+    path = watch_file(ws)
+    try:
+        old = json.loads(path.read_text())
+    except (OSError, ValueError):
+        old = {}
+    if not seed:
+        if not isinstance(old, dict) or not valid_id(old.get("seed")):
+            return None
+        seed = old["seed"]
+    report = conflict_status(ws, seed, claim)
+    if not report:
+        # An old binary has no status command. Never infer closure from a failed poll.
+        if claim:
+            return f"Claim unavailable. Keep edits. Check `{coord_cmd(ws.name, 'status', seed)}` or arrange one resolver on legacy clients."
+        if old and action:
+            return "Conflict status unavailable. Keep edits and recheck ownership before resolving."
+        return None
+    status = report["status"]
+    ids = sorted(x for x in report.get("ids", []) if valid_id(x))
+    owner = report.get("owner")
+    mine = owner == ws.name
+    other = status == "contended" or (owner and not mine)
+    key = dict(seed=seed, ids=ids, status="open" if status == "claimed" else status, owner=owner)
+    if status == "already_resolved":
+        change = report.get("resolved_by")
+        rec = report.get("reconciliation")
+        preserved = (report.get("ok") is True and type(change) is int and report.get("remaining") == []
+                     and isinstance(rec, list) and rec
+                     and all(r.get("status") == "preserved" for r in rec))
+        key.update(change=change, preserved=bool(preserved))
+        by = f" by change {change}" if type(change) is int else ""
+        msg = f"{seed} already resolved{by}. Stop duplicate work and keep local edits. "
+        if preserved:
+            msg += "Preserved. Verify the combined result before stopping."
+        else:
+            problems = sorted({r.get("status") for r in rec or [] if r.get("status") in ("missing", "uncertain")})
+            what = ", ".join(problems) or "unverified"
+            msg += (f"Check {what} work and remaining IDs with "
+                    f"`{coord_cmd(ws.name, 'status', seed)}`. Recover any missing edits before finishing.")
+    elif status == "unknown":
+        msg = f"{seed} unknown. Keep edits and verify the ID and store. Do not infer success."
+    elif status == "contended" and mine:
+        msg = f"{seed} ownership changed. Keep edits and check the active lease before proceeding."
+    elif other:
+        who = owner if isinstance(owner, str) and re.fullmatch(r"[\w.-]+", owner) else "another worker"
+        msg = (f"{seed} held by {who}. Pause duplicate edits. Keep your files. "
+               f"Work independently or run `{coord_cmd(ws.name, 'wait', seed)} --timeout 30`.")
+    elif action == "release":
+        path.unlink(missing_ok=True)
+        return "Released. Keep your edits and hand off any unfinished work."
+    elif mine and ids:
+        prefix = os.environ.get("MOCHI_CMD")
+        refresh = cmd("refresh") if prefix else f"mochi refresh {shlex.quote(ws.name)}"
+        resolve = f"{cmd('resolve')} {' '.join(ids)}" + ("" if prefix else f" --workspace {shlex.quote(ws.name)}")
+        msg = (f"Claim held for {' '.join(ids)}. " + ("Now " if action == "refresh" else f"`{refresh}`, ")
+               + f"integrate all sides, rerun tests, then `{resolve}`. Renew before expiry.")
+    else:
+        msg = f"Claim before editing: `{coord_cmd(ws.name, 'claim', seed)}`."
+    expiry = report.get("expires_at")
+    if mine and type(expiry) is int and expiry - time.time() <= 60:
+        key["expiry"] = expiry
+        msg += f" Lease near expiry. Run `{coord_cmd(ws.name, 'renew', seed)}` now."
+    if old == key and not action:
+        return ""
+    if status in {"already_resolved", "unknown"}:
+        path.unlink(missing_ok=True)
+    elif old != key:
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as f:
+            json.dump(key, f)
+        os.replace(f.name, path)
+    return msg
+
+
+def coordinated_post(ev, w):
+    command = shell_command(ev)
+    ws = w[0] / "ws" / w[1]
+    m = re.search(r"(?:mochi\s+|bin/)(land|resolve|refresh|conflict\s+(?:claim|renew|release|status|wait))\b", command)
+    if not m:
+        return notice(ws) if watch_file(ws).exists() else None
+    action = m.group(1).split()[-1]
+    text = output_of(ev)
+    r = json_report(text) or {}
+    seed = None
+    if action == "land":
+        cm = re.search(r"change (\d+) landed", text)
+        change = r.get("change") or (int(cm[1]) if cm else None)
+        if type(change) is not int or not ("conflicted" in r.get("flags", []) or re.search(r"flags: .*conflicted", text)):
+            return None
+        seed = f"L{change}"
+    elif action == "refresh":
+        if not (r.get("ok") or re.search(r"moved from change|is now on change", text)):
+            return None
+    else:
+        # A committed resolve may omit the resolver's own intent. Recheck the
+        # watched landing even for the winner, before retiring the watch.
+        ids = re.findall(r"\b[FL][0-9]+\b", command[m.end():])
+        if ids and not watch_file(ws).exists():
+            seed = ids[0]
+    auto = (action == "land" and os.environ.get("MOCHI_COORDINATE") == "1"
+            and r.get("workspace") == ws.name and r.get("ok") is True
+            and re.match(r"^\s*(?:mochi\s+land|(?:\.\./bin/|[\w./-]+/bin/)land)\b", command)
+            and "--remote" not in command and not re.search(r"[;&|\n]", command.strip().removesuffix("2>&1")))
+    return notice(ws, seed, action, claim=bool(auto))
+
+
 def post(ev):
+    if os.environ.get("MOCHI_COORDINATE") != "0":
+        w = workspace(ev.get("cwd") or os.getcwd())
+        if w:
+            msg = coordinated_post(ev, w)
+            if msg is not None:
+                return msg
+    return legacy_post(ev)
+
+
+def legacy_post(ev):
     command = shell_command(ev)
     m = re.search(r"(?:mochi|bin/)\s*(land|resolve|refresh)\b", command)
     if not m:
@@ -233,7 +380,10 @@ def stop(ev):
     if not w:
         return None
     root, name = w
-    if not edited_since_landing(root / "ws" / name):
+    ws = root / "ws" / name
+    if os.environ.get("MOCHI_COORDINATE") != "0" and watch_file(ws).exists():
+        return notice(ws, action="stop")
+    if not edited_since_landing(ws):
         return None
     try:
         r = subprocess.run(["mochi", "workspace", "status", name, "--json"], cwd=root / "ws" / name,

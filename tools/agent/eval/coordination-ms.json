@@ -1,0 +1,262 @@
+{
+  "before_build": 1995,
+  "archive_build": 1990,
+  "synthetic": [
+    {
+      "lane": "local",
+      "condition": "before",
+      "samples_ms": [
+        {
+          "flagged_land": 29.32,
+          "winning_resolve": 30.8,
+          "retry": 21.6,
+          "followup": 17.67
+        },
+        {
+          "flagged_land": 28.18,
+          "winning_resolve": 30.09,
+          "retry": 21.85,
+          "followup": 17.53
+        },
+        {
+          "flagged_land": 30.0,
+          "winning_resolve": 28.72,
+          "retry": 22.21,
+          "followup": 17.29
+        },
+        {
+          "flagged_land": 30.12,
+          "winning_resolve": 29.89,
+          "retry": 21.11,
+          "followup": 17.83
+        },
+        {
+          "flagged_land": 28.83,
+          "winning_resolve": 29.83,
+          "retry": 20.79,
+          "followup": 16.82
+        },
+        {
+          "flagged_land": 30.54,
+          "winning_resolve": 32.95,
+          "retry": 21.75,
+          "followup": 18.19
+        },
+        {
+          "flagged_land": 30.9,
+          "winning_resolve": 29.81,
+          "retry": 22.54,
+          "followup": 17.87
+        }
+      ],
+      "median_ms": {
+        "flagged_land": 30.0,
+        "winning_resolve": 29.89,
+        "retry": 21.75,
+        "followup": 17.67
+      }
+    },
+    {
+      "lane": "local",
+      "condition": "after",
+      "samples_ms": [
+        {
+          "flagged_land": 30.7,
+          "winning_resolve": 32.08,
+          "retry": 22.12
+        },
+        {
+          "flagged_land": 47.1,
+          "winning_resolve": 31.18,
+          "retry": 21.28
+        },
+        {
+          "flagged_land": 30.14,
+          "winning_resolve": 33.84,
+          "retry": 21.46
+        },
+        {
+          "flagged_land": 29.05,
+          "winning_resolve": 32.02,
+          "retry": 21.01
+        },
+        {
+          "flagged_land": 30.01,
+          "winning_resolve": 33.08,
+          "retry": 20.83
+        },
+        {
+          "flagged_land": 29.92,
+          "winning_resolve": 33.01,
+          "retry": 21.07
+        },
+        {
+          "flagged_land": 30.01,
+          "winning_resolve": 33.88,
+          "retry": 22.55
+        }
+      ],
+      "median_ms": {
+        "flagged_land": 30.01,
+        "winning_resolve": 33.01,
+        "retry": 21.28
+      }
+    },
+    {
+      "lane": "mapped",
+      "condition": "before",
+      "samples_ms": [
+        {
+          "flagged_land": 127.84,
+          "winning_resolve": 120.93,
+          "retry": 103.87,
+          "followup": 30.7
+        },
+        {
+          "flagged_land": 127.72,
+          "winning_resolve": 110.86,
+          "retry": 104.95,
+          "followup": 29.58
+        },
+        {
+          "flagged_land": 126.86,
+          "winning_resolve": 122.08,
+          "retry": 64.84,
+          "followup": 29.64
+        },
+        {
+          "flagged_land": 54.93,
+          "winning_resolve": 96.68,
+          "retry": 80.77,
+          "followup": 30.88
+        },
+        {
+          "flagged_land": 89.06,
+          "winning_resolve": 128.99,
+          "retry": 122.9,
+          "followup": 29.77
+        },
+        {
+          "flagged_land": 91.01,
+          "winning_resolve": 141.02,
+          "retry": 119.28,
+          "followup": 33.39
+        },
+        {
+          "flagged_land": 73.22,
+          "winning_resolve": 118.61,
+          "retry": 109.88,
+          "followup": 29.76
+        }
+      ],
+      "median_ms": {
+        "flagged_land": 91.01,
+        "winning_resolve": 120.93,
+        "retry": 104.95,
+        "followup": 29.77
+      }
+    },
+    {
+      "lane": "mapped",
+      "condition": "after",
+      "samples_ms": [
+        {
+          "flagged_land": 76.05,
+          "winning_resolve": 90.88,
+          "retry": 106.45
+        },
+        {
+          "flagged_land": 117.18,
+          "winning_resolve": 87.13,
+          "retry": 123.8
+        },
+        {
+          "flagged_land": 119.41,
+          "winning_resolve": 82.88,
+          "retry": 122.98
+        },
+        {
+          "flagged_land": 87.91,
+          "winning_resolve": 58.19,
+          "retry": 58.19
+        },
+        {
+          "flagged_land": 51.72,
+          "winning_resolve": 122.57,
+          "retry": 52.55
+        },
+        {
+          "flagged_land": 101.83,
+          "winning_resolve": 127.07,
+          "retry": 100.32
+        },
+        {
+          "flagged_land": 61.73,
+          "winning_resolve": 132.39,
+          "retry": 118.14
+        }
+      ],
+      "median_ms": {
+        "flagged_land": 87.91,
+        "winning_resolve": 90.88,
+        "retry": 106.45
+      }
+    }
+  ],
+  "incident": {
+    "samples_ms": {
+      "before": [
+        928.6,
+        88.18,
+        87.73,
+        85.77,
+        87.42,
+        87.56,
+        88.04
+      ],
+      "after": [
+        52.17,
+        51.95,
+        52.19,
+        54.09,
+        53.51,
+        51.61,
+        51.67
+      ],
+      "list": [
+        79.06,
+        80.2,
+        81.18,
+        79.71,
+        79.97,
+        81.32,
+        80.6
+      ],
+      "status": [
+        47.34,
+        47.28,
+        47.41,
+        47.75,
+        47.7,
+        46.95,
+        47.96
+      ],
+      "before_with_list": [
+        1007.6600000000001,
+        168.38,
+        168.91000000000003,
+        165.48,
+        167.39,
+        168.88,
+        168.64
+      ]
+    },
+    "median_ms": {
+      "before": 87.73,
+      "after": 52.17,
+      "list": 80.2,
+      "status": 47.41,
+      "before_with_list": 168.64
+    }
+  }
+}

@@ -26,14 +26,19 @@ if [ ! -d /srv/mochi/.mochi ]; then
   cp -a $SEED/.mochi /srv/mochi/.mochi
 fi
 chown -R mochi:mochi /srv/mochi
-if [ ! -d /srv/mochi-mirror ]; then
-  git clone -q https://github.com/BasisResearch/mochi /srv/mochi-mirror
-  git -C /srv/mochi-mirror remote set-url --push origin git@github.com:BasisResearch/mochi.git
+# Existing fleet installs can forbid all mirror bootstrap during deployment.
+if [ "${MOCHI_EXISTING_MIRRORS:-0}" = 1 ]; then
+  test -d /srv/mochi-mirror/.git || { echo "missing existing Mochi mirror" >&2; exit 1; }
+else
+  if [ ! -d /srv/mochi-mirror ]; then
+    git clone -q https://github.com/BasisResearch/mochi /srv/mochi-mirror
+    git -C /srv/mochi-mirror remote set-url --push origin git@github.com:BasisResearch/mochi.git
+  fi
+  chown -R mochi:mochi /srv/mochi-mirror
+  install -d -o mochi -g mochi -m 700 /var/lib/mochi/.ssh
+  [ -f /var/lib/mochi/.ssh/id_ed25519 ] || runuser -u mochi -- ssh-keygen -q -t ed25519 -N '' -C 'mochid mirror' -f /var/lib/mochi/.ssh/id_ed25519
+  runuser -u mochi -- sh -c 'ssh-keygen -F github.com -f /var/lib/mochi/.ssh/known_hosts >/dev/null || ssh-keyscan -t ed25519 github.com >> /var/lib/mochi/.ssh/known_hosts 2>/dev/null'
 fi
-chown -R mochi:mochi /srv/mochi-mirror
-install -d -o mochi -g mochi -m 700 /var/lib/mochi/.ssh
-[ -f /var/lib/mochi/.ssh/id_ed25519 ] || runuser -u mochi -- ssh-keygen -q -t ed25519 -N '' -C 'mochid mirror' -f /var/lib/mochi/.ssh/id_ed25519
-runuser -u mochi -- sh -c 'ssh-keygen -F github.com -f /var/lib/mochi/.ssh/known_hosts >/dev/null || ssh-keyscan -t ed25519 github.com >> /var/lib/mochi/.ssh/known_hosts 2>/dev/null'
 chgrp mochi /var/www/mochi; chmod g+w /var/www/mochi
 [ ! -f /var/www/mochi/forge.html ] || chgrp mochi /var/www/mochi/forge.html
 # mochid.service too, so a deploy refreshes its flags (--hot, board C27-G) instead of keeping a stale
@@ -96,7 +101,9 @@ ln -sfn /srv/mochi-mirror /srv/mirrors/mochi
     echo "install.sh: project $n is private but names the GitHub repository $repo; refusing" >&2
     exit 1
   fi
-  if [ "$repo" != - ]; then
+  if [ "$repo" != - ] && [ "${MOCHI_EXISTING_MIRRORS:-0}" = 1 ]; then
+    test -d "$mirror/.git" || { echo "project $n: missing existing mirror" >&2; exit 1; }
+  elif [ "$repo" != - ]; then
     key=/var/lib/mochi/.ssh/mirror-$n; [ "$n" != mochi ] || key=/var/lib/mochi/.ssh/id_ed25519
     [ -f $key ] || runuser -u mochi -- ssh-keygen -q -t ed25519 -N '' -C "mochid mirror $n" -f $key
     if [ ! -d $mirror/.git ]; then

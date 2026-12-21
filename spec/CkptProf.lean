@@ -15,6 +15,7 @@ open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Remote.CkptClone
 
 /-- Peak resident set, as the kernel has it. -/
 def peakKB : IO String := do
+  unless ← System.FilePath.pathExists "/proc/self/status" do return "unavailable"
   let s ← IO.FS.readFile "/proc/self/status"
   let l := (s.splitOn "\n").find? (·.startsWith "VmHWM")
   return ((l.getD "VmHWM: ?").splitOn ":").getLast!.trimAscii.toString
@@ -93,7 +94,7 @@ def phasesMode (dir : String) : IO Unit := do
   let _ ← phase "  ckptTextIds (B1: main's line ids, flatten + dedup)"
     (fun _ => ckptTextIds st) List.length
   let _ ← phase "  texts, main's only (B1: what a checkpoint now ships)"
-    (fun _ => CkptClone.textsOf st) List.length
+    (fun _ => Mochi.Remote.CkptClone.textsOf st) List.length
   let _ ← phase "  hashes, as landed: objHash (cobjC.enc o) per change"
     (fun _ => tab st.changes.keys fun i => (st.changes[i]?).map fun o => objHash (cobjC.enc o))
     List.length

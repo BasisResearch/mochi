@@ -54,24 +54,31 @@ with tempfile.TemporaryDirectory(prefix='mochi-resolve-reply-effect-') as tmp:
             before_store={x:(store/x).read_bytes() for x in ('.mochi/objects','.mochi/log','.mochi/events.jsonl')}
             before_ws=stamp(client/'ws/worker')
             p=run(args,client)
-            assert p.returncode==0, (name,p.returncode,p.stdout,p.stderr)
+            assert p.returncode==(0 if scenario=='fresh' else 5), (name,p.returncode,p.stdout,p.stderr)
             v=json.loads(p.stdout)
-            assert v['exit']==0 and v['resolved']==['L3'] and v['open']==[], v
+            assert v['exit']==p.returncode and v['resolved']==['L3'] and v['open']==[], v
             assert v['committed'] is (scenario=='fresh'), v
             assert v['change']==(5 if scenario=='fresh' else None), v
             assert v['replayed_change']==(None if scenario=='fresh' else 5), v
-            assert v['wrote']==['ws/worker/.mochi/base','ws/worker/.mochi/reads'] and v['removed']==[], v
+            expected=['.mochi/base','.mochi/modes','.mochi/reads'] if scenario=='fresh' else []
+            assert sorted(v['wrote'])==['ws/worker/'+x for x in expected] and v['removed']==[], v
+            if scenario=='replay':
+                # No original workspace event in the synthetic store. A lost ack
+                # identifies the old change but cannot prove preserved intent.
+                assert v['status']=='already_resolved' and v['resolved_by']==5 and not v['ok'],v
+                assert any(r['status']=='uncertain' for r in v['reconciliation']),v
+                assert before_ws==stamp(client/'ws/worker'), name
             after_ws=stamp(client/'ws/worker')
             changed=[x for x in after_ws if before_ws.get(x)!=after_ws[x]]
-            assert sorted(changed)==['.mochi/base','.mochi/reads'],(name,changed)
+            assert sorted(changed)==expected,(name,changed)
             after_store={x:(store/x).read_bytes() for x in before_store}
             for path in ('.mochi/objects','.mochi/log'):
               assert after_store[path].startswith(before_store[path]), name+' store prefix'
               assert (after_store[path]!=before_store[path])==(scenario=='fresh'), name+' append claim'
             assert after_store['.mochi/events.jsonl'].startswith(before_store['.mochi/events.jsonl']), name+' event prefix'
             events=after_store['.mochi/events.jsonl'][len(before_store['.mochi/events.jsonl']):]
-            assert events, name+' missing acknowledgement event'
-            if scenario=='replay':assert len(events.splitlines())==1 and b'land_retry' in events,(name,events)
+            if scenario=='fresh':assert events, name+' missing acknowledgement event'
+            else:assert not events, name+' replay appended an event'
             print('PASS compiled resolve reply-effect: '+name,flush=True)
           finally:
             if proc is not None:

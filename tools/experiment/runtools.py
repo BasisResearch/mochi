@@ -404,6 +404,16 @@ def oc_env(m, role):
     return env
 
 
+def opencode_argv(rd, m, prompt):
+    args = ["--auto", "--prompt", prompt]
+    if m.get("opencode_run_model"):
+        args = ["run", "--format", "json", "--model", m["opencode_run_model"], prompt]
+    if m.get("coordinate") and m["arm"] == "C":
+        launcher = rd / "bin/agent-tools/opencode/coordinate.py"
+        return [sys.executable, str(launcher), m["tools"]["mochi"], *args]
+    return ["opencode", *args]
+
+
 def agent(role):
     """Become ROLE's agent, in its workspace, with the run's harness."""
     if not re.fullmatch(r"a\d+|resolver", role):
@@ -419,12 +429,12 @@ def agent(role):
         env["PATH"] = f"{RD / 'nogit'}:{env.get('PATH', '/usr/bin:/bin')}"
     os.chdir(m["workspaces"][role])
     if m.get("harness", "opencode") == "opencode":
-        argv = ["opencode", "--auto", "--prompt", prompt]
+        argv = opencode_argv(RD, m, prompt)
     else:
         # the claude harness: the lead spawns m["launch"][role] in a Cove termling instead (claude_driver.md);
         # this is the same command, for a terminal by hand
         os.execvp("bash", ["bash", "-lc", m["launch"][role]])
-    log("spawned", ws=role, agent=role, harness=argv[0])
+    log("spawned", ws=role, agent=role, harness="opencode")
     if m["status"] == "prepared":
         set_status("running")
     os.execvpe(argv[0], argv, env)

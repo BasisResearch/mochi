@@ -2,8 +2,11 @@
 // run by tools/agent/mochi_hook.py (docs/agent-skill.md). Installed by
 // `tools/agent/install.py opencode`, which fills in HOOK.
 import { spawnSync } from "node:child_process"
+import { existsSync } from "node:fs"
+import { join } from "node:path"
 
-const HOOK = "@HOOK@"
+const installedHook = "@HOOK@"
+const HOOK = installedHook.startsWith("@") ? process.env.MOCHI_HOOK : installedHook
 
 function hook(mode, ev) {
   const r = spawnSync("python3", [HOOK, mode, "--plain"], {
@@ -23,13 +26,13 @@ export const MochiPlugin = async ({ client, directory }) => {
       const r = hook("pre", { cwd: a.workdir || directory, tool_input: { command: a.command || "" } })
       if (r.code === 2) throw new Error(r.err)
     },
-    // after a flagged land/resolve or a refresh: the next command, ids filled in
+    // A teammate can finish while this worker is editing or testing.
     "tool.execute.after": async (input, output) => {
-      if (input.tool !== "bash") return
+      if (input.tool !== "bash" && !existsSync(join(directory, ".mochi", "agent-watch.json"))) return
       const a = input.args || {}
       const r = hook("post", {
         cwd: a.workdir || directory, tool_input: { command: a.command || "" },
-        tool_response: { stdout: output.output || "" },
+        tool_response: { stdout: input.tool === "bash" ? output.output || "" : "" },
       })
       if (r.out) output.output = (output.output || "") + "\n" + r.out
     },

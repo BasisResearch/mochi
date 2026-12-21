@@ -58,7 +58,8 @@ Usage: prepare_run.py RUN_ID [--root DIR] [--source DIR] [--harness opencode|cla
               plus permissions.allow (Bash; Read and Edit under the run and Read of its test env),
               additionalDirectories [the run] and denyInsteadOfPrompting (a call no rule allows is
               denied, never left waiting at a prompt); the arm's deny rules and guard hooks unchanged.
-  --model     the Claude model every role runs (`agent-profile run <profile> --model ID`), e.g.
+  --model     for standalone OpenCode workers, run --format json --model ID (omit with oc_drive.py).
+              For Claude, the model every role runs (`agent-profile run <profile> --model ID`), e.g.
               claude-haiku-4-5-20251001; recorded in run.json "model" (null: the profile's default)
   --synthetic a dry-run task set (synthetic/*.json: files, tasks, tests; workload W0) instead of
               the schedule; RUN_ID is then e1-dry-<arm>-W0-k<k>-s00-r<n>, the arm from --arm
@@ -195,11 +196,20 @@ VCS = {
 }
 
 
+def vcs_prompt(run):
+    if not run.get("coordinate"):
+        return VCS[run["arm"]]
+    return (VCS["C"].split(" To resolve,")[0] +
+            " On conflict run ../bin/land only once. The hook tries to claim your conflict. "
+            "Follow the notice. Stay here, refresh, integrate all sides and test before "
+            "../bin/resolve <id>.... If another worker holds it, wait or do independent work. "
+            "Check reconciliation before stopping. Release before ../bin/handoff.")
+
 def agent_prompt(run, task, k, harness="opencode"):
     end = ("When your change is on `main`, run `../bin/done`, then say DONE." if harness == "claude"
            else "When your change is on `main`, say DONE.")
     return (f"You are one of {k} developers working on this repository at the same time; the others are "
-            f"implementing other changes. Your task:\n\n{task['text'].strip()}\n\n{VCS[run['arm']]}\n\n"
+            f"implementing other changes. Your task:\n\n{task['text'].strip()}\n\n{vcs_prompt(run)}\n\n"
             f"Run the relevant tests before you land. {end}")
 
 
@@ -212,10 +222,13 @@ RESOLVE_GIT = ("resolve the conflict in that workspace so that both their change
 
 
 def resolver_prompt(run, k):
+    procedure = ("claim the ticket IDs here with mochi conflict claim ID... --workspace resolver --json, "
+                 "integrate only while holding the claim or verify the other worker's resolution"
+                 if run.get("coordinate") else RESOLVE.get(run["arm"], RESOLVE_GIT))
     return (f"You are the resolver for a team of {k} developers working on this repository at the same time. "
             f"When one of them cannot land a change, a ticket appears in `../queue/` naming their workspace and "
-            f"what went wrong. For each open ticket: {RESOLVE.get(run['arm'], RESOLVE_GIT)}, then move the "
-            f"ticket to `../queue/done/`. {VCS[run['arm']]}\n\n"
+            f"what went wrong. For each open ticket: {procedure}, then move the "
+            f"ticket to `../queue/done/`. {vcs_prompt(run)}\n\n"
             f"There may be no tickets yet; check `../queue/` now and whenever you are told to. Say IDLE when no "
             f"ticket is open.")
 
@@ -358,8 +371,11 @@ def w4_prompt(run, task, k, harness):
     end = ("When your proofs are on `main` and no open obligation is left for you, run `../bin/done`, then say DONE."
            if harness == "claude" else
            "When your proofs are on `main` and no open obligation is left for you, say DONE.")
+    vcs = VCS_W4[run["arm"]]
+    if run.get("coordinate"):
+        vcs = vcs.replace(VCS["C"], vcs_prompt(run))
     return (f"You are one of {k} developers working on this repository at the same time. Your task:\n\n"
-            f"{task['text'].strip()}\n\n{VCS_W4[run['arm']]}\n\nRun `lake build` before you land. {end}")
+            f"{task['text'].strip()}\n\n{vcs}\n\nRun `lake build` before you land. {end}")
 
 
 def w4(taskdir, run_id, arm):
@@ -531,8 +547,29 @@ def hand_over(rd, owner):
             os.lchown(x, pw.pw_uid, pw.pw_gid)
 
 
+def install_coordination(rd):
+    for rel in ("mochi_hook.py", "opencode/mochi.js", "opencode/coordinate.py"):
+        dest = rd / "bin" / "agent-tools" / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(HERE.parent / "agent" / rel, dest)
+
+
+def coordinated_client(run, harness, tools, requested):
+    if requested is False:
+        return False
+    if run["arm"] != "C" or harness != "opencode":
+        if requested:
+            raise SystemExit("--coordinate needs an OpenCode C run")
+        return False
+    probe = subprocess.run([tools["mochi"], "conflict"], capture_output=True, text=True, timeout=10)
+    supported = "mochi conflict claim" in (probe.stdout + probe.stderr)
+    if requested and not supported:
+        raise SystemExit("--coordinate needs a conflict-aware client")
+    return supported
+
+
 def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="second", synth=None, arm=None,
-            model=None, permissions="auto", w4dir=None):
+            model=None, permissions="auto", w4dir=None, coordinate=None):
     task4 = None
     if w4dir:
         w4dir = pathlib.Path(w4dir).resolve()
@@ -547,6 +584,9 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
         run = find_run(run_id)
         s = find_set(run["taskset"])
     tools = need_arm_tools(run["arm"])
+    coordinate = coordinated_client(run, harness, tools, coordinate)
+    if coordinate:
+        run = dict(run, coordinate=True)
     if task4:
         # E2_LEANFACTS: a leanfacts build to test before it is deployed to $E2ENV/bin
         tools["leanfacts"] = os.environ.get("E2_LEANFACTS") or str(E2ENV / "bin" / "leanfacts")
@@ -577,6 +617,8 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
         make_repo(rd, src, base)
     isolated = harness == "opencode" and owner == OC_USER
     install_bin(rd, run["arm"], bool(task4), OC / "harness" if isolated else HERE)
+    if coordinate:
+        install_coordination(rd)
     (rd / "queue" / "done").mkdir(parents=True)
     (rd / "prompts").mkdir()
     k = len(tasks)
@@ -604,6 +646,8 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
                 tasks=[{kk: v for kk, v in t.items() if kk != "text"} for t in tasks],
                 tests=tests, workspaces=workspaces, tools=tools, prepared_at=time.time())
     if harness == "opencode":
+        if model:
+            meta["opencode_run_model"] = model
         # the same test env on PATH as the claude harness gives (PREREG amendment 2026-12-07); runtools.agent uses it
         repo = (s and s.get("repo")) or ("django" if run["workload"] in ("W2", "W3") else None)
         env = ENVS / repo if repo else None
@@ -676,6 +720,8 @@ if __name__ == "__main__":
     ap.add_argument("--permissions", choices=("auto", "allow"), default="auto")
     ap.add_argument("--synthetic")
     ap.add_argument("--w4")
+    ap.add_argument("--coordinate", action=argparse.BooleanOptionalAction, default=None,
+                    help="OpenCode C conflict notices (automatic on capable clients, --no-coordinate for baseline)")
     ap.add_argument("--arm", choices=tuple("ABCD"))
     a = ap.parse_args()
     owner = a.owner or (evals_user() if a.harness == "claude" else evals_user(OC_USER))
@@ -686,4 +732,4 @@ if __name__ == "__main__":
     if root.name != "e1runs":
         raise SystemExit("prepare_run: the root must be named e1runs (coord/tracker.py attributes transcripts by it)")
     print(prepare(a.run, root, a.source, a.harness, owner, a.profile, a.synthetic, a.arm, a.model, a.permissions,
-                  a.w4))
+                  a.w4, a.coordinate))

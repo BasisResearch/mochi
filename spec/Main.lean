@@ -1,3 +1,4 @@
+import Mochi.Shell.CoordIO
 import Mochi.Remote.ResolveRefusalPacked
 import Mochi.Remote.ResolveReplyEffectPacked
 import Mochi.Shell.LocalLandFlat
@@ -1374,7 +1375,7 @@ def timeCapHint (reply : ByteArray) : String :=
 /-- POST `body` to `url` with `curl`; the response body, or an error. The
 token (`remoteToken`) is sent as a bearer token (through a private header
 file, not the command line). -/
-def httpPost (url : String) (body : ByteArray) : IO (Except String ByteArray) := do
+def httpPost (url : String) (body : ByteArray) (limit : Array String := #[]) : IO (Except String ByteArray) := do
   let tok ← remoteToken url
   let hdr ← match tok with
     | some t =>
@@ -1385,7 +1386,7 @@ def httpPost (url : String) (body : ByteArray) : IO (Except String ByteArray) :=
   -- mochid reads the declared body before answering. Do not make curl wait
   -- for a 100-continue response that this HTTP server does not emit.
   let args := #["-sS", "--compressed", "--fail-with-body", "-X", "POST", "-H", "Expect:", "-H", "Content-Type: application/octet-stream",
-    "--data-binary", "@-"] ++ (match hdr with | some p => #["-H", s!"@{p}"] | none => #[]) ++ #[url]
+    "--data-binary", "@-"] ++ limit ++ (match hdr with | some p => #["-H", s!"@{p}"] | none => #[]) ++ #[url]
   try
     let child ← IO.Process.spawn { cmd := "curl", args, stdin := .piped, stdout := .piped, stderr := .piped }
     child.stdin.write body; child.stdin.flush
@@ -1402,9 +1403,9 @@ def httpPost (url : String) (body : ByteArray) : IO (Except String ByteArray) :=
     if let some p := hdr then try IO.FS.removeFile p catch _ => pure ()
 
 /-- C31-G6: GET a forge read (`URL/api/forge/Q`) with curl; the body, or an error. Reads need no token. -/
-def forgeGet (url : String) : IO (Except String ByteArray) := do
+def forgeGet (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) := do
   try
-    let out ← IO.Process.output { cmd := "curl", args := #["-sS", "--compressed", "--fail-with-body", url] }
+    let out ← IO.Process.output { cmd := "curl", args := limit ++ #["-sS", "--compressed", "--fail-with-body", url] }
     if out.exitCode = 0 then return .ok out.stdout.toUTF8
     return .error (s!"error: the remote refused or could not be reached ({out.stderr.trimAscii}) {out.stdout.trimAscii}\n" ++
       unreachableHint out.stderr)
@@ -1412,8 +1413,8 @@ def forgeGet (url : String) : IO (Except String ByteArray) := do
 
 /-- C27-R-project-id: ask a server for its own identity (`URL/api/project`). `none` from a
 server too old to answer, which is why `ProjectGuard.mismatch` falls back to the URL. -/
-def projectIdOf (url : String) : IO (Option String) := do
-  match ← forgeGet s!"{url}/api/project" with
+def projectIdOf (url : String) (limit : Array String := #[]) : IO (Option String) := do
+  match ← forgeGet s!"{url}/api/project" limit with
   | .ok b =>
     let t := (String.fromUTF8? b).getD ""
     let t := t.trimAscii.toString
@@ -1569,7 +1570,9 @@ def remoteSend (url : String) (cmd : Mochi.Impl.Agent.ACmd) (inp : Mochi.Impl.Ag
     unless ← joinedServer url do
       return some (Mochi.Impl.Agent.failA cmd.json
         "refused: this server cannot enforce the joined-tree statement gate; upgrade it before publishing a merge; nothing sent\n")
-  match ← httpPost (Mochi.Remote.endpoint url) (Mochi.Remote.encodeReq (.agent cmd inp)).toByteArray with
+  let token ← CoordIO.tokenFor cmd
+  let target := Mochi.Remote.endpoint url ++ (token.elim "" fun n => "?" ++ Mochi.Coord.leaseParam n)
+  match ← httpPost target (Mochi.Remote.encodeReq (.agent cmd inp)).toByteArray with
   | .error e => (← IO.getStderr).putStr e; return none
   | .ok b =>
     if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return none
@@ -1988,7 +1991,8 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
       -- Set only by the checked-refresh driver, after its read-only joined-tree
       -- gate. The daemon checks this witness at commit, closing the check/send race.
       let checked ← IO.getEnv "MOCHI_CHECKED_HEAD"
-      let qs := (if adoptWorkspace then ["mochi-adopt=1"] else []) ++
+      let lease ← CoordIO.tokenFor cmd
+      let qs := lease.toList.map Mochi.Coord.leaseParam ++ (if adoptWorkspace then ["mochi-adopt=1"] else []) ++
         checked.toList.map ("mochi-checked-head=" ++ ·)
       let endpoint := Mochi.Remote.endpoint url ++
         (if qs.isEmpty then "" else "?" ++ "&".intercalate qs)
@@ -2027,7 +2031,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     unless h.isEmpty do (← IO.getStderr).putStr h
     -- C31-G9: a resolve whose items stay open (exit 5) said only "flags: clean" in text
     if let .resolve _ ws .. := cmd then
-      if !cmd.json && codeA == 5 then
+      if !cmd.json && codeA == 5 && !(outText (msB.map Mochi.Remote.ActionB.toAction)).startsWith "already_resolved" then
         (← IO.getStderr).putStr (s!"hint: the requested resolution is incomplete (exit 5; " ++
           "`mochi conflicts --remote URL` says why). Most often the workspace is behind them: run " ++
           s!"`mochi refresh {ws} --remote URL`, check the files, rerun the tests, then resolve again.\n")
@@ -2665,6 +2669,117 @@ def workspaceDiff (remote : Option String) (ws : String) (json : Bool)
   (← IO.getStdout).putStr (Mochi.Remote.WorkspaceDiff.output json ws n es)
   return 0
 
+/-! Coordination commands share the authenticated agent endpoint. They never
+walk a workspace or execute actions returned by a server as filesystem edits. -/
+namespace Coordination
+open Mochi.Coord Mochi.Impl.Agent Mochi.Remote
+
+def admission (_cmd : ACmd) (q : Request) (intent : String) (inp : InputB) :
+    IO (Option (List Action)) := do
+  unless ← waitLock do return some (failure q busyWrite).actions
+  unless ← stillLocked "conflict" do return some (failure q "store lock changed").actions
+  -- Use the same mapped conflict reader as 'conflicts'. The cold path
+  -- checks the exact log prefix. An absent table uses the loaded reader.
+  if ← mappedLocal (← mainArgs.get) then
+    if let some (ob,lb) ← cleanArrays then
+      if let some tables ← Mochi.Shell.FootRead.tables false ob lb then
+        let tm ← Mochi.Shell.FootRead.textIndex tables
+        let data := Mochi.Foot.ConflictsBound.prepared tables tm
+        let R := data.store.reads
+        let kept ← CoordIO.read ".mochi-flags"
+        let rs := (Mochi.Foot.ConflictsRd.rowsForMain lb.toList tables.small.main kept).orElse
+          fun _ => Mochi.Foot.ConflictsCold.cold data.keys R
+        if let some rows := rs then
+          return ← CoordIO.check q (decideOn q intent inp R data.keys rows) CoordIO.direct (stillLocked "conflict")
+  CoordIO.onDisk q intent inp (stillLocked "conflict")
+
+def resolve (cmd : ACmd) : IO (Option UInt32) := do
+  let .resolve _ _ intent .. := cmd | return none
+  let some q := request cmd (← CoordIO.tokenFor cmd) | return none
+  let some acts ← admission cmd q intent (← agentInputB cmd) | return none
+  return some (codeOf acts (← performAll acts))
+
+def output (r : Reply) : IO UInt32 := do
+  (← IO.getStdout).putStrLn r.body
+  return r.code.toUInt32
+
+/-- Bound both network calls of a waiting poll by the remaining monotonic
+budget. Zero is unlimited to curl, so a spent budget gets one millisecond. -/
+def pollLimit : IO (Array String) := do
+  let some endMs := (← IO.getEnv "MOCHI_WAIT_DEADLINE").bind String.toNat? | return #[]
+  let ms := max 1 (endMs - (← IO.monoMsNow))
+  return #["--max-time", s!"{ms / 1000}.{(toString (1000 + ms % 1000)).drop 1}"]
+
+/-- Each sample runs in its own process so no store lock spans a sleep. -/
+partial def waitFor (q : Request) (args : List String) (deadline : Nat) : IO UInt32 := do
+  let timedOut := reply q "timeout" 6 "wait timed out. Check conflict status." q.ids q.ids
+  let now ← IO.monoMsNow
+  if now >= deadline then return ← output timedOut
+  let env := #[("MOCHI_WAIT_DEADLINE", some (toString deadline)), ("MOCHI_LOCK_WAIT", some "0"),
+               ("MOCHI_TELEMETRY", some "0"), ("MOCHI_AUTO_UPGRADE", some "0")]
+  let p ← IO.Process.output { cmd := (← IO.appPath).toString, args := args.toArray, env }
+  if (← IO.monoMsNow) >= deadline then return ← output timedOut
+  let some e := Mochi.Forge.Json.parse p.stdout.trimAscii.toString.toList |
+    return ← output (failure q s!"could not read conflict status: {p.stderr}")
+  let status := (Workspaces.strF e "status").getD "error"
+  let busy := Workspaces.strF e "error" == some busyWrite
+  if busy || status == "contended" || (status == "open" && (Workspaces.strF e "owner").isSome) then
+    let now ← IO.monoMsNow
+    if now >= deadline then
+      return ← output (reply q "timeout" 6 "wait timed out. Check conflict status." q.ids (idsOf e "remaining"))
+    IO.sleep (min 1000 (deadline-now)).toUInt32
+    return ← waitFor q args deadline
+  if q.json then (← IO.getStdout).putStr p.stdout
+  else (← IO.getStdout).putStrLn (status ++ ": " ++ (Workspaces.strF e "message").getD p.stdout)
+  return p.exitCode
+
+def run (args : List String) (override : Bool) : IO UInt32 := do
+  let (url,rest) := takeRemote args
+  let some q := parseCli rest | (← IO.getStderr).putStr Mochi.Coord.usage; return 2
+  if q.op == "wait" then
+    let flags := (← mainArgs.get).filter fun a =>
+      a == "--mapped" || a == "--no-mapped" || a == "--project-override"
+    let poll := ["conflict","status","--json"] ++ flags ++ rest.drop 2 ++
+      (url.toList.flatMap fun u => ["--remote",u])
+    return ← waitFor q poll ((← IO.monoMsNow) + q.timeout*1000)
+  unless ← pathExistsR (baseFile (wsDir q.ws)) do return ← output (failure q "workspace not found")
+  let cmd := control {q with json := true}
+  let token ← CoordIO.tokenFor cmd
+  let some req := request cmd token | return ← output (failure q "invalid request")
+  let mut dest := url
+  if dest.isNone && !(← pathExistsR objFile) then
+    dest ← workspaceRemote cmd
+    if dest.isNone then dest ← savedRemote
+  let acts ← match dest with
+    | some u => do
+      if let some acts ← Mochi.Shell.ProjectGuard.check cmd u (← projectIdOf u (← pollLimit)) override then
+        return codeOf acts (← performAll acts)
+      let endpoint := Mochi.Remote.endpoint u ++ (token.elim "" fun n => "?" ++ leaseParam n)
+      match ← httpPost endpoint (encodeAgentB cmd {}) (← pollLimit) with
+      | .error e => return ← output (failure q e)
+      | .ok raw => pure (clientActsB cmd (decodeRespB raw) |>.map ActionB.toAction)
+    | none => do
+      unless ← pathExistsR objFile do return ← output (failure q "no store or remote")
+      let some acts ← admission cmd req "" {} | return ← output (failure q "coordination refused")
+      pure acts
+  let body := outText acts
+  let some e := Mochi.Forge.Json.parse body.trimAscii.toString.toList |
+    let error := acts.findSome? fun | .err s => some s | _ => none
+    return ← output (failure q (error.getD "server failed to return a coordination reply. Check client and server versions."))
+  let some status := Workspaces.strF e "status" |
+    return ← output (failure q ((Workspaces.strF e "error").getD "coordination unsupported"))
+  if status == "claimed" || status == "released" then
+    try CoordIO.remember q.ws body catch _ =>
+      return ← output (failure q "could not record lease. Retry the same claim to recover it.")
+  if q.json then (← IO.getStdout).putStr body
+  else
+    (← IO.getStdout).putStrLn (status ++ ": " ++ (Workspaces.strF e "message").getD "")
+    let left := idsOf e "remaining"
+    unless left.isEmpty do (← IO.getStdout).putStrLn ("remaining: " ++ " ".intercalate left)
+  return codeOf acts true
+
+end Coordination
+
 def run (args : List String) : IO UInt32 := do
   -- `--from OLD` on `workspace new`: carry OLD's edits into the new workspace
   -- (C27-R-land-on-conflicted-base, option D). Taken out here so that `parseA`
@@ -2692,6 +2807,7 @@ def run (args : List String) : IO UInt32 := do
   -- out here so `parse`/`parseA` see the command they already know
   let projectOverride := args.contains "--project-override"
   let args := args.filter (· != "--project-override")
+  if (Mochi.Remote.takeRemote args).2.head? == some "conflict" then return ← Coordination.run args projectOverride
   let newArgs := args.filter (· != "--adopt")
   let isNew := match Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote newArgs).2 with
     | some (.wsNew ..) => true
@@ -2916,6 +3032,7 @@ def run (args : List String) : IO UInt32 := do
       unless ← waitLock do (← IO.getStderr).putStr busyWrite; return 1
       if let some acts ← Mochi.Shell.WsNewGuard.check adoptWorkspace cmd then
         return codeOf acts (← performAll acts)
+    if let some c ← Coordination.resolve cmd then return c
     let useMapped ← mappedLocal mapFlags
     -- the modes file before the command, for the drop half (C27-R-refresh-cannot-drop-modes)
     let beforeModes ← match cmd with
@@ -3129,7 +3246,8 @@ private def cliMain (args : List String) : IO UInt32 := do
   if (Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote
       (takeFrom (args.filter fun a => a != "--discard-unlanded" && a != "--adopt" &&
         a != "--mapped" && a != "--no-mapped")).2).2).isSome ||
-      (Mochi.Remote.takeRemote args).2.head? == some "diff" then
+      (Mochi.Remote.takeRemote args).2.head? == some "diff" ||
+      (Mochi.Remote.takeRemote args).2.head? == some "conflict" then
     if (← pathExistsR (cwd / mochiDir / "base")) && cwd.parent.bind (·.fileName) == some "ws" then
       if let some root := cwd.parent.bind (·.parent) then
         startWs.set cwd.fileName
@@ -3141,8 +3259,10 @@ private def cliMain (args : List String) : IO UInt32 := do
   -- process (the mochid daemon) holds it; one that writes waits a little, then says why not
   -- `workspace gc`/`list` and `status` take no lock: gc runs `mochi workspace status`
   -- and `workspace rm` as their own processes, which lock as usual
-  let unlocked := match args with
-    | "workspace" :: "gc" :: _ | "workspace" :: "list" :: _ | ["status"] => true
+  let waitArgs := (Mochi.Remote.takeRemote (args.filter fun a =>
+    a != "--mapped" && a != "--no-mapped" && a != "--project-override")).2
+  let unlocked := match waitArgs with
+    | "conflict" :: "wait" :: _ | "workspace" :: "gc" :: _ | "workspace" :: "list" :: _ | ["status"] => true
     | _ => false
   unless unlocked do
     match ← tryLockStore with
@@ -3172,6 +3292,7 @@ private def reportTiming (args : List String) (elapsed : Nat) (code : UInt32) : 
   let op := match args with
     | "workspace" :: sub :: _ =>
         if ["new","rm","status","list","gc"].contains sub then "workspace-" ++ sub else "workspace"
+    | "conflict" :: op :: _ => if op == "claim" || op == "release" then op else "conflicts"
     | cmd :: _ =>
         if ["init","snapshot","land","refresh","resolve","conflicts","diff","log","history",
             "blame","show","search","status","pull","mirror","build-cache","obligations",

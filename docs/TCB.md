@@ -4104,3 +4104,23 @@ The first mapped publication accepts the existing exact-cache and single-row cas
 The CLI samples its own peak resident memory via `mochi_cli_peak_mb`
 (getrusage) and starts a best-effort HTTPS POST after releasing the lock.
 The diagnostic has no role in the store protocol. See tools/health/telemetry/README.md.
+
+### Coordination
+
+The pure code in `Mochi/Coord` handles conflict expansion, fencing, admission,
+receipt selection and reconciliation. The shell in `Mochi/Shell/CoordIO.lean`,
+`Main.lean` and `Mochid.lean` supplies the current snapshot, server clock,
+audit events and workspace token. It relies on the existing store lock,
+serialized writer, process transport, durable file sync and atomic rename.
+The lease table lives in `.mochi/conflict-claims`. A malformed table fails
+closed. Its generation survives an empty table. Preserve it across restart.
+Workspace token files are recoverable by claiming again. The table is
+separate from the landing journal. A committed resolution retires the
+corresponding claim using main order and resolution evidence. Expiry
+handles abandoned leases. No new native primitive or axiom is required.
+
+The proofs assume a consistent writer view and faithful execution of the
+shell actions. Event provenance and server time are runtime inputs.
+Generation numbers are public. The protocol assumes cooperative workspace
+identities within the existing authorization boundary. Review incomplete
+evidence before relying on a replay. See [coordination](conflict-coordination.md).

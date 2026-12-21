@@ -1,3 +1,4 @@
+import Mochi.Shell.CoordIO
 import Mochi.Remote.ResolveRefusalPacked
 import Mochi.Remote.ResolveReplyEffectPacked
 import Mochi.Remote.ResolveSidesRd
@@ -293,6 +294,13 @@ def oneShot : IO UInt32 := do
           send (Http.render rt (.acts acts))
           if let some l := lock then unlockStore l
           return 1
+      if let .agent cmd@(.resolve _ _ intent ..) inp := req then
+        if let some q := Mochi.Coord.request cmd (Mochi.Coord.targetToken h.target) then
+          let input : InputB := {base := inp.base.toByteArray, files := inp.files.map fun (p,b) => (p,b.toByteArray)}
+          if let some acts ← Mochi.Shell.CoordIO.onDisk q intent input then
+            send (Http.render rt (.acts acts))
+            if let some l := lock then unlockStore l
+            return 0
       let ck := (← readArr (inStore Mochi.Crash.headF)).toList
       let now := (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
       -- a resolve reads again what the landings it names read (C27-R-resolve-noread), as
@@ -443,6 +451,7 @@ structure Job where
   because of it: a Mochi land and a Kensa resolve refused at the per-child cap, and a
   Kensa resolve refused for open conflicts, all logged `answered`. -/
   endedAs : IO.Ref (Option String)
+  lease : Option Nat := none
 
 /-- A request in flight, for its journal line (C27): its kind, when it started
 (monotonic ms), resident memory then and the most seen since (bytes, sampled
@@ -1759,6 +1768,26 @@ partial def nextJob (d : Daemon) (pend : List Job) : IO (Option (Job × List Job
       IO.sleep 10
       nextJob d pend
 
+/-- Use the existing capped planning child. Only reply bytes or lease metadata
+cross this boundary. A failed child can never authorize a resolve. -/
+def coordinationWorker (d : Daemon) : Mochi.Shell.CoordIO.Worker := fun compute => do
+  unless d.child do return compute ()
+  let codec := Mochi.Coord.codec
+  let (status, raw) ← planChildRaw (fun _ => (codec.enc (compute ())).toByteArray)
+    d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
+  unless status == 0 do throw (IO.userError s!"coordination child refused ({status})")
+  let some result := codec.decode raw.toList | throw (IO.userError "invalid coordination reply")
+  return result
+
+def coordinationCheck (d : Daemon) (job : Job)
+    (evaluate : Mochi.Coord.Request → String → InputB → Mochi.Shell.CoordIO.Eval) :
+    IO Bool := do
+  let .agent cmd@(.resolve _ _ intent ..) inp := job.reqB | return false
+  let some q := Mochi.Coord.request cmd job.lease | return false
+  let some acts ← Mochi.Shell.CoordIO.check q (evaluate q intent inp) (coordinationWorker d)
+    | return false
+  job.answer.resolve (renderB job.rt (.acts acts))
+  return true
 /-- Interpret the daemon machine on the worker thread, its requests `ReqB`s
 (`dNextT`; `drunR_drunB`: its runs are `dNextB`'s, planned with `mkOf`, since
 `mkOfB_some`/`mkOfB_none` plan each as `mkOf` plans `r.toReq`). `cur` is the landing
@@ -1792,6 +1821,11 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     -- C27-R-writelane: FIFO, unless the head is still planning and a later
     -- candidate appends nothing (`nextJob`).
     let some (job, pend) ← nextJob d pend | return
+    if ← coordinationCheck d job (fun q intent inp state now events =>
+        match (planSnapT s).bind (fun S => S.st.toOption) with
+        | none => some (Mochi.Coord.failure q "no coordination snapshot")
+        | some st => Mochi.Coord.loaded q intent inp st state now events) then
+      return ← worker d s none pend
     -- Mandatory for every client, including an older/raw protocol sender.
     -- A head header alone cannot replace the joined-tree checker receipt.
     if let .agent cmd inp := job.reqB then
@@ -2556,7 +2590,7 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           let memo ← IO.mkRef Mochi.Remote.ReplanViews.empty
           let job : Job := ⟨← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase, memo,
             Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target, ← IO.mkRef none, checkedHead,
-            ← IO.mkRef none⟩
+            ← IO.mkRef none, Mochi.Coord.targetToken h.target⟩
           -- C27-R-readlane: a request that writes nothing commutes with the commit
           -- order (`ReadLane.readOnly_outside_commit`), so it is answered from the
           -- bundle it pinned and never takes a ticket. This is what stops a
@@ -2571,6 +2605,10 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
               -- the lane waits on `cand`, so it must be resolved on every path: an
               -- attempt that throws leaves the request to the lane's own serial path
               try
+                if let .agent (.resolve (tag :: _) ..) _ := job.reqB then
+                  if tag == Mochi.Coord.marker then
+                    cand.resolve .unplanned
+                    return
                 match ← d.pub.get with
                 | some P =>
                   let (cv, ms) ← attemptIn d P job true
@@ -3830,6 +3868,17 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let turn ← IO.monoMsNow
     unless readOnlyCmd job.req do
       job.phase.set s!" queue_ms={turn - job.adm}"
+    if let .agent (.resolve ..) _ := job.reqB then
+      let rows := (← f.pub.get).bind (·.rows)
+      if ← coordinationCheck d job (fun q intent inp state now events => Id.run do
+          let some S := Mochi.Remote.DaemonReplyB.planSnap s |
+            return some (Mochi.Coord.failure q "no coordination snapshot")
+          let .ok D := S.rd | return some (Mochi.Coord.failure q "unreadable snapshot")
+          let keys := f.keys.get
+          let some rs := rows.orElse (fun _ => Mochi.Foot.ConflictsCold.cold keys D.reads) |
+            return some (Mochi.Coord.failure q "uncertified conflict rows")
+          return Mochi.Coord.decideOn q intent inp D.reads keys rs state now events) then
+        return ← workerFoot d f F s none
     if let .agent cmd inp := job.reqB then
       if Mochi.Foot.RequiredMerge.mayPublish cmd then
         if let some S := Mochi.Remote.DaemonReplyB.planSnap s then
@@ -4072,13 +4121,13 @@ def servePullRangesFoot (d : Daemon) (rid : Nat) (f : FootRuntime) (S : FootSnap
 
 
 def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false)
-    (checkedHead : Option (List Nat) := none) : IO Job := do
+    (checkedHead : Option (List Nat) := none) (lease : Option Nat := none) : IO Job := do
   let answer ← IO.Promise.new
   let cand ← IO.Promise.new
   cand.resolve .unplanned
   return ⟨← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
     ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty,
-    adoptWorkspace, ← IO.mkRef none, checkedHead, ← IO.mkRef none⟩
+    adoptWorkspace, ← IO.mkRef none, checkedHead, ← IO.mkRef none, lease⟩
 
 
 /-- C31-R-tree-gate-early: refuse a duplicate-path landing BEFORE it is queued.
@@ -4410,7 +4459,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
               endReq d rid h.target "refused:tree"
               return
             | none => pure ()
-            let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) checkedHead
+            let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) checkedHead (Mochi.Coord.targetToken h.target)
             let mut answered := false
             if readOnlyCmd reqB.light then
               poolTake d

@@ -70,7 +70,7 @@ def hook_cmd(p, mode):
 
 
 EVENTS = [("SessionStart", None, "session", 10), ("PreToolUse", "Bash", "pre", 10),
-          ("PostToolUse", "Bash", "post", 40), ("Stop", None, "stop", 40)]
+          ("PostToolUse", None, "post", 40), ("Stop", None, "stop", 40)]
 
 
 def ours(entry):

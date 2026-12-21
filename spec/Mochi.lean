@@ -1,3 +1,4 @@
+import Mochi.Coord.Liveness
 import Mochi.Remote.CheckedMerge
 import Mochi.Foot.RequiredMerge
 import Mochi.Foot.RequiredMergeQuery

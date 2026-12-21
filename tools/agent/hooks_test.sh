@@ -6,6 +6,7 @@
 set -e
 A=$(cd "$(dirname "$0")" && pwd); H=$A/mochi_hook.py
 BIN=$(cd "$A/../../spec" && pwd)/.lake/build/bin; M=$BIN/mochi
+MOCHI_COORDINATE=0; export MOCHI_COORDINATE   # legacy instruction checks
 PATH=$BIN:$PATH; export PATH            # the hooks run `mochi` as the agent would
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
 fail() { echo "FAIL: $1"; exit 1; }
@@ -75,6 +76,9 @@ $M land d >/dev/null
 (cd ws/d && echo more > h.txt && $M land d >/dev/null) || fail "land from inside the workspace"
 has "$(cd ws/d && $M conflicts)" "L3 flagged"   # main's items, not the workspace's empty .mochi
 [ ! -e ws/d/.mochi/lock ] || fail "lock taken in the workspace"
+
+# Check conflict notices against a real private store and a legacy control.
+python3 "$A/eval/conflict_hooks.py"
 
 # the OpenCode plugin, with a fake client
 if command -v node >/dev/null; then

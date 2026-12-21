@@ -69,7 +69,14 @@ plain sentence. Then read the report:
 - **stale** (something you read changed on main): the report shows the changed lines. Run
   `mochi refresh <you> --remote https://mochi.kirancodes.me`, rerun your tests, then
   `mochi resolve L<change> --workspace <you> --remote https://mochi.kirancodes.me`.
-- **conflicted**: the report shows both sides of each conflict. First
+- **conflicted**: claim the related items before editing. Run
+  `mochi conflict claim L<change> --workspace <you> --json --remote https://mochi.kirancodes.me`.
+  On contention do independent work or replace `claim` with `wait` and add `--timeout 30`.
+  Check `status` after interruption, renew before expiry, and release before handoff.
+  Claim again if free. For `already_resolved`, stop duplicate work, keep edits and check
+  the resolving change, reconciliation and remaining IDs. Verify preserved work and
+  recover missing or uncertain changes before stopping. An unknown ID is not success.
+  On legacy clients arrange one resolver explicitly. As owner, run
   `mochi refresh <you> --remote https://mochi.kirancodes.me`: your workspace moves onto
   main, each conflicted file is written as one side, and every side is in
   `ws/<you>/.mochi/conflicts/PATH.CHANGE`. (A resolve without the refresh conflicts again,
@@ -77,7 +84,7 @@ plain sentence. Then read the report:
   together), rerun the tests, then
   `mochi resolve F<n> L<change> --workspace <you> --remote https://mochi.kirancodes.me`.
   `mochi conflicts --remote https://mochi.kirancodes.me | grep '; open'` lists what is open
-  (unfiltered, it lists every item ever resolved too).
+  (current clients hide resolved items unless you add `--all`).
 
 Your workspace has no local store, so every command takes `--remote`. A workspace made
 with a client that has C24's change remembers its remote (`ws/<you>/.mochi/remote`), so a

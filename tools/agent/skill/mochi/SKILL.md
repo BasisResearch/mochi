@@ -13,7 +13,7 @@ Mochi replaces git here. Do not run git: `mochi workspace status NAME` lists cha
 Mochi workspace `NAME` (no git: `mochi land` is commit+push, `mochi workspace status NAME` is status/diff).
 - Done and tested: `mochi land --intent "<what this change does>" NAME`. Exit 0 = clean, finished.
 - Exit 3 stale (a file you read changed on main): the report has the hunks. `mochi refresh NAME`, rerun tests, `mochi resolve L<c> --workspace NAME`.
-- Exit 3 conflicted: the report has both sides. `mochi refresh NAME` (the file then holds one side only), write what both meant, rerun tests, `mochi resolve F<n> L<c> --workspace NAME` (F id: `mochi conflicts | grep '; open'`).
+- Exit 3 conflicted. First `mochi conflict claim L<c> --workspace NAME --json`. If held elsewhere, wait or work independently. If claimed, `mochi refresh NAME`, integrate all sides, rerun tests and resolve the returned IDs. Older clients lack claims.
 - Act on the report; do not cat whole files, diff `.mochi/conflicts`, or land again to check. Open items: `mochi conflicts | grep '; open'`.
 <!-- /session -->
 
@@ -77,6 +77,24 @@ stale: change 40 (by bob) wrote util.py, which this change read without seeing i
 $ mochi refresh NAME && pytest -q && mochi resolve L41 --workspace NAME   # exit 0
 ```
 
+## Coordinating a conflict
+
+Use the landing ID as the seed. A claim covers related files and landings.
+Even after you resolve successfully, check the original landing with
+`mochi conflict status L42 --workspace NAME --json` for missing or uncertain work. Stay in
+the claiming workspace. Use `mochi conflict status L42 --workspace NAME --json`
+after interruptions. Renew the entire live claim with `mochi conflict renew L42 --workspace NAME`.
+Include every independent group held by that token. Release it before handing off. If IDs change, recheck ownership, refresh and retest.
+Keep the checked-refresh requirements above.
+
+On contention (exit 6), do independent work or use
+`mochi conflict wait L42 --workspace NAME --timeout 30 --json`. Timeout leaves
+ownership unchanged. Claim again if free or expired. If already resolved, stop
+duplicate work. Keep local edits and check the resolving change, reconciliation
+and remaining IDs. Verify preserved work on main. Recover missing work and inspect
+uncertain results before reporting completion. An unknown ID is never success.
+With an older client or server lacking coordination, arrange one resolver explicitly.
+
 ## A conflict, by example
 
 ```
@@ -88,6 +106,7 @@ conflicted: lib.py
 @@ -1,2 +1,2 @@
 -from ._other import IsRegex
 +from ._other import IsPhone
+$ mochi conflict claim L42 --workspace NAME --json # continue only if claimed
 $ mochi refresh NAME                               # onto main; lib.py now holds ONE side
 $ mochi conflicts | grep '; open'                  # F7 conflicted file: lib.py / L42 ... open
 ```
@@ -108,5 +127,5 @@ refresh onto that repair, then resolve the remaining landing IDs.
 - The report already carries the changed lines and both sides. Act on it. Do not re-read whole
   files or `.mochi/`, and do not land again to see the flags.
 - Never edit `.mochi/`. Never retry a conflicted landing by hand: resolve it.
-- `mochi conflicts` lists every item, resolved ones too: filter with `grep '; open'`.
+- Use `mochi conflicts` to inspect open items. Add `--all` for resolved items on current clients.
 - Before you stop, land your work: `mochi workspace status NAME` should say no edits.

@@ -5,7 +5,7 @@
       {"hooks": [{"type": "command", "command": "python3 \"$MOCHI_TOOLS/agent/mochi_hook.py\" session"}]}
     ],
     "PostToolUse": [
-      {"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 \"$MOCHI_TOOLS/agent/mochi_hook.py\" post"}]}
+      {"hooks": [{"type": "command", "command": "python3 \"$MOCHI_TOOLS/agent/mochi_hook.py\" post"}]}
     ]
   }
 }
