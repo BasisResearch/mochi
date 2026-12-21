@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Telemetry · Mochi</title>
+<style>
+*{box-sizing:border-box}body{margin:4vw auto;padding:0 5%;max-width:1280px;background:#f6f6f1;color:#192e2c;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}
+header,nav,.flex{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a{color:inherit}header{border-bottom:1px solid #bcc9c3;padding-bottom:14px}header a{font-size:20px;font-weight:750;text-decoration:none}
+h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;margin:24px 0 12px}h2{margin:0;font-size:20px;letter-spacing:-.025em}
+small,p,th,label{color:#526562;font-size:13px}button,select{background:white;border:1px solid #becbc6;border-radius:6px;padding:8px 14px;font:inherit;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#154f48;color:white;border-color:#154f48}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:1px;background:#dae3de;border:1px solid #dae3de;border-radius:12px;overflow:hidden}
+article,section{background:white;padding:18px}strong{font-size:26px;display:block;letter-spacing:-.04em}
+section{border:1px solid #dae3de;border-radius:12px;margin:18px 0}.scroll{overflow:auto}
+table{width:100%;text-align:right;border-collapse:collapse;white-space:nowrap;margin-top:14px}
+td,th{border-bottom:1px solid #e8ede9;padding:9px 8px}td:first-child,th:first-child{text-align:left}
+td:first-child{font:13px monospace}tbody tr:hover{background:#eff7f2}
+#chart{height:148px;display:flex;gap:4px;align-items:end;border-bottom:1px solid #cddad2;background:repeating-linear-gradient(#e8ede9 0 1px,transparent 1px 25%)}
+#chart i{flex:1;background:#278574;border-radius:3px 3px 0 0;min-height:2px}
+#chart i:hover,#chart i:focus{background:#b85622}#stamp.warn{color:#aa411b}#detail{margin:10px 0}
+
+#ops td{padding:14px 8px}#ops td:first-child{font:600 14px system-ui}
+#ops .op{padding:3px 0;border:0;background:none;font:inherit;text-align:left;overflow-wrap:anywhere}#ops .op:before{content:"▸ ";color:#357668}#ops .op[aria-expanded=true]:before{content:"▾ "}#ops .op:hover{text-decoration:underline}
+.breakdown{display:flex;gap:20px;flex-wrap:wrap}.breakdown span{display:grid;gap:4px}
+#ops .measure{width:23%}.gauge{display:flex;align-items:center;gap:12px;justify-content:flex-end}
+.track{flex:1;background:#edf1ed;height:8px;min-width:54px;border-radius:6px;overflow:hidden}
+.fill{display:block;height:100%;border-radius:6px;background:var(--tone)}
+.fast{--tone:#23826e}.slow{--tone:#c17a12}.long{--tone:#bb483b}.mem{--tone:#6264ab}
+.val{min-width:72px;text-align:right;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 2px}
+.legend small:before{content:'';display:inline-block;background:var(--tone);width:9px;height:9px;border-radius:50%;margin-right:6px}
+.alert{background:#ffebe4;color:#93351b;padding:3px 8px;border-radius:6px;font-weight:650}
+
+@media(max-width:720px){
+ #ops .measure{width:auto}.track{min-width:0}.gauge{display:grid;gap:4px}.val{min-width:54px}
+ .track{width:100%;height:5px}#ops td,#ops td:first-child,th{font-size:12px;padding:12px 4px}
+ section{padding:12px}#ops td:first-child{white-space:normal;overflow-wrap:anywhere}
+ .optional{display:none}
+ .breakdown{gap:12px}#ops .extra td{white-space:normal}
+}
+</style>
+<header><a href="/">Mochi</a><small id="stamp"></small></header>
+<nav><h1>Telemetry</h1><div id="ranges"><button>1h</button> <button>6h</button> <button>24h</button></div></nav>
+<div id="cards"></div>
+<section><div class="flex"><h2>Hourly activity</h2><select id="metric" aria-label="Chart metric">
+<option value="n">Requests</option><option value="p95">P95 latency</option><option value="rss">Peak RSS</option><option value="refused">Refusals</option></select></div>
+<p id="detail" aria-live="polite"></p><div id="chart"></div><div class="flex"><small>24 hours ago</small><small>Last update</small></div></section>
+<section><div class="flex"><h2>Operations</h2><label>Sort by <select id="sort"><option value="p95">P95 latency</option><option value="n">Requests</option><option value="rss">Peak RSS</option><option value="worst">Slowest</option></select></label></div>
+<div class="legend"><small class="fast">P95 under 1 s</small><small class="slow">1 to under 10 s</small><small class="long">10 s or more</small><small class="mem">Peak RSS</small></div>
+<div class="scroll"><table><thead><tr><th>Operation</th><th>Requests</th><th class="optional">Median</th><th>P95 latency</th><th>Peak RSS</th><th>Refused</th></tr></thead><tbody id="ops"></tbody></table></div>
+<small>Expand an operation for details. Latency bars use a logarithmic scale. Memory bars use a linear scale. Each scale ends at the largest value in view.</small>
+<p id="note"></p></section>
+<section><h2>Request phases</h2><div id="phases"></div></section>
+<p>Public Mochi daemon only · Updated every 15 minutes · Completed requests with recorded durations. Nearest-rank percentiles include refusals. HTTP 404s are counted separately. RSS measures the daemon during a request and can include concurrent work. Growth is the largest rise from starting RSS.</p>
+<script>
+const data=/*METRICS*/, el=id=>document.getElementById(id)
+const fmt=n=>n==null?'—':n.toLocaleString('en-US')
+const ms=n=>n==null?'—':n>=60000?(n/60000).toFixed(1)+' min':n>=1000?(n/1000).toFixed(2)+' s':+n.toFixed(1)+' ms'
+const mb=n=>n==null?'—':fmt(n)+' MB'
+const tr=c=>'<tr>'+c.map(v=>'<td>'+v+'</td>').join('')+'</tr>'
+const utc=t=>new Date(t*1000).toISOString().slice(11,16)
+function stamp(){
+ const stale=Date.now()/1000-data.at>2100
+ el('stamp').className=stale?'warn':''
+ el('stamp').textContent=(stale?'Delayed · ':'Updated ')+new Date(data.at*1000).toISOString().slice(0,16).replace('T',' ')+' UTC'
+}
+function chart(){
+ const k=el('metric').value, f=k==='rss'?mb:k==='p95'?ms:fmt
+ const top=Math.max(1,...data.hours.map(r=>r[k]))
+ el('chart').replaceChildren()
+ data.hours.forEach((r,i)=>{
+  const bar=document.createElement('i'),t=data.at-(24-i)*3600
+  const desc=utc(t)+'–'+utc(t+3600)+' UTC · '+f(r[k])+' '+el('metric').selectedOptions[0].text
+  bar.style.height=(100*r[k]/top)+'%'
+  bar.tabIndex=0;bar.setAttribute('aria-label',desc)
+  bar.onmouseenter=bar.onfocus=bar.onclick=()=>el('detail').textContent=desc
+  el('chart').append(bar)
+ })
+ el('chart').lastChild.onfocus()
+}
+let range=24
+function render(){
+ const d=data[range],r=d.total
+ for(const b of document.querySelectorAll('#ranges button'))b.setAttribute('aria-pressed',parseInt(b.textContent)===range)
+ el('cards').innerHTML=[['Requests',fmt(r.n)],['P95 latency',ms(r.p95)],['Slowest',ms(r.worst)],['Peak RSS',mb(r.rss)],['Max concurrent',fmt(r.busy)],['Refused',fmt(r.refused)]].map(([l,v])=>'<article><small>'+l+'</small><strong>'+v+'</strong></article>').join('')
+ const k=el('sort').value
+ const entries=Object.entries(d.ops).sort((a,b)=>b[1][k]-a[1][k])
+ const max95=Math.max(1,...entries.map(([,a])=>a.p95))
+ function gauge(v,width,tone,format){
+  if(v==null)return '—'
+  return '<div class="gauge '+tone+'"><span class="track" aria-hidden="true"><span class="fill" style="width:'+width+'%"></span></span><span class="val">'+format(v)+'</span></div>'
+ }
+ el('ops').innerHTML=entries.map(([op,a],i)=>{
+  const latency=gauge(a.p95,100*Math.log1p(a.p95)/Math.log1p(max95),a.p95>=10000?'long':a.p95>=1000?'slow':'fast',ms)
+  const memory=gauge(a.rss,100*a.rss/Math.max(1,r.rss),'mem',mb)
+  const detail=[['Median',ms(a.p50)],['P99',ms(a.p99)],['Slowest',ms(a.worst)],['Max RSS growth',mb(a.growth)],['Child peak',mb(a.child)],['Max concurrent',fmt(a.busy)],['HTTP 404',fmt(a.missing)]]
+  return '<tr><td><button class="op" aria-expanded="false" aria-controls="op'+i+'">'+op+'</button></td><td>'+fmt(a.n)+'</td><td class="optional">'+ms(a.p50)+'</td><td class="measure">'+latency+'</td><td class="measure">'+memory+'</td><td>'+(a.refused?'<span class="alert">'+fmt(a.refused)+'</span>':'0')+'</td></tr>'+
+    '<tr hidden class="extra" id="op'+i+'"><td colspan="6"><div class="breakdown">'+detail.map(([name,value])=>'<span><small>'+name+'</small>'+value+'</span>').join('')+'</div></td></tr>'
+ }).join('')
+ for(const b of el('ops').querySelectorAll('.op'))b.onclick=()=>{
+  const row=el(b.getAttribute('aria-controls'))
+  row.hidden=!row.hidden
+  b.setAttribute('aria-expanded',String(!row.hidden))
+ }
+ el('note').textContent=r.n?fmt(r.missing)+' HTTP 404s · '+(r.child==null?'Child memory unavailable':'Child peak '+mb(r.child)):'No completed requests recorded in this window.'
+ el('phases').innerHTML=Object.keys(d.phases).length?'<table><thead><tr><th>Phase</th><th>Samples</th><th>Mean</th><th>Max</th></tr></thead><tbody>'+Object.entries(d.phases).map(([p,v])=>tr([p.slice(0,-3),fmt(v[0]),ms(v[1]),ms(v[2])])).join('')+'</tbody></table><p>Phases may overlap.</p>':'<p>No phase timings recorded in this window.</p>'
+}
+for(const b of document.querySelectorAll('#ranges button'))b.onclick=()=>{range=parseInt(b.textContent);render()}
+el('metric').onchange=chart;el('sort').onchange=render
+stamp();chart();render();setInterval(stamp,60000)
+</script></html>
