@@ -102,6 +102,8 @@ import Mochi.Impl.Agent.CheckoutModes
 import Mochi.Impl.Agent.RefreshModes
 import Mochi.Impl.Agent.RefreshModePolicy
 import Mochi.Impl.Agent.LandModes
+import Mochi.Impl.Agent.ModeIntent
+import Mochi.Impl.Agent.ModeBasis
 import Mochi.Impl.Agent.FramesBridge
 import Mochi.Impl.Agent.LandRefusalAssembly
 import Mochi.Impl.Agent.LandRefusalCoherent

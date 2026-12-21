@@ -214,14 +214,17 @@ curl -sf $URL/api/forge/blame/lib.py | grep -q '"hunks"' || fail "forge blame"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data-binary 'junk' $URL/api/v1)" = 200 ] || fail "junk"
 set +e; o=$(cd C && printf 'x' | $M conflicts --remote http://127.0.0.1:1 2>&1); rc=$?; set -e
 [ $rc = 1 ] || fail "unreachable remote exit $rc"
-# C27-R-unreachable-hint: the hint says WHICH of the two happened and that the
-# workspace is untouched, so the command can just be run again -- the retry is
-# idempotent (tools/remote/retry_test.sh). It used to send the agent to
-# `workspace status` and `conflicts` to work that out by hand, which is what the
-# fleet's notes show them doing, 26 mentions of it on 2026-12-13.
-case "$o" in *"did not answer"*) ;; *) fail "no server, hint: $o" ;; esac
-case "$o" in *"almost certainly not applied"*) ;; *) fail "no server does not say so: $o" ;; esac
-case "$o" in *"idempotent retry"*) ;; *) fail "no server does not say to run it again: $o" ;; esac
+# A timed-out request can still be running. Require the client to direct
+# the agent to verify the outcome and wait before retrying.
+retry_hint() {
+  case "$1" in
+    *"almost certainly not applied"*) fail "unsafe retry advice: $1" ;;
+    *"FIRST find out whether it landed"*"mochi log"*"mochi workspace status"*"Only send it again once the first attempt has finished"*"a retry is idempotent"*) ;;
+    *) fail "missing verification or retry instructions: $1" ;;
+  esac
+}
+case "$o" in *"did not answer"*"It may have been applied"*) ;; *) fail "unreachable, hint: $o" ;; esac
+retry_hint "$o"
 # a 502, which is what Caddy answers while mochid restarts: the same situation
 NP=$(python3 "$R/tools/remote/free_port.py")
 python3 -c '
@@ -238,7 +241,7 @@ set +e; o=$(cd C && $M conflicts --remote http://127.0.0.1:$NP 2>&1); rc=$?; set
 kill -9 $NPID 2>/dev/null
 [ $rc = 1 ] || fail "502 exit $rc"
 case "$o" in *"did not answer"*) ;; *) fail "502 hint: $o" ;; esac
-case "$o" in *"idempotent retry"*) ;; *) fail "502 does not say to run it again: $o" ;; esac
+retry_hint "$o"
 # a connection that drops mid-exchange is NOT the same: it may have been applied
 DROP_PORT=$(python3 "$R/tools/remote/free_port.py")
 python3 -c '
@@ -254,7 +257,7 @@ set +e; o=$(cd C && $M conflicts --remote http://127.0.0.1:$DROP_PORT 2>&1); rc=
 kill -9 $NPID2 2>/dev/null
 case "$o" in *"may or may not have been applied"*) ;;
   *) fail "a dropped connection is not told apart from a server that never answered: $o" ;; esac
-case "$o" in *"idempotent retry"*) ;; *) fail "dropped connection does not say to run it again: $o" ;; esac
+retry_hint "$o"
 echo "forge over HTTP, malformed requests and unreachable remotes: ok (and the hint says which)"
 # protocol versions: a client of another version is told to upgrade, in a reply it can decode
 V=$(sed -n 's/^def version : UInt8 := \([0-9]*\).*/\1/p' "$R/spec/Mochi/Remote/Wire.lean")
@@ -328,7 +331,13 @@ echo tok > bb-token
 for i in $(seq 100); do curl -s -o /dev/null http://127.0.0.1:$BPORT/api 2>/dev/null && break; sleep 0.1; done
 BH='POST /api/v1 HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer tok\r\nContent-Length: 1000\r\n\r\n'
 # a body that ends early: sending it again will not help, and the reply says so
-o=$(printf "${BH}short" | nc -N -w 10 127.0.0.1 $BPORT | tr -d '\r')
+o=$(printf "${BH}short" | python3 -c '
+import socket, sys
+with socket.create_connection(("127.0.0.1", int(sys.argv[1])), timeout=10) as sock:
+    sock.sendall(sys.stdin.buffer.read())
+    sock.shutdown(socket.SHUT_WR)
+    sys.stdout.buffer.write(sock.makefile("rb").read())
+' "$BPORT" | tr -d '\r')
 case "$o" in "HTTP/1.1 400 Bad Request"*) ;; *) fail "short body: $(printf '%s' "$o" | head -1)" ;; esac
 case "$o" in *"the head declared 1000 bytes and the connection ended after 5"*) ;;
   *) fail "the short body does not say what arrived: $o" ;; esac

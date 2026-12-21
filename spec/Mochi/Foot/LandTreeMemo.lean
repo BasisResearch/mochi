@@ -130,7 +130,8 @@ theorem snapshot_eq (cache : KeyCache) (S : RdMachine.SnapF) (T : SnapT)
   | .agent (.land ..) inp =>
     let U := snapshot cache S
     let V : RdMachine.SnapF := {U with rd := U.rd.map fun D => requestStore (WriteTreeMemo.store inp D)}
-    ReplyTabPlan.nativePlan tab cache prov rows now req V
+    let base := LandBase.select tab cache V inp
+    ReplyTabPlan.nativePlan base cache prov rows now req V
   | _ => RdMachine.planBoundedReads tab cache prov rows now req S
 
 theorem plan_eq (tab cache prov rows now req S T)
@@ -144,6 +145,13 @@ theorem plan_eq (tab cache prov rows now req S T)
     cases cmd <;> simp only [plan,ReplyTabPlan.plan]
     case land ws ag it rd j =>
       rw [snapshot_eq cache S T h I hc,RdMachine.keyLandSnapshot_eq cache S T h I hc]
+      simp only [WriteTreeMemo.store_eq, RdMachine.memoSnapshotFor_eq S T h I]
+      have hbase := LandBase.select_ok tab cache S T inp h I hc ht
+      have he := (ReplyTabPlan.plan_sound _ cache prov rows now
+        (.agent (.land ws ag it rd j) inp) S T h I hc hbase).trans
+        (ReplyTabPlan.plan_sound tab cache prov rows now _ S T h I hc ht).symm
+      simpa only [ReplyTabPlan.plan, RdMachine.keyLandSnapshot_eq cache S T h I hc,
+        WriteTreeMemo.store_eq, RdMachine.memoSnapshotFor_eq S T h I] using he
 
 theorem plan_sound (tab cache prov rows now req S T)
     (h : RdMachine.RelF2 S T) (I : InvSnap T)

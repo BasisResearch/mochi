@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-stale-land-modes",
+  "title": "Preserve peer mode edits when landing a numbered workspace",
+  "owner": "perf-lead",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": true,
+  "done_when": "Preserve peer executable bits and links with independent stale edits, explicit drops, renames and undo across local and daemon routes.",
+  "detail": "A stale walk reverted changes to untouched files and paths it had never seen. Compare to the workspace mode history and require membership at the submitted location. Store the new sparse baseline on acknowledgment and retry. The previous numbered snapshot supplies a fallback for clients without mode history.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "spec/Mochi/Impl/Agent/ModeBasis.lean and ModeIntent.lean. Before 1986 reproduced on all three routes. tools/remote/perf/stale-land-modes.sh and mode-continuation.sh passed on the candidate.",
+  "ord": 190265
+ }
+]

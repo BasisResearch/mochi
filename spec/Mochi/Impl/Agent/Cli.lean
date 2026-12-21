@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.SnapshotFast
 import Mochi.Impl.Agent.PathCache
 import Mochi.Fields.Board
 import Mochi.Impl.Agent.Engine
@@ -614,6 +615,55 @@ def modesText (ops : List Tree.Op) (files : List (Tree.Inode × List String)) : 
     | some .exe => s!"exe {pathStr p}\n".toUTF8.toList
     | some .link => s!"link {pathStr p}\n".toUTF8.toList
     | _ => []
+
+/-- Advance the recorded checkout modes together with the byte marker, also
+on an acknowledged retry. The workspace still has the submitting walk's modes.
+Entries in the reserved metadata namespace never become checkout paths. -/
+def landedModes (dir : String) (inp : Input) : List Action :=
+  match inp.modes with
+  | none => []
+  | some ms =>
+    let txt := ms.flatMap fun (p,k) =>
+      if p.contains ".mochi" then [] else
+      match k with
+      | .exe => s!"exe {pathStr p}\n".toUTF8.toList
+      | .link => s!"link {pathStr p}\n".toUTF8.toList
+      | _ => []
+    [safeWrite (modesFile dir) txt]
+
+namespace ModeIndex
+open Mochi.Impl.TreeK
+
+/-- The existing grouping preserves the order of every inode's operations.
+Running modeOf on that bucket keeps its causal and conflict checks intact. -/
+def lookup (g : Std.HashMap Tree.Inode (List Tree.Op)) (f : Tree.Inode) : Option Tree.Kind :=
+  modeOf (g.getD f []) f
+
+theorem lookup_groups (ops : List Tree.Op) (f : Tree.Inode) :
+    lookup (groups ops) f = modeOf ops f := by
+  have h (o : Tree.Op) :
+      ((o.inode == f && o.modeKind.isSome) && o.inode == f) =
+      (o.inode == f && o.modeKind.isSome) := by
+    cases o.inode == f <;> simp
+  simp only [lookup, groups_get, modeOf, modeTargets, List.filter_filter, h]
+
+@[noinline] def modesTextIndexed (ops : List Tree.Op) (files : List (Tree.Inode × List String)) :
+    Bytes :=
+  let g := groups ops
+  files.flatMap fun (f, p) =>
+    match lookup g f with
+    | some .exe => s!"exe {pathStr p}\n".toUTF8.toList
+    | some .link => s!"link {pathStr p}\n".toUTF8.toList
+    | _ => []
+
+@[csimp] theorem modesText_eq_indexed : @modesText = @modesTextIndexed := by
+  funext ops files
+  simp only [modesText, modesTextIndexed, lookup_groups]
+
+#print axioms lookup_groups
+#print axioms modesText_eq_indexed
+
+end ModeIndex
 
 /-- **What a refresh writes beside the workspace's files** (C27-R-refresh-drops-modes): the
 new base marker and the modes of the base it moved to. A checkout writes both
@@ -1299,7 +1349,7 @@ def landReplyOf (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : 
       ("change", .num c.id)] ++ gv.fields)] else []) ++
     (if gv.flagged then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id),
       ("flag", .str "gate"), ("gate", .obj gvF)]] else []) ++
-    [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+    [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++ landedModes dir inp ++
     -- the next landing's captured reads start at this one's barrier
     (if inp.mark.isEmpty then [] else [safeWrite (startFile dir) (inp.mark ++ "\n").toUTF8.toList]) ++
     (if retry then [event inp.now "land_retry" [("workspace", .str ws), ("change", .num c.id)]]
@@ -1536,6 +1586,29 @@ def modeOpsFor (tops : List Tree.Op) (t : List (Tree.Inode × Tree.Loc))
     let cur := (Mochi.Impl.TreeK.modeOf tops f).getD .file
     if want == cur then none else (t.lookup f).map fun loc => (f, loc.1, loc.2, want)
 
+namespace ModeIndex
+open Mochi.Impl.TreeK
+
+/-- firstMap retains the first match even for duplicate paths and inodes. -/
+@[noinline] def modeOpsForIndexed (tops : List Tree.Op) (t : List (Tree.Inode × Tree.Loc))
+    (files : List (Tree.Inode × List String)) (ms : List (List String × Tree.Kind)) :
+    List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind) :=
+  let g := groups tops
+  let modes := firstMap ms
+  let locs := firstMap t
+  files.filterMap fun (f, p) =>
+    let want := modes[p]?.getD .file
+    let cur := (lookup g f).getD .file
+    if want == cur then none else locs[f]?.map fun loc => (f, loc.1, loc.2, want)
+
+@[csimp] theorem modeOpsFor_eq_indexed : @modeOpsFor = @modeOpsForIndexed := by
+  funext tops t files ms
+  simp only [modeOpsFor, modeOpsForIndexed, lookup_groups, firstMap_get]
+
+#print axioms modeOpsFor_eq_indexed
+
+end ModeIndex
+
 /-- **The mode change a landing adds** (C27-R-modes-land). `st2` is the state the landing
 produced; when the walk reported modes and any of them differs from what `st2` gives the file,
 this is one more change IN THE SAME BATCH whose only edits are mode changes (`Cmd.chmods`,
@@ -1579,6 +1652,20 @@ theorem doChmods_acts {st s : FState} {ms : List (Tree.Inode × Tree.Parent × T
     · cases h
   · cases h
 
+abbrev ModeOp := Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind
+
+theorem exitOf_modeChange (st2 : FState) (ops : List ModeOp) (ag it : String) :
+    exitOf (modeChange st2 ops ag it) = none := by
+  unfold modeChange
+  split
+  · rfl
+  · split
+    · rfl
+    · next st3 macts hr =>
+      obtain ⟨a, b, m, hm⟩ := doChmods_acts hr
+      rw [hm]
+      rfl
+
 /-- The mode change sets no exit: it appends to the store and says so, and the
 landing's own reply keeps the exit it reported (`exitSet_landChecked`). -/
 theorem exitOf_modeActs (st2 : FState) (inp : Input) (ag it : String) :
@@ -1587,15 +1674,7 @@ theorem exitOf_modeActs (st2 : FState) (inp : Input) (ag it : String) :
   dsimp only
   split
   · rfl
-  · unfold modeChange
-    split
-    · rfl
-    · split
-      · rfl
-      · next st3 macts hr =>
-        obtain ⟨a, b, m, hm⟩ := doChmods_acts hr
-        rw [hm]
-        rfl
+  · exact exitOf_modeChange _ _ _ _
 
 /-- No action replaces a whole file: the store files only grow by appends. -/
 def appendsOnly (acts : List Action) : Bool :=
@@ -1713,12 +1792,97 @@ theorem afterOnW_load {o l : Bytes} {st : FState} (h : FState.load o l = .ok st)
     · cases ha
   · cases ha
 
+/-! A walk describes its own checkout. It cannot tell us the mode of a
+file added on another branch. Keep only operations that change the mode
+relative to the workspace base and name a file in the submitted snapshot.
+A new inode starts plain, so executable and symlink additions still count. -/
+
+/-- Protocol 4 already carries path/kind pairs. The walk cannot enter
+`.mochi`. Use that namespace for the workspace's previous sparse modes,
+with a header to distinguish an all-plain baseline from an older client.
+These entries can never name a candidate for chmod. -/
+def modeHeader : List String × Tree.Kind := ([".mochi", "modes"], .file)
+
+def modeOpsForInput (tops : List Tree.Op) (modes : Option (List (List String × Tree.Kind))) :
+    List ModeOp :=
+  match modes with
+  | none => []
+  | some ms =>
+    let t := lenientTree tops
+    modeOpsFor tops t ((liveFiles tops t).filter fun x => !x.2.contains ".mochi") ms
+
+/-- A mode-only companion is a second change. The numbered base still tracks
+byte ancestry, so a subsequent land must consult the modes of that workspace,
+even if it changed authors or landed content in between. -/
+def modePrior (tops : List Tree.Op) (modes : Option (List (List String × Tree.Kind)))
+    (raw : List ModeOp) : List (Tree.Inode × Tree.Kind) :=
+  if raw.isEmpty then [] else
+  match modes with
+  | none => []
+  | some ms =>
+    if !ms.contains modeHeader then [] else
+    let index := firstMap ms
+    let paths := firstMap (liveFiles tops (lenientTree tops))
+    raw.filterMap fun op => (paths[op.1]?).map fun p =>
+      (op.1, index[".mochi" :: "modes" :: p]?.getD .file)
+
+def modeEdit (base : List Tree.Op) (live : List (Tree.Inode × Tree.Loc)) (op : ModeOp)
+    (prior : List (Tree.Inode × Tree.Kind) := []) : Bool :=
+  (prior.lookup op.1).getD ((Mochi.Impl.TreeK.modeOf base op.1).getD .file) != op.2.2.2 &&
+    live.lookup op.1 == some (op.2.1, op.2.2.1)
+
+def editedModes (main : Array ChangeId) (snap : ChangeId → List Tree.Op)
+    (b : Bytes) (ops : List ModeOp)
+    (prior : List (Tree.Inode × Tree.Kind) := []) : List ModeOp :=
+  if ops.isEmpty then [] else
+  match Base.parse b, main.back? with
+  | some (.change n), some c =>
+    if main.contains n && main.contains c then
+      let base := snap n
+      let submitted := snap c
+      let live := lenientTree submitted
+      ops.filter (fun op => modeEdit base live op prior)
+    else ops
+  | _, _ => ops
+
+theorem editedModes_nil (main snap b prior) : editedModes main snap b [] prior = [] := rfl
+
+theorem mem_editedModes {main : Array ChangeId} {snap : ChangeId → List Tree.Op}
+    {b : Bytes} {prior : List (Tree.Inode × Tree.Kind)} {ops : List ModeOp} {n c : ChangeId}
+    (hn : Base.parse b = some (.change n)) (hc : main.back? = some c)
+    (hm : main.contains n = true) (hl : main.contains c = true) (op : ModeOp) :
+    op ∈ editedModes main snap b ops prior ↔ op ∈ ops ∧ modeEdit (snap n) (lenientTree (snap c)) op prior = true := by
+  cases ops with
+  | nil => simp [editedModes_nil]
+  | cons a xs =>
+    simp only [editedModes, List.isEmpty_cons, Bool.false_eq_true, ite_false, hn, hc,
+      hm, hl, Bool.and_self, ite_true, List.mem_filter]
+
+theorem unchanged_mode_omitted {main : Array ChangeId} {snap : ChangeId → List Tree.Op}
+    {b : Bytes} {prior : List (Tree.Inode × Tree.Kind)} {ops : List ModeOp} {n c : ChangeId}
+    (hn : Base.parse b = some (.change n)) (hc : main.back? = some c)
+    (hm : main.contains n = true) (hl : main.contains c = true) (op : ModeOp)
+    (same : (prior.lookup op.1).getD ((Mochi.Impl.TreeK.modeOf (snap n) op.1).getD .file) = op.2.2.2) :
+    op ∉ editedModes main snap b ops prior := by
+  rw [mem_editedModes hn hc hm hl]
+  simp [modeEdit,same]
+
+def landingModes (st : FState) (inp : Input) : List ModeOp :=
+  let tops := (st.headView.get treePath).treeOps.toList
+  let ops := modeOpsForInput tops inp.modes
+  editedModes st.main (fun i => (st.snapAt i treePath).treeOps.toList) inp.base ops
+    (modePrior tops inp.modes ops)
+
+#print axioms mem_editedModes
+#print axioms unchanged_mode_omitted
+
+
 /-- **The mode step of a landing** (C27-R-modes-land): the mode change read off
 the state the landing's own batch leaves, and nothing when that state is not
 there (it is, at every landing: `afterOnW_load`). -/
 def modeStep (st : FState) (acts : List Action) (inp : Input) (ag it : String) : List Action :=
   match afterOnW st acts with
-  | some (.ok st2) => modeActs st2 inp ag it
+  | some (.ok st2) => modeChange st2 (landingModes st2 inp) ag it
   | _ => []
 
 /-- The mode step sets no exit, whichever way it went. -/
@@ -1726,7 +1890,7 @@ theorem exitOf_modeStep (st : FState) (acts : List Action) (inp : Input) (ag it 
     exitOf (modeStep st acts inp ag it) = none := by
   unfold modeStep
   split
-  · exact exitOf_modeActs _ _ _ _
+  · exact exitOf_modeChange _ _ _ _
   · rfl
 
 /-- **The mode-free half, unchanged**: with no modes reported the step is empty,
@@ -1735,7 +1899,7 @@ theorem modeStep_of_none (st : FState) (acts : List Action) (inp : Input) (ag it
     (h : inp.modes = none) : modeStep st acts inp ag it = [] := by
   unfold modeStep
   split
-  · exact modeActs_of_none _ _ _ _ h
+  · simp [landingModes, modeOpsForInput, h, editedModes_nil, modeChange]
   · rfl
 
 /-- `landWith`, made only if a retry of it would find it: otherwise refused

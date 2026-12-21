@@ -91,7 +91,7 @@ def checked (tab : Option TabI) (cache : KeyCache) (R : Rd) (P : SidePatch)
   let xr := frames [cobjC.enc o]
   let yr := frames ([Record.submit (objHash (cobjC.enc o)),Record.land o.id].map (Record.codec Codec.bytes).enc)
   if xs == xr && ys == yr then
-    if !(PreviewRd.modeOpsRd A inp).isEmpty then none else
+    if !(PreviewRd.modeEditsRd A inp).isEmpty then none else
     if retry added A ag it b files == some (some o.id) then some acts else none
   else none
 
@@ -159,7 +159,7 @@ theorem checked_sound {R : Rd} {st : FState} {ob lb : ByteArray}
             rw [hacts,hb'.1,hb'.2]
             change st.extend [cobjC.enc obj]
               ([Record.submit (objHash (cobjC.enc obj)),Record.land obj.id].map (Record.codec Codec.bytes).enc) = .ok u at he
-            have hmode0 := PreviewRd.modeStep_of_rd hb'.1 hb'.2 he hA inp ag it (by simpa using hmode)
+            have hmode0 := PreviewRd.modeStep_of_edits hb'.1 hb'.2 he hA inp ag it (by simpa using hmode)
             rw [show (obj : CObj) = snapshot R P (mkWorkspaceB pr.1) on ag it rd from rfl] at hmode0
             simp only [hmode0,List.append_nil,List.isEmpty_nil,ite_true,readLog_frames,he,hprior,
               ite_self]

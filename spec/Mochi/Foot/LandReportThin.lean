@@ -176,7 +176,7 @@ theorem declReadsIndexed_eq (v : ReplyRd.View) (c : Change R)
       ("change", .num c.id)] ++ gv.fields)] else []) ++
     (if gv.flagged then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id),
       ("flag", .str "gate"), ("gate", .obj gvF)]] else []) ++
-    [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+    [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++ landedModes dir inp ++
     -- the next landing's captured reads start at this one's barrier
     (if inp.mark.isEmpty then [] else [safeWrite (startFile dir) (inp.mark ++ "\n").toUTF8.toList]) ++
     (if retry then [event inp.now "land_retry" [("workspace", .str ws), ("change", .num c.id)]]
@@ -283,7 +283,7 @@ def checked (tab : Option TabI) (cache : KeyCache) (R : Rd) (P : SidePatch)
   let stored := landCertified added A o inp json ws dir on pr.2 extra h
   let acts := stored.1
   if stored.2 then
-    if !(PreviewRd.modeOpsRd A inp).isEmpty then none else
+    if !(PreviewRd.modeEditsRd A inp).isEmpty then none else
     if UntouchedRd.retry added A ag it b files == some (some o.id) then some acts else none
   else none
 

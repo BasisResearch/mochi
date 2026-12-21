@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 import socket
+import shutil
 import subprocess
 import tempfile
 import time
@@ -45,10 +46,52 @@ def serving(store, log):
                 p.wait()
 
 
+def check_batch(top):
+    """Compare a two-change publication with an independent cold reconstruction."""
+    store, src, client, cold = [top / s for s in ('batch', 'seed', 'wsroot', 'cold')]
+    for p in (store, src, client, cold):
+        p.mkdir()
+    for name in ('edit', 'kept', 'old', 'gone'):
+        (src / name).write_text(name + '\n')
+    cli(store, 'init')
+    cli(store, 'snapshot', '--agent', 'seed', str(src))
+    table = Path('.mochi/footprint/flat-parent')
+    with serving(store, top / 'batch.log') as url:
+        cli(client, 'workspace', 'new', 'both', '--base', 'head', '--remote', url)
+        w = client / 'ws/both'
+        (w / 'edit').write_text('replacement\n')
+        (w / 'edit').chmod(0o755)
+        (w / 'new').write_text('new file\n')
+        (w / 'old').rename(w / 'renamed')
+        (w / 'gone').unlink()
+        response = cli(client, 'land', '--json', 'both', '--remote', url)
+        base = int((w / '.mochi/base').read_text())
+        assert response.splitlines()[1:] == [f'change {base + 1} landed'.encode()], response
+        assert f'flat prefix publication: base=some {base + 1} saved=true' in (top / 'batch.log').read_text()
+        published = (store / table).read_bytes()
+    (cold / '.mochi').mkdir()
+    for name in ('objects', 'log'):
+        shutil.copyfile(store / '.mochi' / name, cold / '.mochi' / name)
+    with serving(cold, top / 'rebuilt.log'):
+        assert 'boot cache flat prefix: rebuilt:' in (top / 'rebuilt.log').read_text()
+        assert (cold / table).read_bytes() == published
+    with serving(store, top / 'warm.log') as url:
+        assert 'boot cache flat prefix: reused;' in (top / 'warm.log').read_text()
+        cli(client, 'workspace', 'new', 'check', '--base', 'head', '--remote', url)
+        view = client / 'ws/check'
+        assert int((view / '.mochi/base').read_text()) == base + 1
+        assert {f.name for f in view.iterdir() if f.name != '.mochi'} == {'edit', 'new', 'kept', 'renamed'}
+        for name in ('edit', 'new', 'kept', 'renamed'):
+            assert (view / name).read_bytes() == (w / name).read_bytes()
+            assert (view / name).stat().st_mode & 0o111 == (w / name).stat().st_mode & 0o111
+
+
 def main():
     checks = 0
     with tempfile.TemporaryDirectory(prefix='mochi-flat-publication-') as tmp:
         top = Path(tmp)
+        check_batch(top)
+        checks += 1
         store, src, client = [top / s for s in ('store', 'src', 'client')]
         for p in (store, src, client):
             p.mkdir()

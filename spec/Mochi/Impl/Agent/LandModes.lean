@@ -15,15 +15,13 @@ a mode op would NOT have closed this half, which is why both halves were one ite
 is one corollary of the general statement, which is the right relationship -- the rename is
 not a special case in the code, it is the general rule applied to a key with no mode yet.
 
-`modeActs_emits` keeps these honest about scope: the op `modeOpsFor_names` names is in what
-the COMMAND does, not just in a helper's output. -/
+`modeActs_emits` covers the raw comparison. A landing also has to check
+which modes the workspace actually edited. See `ModeIntent.modeStep_emits`
+for the serialized change and its exact membership criterion. -/
 namespace Mochi.Impl.Agent
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast
 
-/-- **C2 over modes: a landing owes a mode op for every file whose reported mode differs
-from what the new state gives it.** The byte-level C2 says a land puts the workspace's
-edits on main; this says the same of the file's MODE, which is what C27-R-land-drops-modes
-showed a byte-only statement cannot see. -/
+/-- The raw comparison proposes every file whose reported mode differs from head. -/
 theorem modeOpsFor_names (tops : List Tree.Op) (t : List (Tree.Inode × Tree.Loc))
     (files : List (Tree.Inode × List String)) (ms : List (List String × Tree.Kind))
     (f : Tree.Inode) (p : List String) (loc : Tree.Loc)
@@ -49,10 +47,8 @@ theorem modeOpsFor_rename (tops : List Tree.Op) (t : List (Tree.Inode × Tree.Lo
 
 
 
-/-- **And the ops become the landing's own actions.** With the walk's modes reported and
-any op owed, the landing's mode step IS what `doChmods` emits -- one more change in the
-same batch whose only edits are mode changes. So `modeOpsFor_names` is not a statement
-about a helper: the op it names is in what the command does. -/
+/-- The raw comparison produces the same actions as submitting its proposals to
+`doChmods`. A stale workspace may have proposals for files it never saw. -/
 theorem modeActs_emits (st2 : FState) (inp : Input) (ag it : String)
     (ms : List (List String × Tree.Kind)) (hms : inp.modes = some ms)
     (s : FState) (macts : List Action)

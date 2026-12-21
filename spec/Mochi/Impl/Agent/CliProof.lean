@@ -171,6 +171,11 @@ theorem landStore_runs (o l : Bytes) (files : List (List String × Bytes)) (dir 
   · exact ⟨[(.snapshot dir on ag it rd, files)], h⟩
   · exact ⟨[(.snapshot dir on ag it rd, files), (.merge cid, [])], h⟩
 
+@[simp] theorem landedModes_all (dir : String) (inp : Input) :
+    (landedModes dir inp).all neutralB = true := by
+  unfold landedModes
+  split <;> simp
+
 /-- The reply to a landing leaves the store files alone. -/
 theorem landReply_all (inp : Input) (json : Bool) (ws dir : String) (cid : ChangeId)
     (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Json.J) × Nat)
@@ -240,7 +245,7 @@ theorem modeStep_runs {o l : Bytes} {st : FState} (hload : FState.load o l = .ok
     RunsAs ((⟨o, l⟩ : Disk).performAll acts) (modeStep st acts inp ag it) := by
   unfold modeStep
   split
-  · next st3 hafter => exact modeActs_runs _ st3 inp ag it (afterOnW_load hload hafter)
+  · next st3 hafter => exact modeChange_runs _ st3 _ ag it (afterOnW_load hload hafter)
   · exact ⟨[], rfl⟩
 
 theorem runsAs_append {d : Disk} {a b : List Action} (ha : RunsAs d a)

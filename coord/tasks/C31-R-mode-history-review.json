@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-mode-history-review",
+  "title": "Review historical executable losses and old workspaces at rollout",
+  "owner": "perf-lead",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [],
+  "crit": true,
+  "done_when": "Owners confirm intended modes and rollout handling for legacy workspaces.",
+  "detail": "Confirm intended modes with file owners before any historical repair. Coordinate paired deployment and fresh checkouts. An old client cannot distinguish a mode-only undo from an explicit checkout of the same byte base. An existing workspace may have outdated .mochi/modes. No service change or historical repair was made.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "1983 based on 1967 edited JSON. Companion 1984 stripped four executable bits, three on paths added after 1967. See coord/C31-R-land-latency.md.",
+  "ord": 190266
+ }
+]

@@ -38,7 +38,7 @@ def checked (tab : Option TabI) (cache : KeyCache) (R N : Rd) (P : SidePatch)
   let advanced := advance tab cache N o
   let stored := ReplyTabPlan.landCertified advanced added A o inp json ws dir on pr.2 extra h
   if stored.2 then
-    if !(PreviewRd.modeOpsRd A inp).isEmpty then none else
+    if !(PreviewRd.modeEditsRd A inp).isEmpty then none else
     if UFlatRetry.retry advanced added A ag it b files == some (some o.id) then some (stored.1,o) else none
   else none
 
@@ -103,7 +103,7 @@ theorem checked_map {R : Rd} {st : FState} {ob lb : ByteArray}
         have hadv := advance_eq (TreePastSafe.retain index) (TreePastSafe.retain_id index) tab cache R o hf' Vp hlu Iu hA hc
         dsimp only [o] at hadv
         simp only [hadv,ha,hstored,TreeReadMap.flatRetry (TreePastSafe.retain index) _ Vp,
-          TreeReadMap.modeOpsRd (TreePastSafe.retain index) _ Vp]
+          TreeReadMap.modeEditsRd (TreePastSafe.retain index) _ Vp]
         repeat' split
         all_goals simp_all only [ite_true,ite_false,Option.map_none,Option.map_some]
 
@@ -201,7 +201,7 @@ theorem acts_map {R : Rd} {st : FState} {ob lb : ByteArray}
       (NativeThin.callback_thin inp files json gr fs.1 fs.2.1 fs.2.2)
       (fun R V => TreeReadMap.callback g R V inp files json gr fs.1 fs.2.1 fs.2.2)
   unfold acts ReplyTabPlan.acts
-  simp only [TreeReadMap.retryFind g R V,TreeReadMap.retryAny g R V,hb,
+  simp only [LandBase.p4_eq tab I hR ht,TreeReadMap.retryFind g R V,TreeReadMap.retryAny g R V,hb,
     TreeReadMap.graph g R V,TreeReadMap.fields g R V,TreeReadMap.p4On g R V,
     TreeReadMap.undecided g R V,TreeReadMap.leftAloneIf g R V,TreeReadMap.patch]
   split

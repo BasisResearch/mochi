@@ -202,7 +202,7 @@ theorem declReadsV_eq (st : FState) (v : FView) (c : Change R) (span : List Stri
       ("change", .num c.id)] ++ gv.fields)] else []) ++
     (if gv.flagged then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id),
       ("flag", .str "gate"), ("gate", .obj gvF)]] else []) ++
-    [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+    [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++ landedModes dir inp ++
     -- the next landing's captured reads start at this one's barrier
     (if inp.mark.isEmpty then [] else [safeWrite (startFile dir) (inp.mark ++ "\n").toUTF8.toList]) ++
     (if retry then [event inp.now "land_retry" [("workspace", .str ws), ("change", .num c.id)]]

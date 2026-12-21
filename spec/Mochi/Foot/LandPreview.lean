@@ -119,6 +119,56 @@ theorem modeActs_of_rd {A : Rd} {u : FState} (hA : A.Agrees u) (inp : Input) (ag
     unfold modeChange
     rw [if_pos (by exact h)]
 
+/-- Filter the same raw proposals as the loaded mode step. -/
+def modeEditsRd (A : Rd) (inp : Input) : List ModeOp :=
+  editedModes A.main (fun i => (A.snap i treePath).treeOps.toList) inp.base (modeOpsRd A inp)
+    (modePrior (A.head treePath).treeOps.toList inp.modes (modeOpsRd A inp))
+
+theorem modeEditsRd_eq {A : Rd} {u : FState} (hA : A.Agrees u) (inp : Input) :
+    modeEditsRd A inp = landingModes u inp := by
+  unfold modeEditsRd landingModes modeOpsForInput modeOpsRd
+  cases h : inp.modes with
+  | none => rfl
+  | some ms =>
+    simp only [hA.head, hA.main]
+    rw [show u.head.get treePath = u.headView.get treePath from rfl]
+    unfold editedModes
+    split
+    · rfl
+    · cases Base.parse inp.base with
+      | none => rfl
+      | some b =>
+        cases b with
+        | head fr => rfl
+        | change n =>
+          cases u.main.back? with
+          | none => rfl
+          | some c =>
+            dsimp only
+            split
+            · next hm =>
+              simp only [Bool.and_eq_true] at hm
+              obtain ⟨hn,hc⟩ := hm
+              rw [hA.snap n (by simpa using hn),hA.snap c (by simpa using hc)]
+            · rfl
+theorem modeStep_of_edits {A : Rd} {st u : FState} {acts : List Action} {xs ys : List Bytes}
+    (hx : appendedTo objFile acts = frames xs) (hy : appendedTo logFile acts = frames ys)
+    (he : st.extend xs ys = .ok u) (hA : A.Agrees u) (inp : Input) (ag it : String)
+    (h : (modeEditsRd A inp).isEmpty = true) : modeStep st acts inp ag it = [] := by
+  unfold modeStep
+  split
+  · next stM hafter =>
+    have hu : (Except.ok stM : Except String FState) = .ok u :=
+      afterOn_eq_of_frames hx hy he hafter
+    cases hu
+    rw [modeEditsRd_eq hA] at h
+    rw [modeChange, if_pos h]
+  · rfl
+
+#print axioms modeEditsRd_eq
+#print axioms modeStep_of_edits
+
+
 /-- **The landing's mode step is empty** when the reader shows no mode op: the
 batch's appended bytes are the landing's own frames, so the step reads the state
 the reader agrees with. -/
@@ -126,14 +176,9 @@ theorem modeStep_of_rd {A : Rd} {st u : FState} {acts : List Action} {xs ys : Li
     (hx : appendedTo objFile acts = frames xs) (hy : appendedTo logFile acts = frames ys)
     (he : st.extend xs ys = .ok u) (hA : A.Agrees u) (inp : Input) (ag it : String)
     (h : (modeOpsRd A inp).isEmpty = true) : modeStep st acts inp ag it = [] := by
-  unfold modeStep
-  split
-  · next stM hafter =>
-    have hu : (Except.ok stM : Except String FState) = .ok u :=
-      afterOn_eq_of_frames hx hy he hafter
-    cases hu
-    exact modeActs_of_rd hA inp ag it h
-  · rfl
+  apply modeStep_of_edits hx hy he hA inp ag it
+  rw [modeEditsRd, List.isEmpty_iff.mp h, editedModes_nil]
+  rfl
 
 /-- A prepared landing is accepted only when its exact append payloads and
 its immediate retry recognition agree with the virtual new reads. -/

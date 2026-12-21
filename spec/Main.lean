@@ -12,6 +12,7 @@ import Mochi.Remote.ResolveSides
 import Mochi.Foot.RequiredMergeQuery
 import Mochi.Impl.Agent.BaseFiles
 import Mochi.Impl.Agent.ModeDiff
+import Mochi.Impl.Agent.ModeBasis
 import Mochi.Foot.ConflictsBound
 import Mochi.Impl.Agent.WsRemove
 import Mochi.Impl.Agent.RefreshModePolicy
@@ -723,14 +724,16 @@ bit, and a symlink. Reading a mode is no more in the `Action` vocabulary than se
 pruned, each printing paths one per line; everything else the landing decides itself, by
 comparing what this says with the modes the store's own tree carries (`modeOpsFor`).
 `none` -- any command that does not land -- means "not reported", and nothing changes. -/
-def walkModes (dir : String) : IO (List (List String × Mochi.Tree.Kind)) := do
+def walkModes (dir : String) (strict : Bool := false) : IO (List (List String × Mochi.Tree.Kind)) := do
   let run (args : Array String) : IO (List (List String)) := do
     let out ← IO.Process.output
       { cmd := "find",
         args := #[dir, "-name", ".mochi", "-o", "-name", ".git", "-o", "-name", ".lake",
           "-o", "-name", "__pycache__"] ++ #["-prune", "-o"] ++ args ++ #["-print"],
         stdin := .null }
-    if out.exitCode != 0 then return []
+    if out.exitCode != 0 then
+      if strict then throw (IO.userError s!"cannot read file modes under {dir} (find exited {out.exitCode})")
+      return []
     let mut ps := []
     for line in out.stdout.splitOn "\n" do
       let rel : String := if line.startsWith (dir ++ "/") then (line.drop (dir.length + 1)).toString
@@ -742,6 +745,29 @@ def walkModes (dir : String) : IO (List (List String × Mochi.Tree.Kind)) := do
   let links ← run #["-type", "l"]
   let exes ← run #["-type", "f", "-perm", "-u+x"]
   return (links.map fun p => (p, Mochi.Tree.Kind.link)) ++ (exes.map fun p => (p, Mochi.Tree.Kind.exe))
+
+/-- The `WS/.mochi/modes` lines as (kind, workspace-relative path). The mode is the first
+token, so a path may contain spaces. -/
+def parseModes (txt : String) : List (String × String) :=
+  (txt.splitOn "\n").filterMap fun line =>
+    match line.splitOn " " with
+    | [] => none
+    | kind :: rest =>
+      let rel := " ".intercalate rest
+      if rel.isEmpty then none else some (kind, rel)
+
+/-- The modes file as it stands, empty when there is none (a workspace being created). -/
+def readModes (dir : String) : IO String := do
+  let p := dir ++ "/.mochi/modes"
+  if ← pathExistsR p then IO.FS.readFile p else pure ""
+
+/-- Attach the same baseline the shell uses for refresh. Its namespace is
+pruned by both walks. A client without a modes file reports just the walk. -/
+def landModeInput (dir : String) : IO (List (List String × Mochi.Tree.Kind)) := do
+  let current ← walkModes dir true
+  unless ← pathExistsR (Mochi.Impl.Agent.modesFile dir) do return current
+  let old := Mochi.Impl.Agent.ModeBasis.fromLines (parseModes (← readModes dir))
+  return current ++ Mochi.Impl.Agent.ModeBasis.metadata old
 
 /-- Evidence is read only from the checked driver, separately from ordinary
 workspace facts. An absent/invalid receipt cannot authorize a pinned merge. -/
@@ -788,7 +814,7 @@ def agentInput (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Impl.Agent.Input := do
       -- C27-R-modes-land: a landing carries the walk's modes, so a bit changed in the
       -- workspace (or carried onto a rename's new key) lands as a mode op
       let modes ← match cmd with
-        | .land .. | .resolve .. => do pure (some (← walkModes d))
+        | .land .. | .resolve .. => do pure (some (← landModeInput d))
         | _ => pure none
       inp := { inp with files, base, reads, pinned, modes, facts, wsFacts, mark, imports }
   let now ← Std.Time.Timestamp.now
@@ -840,7 +866,7 @@ def agentInputB (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Remote.InputB := do
       -- C27-R-modes-land: a landing carries the walk's modes, so a bit changed in the
       -- workspace (or carried onto a rename's new key) lands as a mode op
       let modes ← match cmd with
-        | .land .. | .resolve .. => do pure (some (← walkModes d))
+        | .land .. | .resolve .. => do pure (some (← landModeInput d))
         | _ => pure none
       inp := { inp with files, base, reads, pinned, modes, facts, wsFacts, mark, imports }
   let now ← Std.Time.Timestamp.now
@@ -857,21 +883,6 @@ def statusInputB (ws : String) : IO Mochi.Remote.InputB := do
   let base ← readArr (Mochi.Impl.Agent.baseFile dir)
   let files ← walkB dir []
   return Mochi.Remote.StatusInput.make files base
-
-/-- The `WS/.mochi/modes` lines as (kind, workspace-relative path). The mode is the first
-token, so a path may contain spaces. -/
-def parseModes (txt : String) : List (String × String) :=
-  (txt.splitOn "\n").filterMap fun line =>
-    match line.splitOn " " with
-    | [] => none
-    | kind :: rest =>
-      let rel := " ".intercalate rest
-      if rel.isEmpty then none else some (kind, rel)
-
-/-- The modes file as it stands, empty when there is none (a workspace being created). -/
-def readModes (dir : String) : IO String := do
-  let p := dir ++ "/.mochi/modes"
-  if ← pathExistsR p then IO.FS.readFile p else pure ""
 
 /-- The shared refresh context is captured before dispatch (and before the store
 lock). The modes file remains the NEW BASE's baseline, never a record of edits. -/

@@ -80,7 +80,7 @@ import Mochi.Foot.ConflictsDrops
 import Mochi.Foot.PrepareResolve
 import Mochi.Foot.PlainCheckout
 import Mochi.Foot.MergedCached
-import Mochi.Foot.PrefixMemo
+import Mochi.Foot.ChainRows
 import Mochi.Foot.EverydayBasis
 import Mochi.Foot.FullStatusBasis
 import Mochi.Foot.ForkFlags
@@ -3346,9 +3346,9 @@ def publishFlatIn (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (R : Mochi.F
   let old ← f.saved.get
   if (old.map (·.1)) == R.main.back? then return Mochi.Shell.FlatBoot.table old
   let t0 ← IO.monoMsNow
-  let compute := fun (_ : Unit) => Mochi.Foot.PrefixMemo.advance f.keys.get R old
+  let compute := fun (_ : Unit) => Mochi.Foot.ChainRows.advance f.keys.get R old
   let result ← if d.child then do
-      let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.PrefixMemo.produce f.keys.get R old ())
+      let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.ChainRows.produce f.keys.get R old ())
         d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
       pure (if code == 0 then Mochi.Foot.FlatPacketRefs.decode old bytes else none)
     else pure none
@@ -3811,13 +3811,22 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
 /-- The new snapshot machine uses exactly the old WAL calls and durability
 boundaries. A child plan enters via the proved constant-planner step. -/
 partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
-    (s : FootState) (cur : Option Job) : IO Unit := do
+    (s : FootState) (cur : Option Job) (walMs : Nat := 0) : IO Unit := do
   match Mochi.Remote.DaemonReplyB.next F (fun n r S => Mochi.Remote.ResolveReplyEffect.packedB r (Mochi.Remote.ResolveRefusalGuard.packedB r (Mochi.Remote.PlanReplyB.ofPlan (F.plan n r S)))) s with
-  | .call x k => workerFoot d f F (k (← sys x)) cur
-  | .emit _ k => workerFoot d f F k cur
-  | .recv _ k => workerFoot d f F k cur
+  | .call x k =>
+    let start ← IO.monoMsNow
+    let ret ← sys x
+    let elapsed := (← IO.monoMsNow) - start
+    workerFoot d f F (k ret) cur (walMs + elapsed)
+  | .emit _ k => workerFoot d f F k cur walMs
+  | .recv _ k => workerFoot d f F k cur walMs
   | .wait _ =>
     let some job ← IO.wait (← d.jobs.recv) | return
+    -- Only jobs sent straight to the writer have an admission timestamp
+    -- that excludes time spent trying a read on the pool.
+    let turn ← IO.monoMsNow
+    unless readOnlyCmd job.req do
+      job.phase.set s!" queue_ms={turn - job.adm}"
     if let .agent cmd inp := job.reqB then
       if Mochi.Foot.RequiredMerge.mayPublish cmd then
         if let some S := Mochi.Remote.DaemonReplyB.planSnap s then
@@ -3841,7 +3850,10 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let pub ← f.pub.get
     let rows := if usesRows job.req then pub.bind (·.rows) else none
     let current := {f with flat := (pub.map (·.flat)).getD f.flat}
+    let start ← IO.monoMsNow
     let result ← planFoot d current S rows job
+    let stop ← IO.monoMsNow
+    job.phase.modify fun s => s ++ s!" dispatch_ms={start - turn} plan_ms={stop - start}"
     let result : Except String FootCandidate := match ← job.refused.get with | some why => .error why | none => result
     match result with
     | .error what =>
@@ -3872,8 +3884,11 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     f.pub.set (some ⟨gen,S,rows,flat,saved⟩)
     workerFoot d f F k cur
   | .deliver p S k =>
+    let deliver ← IO.monoMsNow
     discard <| performAll (p.server.map Mochi.Remote.ActionB.toAction)
+    let actions ← IO.monoMsNow
     let rows ← rowsFoot d S f.keys
+    let flags ← IO.monoMsNow
     let previous := ((← f.pub.get).map (·.flat)).getD f.flat
     let flat ← match S.rd with
       | .ok D => publishFlatIn d f S D.reads
@@ -3882,6 +3897,9 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let gen ← d.nextGen.modifyGet fun n => (n,n+1)
     f.pub.set (some ⟨gen,S,rows,flat,saved⟩)
     if let some job := cur then
+      -- wal_ms counts just sys calls, excluding snapshot extension and publication.
+      let published ← IO.monoMsNow
+      job.phase.modify fun s => s ++ s!" wal_ms={walMs} actions_ms={actions - deliver} rows_ms={flags - actions} publish_ms={published - flags}"
       -- The old repair hook reads only batch presence and moved-refusal text.
       -- The proved shadow keeps those while leaving large payloads packed.
       let note ← repairReply d job ⟨p.batch,[],Mochi.Remote.PlanReplyB.shadow p.reply⟩
@@ -4419,6 +4437,8 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
             unless answered do
               discard <| d.jobs.send job
               sendCloseB c (← IO.wait job.answer.result!)
+              endReq d rid h.target "answered" (← job.phase.get)
+              return
           else
             let requestTime ← wallMs
             serveFootWire d rid c (fun _ =>

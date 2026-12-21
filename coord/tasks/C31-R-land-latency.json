@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-land-latency",
+  "title": "Reuse a landing’s base table and index mode checks on the writer",
+  "owner": "perf-lead",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [],
+  "crit": true,
+  "done_when": "A production breakdown, proved planner optimisations, regression checks and paired private measurements for Markdown and Lean.",
+  "detail": "Planning accounted for 6909 of 9007 seconds across 16 land requests. The older-base table is shared and exact-head P4 reconciliation can be skipped. Mode proposals are indexed and checked before constructing a single-object reply. Genuine two-object landings and flat publication remain expensive. No production deployment.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "coord/C31-R-land-latency.md and adjacent evidence JSON. 2048 files, delayed Markdown 592 to 385 ms, Lean 588 to 460 ms. Independent 512 mixed delayed mode medians 229 to 174 and 222 to 161 ms. Gate against 1986 passed with 11487 statements and 173 spec definitions unchanged. Standard axioms on all 830 affected and new theorems.",
+  "ord": 190264
+ }
+]

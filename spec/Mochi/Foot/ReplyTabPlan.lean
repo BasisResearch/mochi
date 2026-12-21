@@ -1,3 +1,4 @@
+import Mochi.Foot.LandBase
 import Mochi.Foot.MappedWritePlan
 import Mochi.Foot.DeclNativeSkip
 import Mochi.Foot.ReplyTabView
@@ -82,7 +83,7 @@ open Mochi.Foot.NativeThin
       ("change", .num c.id)] ++ gv.fields)] else []) ++
     (if gv.flagged then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id),
       ("flag", .str "gate"), ("gate", .obj gvF)]] else []) ++
-    [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++
+    [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++ landedModes dir inp ++
     -- the next landing's captured reads start at this one's barrier
     (if inp.mark.isEmpty then [] else [safeWrite (startFile dir) (inp.mark ++ "\n").toUTF8.toList]) ++
     (if retry then [event inp.now "land_retry" [("workspace", .str ws), ("change", .num c.id)]]
@@ -128,6 +129,11 @@ theorem landCertified_eq (tab : Option TabI) {A : Rd} {st : FState}
   simp only [landCertified,NativeThin.landCertified,replyDirect_eq tab I hA ht]
   rfl
 
+private theorem swapChecks {α : Type} (a b : Bool) (x : Option α) :
+    (if a then none else if b then x else none) =
+      (if b then (if a then none else x) else none) := by
+  cases a <;> cases b <;> rfl
+
 def checked (tab : Option TabI) (cache : KeyCache) (R : Rd) (P : SidePatch)
     (inp : Input) (json : Bool) (ws dir : String) (files : WorkspaceB)
     (pr : WorkspaceB × List (List String × String)) (b : Base) (on : Option ChangeId)
@@ -137,12 +143,14 @@ def checked (tab : Option TabI) (cache : KeyCache) (R : Rd) (P : SidePatch)
   let o := SnapshotArrays.snapshot tab R P (mkWorkspaceB pr.1) on ag it rd
   if R.hasObj (objHash (cobjC.enc o)) then none else
   let A := WriteTreeMemo.reader (PreviewRd.result R o) o.id
+  -- A mode change needs the two-object compatibility path. Decline
+  -- before constructing a one-object retry index and reply we cannot use.
+  if !(PreviewRd.modeEditsRd A inp).isEmpty then none else
   let added := cache.add o
   let advanced := UFlatRetry.advance tab cache R o
   let stored := landCertified advanced added A o inp json ws dir on pr.2 extra h
   let acts := stored.1
   if stored.2 then
-    if !(PreviewRd.modeOpsRd A inp).isEmpty then none else
     if UFlatRetry.retry advanced added A ag it b files == some (some o.id) then some acts else none
   else none
 
@@ -182,6 +190,7 @@ theorem checked_eq (tab : Option TabI) {R : Rd} {st : FState} {ob lb : ByteArray
         rw [← ho] at he hA
         have ht' := UFlatRetry.advance_ok tab I hR ht cache hc obj he Iu hA hlu
         rw [landCertified_eq (UFlatRetry.advance tab cache R obj) Iu hA ht']
+        exact swapChecks _ _ _
 
 def acts (tab : Option TabI) (cache : KeyCache) (R : Rd) (inp : Input) (files : WorkspaceB)
     (ws : String) (ag : Option String) (it : String) (rd : List (List String)) (json : Bool) :
@@ -200,7 +209,7 @@ def acts (tab : Option TabI) (cache : KeyCache) (R : Rd) (inp : Input) (files : 
         let rd := rd ++ parseReads inp.reads
         let gr := WriteReadCache.graphA tab R inp files on rd
         let fs := WriteReadCache.fields tab R on files
-        let pr := P4TabRead.on tab R files on
+        let pr := LandBase.p4 tab R files on
         let us := Foot.undecidedTab tab R on []
         let la := PatchFlatLand.leftAloneIf tab R (mkWorkspaceB pr.1) on us
         if !(undecidedOf la us).isEmpty then some (failA json (undecidedMsg (undecidedOf la us))) else
@@ -214,7 +223,7 @@ theorem acts_eq (tab : Option TabI) {R : Rd} {st : FState} {ob lb : ByteArray}
     (hl : FState.loadB ob lb = .ok st) (I : st.Inv) (hR : R.Agrees st) (ht : TabIFor st tab)
     (cache : KeyCache) (hc : cache.Valid R) (inp files ws ag it rd json) :
     acts tab cache R inp files ws ag it rd json = MappedWritePlan.acts tab cache R inp files ws ag it rd json := by
-  simp only [acts,MappedWritePlan.acts,WriteReadCache.graphA_eq_graph,
+  simp only [acts,MappedWritePlan.acts,LandBase.p4_eq tab I hR ht,WriteReadCache.graphA_eq_graph,
     checked_eq tab hl I hR ht cache hc]
   rfl
 

@@ -153,7 +153,7 @@ fi
 run $M workspace new y1 --base 22; code 0; run $M workspace new y2 --base 22; code 0
 echo y1 > ws/y1/yy.txt; echo y2 > ws/y2/yy.txt
 run $M land y1; code 0; run $M land y2; code 3
-run $G export g; code 1
+if [ "${MOCHI_TEST_EXPORT:-1}" = 1 ]; then run $G export g; code 1; fi
 # C14 P6: sorry obligations as a claimable queue (a fresh repository)
 mkdir q && cd q && mkdir src
 printf 'namespace Demo\n\ntheorem one : 1 = 1 := by\n  sorry\n\ntheorem two : 2 = 2 := by\n  sorry\n\nend Demo\n' > src/Demo.lean

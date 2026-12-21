@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-land-publication",
+  "title": "Reuse unchanged line IDs when a landing publishes two changes together",
+  "owner": "perf-lead",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C31-R-land-latency"
+  ],
+  "crit": true,
+  "done_when": "Prove equivalence for the flat table and child packet under existing publication invariants, compare bytes and restart behavior against a cold rebuild and benchmark the writer.",
+  "detail": "A content change and its mode companion skip the single-parent path. ChainRows uses the verified write set over a linear suffix, keeps only positive untouched rows and rereads all changed or missing entries. Forks still use the original producer. No deployment.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "coord/C31-R-land-publication.md and adjacent evidence JSON. On 2048 files, median fresh mode publication fell from 103 to 30 ms on Markdown and 99 to 30 ms on Lean. On 512 files, simultaneous content and mode edits fell from 28 to 18 and 31 to 19 ms for publication. 9 publication and 13 nonlinear checks passed.",
+  "ord": 190267
+ }
+]

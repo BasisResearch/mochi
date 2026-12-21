@@ -38,6 +38,37 @@ theorem modeOpsRd (g : Tree.Op → Tree.Op) (R : Rd) (V : Valid g R) (inp : Inpu
     simp only [reader, get_treeOps, TreePastCut.lenientTree_map K, liveFiles_map K.id K.raw,
       Agent.modeOpsFor, TreePastCut.modeOf_map K]
 
+theorem modeEditsRd (g : Tree.Op → Tree.Op) (R : Rd) (V : Valid g R) (inp : Input) :
+    PreviewRd.modeEditsRd (reader g R) inp = PreviewRd.modeEditsRd R inp := by
+  unfold PreviewRd.modeEditsRd
+  rw [modeOpsRd g R V]
+  have hm : (reader g R).main = R.main := rfl
+  rw [hm]
+  have K := V.1
+  have prior : modePrior (((reader g R).head treePath).treeOps.toList) =
+      modePrior (R.head treePath).treeOps.toList := by
+    funext modes raw
+    simp only [modePrior, reader, get_treeOps, TreePastCut.lenientTree_map K,
+      liveFiles_map K.id K.raw]
+  rw [prior]
+  unfold editedModes
+  split
+  · rfl
+  · cases Base.parse inp.base with
+    | none => rfl
+    | some b =>
+      cases b with
+      | head fr => rfl
+      | change n =>
+        cases R.main.back? with
+        | none => rfl
+        | some c =>
+          simp only [reader, get_treeOps, TreePastCut.lenientTree_map (V.2 c),
+            modeEdit, TreePastCut.modeOf_map (V.2 n)]
+
+#print axioms modeEditsRd
+
+
 theorem landCertified (g : Tree.Op → Tree.Op) (R : Rd) (V : Valid g R)
     (tab : Option TabI) (cache : KeyCache) (o : CObj) (inp : Input)
     (json : Bool) (ws dir : String) (on : Option ChangeId)
