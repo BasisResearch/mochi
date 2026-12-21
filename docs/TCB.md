@@ -4099,3 +4099,8 @@ remain trusted IO; the optional flags table itself is kernel proved equal.
 The first mapped publication accepts the existing exact-cache and single-row cases. Other recovery begins after the listening socket and ready message. Its pure computation uses the existing bounded planning pool and child transport. A missing table uses the existing planner fallback while warmup runs. Each publication receives a fresh generation from the existing monotonic counter. `rowsAtFoot_same`, `rowsAtFoot_other` and `rowsAtFoot_snapshot` check the conditional row installation and snapshot preservation. The shell atomically installs matching-generation rows, serializes flags-file writes with the existing rows mutex and preserves a newer persisted prefix. Atomic references, the mutex, counter operations, immutable mapped inputs, process isolation and filesystem/socket execution remain shell and runtime assumptions.
 
 `tools/remote/boot_flags_test.py` stops its own scratch recovery child and checks that readiness and the checked-merge capability endpoint remain available. It also lands a newer change while that child is stopped, then checks that the obsolete warmup leaves the newer publication and saved flags intact. The flags bytes are compared with a full loaded reference on a separate scratch copy.
+
+### Client diagnostics
+The CLI samples its own peak resident memory via `mochi_cli_peak_mb`
+(getrusage) and starts a best-effort HTTPS POST after releasing the lock.
+The diagnostic has no role in the store protocol. See tools/health/telemetry/README.md.

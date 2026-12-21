@@ -4,9 +4,17 @@ Run `sh tools/health/telemetry/install.sh` on the server after installing tools/
 The independent timer publishes /telemetry/ every 15 minutes. Caddy serves the
 static directory and redirects /telemetry to it. Reload for a fresh snapshot.
 
-Only the public mochi unit is queried. The page contains numeric summaries and
-fixed operation labels. Private health files are never input. Before making Mochi
-private, disable mochi-telemetry.timer and remove the generated index.html.
+All mochid and mochid-project units contribute anonymous summaries. The CLI
+panel is independent of the registry. Updated clients send one best-effort
+HTTPS POST on normal completion, including local and private stores. Set
+MOCHI_TELEMETRY=0 to disable. Payload fields are a fixed operation label,
+elapsed ms, peak RSS in MiB, exit code and client build. No paths, workspace
+or project names, contents, host IDs or credentials. Transport exposes the
+source IP to the receiver. Version probes, early mread execs, offline machines
+and systems without /usr/bin/curl or /run/current-system/sw/bin/curl do not report. Never add the two panels.
+Reports are unauthenticated and unverified. Store at most 100255 samples
+and display the last day. The receiver uses the Caddyfile in tools/site/mochid.
+The combined journal series changes scope when upgrading from single-unit collection.
 
 The read covers up to 24 hours of retained journal messages, dated by completion.
 A scan over 100,000 messages fails and leaves the last snapshot marked delayed

@@ -1,4 +1,4 @@
-"""Public metrics for the Mochi daemon only. Never copy private health output."""
+"""Aggregated CLI and daemon metrics. Never copy private health output."""
 import json
 import math
 import os
@@ -8,7 +8,7 @@ import tempfile
 import time
 
 from journal import parse_request
-import registry
+import cli_metrics
 
 KINDS = set("""agent:workspace-new agent:workspace-view agent:status agent:land
 agent:refresh agent:resolve agent:conflicts cli-read project status status-basis
@@ -53,7 +53,7 @@ def releases():
 
 def read(now, history=False):
     # Bound the scan by both age and volume. Only retain numeric measurements.
-    args = ["journalctl", "-u", "mochid.service", "--no-pager", "-o", "json",
+    args = ["journalctl", "-u", "mochid.service", "-u", "mochid-project@*.service", "--no-pager", "-o", "json",
             "--output-fields=MESSAGE,_SYSTEMD_INVOCATION_ID", "--since",
             "@" + str(now - 86400 * (30 if history else 1)),
             "--until", "@" + str(now), "-n", "100001"]
@@ -135,21 +135,31 @@ def trends(rows, builds, current):
     return result
 
 
-def page(rows, now, history=None, current=None):
+def client_stats(samples, now, hours):
+    groups = {}
+    for at, op, ms, rss, code, build in samples:
+        if op not in cli_metrics.OPS or not 0 <= now - at < hours * 3600:
+            continue
+        groups.setdefault(op, []).append(dict(ms=ms, peak_mb=rss or None,
+                                               http_404=False, code=code))
+    return {op: dict(summary(records), nonzero=sum(r["code"] != 0 for r in records))
+            for op, records in groups.items()}
+
+
+def page(rows, now, history=None, current=None, clients=()):
     data = {h: snapshot(rows, h) for h in (1, 6, 24)}
     data["hours"] = [summary([r for age, r in rows if age == i]) for i in reversed(range(24))]
+    for h in (1, 6, 24):
+        data[h]["clients"] = client_stats(clients, now, h)
     data.update(at=now, history=history, current=current)
     template = Path(__file__).with_name("telemetry.html").read_text()
     return template.replace("/*METRICS*/", json.dumps(data, allow_nan=False))
 
 
 def main():
-    if "mochi" not in registry.public_names(registry.projects()):
-        OUTPUT.unlink(missing_ok=True)
-        raise SystemExit("Mochi missing or private")
     now = int(time.time())
     builds, current = releases()
-    html = page(read(now), now, trends(read(now, True), builds, current), current)
+    html = page(read(now), now, trends(read(now, True), builds, current), current, cli_metrics.recent(now))
     with tempfile.NamedTemporaryFile("w", dir=OUTPUT.parent, delete=False) as f:
         f.write(html)
     os.chmod(f.name, 0o644)

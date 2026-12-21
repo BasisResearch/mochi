@@ -180,6 +180,16 @@ previous one. Clients no longer need rebuilding by hand: see the next section.
 
 ## Client upgrades
 
+Published clients installed as `~/.local/bin/mochi` check the canonical
+release server in the background after CLI use, at most once per 15 minutes.
+A newer build on the same protocol is verified and installed by rename.
+The next invocation uses it. The current command never waits for a download.
+A missing native client can require a source build. Set `MOCHI_AUTO_UPGRADE=0`
+to pin a client. Development builds, custom installation paths and version
+probes skip the background check. Older clients need one manual upgrade.
+Protocol mismatch retries still require `MOCHI_AUTO_UPGRADE=1` as below.
+
+
 A deploy publishes the clients of the protocol it deploys, beside the forge:
 
 | Path under `https://mochi.kirancodes.me/dl/` | What |

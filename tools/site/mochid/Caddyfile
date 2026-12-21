@@ -41,6 +41,12 @@ mochi.kirancodes.me {
 	}
 	# each project's API at /NAME/api/ and downloads at /NAME/dl/ (install.sh, `mochid projects caddy`)
 	import /etc/caddy/mochi-projects.caddy
+	handle /telemetry/v1/cli {
+		request_body {
+			max_size 80
+		}
+		reverse_proxy 127.0.0.1:7892
+	}
 	handle /api/* {
 		import /etc/caddy/mochi-auth.caddy
 		reverse_proxy 127.0.0.1:7878

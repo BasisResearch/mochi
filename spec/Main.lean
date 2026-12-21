@@ -993,7 +993,10 @@ def applyModes (dir : String) (before : String := "") : IO Unit := do
     while !rest.isEmpty do
       let chunk := rest.take 200
       rest := rest.drop 200
-      checked "chmod" (#[flag, "--"] ++ chunk.toArray)
+      -- BSD chmod treats "--" after the mode as a filename. Protect
+      -- leading dashes with a relative prefix on both platforms.
+      let safe := chunk.map fun path => if path.startsWith "-" then "./" ++ path else path
+      checked "chmod" (#[flag] ++ safe.toArray)
   batched "+x" exes.toList
   batched "-x" unexes.toList
 
@@ -3116,7 +3119,7 @@ def captureRefreshModes (args : List String) : IO (Option String) := do
   beginRefreshStructure dir
   return none
 
-def main (args : List String) : IO UInt32 := do
+private def cliMain (args : List String) : IO UInt32 := do
   -- a local copy of the store's files (C27-T-D1); touches nothing else, takes no lock
   if let "mirror" :: rest := args then return ← Mochi.Disk.mirrorMain rest
   ReadHook.registerPid   -- Linux read-set capture: mochi's own reads are not the agent's (docs/linux.md)
@@ -3159,4 +3162,86 @@ def main (args : List String) : IO UInt32 := do
     let env := #[("MOCHI_UPGRADED", some "1")]
     let child ← IO.Process.spawn { cmd := exe.toString, args := args.toArray, cwd := some cwd, env }
     return ← child.wait
+  return code
+
+@[extern "mochi_cli_peak_mb"] private opaque cliPeakMB : BaseIO UInt64
+
+/-- Only fixed operation labels and numeric measurements leave this process.
+Never serialize arguments, the current directory, or a URL from the workspace. -/
+private def reportTiming (args : List String) (elapsed : Nat) (code : UInt32) : IO Unit := do
+  let op := match args with
+    | "workspace" :: sub :: _ =>
+        if ["new","rm","status","list","gc"].contains sub then "workspace-" ++ sub else "workspace"
+    | cmd :: _ =>
+        if ["init","snapshot","land","refresh","resolve","conflicts","diff","log","history",
+            "blame","show","search","status","pull","mirror","build-cache","obligations",
+            "claim","release","upgrade","merge","checkout","branch","push","clone"].contains cmd
+        then cmd else "other"
+    | [] => "other"
+  if args.head? == some "version" || args.head? == some "--version" then return
+  if (← IO.getEnv "MOCHI_TELEMETRY") == some "0" then return
+  let peak ← cliPeakMB
+  let build := Mochi.Remote.buildLine.trimAscii.toString
+  let body := s!"{op} {elapsed} {peak} {code} {build}"
+  let curl := if ← (System.FilePath.mk "/usr/bin/curl").pathExists then
+    "/usr/bin/curl" else "/run/current-system/sw/bin/curl"
+  -- No shell, user curl configuration, authentication, redirects or inherited stdio.
+  let _ ← IO.Process.spawn {
+    cmd := curl
+    args := #["-q", "-fsS", "--max-time", "4", "--data-raw", body,
+              "https://mochi.kirancodes.me/telemetry/v1/cli"]
+    stdin := .null, stdout := .null, stderr := .null }
+  return ()
+
+/-- Background updates are confined to an installed, numbered client. An agent's
+working directory, repository remote and executable search path are not trusted. -/
+private def managedClient : IO (Option (String × System.FilePath)) := do
+  if Mochi.buildChange == 0 || (← IO.getEnv "MOCHI_AUTO_UPGRADE") == some "0" then return none
+  let some home ← IO.getEnv "HOME" | return none
+  unless home.startsWith "/" do return none
+  let exe := System.FilePath.mk home / ".local/bin/mochi"
+  if (← IO.appPath) != exe then return none
+  if (← IO.FS.realPath exe) != exe then return none
+  return some (home, exe)
+
+private def updateDue (stamp : System.FilePath) : IO Bool := do
+  let now := (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
+  let last := (← IO.FS.readFile stamp |>.toBaseIO).toOption.bind fun s =>
+    s.trimAscii.toString.toNat?
+  return last.all fun t => now < t || now >= t + 900000
+
+private def checkRelease (worker : Bool) : IO Unit := do
+  let some (home, exe) ← managedClient | return
+  let stamp := System.FilePath.mk (exe.toString ++ ".last-check")
+  unless ← updateDue stamp do return
+  if !worker then
+    let path := "/usr/bin:/bin:/run/current-system/sw/bin:" ++ home ++ "/.elan/bin"
+    let _ ← IO.Process.spawn {
+      cmd := "/usr/bin/env", args := #["-i", "HOME=" ++ home, "PATH=" ++ path,
+        "MOCHI_TELEMETRY=0", exe.toString, "--check-release"]
+      cwd := some "/", setsid := true, stdin := .null, stdout := .null, stderr := .null }
+    return
+  let lock ← IO.FS.Handle.mk (exe.toString ++ ".update-lock") .append
+  unless ← lock.tryLock do return
+  try
+    unless ← updateDue stamp do return
+    let now := (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
+    let tmp := stamp.toString ++ s!".{← IO.Process.getPID}"
+    IO.FS.writeFile tmp (toString now)
+    IO.FS.rename tmp stamp
+    let _ ← Mochi.Shell.Upgrade.upgrade { url := Mochi.Shell.Upgrade.defaultUrl, background := true }
+  finally
+    lock.unlock
+
+def main (args : List String) : IO UInt32 := do
+  if args == ["--check-release"] then
+    try checkRelease true catch _ => return 1
+    return 0
+  let start ← IO.monoMsNow
+  let code ← cliMain args
+  try
+    if (← rerun.get).isNone then reportTiming args ((← IO.monoMsNow) - start) code
+  catch _ => pure ()
+  if !["version", "--version", "upgrade"].contains (args.headD "") && (← rerun.get).isNone then
+    try checkRelease false catch _ => pure ()
   return code

@@ -1,0 +1,17 @@
+[Unit]
+Description=Mochi CLI timing receiver
+After=network.target
+[Service]
+DynamicUser=true
+StateDirectory=mochi-client-metrics
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/mochi-telemetry/cli_metrics.py
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET
+MemoryMax=64M
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

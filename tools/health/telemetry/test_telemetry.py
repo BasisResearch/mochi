@@ -33,3 +33,17 @@ assert op["days"]["1970-01-03"]["n"] == 2 and len(op["days"]) == 2
 assert hist["agent:refresh"]["builds"][2]["p50"] is None
 assert secret not in t.page([], 172803, hist, 2)
 print("history OK")
+
+import cli_metrics as c
+assert c.parse(b"land 12 44 3 1993") == ("land",12,44,3,1993)
+for body in (b"private 12 44 3 1993", b"land -1 2 3 4", b"land 1 2 3 4 path", b"land 1 2 333 4"):
+    try:
+        c.parse(body)
+        assert False
+    except ValueError:
+        pass
+clients = [(99,"land",12,44,3,1993),(1,secret,20,5,0,0),(0,"land",20,5,0,0)]
+assert t.client_stats(clients, 3600, 1)["land"]["nonzero"] == 1
+assert t.client_stats(clients, 3600, 1)["land"]["n"] == 1
+assert secret not in t.page([],3600,clients=clients)
+print("clients OK")

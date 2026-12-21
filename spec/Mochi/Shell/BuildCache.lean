@@ -165,7 +165,7 @@ def writeAtomic (f : FilePath) (b : ByteArray) : IO _root_.Unit := do
   IO.FS.rename tmp f
 
 def curlTo (url : String) (out : FilePath) : IO Bool := do
-  let r ← IO.Process.output { cmd := "curl", args := #["-sfL", "--compressed", "-o", out.toString, url] }
+  let r ← IO.Process.output { cmd := "curl", args := #["-q", "-sfL", "--max-time", "300", "--compressed", "-o", out.toString, url] }
   return r.exitCode == 0
 
 def fetchIndex : Source → IO String

@@ -6,7 +6,10 @@ test -f /srv/mochi-health/bin/journal.py
 test -f /srv/mochi-health/bin/registry.py
 test ! -L /var/www/mochi/telemetry
 install -d -m 0755 /var/www/mochi/telemetry
-install -m 0600 telemetry.py telemetry.html /srv/mochi-health/bin/
+install -d -m 755 /usr/local/lib/mochi-telemetry
+install -m 644 cli_metrics.py /usr/local/lib/mochi-telemetry/
+install -m 644 mochi-client-metrics.service /etc/systemd/system/
+install -m 0600 cli_metrics.py telemetry.py telemetry.html /srv/mochi-health/bin/
 cat > /etc/systemd/system/mochi-telemetry.service <<'UNIT'
 [Unit]
 Description=Public Mochi request statistics
@@ -34,5 +37,7 @@ Persistent=true
 WantedBy=timers.target
 UNIT
 systemctl daemon-reload
+systemctl enable mochi-client-metrics.service
+systemctl restart mochi-client-metrics.service
 systemctl start mochi-telemetry.service
 systemctl enable --now mochi-telemetry.timer

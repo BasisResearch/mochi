@@ -138,3 +138,19 @@ LEAN_EXPORT lean_obj_res mochi_free_bytes(b_lean_obj_arg path, lean_obj_arg w) {
   if (statvfs(lean_string_cstr(path), &st) == 0) n = (uint64_t)st.f_bavail * (uint64_t)st.f_frsize;
   return lean_io_result_mk_ok(lean_box_uint64(n));
 }
+
+#include <sys/resource.h>
+
+/* Diagnostic only. macOS reports bytes, Linux reports KiB. */
+LEAN_EXPORT uint64_t mochi_cli_peak_mb(void) {
+  struct rusage usage;
+  uint64_t mb = 0;
+  if (getrusage(RUSAGE_SELF, &usage) == 0 && usage.ru_maxrss > 0) {
+    mb = (uint64_t)usage.ru_maxrss;
+#ifdef __APPLE__
+    mb = (mb + 1023) / 1024;
+#endif
+    mb = (mb + 1023) / 1024;
+  }
+  return mb;
+}
