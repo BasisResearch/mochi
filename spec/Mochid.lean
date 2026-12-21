@@ -45,6 +45,8 @@ import Mochi.Remote.PullRanges
 import Mochi.Remote.Http
 import Mochi.Remote.TextGate
 import Mochi.Remote.TreeGate
+import Mochi.Remote.TreeGateEarly
+import Mochi.Foot.LivePathsTab
 import Mochi.Remote.RepairGate
 import Mochi.Remote.RepairParallel
 import Mochi.Foot.RepairGuarded
@@ -4027,6 +4029,76 @@ def statusBasisForFoot (f : FootRuntime) (S : FootSnapshot) (n : Nat) : IO (Opti
   return some fs
 
 
+/-- C31-R-tree-gate-early: refuse a duplicate-path landing BEFORE it is queued.
+
+`TreeGate.guard` is the real check and is unchanged, but it is defined on the plan's
+output batch, so it cannot answer until the plan exists. Measured on a copy of production:
+a landing `guard` was always going to refuse for duplicate paths still paid the whole
+reconciliation first -- 8,066 MB of private memory in its planning child over 272 s from a
+base 13 changes behind head, and on the box the same landing from base 1893 against head
+1924 ran 28.7 minutes and crossed a 14 GB cap. For scale, a landing from that base with no
+content at all cost 7,936 MB, so the cost is base distance, not duplication; paying it
+only to learn "refused" is pure waste.
+
+Everything this needs is already in hand, and is asked for in the cheap way ONLY:
+`readFilesTab` reads main's live files from the pinned flat table, and
+`statusBasisForFoot` reads the base's from the bounded basis cache or the saved rows --
+both answer `none` rather than paying for a read, and when either does, this returns
+`none` and the landing is planned exactly as before. The hoist must never become the cost
+it removes, so it declines rather than fetches.
+
+`TreeGateEarly.earlyClash_sound` is why refusing here gives up nothing: a path the
+workspace has, its base lacks and main already holds is a second inode at a taken place,
+which is `treeConflicts`' third case, so `guard` would have rejected the landing anyway.
+The importer property that discharges its hypothesis -- a path absent at the base and
+present in the workspace is created with a NEW inode -- is `Mochi.Impl.Agent`'s snapshot
+diff, the same one `modeDiff` carries modes on; it is named in the statement rather than
+assumed in `docs/TCB.md`. -/
+def earlyTreeRefusal (d : Daemon) (f : FootRuntime) (P : FootPublication) (reqB : ReqB) :
+    IO (Option String) := do
+  let .agent (.land ..) inp := reqB | return none
+  let .ok D := P.snapshot.rd | return none
+  let some (Mochi.Impl.Agent.Base.change n) := Mochi.Impl.Agent.Base.parse inp.base.toList
+    | return none
+  let [h] := Mochi.Foot.frontierRd D.reads | return none
+  -- A workspace cut at head and landed straight away -- the common case -- cannot
+  -- duplicate anything: a path absent from its base is absent from main, because they are
+  -- the same change. `TreeGateEarly.earlyCheckP_same` is that, so skipping here gives up
+  -- no refusal. It matters: with the check running on every landing, three concurrent
+  -- ones from head each paid 10-19 s to be told `clean`.
+  if n == h then return none
+  -- The base's live paths come from the bounded basis cache or the saved rows, and
+  -- `none` rather than a read: when the basis is not already in hand this check declines.
+  let some baseFs ← statusBasisForFoot f P.snapshot n
+    | do logD s!"foot: early tree check skipped: no cheap basis for base {n}"; return none
+  let basePaths := baseFs.map (·.1)
+  let wsPaths := inp.files.map (·.1)
+  -- IN A BOUNDED CHILD. Main's live paths need the head tree's ops and a flatten, which
+  -- measured 2,957 MB of growth when it ran here: the late gate pays the same cost, but
+  -- it pays it inside the planning child, and moving it into the long-lived parent is the
+  -- wrong trade -- the parent's resident size is what `poolFor` subtracts from the
+  -- planning budget and what the cgroup keeps. Only the paths and the verdict cross back.
+  let compute : Unit → ByteArray := fun _ =>
+    match Mochi.Foot.livePathsTab D.reads h with
+    | none => ByteArray.empty
+    | some mainPaths =>
+      match Mochi.Remote.TreeGateEarly.earlyCheckP mainPaths basePaths wsPaths with
+      | some pl => match pl.reply with | .fail m => m.toUTF8 | _ => ByteArray.empty
+      | none => ByteArray.empty
+  match ← wireFoot d compute with
+  | .error what =>
+    -- A cap, a crash or a busy pool: carry on and plan exactly as before. This check is
+    -- an optimisation and must never refuse a landing because the check itself failed.
+    logD s!"foot: early tree check declined ({what}); planning as before (base={n} head={h})"
+    return none
+  | .ok bytes =>
+    if bytes.isEmpty then
+      logD s!"foot: early tree check: clean (base={n} head={h}, {inp.files.length} files)"
+      return none
+    else
+      logD s!"foot: early tree check REFUSED a landing before planning (base={n} head={h})"
+      return String.fromUTF8? bytes
+
 /-- A cold basis always stays in the bounded read child. A failed fork or
 cap is a refusal, never a second, uncapped history walk in the parent.
 EverydayBasis.produce_eq and BasisPacket.decodeRefs_encodeRefs preserve the
@@ -4276,6 +4348,13 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
           servePullRangesFoot d rid f P.snapshot c rt n hash log
         | _ =>
           if cls == .land then
+            -- C31-R-tree-gate-early: before anything is planned or queued.
+            match ← earlyTreeRefusal d f P reqB with
+            | some msg =>
+              sendCloseB c (renderB rt (.fail msg))
+              endReq d rid h.target "refused:tree"
+              return
+            | none => pure ()
             let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) checkedHead
             let mut answered := false
             if readOnlyCmd reqB.light then
