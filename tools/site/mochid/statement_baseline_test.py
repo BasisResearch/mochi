@@ -36,6 +36,7 @@ def main():
             decls_sha256=hashlib.sha256(b"decls1781").hexdigest())))
         (bindir / "mochi-project-env").write_text(f'''
 project() {{ NAME=mochi; PORT=7890; STORE='{store.parent}'; BIN='{bindir}'; }}
+is_private() {{ return 1; }}
 headws() {{
  mkdir -p "$1/ws/$2/spec/Mochi"
  mkdir -p "$1/ws/$2/.mochi"

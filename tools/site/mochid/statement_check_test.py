@@ -232,11 +232,18 @@ class StatementCheck(unittest.TestCase):
         before = self.green()
         newer = self.state(1785, {'T': 'bad'})
         self.state(1784, {'T': 'original'}, move_on_build=newer)
-        v = self.run_check()
-        self.assertEqual((v['at'], v['checked_at'], v['from']), (1784, 1784, 1781))
-        self.assertTrue(v['numbered_only'])
-        self.assertEqual(self.green(), before)
-        self.assertEqual(self.run_check(False)['at'], 1785)
+        # The run now goes round again when the log moved during it, so ONE run checks
+        # both: 1784, which it saw move and therefore marks numbered_only, and then
+        # 1785, which arrived during it. Before, 1785 waited for the path unit to fire
+        # again, and when the unit went inactive instead the landing was never checked
+        # at all (1976/1977, while the 1975 run was working). Green still does not
+        # advance: 1784 is numbered_only and 1785 is red.
+        v = self.run_check(False)
+        rows = json.loads(self.public.read_text())
+        first = [r for r in rows if r.get('at') == 1784 and not r.get('checking')][-1]
+        self.assertEqual((first['at'], first['checked_at'], first['from']), (1784, 1784, 1781))
+        self.assertTrue(first['numbered_only'])
+        self.assertEqual(v['at'], 1785)
         self.assertEqual(self.green(), before)
 
     def test_build_and_compare_failure_do_not_advance(self):

@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import time
 import shutil
 import subprocess
 import tempfile
@@ -47,7 +48,7 @@ def fixture(root):
         nodes_sha256=hashlib.sha256(b"1781").hexdigest(),
         decls_sha256=hashlib.sha256(b"decls1781").hexdigest())))
     (bindir / "mochi-project-env").write_text(
-        "\nproject() {{ NAME=mochi; PORT=7890; STORE='{s}'; BIN='{b}'; }}\n".format(
+        "\nproject() {{ NAME=mochi; PORT=7890; STORE='{s}'; BIN='{b}'; }}\nis_private() {{ return 1; }}\n".format(
             s=store.parent, b=bindir))
     # `log` can be made to fail from the Nth call, which is how the unconfirmable
     # case is reached: the confirmation is the last `log` of a run.
@@ -60,8 +61,24 @@ if sys.argv[1] == 'log':
     n.write_text(str(k))
     if k > int(os.environ.get('FAIL_LOG_AFTER', '0') or '0') > 0:
         sys.exit(1)
-    print(json.dumps({'changes': [dict(id=1781, deps=[], landed=True)] +
-        ([dict(id=at, deps=[1781], landed=True)] if at != 1781 else [])}))
+    # a daemon restarting under the run: the first few calls cannot reach it, then it is
+    # back. The wording is the client's own for an unreachable remote, which is what the
+    # checker classifies on -- a log that merely EXITS non-zero is a refusal, not a
+    # restart, and must stay as prompt as it was.
+    if k <= int(os.environ.get('FAIL_LOG_FIRST', '0') or '0'):
+        sys.stderr.write('error: the remote refused or could not be reached '
+                         '(curl: (7) Failed to connect to 127.0.0.1 port 7890)\n')
+        sys.exit(1)
+    if os.environ.get('REFUSE_LOG'):
+        sys.exit(1)                       # answers with a refusal: no stderr signature
+    rows = [dict(id=1781, deps=[], landed=True)]
+    if at != 1781:
+        rows.append(dict(id=at, deps=[1781], landed=True))
+    # a landing that arrives DURING the run: after MOVE_AFTER log calls the head moves
+    mv = int(os.environ.get('MOVE_AFTER', '0') or '0')
+    if mv and k > mv:
+        rows.append(dict(id=at + 1, deps=[at], landed=True))
+    print(json.dumps({'changes': rows}))
 elif sys.argv[1:3] == ['workspace', 'new']:
     n = sys.argv[3]; root = pathlib.Path('ws') / n
     (root / '.mochi').mkdir(parents=True)
@@ -154,11 +171,56 @@ def failing_head_is_named(script, root, bindir, state):
         ("the failing head was not named with its reason", out[-400:])
 
 
+def reruns_when_the_log_moved(script, root, bindir, state):
+    # The .path unit fires on the log and systemd does not queue a second firing while
+    # the service is active, so landings arriving mid-run were never checked and the
+    # unit went inactive with them unexamined (1976/1977, while the 1975 run worked).
+    # A round that ends with the log moved must go round again.
+    r = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0, MOVE_AFTER=3)
+    out = r.stdout + r.stderr
+    assert "the log moved during round" in out, ("the run did not notice the move", out[-500:])
+    rows = [x for x in json.loads((root / "www/statements/mochi.json").read_text())
+            if not x.get("checking")]
+    checked = [x.get("at") for x in rows]
+    assert 1786 in checked, ("the first head was not checked", checked)
+    assert 1787 in checked, ("the head that arrived during the run was never checked", checked)
+
+
+def survives_a_restart(script, root, bindir, state):
+    # A deploy restarts mochid under a running check, and the one `mochi log` that lands
+    # in the gap used to fail the whole verdict with 'mochi log failed (exit 1)' -- it was
+    # re-run by hand after every deploy. The checker now waits and tries again for about a
+    # minute, so a restart costs a pause rather than a red verdict.
+    r = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0, FAIL_LOG_FIRST=2)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, ("a restart still reddened the run", r.returncode, out[-400:])
+    assert "the daemon may be restarting" in out, ("the run did not say it waited", out[-400:])
+    assert json.loads((state / "green.json").read_text())["at"] == 1786, \
+        ("green did not advance after the daemon came back", out[-400:])
+
+
+def a_refusal_is_not_waited_out(script, root, bindir, state):
+    # The distinction that keeps the retry honest: a log that ANSWERS with an exit code
+    # (an unknown head, a refusal) is not a restart, and must fail as promptly as before
+    # -- statement_check_test's unknown-head case has a 30s budget and the restart wait
+    # is 60s, so conflating the two hangs it.
+    started = time.monotonic()
+    r = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0, REFUSE_LOG=1)
+    took = time.monotonic() - started
+    assert r.returncode != 0, "a refusing log should fail the run"
+    assert took < 20, ("a refusing log was waited out for %.0fs as if it were a restart" % took)
+    assert "the daemon may be restarting" not in (r.stdout + r.stderr), \
+        "a refusing log was treated as a restart"
+
+
 def main():
     case("green is published for clients", published_green)
+    case("a refusing log is not waited out", a_refusal_is_not_waited_out)
+    case("a restart during the run costs a pause, not a red verdict", survives_a_restart)
+    case("a run reruns when the log moved during it", reruns_when_the_log_moved)
     case("an unconfirmable head stays green and does not advance it", unconfirmed_is_not_red)
     case("a failing head is named with its reason", failing_head_is_named)
-    print("PASS: 3 green-head cases")
+    print("PASS: 6 green-head cases")
 
 
 if __name__ == "__main__":
