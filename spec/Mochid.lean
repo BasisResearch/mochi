@@ -80,7 +80,7 @@ import Mochi.Foot.ConflictsDrops
 import Mochi.Foot.PrepareResolve
 import Mochi.Foot.PlainCheckout
 import Mochi.Foot.MergedCached
-import Mochi.Foot.ChainRows
+import Mochi.Foot.ForkRows
 import Mochi.Foot.EverydayBasis
 import Mochi.Foot.FullStatusBasis
 import Mochi.Foot.ForkFlags
@@ -127,6 +127,7 @@ import Mochi.Shell.FlatBootStamp
 import Mochi.Foot.FlatBootPacket
 import Mochi.Foot.FlatPacketRefs
 import Mochi.Foot.PackedKeys
+import Mochi.Foot.LandAdmission
 import Mochi.Foot.SavedBasis
 import Mochi.Foot.BasisPacket
 import Mochi.Foot.AfterLookup
@@ -3329,6 +3330,8 @@ structure FootRuntime where
   /-- Immutable prefix metadata; positive entries remain valid across successful
   extensions (`KeyCache.valid_extend`). Appended IDs use the pinned reader. -/
   keys : Thunk Mochi.Foot.KeyCache
+  packed : Mochi.Foot.PackedKeys.Cells
+  keys_eq : keys.get = Mochi.Foot.PackedKeys.cache packed
   flat : Option Mochi.Impl.Fast.TabI
   /-- The compact status route's canonical bases, read from the mapped tables
   (`Mochi.Foot.basisRd_eq`). Bounded exactly as the loaded route bounds its own. -/
@@ -3346,9 +3349,9 @@ def publishFlatIn (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (R : Mochi.F
   let old ← f.saved.get
   if (old.map (·.1)) == R.main.back? then return Mochi.Shell.FlatBoot.table old
   let t0 ← IO.monoMsNow
-  let compute := fun (_ : Unit) => Mochi.Foot.ChainRows.advance f.keys.get R old
+  let compute := fun (_ : Unit) => Mochi.Foot.ForkRows.advance f.keys.get R old
   let result ← if d.child then do
-      let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.ChainRows.produce f.keys.get R old ())
+      let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.ForkRows.produce f.keys.get R old ())
         d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
       pure (if code == 0 then Mochi.Foot.FlatPacketRefs.decode old bytes else none)
     else pure none
@@ -3831,13 +3834,15 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
       if Mochi.Foot.RequiredMerge.mayPublish cmd then
         if let some S := Mochi.Remote.DaemonReplyB.planSnap s then
           if let .ok D := S.rd then
-            let fr := Mochi.Foot.cachedFrontier f.keys.get D.reads
-            if let some r := Mochi.Foot.RequiredMerge.queryRefusal f.keys.get D.reads cmd inp.base.toList fr inp.wsFacts then
+            -- admission_eq with f.keys_eq keeps the expanded keys out of the
+            -- parent on numbered lands and single-head publishing requests.
+            if let some r := Mochi.Foot.LandAdmission.admission f.packed f.keys D.reads cmd
+                inp.base.toList inp.wsFacts then
               job.answer.resolve (renderB job.rt r)
               return ← workerFoot d f F s none
     if job.checkedHead.isSome then
       let actual := (Mochi.Remote.DaemonReplyB.planSnap s).bind fun S => match S.rd with
-        | .ok D => some (Mochi.Foot.frontierRd D.reads)
+        | .ok D => some (Mochi.Foot.LandAdmission.frontier f.packed D.reads)
         | .error _ => none
       if let some r := Mochi.Remote.CheckedMerge.refusal job.checkedHead actual then
         job.answer.resolve (renderB job.rt r)
@@ -4075,24 +4080,6 @@ def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false)
     ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty,
     adoptWorkspace, ← IO.mkRef none, checkedHead, ← IO.mkRef none⟩
 
-/-- The compact status route's canonical basis in mapped mode. The loaded
-route takes it from the pinned state; this reads exactly the same workspace
-from the mapped tables (`Mochi.Foot.basisRd_eq`), so one plan serves both
-modes. Bounded the same way the loaded cache is bounded. -/
-def statusBasisForFoot (f : FootRuntime) (S : FootSnapshot) (n : Nat) : IO (Option Mochi.Impl.Fast.WorkspaceB) := do
-  if let some (_, fs) := (← f.bases.get).find? (·.1 == n) then return some fs
-  let .ok D := S.rd | return none
-  unless D.reads.main.contains n do return none
-  let some fs := Mochi.Foot.SavedBasis.basis f.paths f.flat D.reads n | return none
-  let size (w : Mochi.Impl.Fast.WorkspaceB) : Nat := w.foldl (fun z (p,b) =>
-    z + b.size + p.foldl (fun z s => z + s.utf8ByteSize + 32) 64) 0
-  -- Keep the current basis and one predecessor, sharing unchanged bytes.
-  -- BasisSharing.keep_eq proves this is the old bounded cache value.
-  let cap := 96 * 1024 * 1024
-  if size fs > cap then return none
-  f.bases.modify (Mochi.Foot.BasisSharing.keep size cap n fs)
-  return some fs
-
 
 /-- C31-R-tree-gate-early: refuse a duplicate-path landing BEFORE it is queued.
 
@@ -4105,14 +4092,12 @@ base 13 changes behind head, and on the box the same landing from base 1893 agai
 content at all cost 7,936 MB, so the cost is base distance, not duplication; paying it
 only to learn "refused" is pure waste.
 
-Everything this needs is already in hand, and is asked for in the cheap way ONLY:
-`readFilesTab` reads main's live files from the pinned flat table, and
-`statusBasisForFoot` reads the base's from the bounded basis cache or the saved rows --
-both answer `none` rather than paying for a read, and when either does, this returns
-`none` and the landing is planned exactly as before. The hoist must never become the cost
-it removes, so it declines rather than fetches.
+A cached basis supplies paths directly. On a miss the bounded child checks
+the same files and byte cap without assembling or retaining their contents
+(LandAdmission.cold_eq). The connection runtime has no bootstrap rows or
+table. A failed child still defers to the planning gate.
 
-`TreeGateEarly.earlyClash_sound` is why refusing here gives up nothing: a path the
+For a new submission, `TreeGateEarly.earlyClash_sound` explains the refusal. A path the
 workspace has, its base lacks and main already holds is a second inode at a taken place,
 which is `treeConflicts`' third case, so `guard` would have rejected the landing anyway.
 The importer property that discharges its hypothesis -- a path absent at the base and
@@ -4121,34 +4106,39 @@ diff, the same one `modeDiff` carries modes on; it is named in the statement rat
 assumed in `docs/TCB.md`. -/
 def earlyTreeRefusal (d : Daemon) (f : FootRuntime) (P : FootPublication) (reqB : ReqB) :
     IO (Option String) := do
-  let .agent (.land ..) inp := reqB | return none
+  let .agent (.land ws ag it _ _) inp := reqB | return none
   let .ok D := P.snapshot.rd | return none
   let some (Mochi.Impl.Agent.Base.change n) := Mochi.Impl.Agent.Base.parse inp.base.toList
     | return none
-  let [h] := Mochi.Foot.frontierRd D.reads | return none
+  let [h] := Mochi.Foot.LandAdmission.frontier f.packed D.reads | return none
   -- A workspace cut at head and landed straight away -- the common case -- cannot
   -- duplicate anything: a path absent from its base is absent from main, because they are
   -- the same change. `TreeGateEarly.earlyCheckP_same` is that, so skipping here gives up
   -- no refusal. It matters: with the check running on every landing, three concurrent
   -- ones from head each paid 10-19 s to be told `clean`.
   if n == h then return none
-  -- The base's live paths come from the bounded basis cache or the saved rows, and
-  -- `none` rather than a read: when the basis is not already in hand this check declines.
-  let some baseFs ← statusBasisForFoot f P.snapshot n
-    | do logD s!"foot: early tree check skipped: no cheap basis for base {n}"; return none
-  let basePaths := baseFs.map (·.1)
-  let wsPaths := inp.files.map (·.1)
+  let cached := (← f.bases.get).find? (·.1 == n)
+  if cached.isNone && !D.reads.main.contains n then return none
   -- IN A BOUNDED CHILD. Main's live paths need the head tree's ops and a flatten, which
   -- measured 2,957 MB of growth when it ran here: the late gate pays the same cost, but
   -- it pays it inside the planning child, and moving it into the long-lived parent is the
   -- wrong trade -- the parent's resident size is what `poolFor` subtracts from the
-  -- planning budget and what the cgroup keeps. Only the paths and the verdict cross back.
+  -- planning budget and what the cgroup keeps. Only the verdict crosses back.
   let compute : Unit → ByteArray := fun _ =>
-    match Mochi.Foot.livePathsTab D.reads h with
+    let paths := match cached with
+      | some (_,fs) => some (fs.map Prod.fst)
+      | none => Mochi.Foot.LandAdmission.cold (96 * 1024 * 1024) D.reads n
+    match paths with
     | none => ByteArray.empty
-    | some mainPaths =>
-      match Mochi.Remote.TreeGateEarly.earlyCheckP mainPaths basePaths wsPaths with
-      | some pl => match pl.reply with | .fail m => m.toUTF8 | _ => ByteArray.empty
+    | some basePaths =>
+      match (Mochi.Foot.livePathsTab D.reads h).bind (fun mainPaths =>
+        Mochi.Remote.TreeGateEarly.earlyCheckP mainPaths basePaths (inp.files.map Prod.fst)) with
+      | some pl =>
+        -- A retry creates no new inode. Only issue the early refusal after
+        -- excluding both retry predicates (LandAdmission.no_retry).
+        if Mochi.Foot.LandAdmission.possibleRetry f.packed D.reads
+            (ag.getD (Mochi.Impl.Agent.wsId ws)) it (.change n) then ByteArray.empty
+        else match pl.reply with | .fail m => m.toUTF8 | _ => ByteArray.empty
       | none => ByteArray.empty
   match ← wireFoot d compute with
   | .error what =>
@@ -4158,7 +4148,7 @@ def earlyTreeRefusal (d : Daemon) (f : FootRuntime) (P : FootPublication) (reqB 
     return none
   | .ok bytes =>
     if bytes.isEmpty then
-      logD s!"foot: early tree check: clean (base={n} head={h}, {inp.files.length} files)"
+      logD s!"foot: early tree check: no refusal (base={n} head={h}, {inp.files.length} files)"
       return none
     else
       logD s!"foot: early tree check REFUSED a landing before planning (base={n} head={h})"
@@ -4588,7 +4578,7 @@ def serveFoot (args : List String) : IO UInt32 := do
     let saved ← Mochi.Shell.FlatBootStamp.finish flatStart objectPrefix lb tabs.keyCache reads.reads flatOld flatReason
     -- The first publication builds its table from saved; accept waits for it.
     -- Keeping another immutable copy here pins all boot line IDs after a merge.
-    let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,none,← IO.mkRef [],← IO.mkRef saved,
+    let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,packedKeys,rfl,none,← IO.mkRef [],← IO.mkRef saved,
       objectPrefix,om,D.small.headIs,none⟩
     footprintPhase "runtime"
     let F := Mochi.Foot.AfterLookup.ops d.prov none objects lb reads

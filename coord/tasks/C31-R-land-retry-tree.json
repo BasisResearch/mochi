@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-land-retry-tree",
+  "title": "Keep the duplicate-path precheck from refusing a lost-reply retry",
+  "owner": "perf2-round",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C31-R-land-duo"
+  ],
+  "crit": true,
+  "done_when": "Replay the original numbered workspace after restart, recover the marker and modes without appending and retain refusal of a genuine duplicate.",
+  "detail": "On 1989 a restarted daemon rejected the original writer’s newly added and renamed paths. A possible matching landing now goes to the ordinary guarded planner. A metadata match cannot authorize a write.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "LandAdmission.no_retry, tools/remote/flat_publish_test.py and the early duplicate case in coord/C31-R-land-duo.md",
+  "ord": 190267
+ }
+]

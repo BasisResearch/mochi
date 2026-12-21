@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-land-duo",
+  "title": "Plan two-object submissions and reuse untouched rows across older-base merges",
+  "owner": "perf2-round",
+  "state": "done",
+  "blocked_on": "",
+  "dep": [
+   "C31-R-land-publication"
+  ],
+  "crit": true,
+  "done_when": "Whole-plan and packet proofs, matched private measurements, statement and axiom gates and restart checks.",
+  "detail": "Verified content and mode planning, packed admission and checked fork publication. At 2048 files, fresh mixed median 682 to 367.5 ms and older mixed 965 to 602 ms. Peak summed RSS 315.2 to 267.6 MiB. Older mixed content-only control 506.5 to 511 ms. No deployment.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "coord/C31-R-land-duo.md and coord/C31-R-land-duo-evidence.json",
+  "ord": 190266
+ }
+]

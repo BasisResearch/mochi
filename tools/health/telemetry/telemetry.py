@@ -14,15 +14,51 @@ KINDS = set("""agent:workspace-new agent:workspace-view agent:status agent:land
 agent:refresh agent:resolve agent:conflicts cli-read project status status-basis
 diff-basis footprint-special pull http forge:changes forge:change forge:raws
 forge:raw forge:history forge:tree forge:blame forge:search""".split())
-PHASES = ("queue_ms", "plan_ms", "wait_ms", "replan_ms", "commit_ms")
+PHASES = ("queue_ms", "plan_ms", "wait_ms", "replan_ms", "commit_ms",
+          "dispatch_ms", "wal_ms", "actions_ms", "rows_ms", "publish_ms")
 OUTPUT = Path("/var/www/mochi/telemetry/index.html")
 
 
-def read(now):
+TRACK = ("agent:land", "agent:workspace-new", "agent:refresh", "agent:status")
+BUILDS = Path("/var/lib/mochi-telemetry/builds.json")
+
+
+def releases():
+    # The deploy script installs a matched pair. Associate a revision with
+    # the running daemon, never with the changing store head.
+    builds = json.loads(BUILDS.read_text()) if BUILDS.exists() else {}
+
+    def service():
+        result = subprocess.check_output(["systemctl", "show", "mochid.service",
+                                          "-p", "InvocationID", "-p", "MainPID"], text=True)
+        return dict(line.split("=", 1) for line in result.splitlines())
+
+    state = service()
+    key = state["InvocationID"]
+    if not key or not int(state["MainPID"]):
+        return builds, None
+    if key not in builds:
+        root = Path("/srv/mochid/bin")
+        if not os.path.samefile("/proc/" + state["MainPID"] + "/exe", root / "mochid"):
+            return builds, None
+        build = int(subprocess.check_output([root / "mochi", "version", "--build"]))
+        if build != int(Path("/srv/mochid-src/.mochi/base").read_text()) or service() != state:
+            return builds, None
+        builds[key] = build
+        tmp = BUILDS.with_suffix(".new")
+        tmp.write_text(json.dumps(builds))
+        tmp.replace(BUILDS)
+    return builds, builds[key]
+
+
+def read(now, history=False):
     # Bound the scan by both age and volume. Only retain numeric measurements.
     args = ["journalctl", "-u", "mochid.service", "--no-pager", "-o", "json",
-            "--output-fields=MESSAGE", "--since", "@" + str(now - 86400),
+            "--output-fields=MESSAGE,_SYSTEMD_INVOCATION_ID", "--since",
+            "@" + str(now - 86400 * (30 if history else 1)),
             "--until", "@" + str(now), "-n", "100001"]
+    if history:
+        args.extend(["--grep", "request id=[0-9]+ kind=agent:(land|workspace-new|refresh|status) "])
     rows = []
     with subprocess.Popen(args, stdout=subprocess.PIPE) as proc:
         for i, line in enumerate(proc.stdout):
@@ -36,7 +72,13 @@ def read(now):
             if not r or r.get("ms") is None or r.get("ms") < 0:
                 continue
             age = now - int(item["__REALTIME_TIMESTAMP"]) / 1e6
-            if 0 <= age < 86400:
+            for field in PHASES:
+                if isinstance(r.get(field), str):
+                    r[field] = int(r[field]) if r[field].isascii() and r[field].isdigit() else None
+            if history:
+                if r["kind"] in TRACK and 0 <= age < 30 * 86400:
+                    rows.append((int(now - age), item.get("_SYSTEMD_INVOCATION_ID"), r))
+            elif 0 <= age < 86400:
                 rows.append((int(age // 3600), r))
         if proc.wait():
             raise RuntimeError("journalctl failed")
@@ -76,10 +118,27 @@ def snapshot(rows, hours):
                 phases=phases)
 
 
-def page(rows, now):
+def trends(rows, builds, current):
+    result = {}
+    for op in TRACK:
+        days, versions = {}, {}
+        for at, invocation, r in rows:
+            if r["kind"] != op or r.get("outcome") != "answered":
+                continue
+            day = time.strftime("%Y-%m-%d", time.gmtime(at))
+            days.setdefault(day, []).append(r)
+            if invocation in builds:
+                versions.setdefault(int(builds[invocation]), []).append(r)
+        result[op] = {"days": {k: summary(days[k]) for k in sorted(days)},
+                      "builds": {k: summary(versions.get(k, [])) for k in
+                                 sorted(set(versions) | ({current} if current else set()))}}
+    return result
+
+
+def page(rows, now, history=None, current=None):
     data = {h: snapshot(rows, h) for h in (1, 6, 24)}
     data["hours"] = [summary([r for age, r in rows if age == i]) for i in reversed(range(24))]
-    data["at"] = now
+    data.update(at=now, history=history, current=current)
     template = Path(__file__).with_name("telemetry.html").read_text()
     return template.replace("/*METRICS*/", json.dumps(data, allow_nan=False))
 
@@ -89,7 +148,8 @@ def main():
         OUTPUT.unlink(missing_ok=True)
         raise SystemExit("Mochi missing or private")
     now = int(time.time())
-    html = page(read(now), now)
+    builds, current = releases()
+    html = page(read(now), now, trends(read(now, True), builds, current), current)
     with tempfile.NamedTemporaryFile("w", dir=OUTPUT.parent, delete=False) as f:
         f.write(html)
     os.chmod(f.name, 0o644)

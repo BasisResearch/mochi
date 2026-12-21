@@ -46,7 +46,7 @@ def serving(store, log):
                 p.wait()
 
 
-def check_batch(top):
+def check_batch(top, older=False):
     """Compare a two-change publication with an independent cold reconstruction."""
     store, src, client, cold = [top / s for s in ('batch', 'seed', 'wsroot', 'cold')]
     for p in (store, src, client, cold):
@@ -59,6 +59,17 @@ def check_batch(top):
     with serving(store, top / 'batch.log') as url:
         cli(client, 'workspace', 'new', 'both', '--base', 'head', '--remote', url)
         w = client / 'ws/both'
+        if older:
+            # Fork from the seed. The chmod companion will join both branches.
+            cli(client, 'workspace', 'new', 'other', '--base', 'head', '--remote', url)
+            other = client / 'ws/other'
+            (other / 'unrelated').write_text('on main only\n')
+            (other / 'unrelated').chmod(0o755)
+            cli(client, 'land', 'other', '--remote', url)
+            (other / 'unrelated').write_text('changed on main\n')
+            cli(client, 'land', '--intent', 'advance', 'other', '--remote', url)
+        metadata = top / 'before-reply'
+        shutil.copytree(w / '.mochi', metadata)
         (w / 'edit').write_text('replacement\n')
         (w / 'edit').chmod(0o755)
         (w / 'new').write_text('new file\n')
@@ -68,7 +79,11 @@ def check_batch(top):
         base = int((w / '.mochi/base').read_text())
         assert response.splitlines()[1:] == [f'change {base + 1} landed'.encode()], response
         assert f'flat prefix publication: base=some {base + 1} saved=true' in (top / 'batch.log').read_text()
+        submitted_modes = (w / '.mochi/modes').read_bytes()
+        assert submitted_modes != (metadata / 'modes').read_bytes()
         published = (store / table).read_bytes()
+        durable = [store / '.mochi' / name for name in ('objects', 'log')]
+        contents = [p.read_bytes() for p in durable]
     (cold / '.mochi').mkdir()
     for name in ('objects', 'log'):
         shutil.copyfile(store / '.mochi' / name, cold / '.mochi' / name)
@@ -77,10 +92,23 @@ def check_batch(top):
         assert (cold / table).read_bytes() == published
     with serving(store, top / 'warm.log') as url:
         assert 'boot cache flat prefix: reused;' in (top / 'warm.log').read_text()
+        # Model loss of the entire client reply, including the saved mode basis.
+        shutil.rmtree(w / '.mochi')
+        shutil.copytree(metadata, w / '.mochi')
+        retry = cli(client, 'land', '--json', 'both', '--remote', url)
+        assert retry.splitlines()[0] == response.splitlines()[0], (response, retry)
+        assert int((w / '.mochi/base').read_text()) == base
+        assert (w / '.mochi/modes').read_bytes() == submitted_modes
+        assert [p.read_bytes() for p in durable] == contents
         cli(client, 'workspace', 'new', 'check', '--base', 'head', '--remote', url)
         view = client / 'ws/check'
         assert int((view / '.mochi/base').read_text()) == base + 1
-        assert {f.name for f in view.iterdir() if f.name != '.mochi'} == {'edit', 'new', 'kept', 'renamed'}
+        expected = {'edit', 'kept', 'new', 'renamed'}
+        if older:
+            expected.add('unrelated')
+            assert (view / 'unrelated').read_bytes() == b'changed on main\n'
+            assert (view / 'unrelated').stat().st_mode & 0o111
+        assert {f.name for f in view.iterdir() if f.name != '.mochi'} == expected
         for name in ('edit', 'new', 'kept', 'renamed'):
             assert (view / name).read_bytes() == (w / name).read_bytes()
             assert (view / name).stat().st_mode & 0o111 == (w / name).stat().st_mode & 0o111
@@ -90,8 +118,11 @@ def main():
     checks = 0
     with tempfile.TemporaryDirectory(prefix='mochi-flat-publication-') as tmp:
         top = Path(tmp)
-        check_batch(top)
-        checks += 1
+        for older in (False, True):
+            case = top / ('fork' if older else 'chain')
+            case.mkdir()
+            check_batch(case, older)
+            checks += 1
         store, src, client = [top / s for s in ('store', 'src', 'client')]
         for p in (store, src, client):
             p.mkdir()

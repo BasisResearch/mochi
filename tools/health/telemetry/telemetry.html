@@ -37,10 +37,30 @@ td:first-child{font:13px monospace}tbody tr:hover{background:#eff7f2}
  .optional{display:none}
  .breakdown{gap:12px}#ops .extra td{white-space:normal}
 }
+
+#trend{display:flex;gap:4px;align-items:end;height:135px;border-bottom:1px solid #9db3ab;background:repeating-linear-gradient(#e8ede9 0 1px,transparent 1px 25%)}
+#trend button{flex:1;min-width:0;border:0;background:#278574;padding:0;border-radius:3px 3px 0 0}
+#trend button:hover,#trend button:focus{background:#b85622}
+#trend button:disabled{background:transparent;cursor:default}
+#release strong{font-size:19px}#release small{display:block}#history select{font-size:14px;max-width:100%}
+#release{margin:18px 0;display:flex;flex-wrap:wrap;gap:12px 36px}
+#buildRows td:nth-child(2){font-weight:600}
+#history th,#history td{font-size:13px;padding:9px 6px}
 </style>
 <header><a href="/">Mochi</a><small id="stamp"></small></header>
 <nav><h1>Telemetry</h1><div id="ranges"><button>1h</button> <button>6h</button> <button>24h</button></div></nav>
 <div id="cards"></div>
+<section id="history">
+<div class="flex"><h2>Release history</h2><div class="flex">
+<select id="operation" aria-label="Compare operation"><option value="agent:land">Land</option><option value="agent:workspace-new">New workspace</option><option value="agent:refresh">Refresh</option><option value="agent:status">Agent status</option></select>
+<select id="measure" aria-label="Comparison metric"><option value="p50">Median time</option><option value="p95">P95 latency</option><option value="growth">Max RSS growth</option><option value="rss">Peak RSS</option></select></div></div>
+<div id="release"></div>
+<div class="scroll"><table><thead><tr><th>Build</th><th>Requests</th><th>Median</th><th>P95</th><th>Peak RSS</th><th>Max growth</th></tr></thead><tbody id="buildRows"></tbody></table></div>
+<p>Answered requests over the last 30 days. Only known builds appear above. Workload and concurrency vary. Small samples can exaggerate changes.</p>
+<div class="flex"><b>Daily trend · UTC</b><small id="point" aria-live="polite"></small></div>
+<div id="trend"></div><div class="flex"><small id="firstDay"></small><small>Today · partial</small></div>
+<small>Includes older requests without a recorded build. Gaps mean no samples in the retained journal.</small>
+</section>
 <section><div class="flex"><h2>Hourly activity</h2><select id="metric" aria-label="Chart metric">
 <option value="n">Requests</option><option value="p95">P95 latency</option><option value="rss">Peak RSS</option><option value="refused">Refusals</option></select></div>
 <p id="detail" aria-live="polite"></p><div id="chart"></div><div class="flex"><small>24 hours ago</small><small>Last update</small></div></section>
@@ -58,6 +78,32 @@ const ms=n=>n==null?'—':n>=60000?(n/60000).toFixed(1)+' min':n>=1000?(n/1000).
 const mb=n=>n==null?'—':fmt(n)+' MB'
 const tr=c=>'<tr>'+c.map(v=>'<td>'+v+'</td>').join('')+'</tr>'
 const utc=t=>new Date(t*1000).toISOString().slice(11,16)
+function historyView(){
+ if(!data.history){el('history').hidden=true;return}
+ const {days,builds}=data.history[el('operation').value]
+ const k=el('measure').value, f=['rss','growth'].includes(k)?mb:ms
+ const keys=Object.keys(builds).reverse(), current=data.current, prior=keys.find(id=>+id!==current)
+ const a=builds[current], b=builds[prior]
+ const delta=a?.[k]!=null&&b?.[k]>0?100*(a[k]/b[k]-1):null
+ const change=delta==null?'Awaiting samples':Math.abs(delta)<.05?'Unchanged':Math.abs(delta).toFixed(1)+'% '+(delta<0?'lower':'higher')
+ el('release').innerHTML=[['Running · '+(current||'unknown'),f(a?.[k])],['Previous · '+(prior||'unknown'),f(b?.[k])],['Observed change',change]].map(([l,v])=>'<div><small>'+l+'</small><strong>'+v+'</strong></div>').join('')
+ el('buildRows').innerHTML=keys.map(id=>{const r=builds[id];return tr([id,fmt(r.n),ms(r.p50),ms(r.p95),mb(r.rss),mb(r.growth)])}).join('')
+ const top=Math.max(1,...Object.values(days).map(r=>r[k]))
+ el('trend').replaceChildren()
+ for(let i=29;i>=0;i--){
+  const day=new Date((data.at-i*86400)*1000).toISOString().slice(0,10),r=days[day]
+  if(i===29)el('firstDay').textContent=day
+  const bar=document.createElement('button'),v=r?.[k]
+  const label=day+' · '+f(v)+' · '+fmt(r?.n||0)+' requests'
+  bar.disabled=v==null;bar.style.height=v==null?'0':Math.max(2,100*v/top)+'%'
+  bar.setAttribute('aria-label',label);bar.title=label
+  bar.onfocus=bar.onmouseenter=bar.onclick=()=>el('point').textContent=label
+  el('trend').append(bar)
+ }
+ el('trend').lastChild.onfocus()
+}
+el('operation').onchange=el('measure').onchange=historyView
+historyView()
 function stamp(){
  const stale=Date.now()/1000-data.at>2100
  el('stamp').className=stale?'warn':''

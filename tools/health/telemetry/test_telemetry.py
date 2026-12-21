@@ -21,3 +21,15 @@ assert d["ops"]["other"]["refused"] == 1 and d["total"]["rss"] is None
 assert d["phases"]["plan_ms"] == [1, 8, 8]
 assert t.summary([{"ms": k, "http_404": False} for k in range(1, 101)])["p95"] == 95
 print("telemetry OK")
+
+rows = [(172800, "old", dict(r, kind="agent:land", outcome="answered", ms=100)),
+        (172801, "new", dict(r, kind="agent:land", outcome="answered", ms=50)),
+        (172802, "new", dict(r, kind="agent:land", outcome="refused", ms=1)),
+        (86400, "unknown", dict(r, kind="agent:land", outcome="answered", ms=25))]
+hist = t.trends(rows, {"old": 1, "new": 2}, 2)
+op = hist["agent:land"]
+assert op["builds"][2]["p50"] == 50 and op["builds"][1]["p50"] == 100
+assert op["days"]["1970-01-03"]["n"] == 2 and len(op["days"]) == 2
+assert hist["agent:refresh"]["builds"][2]["p50"] is None
+assert secret not in t.page([], 172803, hist, 2)
+print("history OK")

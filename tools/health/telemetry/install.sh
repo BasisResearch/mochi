@@ -13,6 +13,8 @@ Description=Public Mochi request statistics
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 -B /srv/mochi-health/bin/telemetry.py
+StateDirectory=mochi-telemetry
+StateDirectoryMode=0700
 ProtectSystem=strict
 ReadWritePaths=/var/www/mochi/telemetry
 ProtectHome=true

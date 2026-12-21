@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-conflicted-status-test",
+  "title": "Reconcile conflicted workspace status with the basis refusal policy",
+  "owner": "perf2-round",
+  "state": "decide",
+  "blocked_on": "",
+  "dep": [
+   "C31-R-status-nonhead-base"
+  ],
+  "crit": false,
+  "done_when": "Reconcile both transports with the intended bounded refusal or fallback. Keep the zero-cap refusal regression.",
+  "detail": "The full transport case expects status success on a conflicted base. The baseline and candidate both return 409 for change 5. Determine which behavior the conflicted-base contract requires before changing the fixture or service.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "tools/remote/status_basis_test.py line 163 on 1989 and the two-object candidate. Both diagnostic logs match. tools/fuzz/regress/status_basis_refusal.sh passes.",
+  "ord": 190268
+ }
+]

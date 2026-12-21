@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compare two mochid executables on private loopback stores. Python 3.9+, POSIX.
-Usage: python3 land-bench.py MOCHI BEFORE AFTER NEW_DIR [--docs-only] [--per-kind N] [--combined]
+Usage: python3 land-bench.py MOCHI BEFORE AFTER NEW_DIR [--docs-only] [--per-kind N] [--combined] [--mixed]
 On macOS put GNU chmod first on PATH. Use the same timing instrumentation on
 both builds. An absent phase is omitted. RSS includes shared pages and may miss
 short-lived children. The Lean workload measures source edits, not elaboration.
@@ -111,7 +111,8 @@ def serve(exe, root, env, tag):
                     p.wait()
 
 
-def run(out, label, mode, combined=False):
+def run(out, label, mode, combined=False, mixed=False):
+    kinds = ("doc", "lean", "mixed") if mixed else ("doc", "lean")
     root = out / (label + ("-mode" if mode else "-content"))
     db = root/"store"/".mochi"
     db.mkdir(parents=True)
@@ -147,6 +148,12 @@ def run(out, label, mode, combined=False):
         assert tree(ws(w)) == expected, w
 
     def edit(w, kind, i, k, toggle):
+        if kind == "mixed":
+            # Reserve disjoint indices. One request edits two source files
+            # and (in the mode series) toggles both bits in one companion.
+            for part in ("doc", "lean"):
+                edit(w, part, i + 32, k, toggle)
+            return
         key = path(kind, i)
         f = ws(w)/key
         assert digest(f) == expected[key][0]
@@ -203,10 +210,18 @@ def run(out, label, mode, combined=False):
             if len(requests) >= len(jobs) or time.monotonic() >= deadline:
                 break
             time.sleep(.01)
-        assert log.count("plan inputs kind=agent:land") == len(jobs) and "prov=true" in log, log
+        inputs = [line for line in log.splitlines() if "plan inputs kind=agent:land" in line]
+        assert len(inputs) == len(jobs) and all("prov=true" in line for line in inputs), log
         plans = re.findall(r"agent:land planned by planSharedLand in (\d+) ms \(child=true\)", log)
         assert len(plans) == len(jobs), log
         assert len(requests) == len(jobs), log
+        if len(jobs) > 1:
+            # Either writer may win. Their batches must occupy adjacent,
+            # non-overlapping ranges in the store despite the common base.
+            start = results[0][1] + 1
+            step = 2 if mode else 1
+            assert sorted(json.loads(x[3][0])["change"] for x in results) == [
+                start + j*step for j in range(len(jobs))], results
         growth = {f.name+"_bytes": f.stat().st_size-n for f, n in zip(files, sizes)}
         assert min(growth.values()) > 0
         rss = {key: round(v/2**20, 2) for key, v in
@@ -231,14 +246,16 @@ def run(out, label, mode, combined=False):
             if not mode and i % 2 == 0:
                 checkout(f"old{i}")
                 checkout(f"lag{i}")
-            for kind in (("doc", "lean") if i % 2 else ("lean", "doc")):
+                if mixed:
+                    checkout(f"both{i}")
+            for kind in (kinds if i % 2 else reversed(kinds)):
                 w = f"solo{i}{kind}" if mode else "solo"
                 if mode:
                     checkout(w)
                 measure(("warm" if i == 1 else str(i))+kind, [(w, kind, 3, i)])
         if mode:
             checkout("checkhead")
-            for n, kind in enumerate(("doc", "lean", "lean", "doc", "doc", "lean")):
+            for n, kind in enumerate(kinds + kinds[::-1] + kinds):
                 w = ("old" if kind == "doc" else "lag")+str(10+n)
                 mover = f"move{n}"
                 checkout(w)
@@ -247,22 +264,23 @@ def run(out, label, mode, combined=False):
                     edit(mover, "doc", 255, 2*n+i+1, False)
                     submit(str(i), mover, f"advance {i}", False)
                 measure(f"old{kind}{n}", [(w, kind, 10+n, 1)])
-            checkout("left")
         else:
             for i in (6, 4, 2):
                 jobs = [(f"old{i}", "doc", i, 1), (f"lag{i}", "lean", i, 1)]
+                if mixed:
+                    jobs.append((f"both{i}", "mixed", i, 1))
                 for job in (jobs[::-1] if i == 4 else jobs):
                     measure("old"+job[1]+str(i), [job])
-            checkout("left")
-            checkout("right")
-            assert base("left") == base("right")
-            measure("pair", [("left", "doc", 3, 7), ("right", "lean", 3, 7)])
+        checkout("left")
+        checkout("right")
+        assert base("left") == base("right")
+        measure("pair", [("left", "doc", 3, 7), ("right", "lean", 3, 7)])
     with serve(out/label, root, env, "restart") as (url, daemon):
         checkout("verify")
         save(root/"verified.json", expected)
         receipts["restart"] = [base("verify"), expected]
     for age in ("fresh", "old"):
-        for kind in ("doc", "lean"):
+        for kind in kinds:
             sample = [r for r in rows if kind in r["group"] and
                       r["group"].startswith("old" if age == "old" else tuple("23456"))]
             assert len(sample) == (3 if age == "old" else 5)
@@ -290,10 +308,14 @@ def main():
                         help="Use a second Markdown directory instead of Lean")
     parser.add_argument("--combined", action="store_true",
                         help="Edit the same file’s contents with each mode toggle")
+    parser.add_argument("--mixed", action="store_true",
+                        help="Also edit Markdown and Lean together (requires --combined)")
     parser.add_argument("--per-kind", type=int, default=256)
     args = parser.parse_args()
     if args.per_kind < 256:
         parser.error("the fixture uses file 255")
+    if args.mixed and (args.docs_only or not args.combined):
+        parser.error("--mixed needs both source kinds and --combined")
     docs_only = args.docs_only
     if docs_only:
         print("Markdown only. The lean series edits guides/*.md.")
@@ -318,8 +340,8 @@ def main():
         hashes[name] = digest(seed/".mochi"/name)
     save(out/"hashes.json", hashes)
     for mode in (False, True):
-        before = run(out, "before", mode, args.combined)
-        after = run(out, "after", mode, args.combined)
+        before = run(out, "before", mode, args.combined, args.mixed)
+        after = run(out, "after", mode, args.combined, args.mixed)
         assert before == after, [k for k in before if before[k] != after[k]]
     print("Serial receipts, growth, restart file hashes and executable bits match.")
 
