@@ -132,6 +132,46 @@ static uint64_t private_rss(pid_t pid) {
 #endif
 }
 
+/* An O(1) UPPER BOUND on private_rss, for screening it. statm's resident total
+   counts every resident page, shared ones included, so it is never below
+   Private_Clean plus Private_Dirty: measured on a live production daemon,
+   resident 3,775,632 kB against a private total of 3,749,612 kB. Reading it
+   costs 4.5 us against smaps_rollup's 18 ms on that same 3.6 GB process,
+   because smaps_rollup walks every page table entry and statm does not
+   (C31-R-speed-probe-cost). Return 0 when unavailable, as private_rss does, so
+   the caller falls back to the exact figure rather than skipping the cap. */
+static uint64_t resident_rss(pid_t pid) {
+#ifdef __linux__
+  char path[64], buf[128];
+  int fd, k, i = 0, field = 0;
+  uint64_t pages = 0;
+  const char *d = "/proc/"; char *q = path;
+  while (*d) *q++ = *d++;
+  {
+    char tmp[24]; int t = 0; unsigned long v = (unsigned long)pid;
+    if (v == 0) tmp[t++] = '0';
+    while (v) { tmp[t++] = (char)('0' + (v % 10)); v /= 10; }
+    while (t) *q++ = tmp[--t];
+  }
+  d = "/statm"; while (*d) *q++ = *d++;
+  *q = 0;
+  do fd = open(path, O_RDONLY | O_CLOEXEC); while (fd < 0 && errno == EINTR);
+  if (fd < 0) return 0;
+  do k = (int)read(fd, buf, sizeof buf - 1); while (k < 0 && errno == EINTR);
+  close(fd);
+  if (k <= 0) return 0;
+  buf[k] = 0;
+  /* field 0 is total address space, field 1 the resident total. */
+  while (i < k && field < 1) { if (buf[i] == ' ') field++; i++; }
+  if (field < 1) return 0;
+  while (i < k && buf[i] >= '0' && buf[i] <= '9') { pages = pages * 10 + (uint64_t)(buf[i] - '0'); i++; }
+  if (pages == 0) return 0;
+  return pages * (uint64_t)sysconf(_SC_PAGESIZE);
+#else
+  (void)pid; return 0;
+#endif
+}
+
 static lean_obj_res result(uint8_t status, lean_obj_arg bytes) {
   lean_object *p = lean_alloc_ctor(0, 2, 0);
   lean_ctor_set(p, 0, lean_box(status));
@@ -172,8 +212,10 @@ LEAN_EXPORT lean_obj_res mochid_plan_child(lean_obj_arg f, uint64_t cap, uint32_
   size_t cap_buf = 1 << 16, len = 0;
   uint8_t *buf = malloc(cap_buf);
   int timed_out = 0, read_err = 0, over_mem = 0;
-  /* Short enough that the cap is enforced promptly, long enough to cost nothing
-     over a plan that runs for minutes. */
+  /* Short enough that the cap is enforced promptly. It is only free because the
+     probe is screened: an unscreened smaps_rollup at this interval cost 18 ms
+     every 100 ms per watched child on production's 3.6 GB daemon, which perf
+     put at 6.1% of all daemon CPU (C31-R-speed-probe-cost). */
   const int SAMPLE_MS = 100;
   uint64_t next_sample = 0;
   for (;;) {
@@ -183,7 +225,14 @@ LEAN_EXPORT lean_obj_res mochid_plan_child(lean_obj_arg f, uint64_t cap, uint32_
        Probing smaps_rollup per chunk made a 25 MB reply spend 46 s in probes.
        Leave SAMPLE_MS between completed probes, as the idle poll already does. */
     if (cap && now >= next_sample) {
-      uint64_t rss = private_rss(pid);
+      /* Screen with the O(1) bound and pay for smaps_rollup's page-table walk
+         only when the child might actually be over. The kill decision is
+         unchanged -- it still fires exactly when private_rss exceeds `cap` --
+         because resident_rss is never below private_rss, so a child that
+         passes the screen is under the cap on the exact figure too. A 0 means
+         statm was unavailable, and then the exact probe runs as it used to. */
+      uint64_t rss = resident_rss(pid);
+      if (rss == 0 || rss > cap) rss = private_rss(pid);
       next_sample = mono_ms() + (uint64_t)SAMPLE_MS;
       if (rss > cap) { over_mem = 1; break; }
     }
