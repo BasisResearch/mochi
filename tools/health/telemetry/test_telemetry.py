@@ -47,3 +47,34 @@ assert t.client_stats(clients, 3600, 1)["land"]["nonzero"] == 1
 assert t.client_stats(clients, 3600, 1)["land"]["n"] == 1
 assert secret not in t.page([],3600,clients=clients)
 print("clients OK")
+
+# Upgrade a live-format database and ingest both generations of the protocol.
+import sqlite3
+import tempfile
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory).resolve() / "requests.db"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE samples(id INTEGER PRIMARY KEY,at,op,ms,rss,code,build)")
+        db.execute("INSERT INTO samples VALUES(NULL, 100, 'land', 5, 33, 3, 1997)")
+        c.initialize(db)
+        c.initialize(db)
+        c.record(db, 110, c.parse(b"land 12 44 0 2003"))
+        for at in (150, 170):
+            c.record(db, at, c.parse(f"workspace-new {at} 41 1 2005 kensa failed </script> é".encode()))
+    reports = c.recent(200, path)
+    groups = t.failures(reports, 200, 1)
+    assert len(reports) == 4 and len(groups) == 2
+    assert groups[0] == dict(op="workspace-new", count=2, last=170, ms=170, code=1,
+                             build=2005, project="kensa", message="failed </script> é")
+    assert groups[1]["build"] == 1997 and groups[1]["project"] == "unknown"
+    assert t.failures(reports, 3770, 1) == []
+    page = t.page([], 200, clients=reports)
+    assert "failed </script>" not in page and r"failed \u003c/script>" in page
+for invalid in (b"land 5 6 0 7 foo error", b"land 5 6 1 7 foo/bar error",
+                b"land 5 6 1 7 foo \n", b"land 5 6 1 7 foo " + b"a"*241):
+    try:
+        c.parse(invalid)
+        assert False
+    except ValueError:
+        pass
+print("diagnostics OK")

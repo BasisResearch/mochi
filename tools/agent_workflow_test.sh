@@ -487,14 +487,16 @@ run $M conflicts --json; code 4
 has "$out" "\"id\":\"$F\""; has "$out" '"path":"main.py"'; has "$out" '"open":true'
 # both sides are still there, byte for byte, as a fresh checkout writes them
 run $M workspace new chk --base head; code 0
-[ "$(ls ws/chk/.mochi/conflicts | wc -l)" = 2 ] || fail "expected both sides of main.py on disk"
+[ "$(ls ws/chk/.mochi/conflicts | wc -l)" -eq 2 ] || fail "expected both sides of main.py on disk"
 grep -q 'print(a(), "p")' ws/chk/.mochi/conflicts/* || fail "the first side changed"
 grep -q 'print(a(), "q")' ws/chk/.mochi/conflicts/* || fail "the second side changed"
 # and the 699 shape still refuses: a landing that does write the conflicted path
 printf 'from lib import a\nprint(a(), "ne")\n' > ws/ne/main.py
 run $M land ne --json; code 1; has "$out" "landing refused: your base has conflicts"
 has "$out" "$F main.py"
-run $M refresh ne --json; code 1; has "$out" "refresh refused: your base"
+run $M refresh ne --json; code 1; has "$out" "refresh refused: main still has conflicts"
+has "$out" "$F main.py"; has "$out" "mochi resolve"
+grep -q '"ne"' ws/ne/main.py || fail "refresh changed the edited conflict side"
 run $M workspace new fix --base head; code 0
 printf 'from lib import a\nprint(a(), "pq")\n' > ws/fix/main.py
 run $M resolve $F --workspace fix; code 0

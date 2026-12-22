@@ -52,6 +52,9 @@ td:first-child{font:13px monospace}tbody tr:hover{background:#eff7f2}
 <section><div class="flex"><h2>CLI · all projects</h2><small id="client-count"></small></div>
 <p>Local and remote commands from reporting devices. Latency includes client work and network time. Nonzero exits include conflicts.</p>
 <div class="scroll" id="client-table"></div></section>
+<section><h2>CLI failures</h2>
+<p>Top 100 groups by count, including conflicts. Duration is for the latest occurrence. Client reports are unverified.</p>
+<div class="scroll" id="errors"></div></section>
 <h2>Hosted daemons</h2><p>Server requests across all projects. These may overlap with CLI activity.</p>
 <div id="cards"></div>
 <section id="history">
@@ -138,6 +141,28 @@ function render(){
  function gauge(v,width,tone,format){
   if(v==null)return '—'
   return '<div class="gauge '+tone+'"><span class="track" aria-hidden="true"><span class="fill" style="width:'+width+'%"></span></span><span class="val">'+format(v)+'</span></div>'
+ }
+ const errors=el('errors')
+ errors.replaceChildren()
+ if(!d.errors.length) errors.textContent='No nonzero exits in this window.'
+ else {
+  const table=document.createElement('table')
+  const header=table.createTHead().insertRow()
+  for(const label of ['Count','Command','Project','Build','Exit','Diagnostic','Last UTC','Duration']){
+   const th=document.createElement('th')
+   th.textContent=label
+   header.append(th)
+  }
+  const body=table.createTBody()
+  for(const r of d.errors){
+   const row=body.insertRow()
+   for(const value of [fmt(r.count),r.op,r.project,r.build,r.code,r.message,utc(r.last),ms(r.ms)]){
+    const cell=row.insertCell()
+    cell.textContent=value
+    if(cell.cellIndex===5) cell.style.cssText='white-space:normal;min-width:18em;overflow-wrap:anywhere;text-align:left'
+   }
+  }
+  errors.append(table)
  }
  const clients=Object.entries(d.clients).sort((a,b)=>b[1].n-a[1].n)
  el('client-count').textContent=fmt(clients.reduce((n,[,a])=>n+a.n,0))+' commands'

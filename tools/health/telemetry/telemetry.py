@@ -137,7 +137,7 @@ def trends(rows, builds, current):
 
 def client_stats(samples, now, hours):
     groups = {}
-    for at, op, ms, rss, code, build in samples:
+    for at, op, ms, rss, code, build, *_ in samples:
         if op not in cli_metrics.OPS or not 0 <= now - at < hours * 3600:
             continue
         groups.setdefault(op, []).append(dict(ms=ms, peak_mb=rss or None,
@@ -146,14 +146,30 @@ def client_stats(samples, now, hours):
             for op, records in groups.items()}
 
 
+def failures(samples, now, hours):
+    groups = {}
+    for at, op, ms, _, code, build, *detail in samples:
+        if not code or op not in cli_metrics.OPS or not 0 <= now - at < hours * 3600:
+            continue
+        project, message = detail or (None, None)
+        key = (op, project or "unknown", build, code, message or "Older client · no details")
+        row = groups.setdefault(key, dict(op=op, project=key[1], build=build, code=code,
+                                          message=key[4], count=0, last=-1))
+        row["count"] += 1
+        if at >= row["last"]:
+            row.update(last=at, ms=ms)
+    return sorted(groups.values(), key=lambda r: (-r["count"], -r["last"]))[:100]
+
+
 def page(rows, now, history=None, current=None, clients=()):
     data = {h: snapshot(rows, h) for h in (1, 6, 24)}
     data["hours"] = [summary([r for age, r in rows if age == i]) for i in reversed(range(24))]
     for h in (1, 6, 24):
+        data[h]["errors"] = failures(clients, now, h)
         data[h]["clients"] = client_stats(clients, now, h)
     data.update(at=now, history=history, current=current)
     template = Path(__file__).with_name("telemetry.html").read_text()
-    return template.replace("/*METRICS*/", json.dumps(data, allow_nan=False))
+    return template.replace("/*METRICS*/", json.dumps(data, allow_nan=False).replace("<", "\\u003c"))
 
 
 def main():

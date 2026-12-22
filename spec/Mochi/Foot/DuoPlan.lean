@@ -1,3 +1,5 @@
+import Mochi.Foot.PreviewKeys
+import Mochi.Foot.LandDropKeys
 import Mochi.Foot.DuoMode
 
 /-! Carry a single content preview through both branches of the landing
@@ -16,10 +18,10 @@ def checked (tab : Option TabI) (cache : KeyCache) (R : Rd) (P : SidePatch)
   if on.any (fun i => !R.main.contains i) then none else
   let o := SnapshotArrays.snapshot tab R P (mkWorkspaceB pr.1) on ag it rd
   if R.hasObj (objHash (cobjC.enc o)) then none else
-  let A := WriteTreeMemo.reader (PreviewRd.result R o) o.id
+  let A := WriteTreeMemo.reader (PreviewKeys.result cache R o) o.id
   let added := cache.add o
-  let advanced := UFlatRetry.advance tab cache R o
-  let stored := ReplyTabPlan.landCertified advanced added A o inp json ws dir on pr.2 extra h
+  let advanced := advanceFlatParent added A (UFlatRetry.kept tab R)
+  let stored := LandDropKeys.land advanced added A o inp json ws dir on pr.2 extra h
   if stored.2 then finish advanced added A o stored.1 inp ag it b files else none
 
 theorem checked_sound {R : Rd} {st : FState} {ob lb : ByteArray}
@@ -38,7 +40,7 @@ theorem checked_sound {R : Rd} {st : FState} {ob lb : ByteArray}
     landCheckedOnHKGU P none inp files json ws o l st pr dir ag it rd b on st.nextChange oldExtra = acts := by
   unfold checked at hr
   simp only [SnapshotArrays.snapshot_eq,PatchFlatLand.snapshot_plain_eq tab I hR ht,
-    WriteTreeMemo.reader_eq] at hr
+    PreviewKeys.result_eq cache R _ hc, WriteTreeMemo.reader_eq,LandDropKeys.land_eq _ _ (cache.add_result_valid R hc _)] at hr
   split at hr
   · cases hr
   · next hw =>
@@ -63,6 +65,7 @@ theorem checked_sound {R : Rd} {st : FState} {ob lb : ByteArray}
         rw [he] at hev
         cases hev
         have ht' := UFlatRetry.advance_ok tab I hR ht cache hc obj he Iu hA hu
+        unfold UFlatRetry.advance at ht'
         rw [ReplyTabPlan.landCertified_eq _ Iu hA ht',NativeThin.landCertified_check,
           NativeThin.landCertified_acts,NativeThin.landResult_eq] at hr
         split at hr

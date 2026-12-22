@@ -586,7 +586,7 @@ theorem refuseOpen_all (j : Bool) (ws : String) (cs : List (Nat × List String))
 
 theorem refreshOn_all (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState) (n h : ChangeId) :
     (refreshOn inp j ws o l st n h).all neutralB = true := by
-  unfold refreshOn
+  unfold refreshOn conflictedOn HistoricalRefresh.sync
   dsimp only
   split
   · split
@@ -626,8 +626,8 @@ named in the new base, is still what the agent read. -/
 theorem refresh_reads (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState) (n h : ChangeId)
     (hx : exitOf (refreshOn inp j ws o l st n h) = some exitOk) :
     ∀ p ∈ parseReads inp.reads, fileAt (st.changeView n) p = fileAt (st.changeView h) p := by
-  unfold refreshOn at hx
-  dsimp only at hx
+  unfold refreshOn conflictedOn HistoricalRefresh.sync at hx
+  simp only [fileCache_lookup] at hx
   split at hx
   · split at hx
     · split at hx
@@ -664,7 +664,7 @@ theorem refresh_open (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : 
     (hx : exitOf (refreshOn inp j ws o l st n h) = some exitOpen) :
     (refreshOn inp j ws o l st n h).all printB = true := by
   revert hx
-  unfold refreshOn
+  unfold refreshOn conflictedOn HistoricalRefresh.sync
   dsimp only
   split
   · split
@@ -914,6 +914,34 @@ theorem not_write_of_print {acts : List Action} (h : acts.all printB = true)
   intro hw
   exact absurd (List.all_eq_true.1 h _ hw) (by simp [printB])
 
+namespace HistoricalRefresh
+
+theorem accepted {mine base files target : Workspace} {us uh a b}
+    (h : ¬ ((mine != base) && !(uh.isEmpty && check (· == ·) us uh a b base files target)) = true)
+    (hd : mine ≠ base) :
+    allowed us uh a b (names base) (names files) (names target)
+      (proposed (· == ·) base files) (same (· == ·) base target) = true := by
+  have hok : uh.isEmpty = true ∧ check (· == ·) us uh a b base files target = true := by
+    rw [bne_iff_ne.mpr hd] at h
+    simpa using h
+  exact hok.2
+
+theorem present {base files target : Workspace} {us uh a b} {p bytes}
+    (ha : allowed us uh a b (names base) (names files) (names target)
+      (proposed (· == ·) base files) (same (· == ·) base target) = true)
+    (hp : (p,bytes) ∈ files) :
+    ((overlay (proposed (· == ·) base files) files target).lookup p).isSome = true := by
+  rcases (covered ha).2 p (List.mem_map_of_mem hp) with he | he
+  · exact kv_mem_isSome (List.mem_append_right _ (List.mem_filter.mpr ⟨hp, by simpa using he⟩))
+  · by_cases hedit : p ∈ proposed (· == ·) base files
+    · exact kv_mem_isSome (List.mem_append_right _ (List.mem_filter.mpr ⟨hp, by simpa using hedit⟩))
+    · obtain ⟨⟨q,b'⟩,hq,eq⟩ := List.mem_map.mp he.2
+      change q = p at eq
+      subst q
+      exact kv_mem_isSome (List.mem_append_left _ (List.mem_filter.mpr ⟨hq, by simp [hedit]⟩))
+
+end HistoricalRefresh
+
 set_option maxHeartbeats 2000000 in
 /-- **A refresh removes only files the workspace had not edited.** Every workspace file
 `refreshOn` removes is one whose bytes are still its base view's content at that path -- so
@@ -949,7 +977,7 @@ theorem refreshOn_removes_only_base (inp : Input) (json : Bool) (ws : String) (o
       [event now k fs, Action.exit e].all noRm = true := by
     intro now k fs e; rfl
   revert hs
-  unfold refreshOn
+  unfold refreshOn conflictedOn HistoricalRefresh.sync
   dsimp only
   split
   · -- the base or `main` has conflicts
@@ -966,9 +994,14 @@ theorem refreshOn_removes_only_base (inp : Input) (json : Bool) (ws : String) (o
             Function.comp_def, apply_ite] <;>
           (intro x hx; cases x <;> first | rfl | (revert hx; repeat' split) <;>
             simp [say, outJ])) (pev ..)] at hs
-        obtain ⟨q, b0, hq, hsq, -⟩ := syncActs_rmtree _ _ _ _ hs
+        obtain ⟨q, b0, hq, hsq, hnone⟩ := syncActs_rmtree _ _ _ _ hs
         obtain ⟨b, hb⟩ := mem_lookup q b0 hq
-        exact ⟨q, b, hb, hsq, .inr (.inr (by simpa using hmine))⟩
+        by_cases hd : mkWorkspace (inp.files.filter fun x => !x.1.contains ".mochi")
+            = viewFilesAny st (st.changeView n)
+        · exact ⟨q, b, hb, hsq, .inr (.inr hd)⟩
+        · have hp := HistoricalRefresh.present (HistoricalRefresh.accepted hmine hd) hq
+          simp only [HistoricalRefresh.applyPaths, Thunk.get, bne_iff_ne.mpr hd, ite_true] at hnone
+          exact absurd (Option.isNone_iff_eq_none.mp hnone) (Option.isSome_iff_ne_none.mp hp)
   split
   · intro hs; rw [rmtreesOf_nil_of_print (failA_prints ..)] at hs; cases hs
   split
@@ -1080,6 +1113,44 @@ theorem dropView_lookup_none (W files : List (List String × Bytes))
       · rw [List.lookup_cons, hq]; exact ih hW
       · exact ih hW
 
+open HistoricalRefresh in
+theorem historical_keeps_edit_rest (dir : String) (files base target : Workspace)
+    (p : List String) (bytes : Bytes) (rest : List Action)
+    (hp : files.lookup p = some bytes)
+    (he : p ∈ proposed (· == ·) base files)
+    (hinj : ∀ q, underDir dir q = underDir dir p → q = p)
+    (hrest : rest.all (fun a => noRm a && notWriteAt (underDir dir p) a) = true) :
+    underDir dir p ∉ rmtreesOf (syncActs dir files
+      (overlay (proposed (· == ·) base files) files target) ++ rest) ∧
+      ∀ b', Action.write (underDir dir p) b' ∈ syncActs dir files
+        (overlay (proposed (· == ·) base files) files target) ++ rest → (p,b') ∈ files := by
+  have hs : ∀ a ∈ rest, noRm a = true ∧ notWriteAt (underDir dir p) a = true := fun a ha => by
+    simpa using List.all_eq_true.mp hrest a ha
+  have use := retains (proposed (· == ·) base files) files target p he
+  constructor
+  · rw [rmtreesOf_right (List.all_eq_true.mpr fun a ha => (hs a ha).1)]
+    intro hr
+    obtain ⟨q,_,_,hq,hn⟩ := syncActs_rmtree _ _ _ _ hr
+    rw [hinj q hq.symm] at hn
+    have hm : (p,bytes) ∈ files.filter (·.1 == p) := List.mem_filter.mpr ⟨kv_lookup_mem hp, by simp⟩
+    rw [← use] at hm
+    have hv := kv_mem_isSome (List.mem_filter.mp hm).1
+    rw [Option.isNone_iff_eq_none.mp hn] at hv
+    cases hv
+  · intro b' hw
+    rcases List.mem_append.mp hw with hw | hw
+    · obtain ⟨⟨q,y⟩,hq,hf,hy⟩ := syncActs_write_source _ _ _ _ _ hw
+      change underDir dir q = _ at hf
+      change y = b' at hy
+      have := hinj q hf
+      subst q y
+      have hm : (p,b') ∈ (overlay (proposed (· == ·) base files) files target).filter (·.1 == p) :=
+        List.mem_filter.mpr ⟨hq, by simp⟩
+      rw [use] at hm
+      exact (List.mem_filter.mp hm).1
+    · have := (hs _ hw).2
+      simp [notWriteAt] at this
+
 set_option maxHeartbeats 4000000 in
 /-- **C3 (`refresh_keeps_edits`): a refresh keeps every byte the user wrote.** At a path the
 workspace holds bytes of its OWN at -- bytes that are not its base's checkout -- which the
@@ -1127,11 +1198,10 @@ theorem refresh_keeps_edits (inp : Input) (j : Bool) (ws : String) (o l : Bytes)
   · split
     · exact .inl ⟨by rw [rmtreesOf_nil_of_print (failA_prints ..)]; exact List.not_mem_nil,
         fun b' hw => absurd hw (not_write_of_print (failA_prints ..) _ _)⟩
-    · unfold refreshOn
+    · unfold refreshOn conflictedOn HistoricalRefresh.sync
       dsimp only
       split
-      · -- the base or `main` carries conflicts: either it refuses (prints) or the workspace
-        -- has no edits, which is the second disjunct
+      · -- Clean sync or a checked overlay on the resolved head.
         split
         · split
           · exact .inl ⟨by rw [rmtreesOf_nil_of_print (refuseOpen_prints ..)]; exact List.not_mem_nil,
@@ -1139,7 +1209,62 @@ theorem refresh_keeps_edits (inp : Input) (j : Bool) (ws : String) (o l : Bytes)
           · exact .inl ⟨by rw [rmtreesOf_nil_of_print (failA_prints ..)]; exact List.not_mem_nil,
               fun b' hw => absurd hw (not_write_of_print (failA_prints ..) _ _)⟩
         · next hmine =>
-          exact .inr (by simpa using hmine)
+          by_cases hd : mkWorkspace (inp.files.filter fun x => !x.1.contains ".mochi")
+              = viewFilesAny st (st.changeView n)
+          · exact .inr hd
+          have ha := HistoricalRefresh.accepted hmine hd
+          split
+          · exact .inl ⟨by rw [rmtreesOf_nil_of_print (failA_prints ..)]; exact List.not_mem_nil,
+              fun b' hw => absurd hw (not_write_of_print (failA_prints ..) _ _)⟩
+          · refine .inl ?_
+            simp only [List.append_assoc, HistoricalRefresh.applyPaths, Thunk.get, bne_iff_ne.mpr hd, ite_true]
+            refine historical_keeps_edit_rest _ _ _ _ _ _ _ hp ?_ hinj ?_
+            · rcases (HistoricalRefresh.covered ha).2 p (List.mem_map_of_mem (kv_lookup_mem hp)) with he | he
+              · exact he
+              · -- The base itself witnesses presence of every untouched path.
+                let old := { st with head := st.snaps.getD n {} }
+                have hg := hgone old
+                change (dropView (viewFilesAny st (st.changeView n)) inp.files _
+                    (recreated ((st.changeView n).get treePath).treeOps.toList
+                      ((st.changeView n).get treePath).treeOps.toList)).lookup p = none at hg
+                rw [(HistoricalRefresh.covered ha).1] at hg
+                have empty (W files : Workspace) (atBase : List String → Option Bytes) :
+                    dropView W files atBase [] = W := by simp [dropView]
+                rw [empty] at hg
+                obtain ⟨⟨q,b⟩,hq,eq⟩ := List.mem_map.mp he.1
+                change q = p at eq
+                subst q
+                have hv := kv_mem_isSome hq
+                rw [hg] at hv
+                cases hv
+            · -- Neither metadata marker can alias a workspace file.
+              have hmodes : underDir (wsDir ws) p ≠ modesFile (wsDir ws) := by
+                intro hq
+                have h2 := hinj [".mochi", "modes"] (by
+                  show underDir (wsDir ws) [".mochi", "modes"] = underDir (wsDir ws) p
+                  rw [hq]; simp only [underDir, pathStr, modesFile, String.intercalate]
+                  rw [String.append_assoc]; rfl)
+                rw [← h2] at hm
+                simp at hm
+              simp only [refreshMark, List.cons_append, List.all_cons, List.all_nil,
+                Bool.and_eq_true, Bool.and_true]
+              refine ⟨⟨safeWrite_noRm _ _,
+                notWriteAt_safeWrite (fun hq => hbase hq.symm) _⟩,
+                ⟨safeWrite_noRm _ _, notWriteAt_safeWrite (fun hq => hmodes hq.symm) _⟩, ?_⟩
+              rw [all_and]
+              simp only [Bool.and_eq_true]
+              constructor
+              · cases j <;> repeat' split <;>
+                  (simp [noRm, outJ, say, event, List.all_map, List.all_append,
+                        Function.comp_def] <;>
+                    try (try refine ⟨?_, ?_⟩) <;>
+                    try (intros; subst_vars; first | rfl | (split <;> rfl)))
+              · cases j <;> repeat' split <;>
+                  (simp [notWriteAt, outJ, say, event, List.all_map, List.all_append,
+                        Function.comp_def] <;>
+                    try (try refine ⟨?_, ?_⟩) <;>
+                    try (intros; subst_vars; first | rfl | (split <;> rfl)))
+
       · split
         · exact .inl ⟨by rw [rmtreesOf_nil_of_print (failA_prints ..)]; exact List.not_mem_nil,
             fun b' hw => absurd hw (not_write_of_print (failA_prints ..) _ _)⟩
@@ -1258,7 +1383,7 @@ theorem refreshOn_prints_of_refusal (inp : Input) (j : Bool) (ws : String) (o l 
     (hx : exitOf (refreshOn inp j ws o l st n h) ≠ some exitOk) :
     (refreshOn inp j ws o l st n h).all printB = true := by
   revert hx
-  unfold refreshOn
+  unfold refreshOn conflictedOn HistoricalRefresh.sync
   dsimp only
   split
   · split

@@ -443,7 +443,7 @@ theorem refreshOn_replyOnly_or_ok (inp : Input) (json : Bool) (ws : String) (o l
       exitOf (acts ++ [a, .exit k]) = some k := by
     intro acts a k; unfold exitOf; simp [List.foldl_append]
   generalize hG : refreshOn inp json ws o l st n h = A
-  unfold refreshOn at hG
+  unfold refreshOn conflictedOn at hG
   dsimp only at hG
   try dsimp only at hG
   split at hG

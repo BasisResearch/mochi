@@ -285,7 +285,7 @@ theorem exitSet_mergeThen (json : Bool) (a1 r : List Action) (h : ExitSet r) :
 set_option maxHeartbeats 1000000 in
 theorem exitSet_refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
     (st : FState) (n h : ChangeId) : ExitSet (refreshOn inp json ws o l st n h) := by
-  unfold refreshOn
+  unfold refreshOn conflictedOn
   dsimp only
   split
   · split

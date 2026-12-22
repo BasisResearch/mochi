@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.Sha256Dense
 import Mochi.BuildCache.Core
 
 /-!
@@ -67,10 +68,21 @@ def writeAtomic (f : FilePath) (b : ByteArray) : IO Unit := do
   IO.FS.writeBinFile tmp b
   IO.FS.rename tmp f
 
+/-- Use the existing verified dense implementation to name workspace blobs.
+The independent byte comparison on a cache hit remains mandatory. -/
+def blobName (b : ByteArray) : String :=
+  Hash.Sha256.Hex.encode (Mochi.Impl.Fast.Sha256Dense.sha256 b)
+
+theorem blobName_eq (b : ByteArray) : blobName b = sha256Hex b := by
+  rw [blobName, Mochi.Impl.Fast.Sha256Dense.sha256_eq, Mochi.Impl.Fast.Sha256R.sha256_eq]
+  rfl
+
+#print axioms blobName_eq
+
 /-- A blob holding exactly `b`, in `dir`: the existing one if its bytes are `b`,
 else written (once, read-only). `none` if it could not be written. -/
 def putBytes (dir : FilePath) (b : ByteArray) : IO (Option FilePath) := do
-  let h := sha256Hex b
+  let h := blobName b
   let f := blobPath dir h
   try
     if ← f.pathExists then

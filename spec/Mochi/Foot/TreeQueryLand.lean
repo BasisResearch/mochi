@@ -1,7 +1,9 @@
+import Mochi.Foot.PreviewKeys
+import Mochi.Foot.LandDropKeys
 import Mochi.Foot.TreeQueryReader
 import Mochi.Foot.TreeQueryAdmission
 import Mochi.Foot.LocalLandPrepared
-import Mochi.Shell.TreeQueryFlat
+import Mochi.Foot.BranchPreview
 
 set_option maxHeartbeats 2000000
 
@@ -33,10 +35,10 @@ def checked (tab : Option TabI) (cache : KeyCache) (R N : Rd) (P : SidePatch)
   if on.any (fun i => !N.main.contains i) then none else
   let o := SnapshotArrays.snapshot tab N P (mkWorkspaceB pr.1) on ag it rd
   if N.hasObj (objHash (cobjC.enc o)) then none else
-  let A := WriteTreeMemo.reader (PreviewRd.result N o) o.id
+  let A := WriteTreeMemo.reader (PreviewKeys.result cache N o) o.id
   let added := cache.add o
-  let advanced := advance tab cache N o
-  let stored := ReplyTabPlan.landCertified advanced added A o inp json ws dir on pr.2 extra h
+  let advanced := BranchPreview.advance added A (UFlatRetry.kept tab N)
+  let stored := LandDropKeys.land advanced added A o inp json ws dir on pr.2 extra h
   if stored.2 then
     if !(PreviewRd.modeEditsRd A inp).isEmpty then none else
     if UFlatRetry.retry advanced added A ag it b files == some (some o.id) then some (stored.1,o) else none
@@ -80,7 +82,8 @@ theorem checked_map {R : Rd} {st : FState} {ob lb : ByteArray}
   have hm : (TreeReadMap.reader (TreePastSafe.retain index) R).main = R.main := rfl
   have hh : (TreeReadMap.reader (TreePastSafe.retain index) R).hasObj = R.hasObj := rfl
   unfold checked ReplyTabPlan.checked
-  simp only [hs,WriteTreeMemo.reader_eq,hm,hh]
+  have kv : cache.Valid (TreeReadMap.reader (TreePastSafe.retain index) R) := hc
+  simp only [hs,PreviewKeys.result_eq cache _ _ kv,WriteTreeMemo.reader_eq,hm,hh]
   split
   · simp_all only [ite_true,Option.map_none]
   · split
@@ -98,11 +101,22 @@ theorem checked_map {R : Rd} {st : FState} {ob lb : ByteArray}
         have hh' : R.hasObj (objHash (cobjC.enc (UntouchedRd.snapshot R P (mkWorkspaceB pr.1) on ag it rd))) = false := by
           rw [← ho]
           exact Bool.eq_false_iff.mpr hh
-        obtain ⟨u,_,hA,Iu,_,ob2,lb2,hlu⟩ := UntouchedRd.result_ok hl I hR P (mkWorkspaceB pr.1) on ag it rd hm' hh'
-        rw [← ho] at hA
+        obtain ⟨u,hext,hA,Iu,_,ob2,lb2,hlu⟩ := UntouchedRd.result_ok hl I hR P (mkWorkspaceB pr.1) on ag it rd hm' hh'
+        rw [← ho] at hA hext
         have hadv := advance_eq (TreePastSafe.retain index) (TreePastSafe.retain_id index) tab cache R o hf' Vp hlu Iu hA hc
-        dsimp only [o] at hadv
-        simp only [hadv,ha,hstored,TreeReadMap.flatRetry (TreePastSafe.retain index) _ Vp,
+        have hv := flatPrefix_extend (UFlatRetry.kept_ok tab ht)
+          (UFlatRetry.kept_main tab hR) I Iu hext
+        have hb := BranchPreview.advance_eq hlu Iu hA (cache.add o)
+          (cache.add_result_valid R hc o) _ hv (TreePastSafe.retain index)
+        have hk : UFlatRetry.kept tab (TreeReadMap.reader (TreePastSafe.retain index) R) =
+            UFlatRetry.kept tab R := rfl
+        unfold advance at hadv
+        dsimp only [o] at hadv hb
+        rw [ha,hk] at hadv
+        have hc' : (cache.add o).Valid (TreeReadMap.reader (TreePastSafe.retain index)
+            (PreviewRd.result R o)) := cache.add_result_valid R hc o
+        dsimp only [o] at hc'
+        simp only [ha,hk,hb,hadv,LandDropKeys.land_eq _ _ hc',hstored,TreeReadMap.flatRetry (TreePastSafe.retain index) _ Vp,
           TreeReadMap.modeEditsRd (TreePastSafe.retain index) _ Vp]
         repeat' split
         all_goals simp_all only [ite_true,ite_false,Option.map_none,Option.map_some]
@@ -258,7 +272,7 @@ theorem acts_candidate {R : Rd} {st : FState} {ob lb : ByteArray}
         let p := actionsPlan a
         let admit := match co with
           | none => admitRd D (TreeGate.checkedReqB req) (RepairGate.baseReqB req) p
-          | some o => TreeQueryAdmission.prepared D N (PreviewRd.result N o) o
+          | some o => TreeQueryAdmission.prepared D N (PreviewKeys.result cache N o) o
               (TreeGate.checkedReqB req) (RepairGate.baseReqB req) p
         if admit then p else RdMachine.compatibilityPlanU prov rows now req S
       | none => RdMachine.compatibilityPlanU prov rows now req S
@@ -309,7 +323,8 @@ theorem nativePlan_eq {D : StoreRd} {st : FState} {ob lb : ByteArray}
               (RepairGate.baseReqB (.agent (.land ws ag it rd json) inp)) (actionsPlan a) := by
           rw [TreeReadMap.result g (TreePastSafe.retain_id _) D.reads o hp]
           exact TreeQueryAdmission.prepared_eq hl I hD g V o he hu Vp _ _ _
-        simp only [hq]
+        have kv : cache.Valid (TreeReadMap.reader g D.reads) := hc
+        simp only [PreviewKeys.result_eq cache _ o kv,hq]
   · rfl
 
 @[noinline] def plan (tab : Option TabI) (cache : KeyCache) (N : Rd) (prov : Bool)

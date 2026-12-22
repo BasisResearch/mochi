@@ -81,10 +81,10 @@ import Mochi.Foot.ConflictsDrops
 import Mochi.Foot.PrepareResolve
 import Mochi.Foot.PlainCheckout
 import Mochi.Foot.MergedCached
-import Mochi.Foot.ForkRows
+import Mochi.Foot.PublicationRows
 import Mochi.Foot.EverydayBasis
 import Mochi.Foot.FullStatusBasis
-import Mochi.Foot.ConflictStatus
+import Mochi.Foot.IndexedConflictStatus
 import Mochi.Foot.ForkFlags
 import Mochi.Foot.RecoverRows
 import Mochi.Foot.CheckoutPrefix
@@ -121,8 +121,9 @@ import Mochi.Remote.PlanXK
 import Mochi.Remote.PlanXKB
 import Mochi.Remote.Limits
 import Mochi.Remote.MappedWriter
+import Mochi.Remote.MappedRetry
 import Mochi.Remote.HotRefresh
-import Mochi.Foot.MappedLand
+import Mochi.Foot.CheckoutMergePacked
 import Mochi.Remote.Projects
 import Mochi.Shell.Store
 import Mochi.Shell.WsNewGuard
@@ -508,8 +509,11 @@ structure Job where
   journalTicket : Nat × Nat := (0,0)
   durable : IO.Ref Bool
   mappedPlan : Option (Nat × ReqB × Mochi.Remote.PlanReplyB.Packed) := none
-  /-- First hot refresh's planning and queue time, only on its single retry. -/
+  /-- First refresh's planning and queue time, only on its single retry. -/
   hotPrior : Option (Nat × Nat) := none
+  /-- Only a first mapped refresh can wake its handler for replacement.
+  The payload is time in the first queue. No plan is sent back. -/
+  mappedRetry : Option (IO.Promise Nat) := none
 
 /-- A request in flight, for its journal line (C27): its kind, when it started
 (monotonic ms), resident memory then and the most seen since (bytes, sampled
@@ -1465,8 +1469,8 @@ theorem planInWith_eq (d : Daemon) (f : Unit → Plan) :
 
 #print axioms planInWith_eq
 
-def planReplyInWith (d : Daemon) (f : Unit → Plan) (onChildEnd : IO Unit := pure ()) : IO (Option (Except String Mochi.Remote.PlanReplyB.Packed)) := do
-  let (st, out) ← planChildRaw (fun _ => Mochi.Remote.ReplanPacketB.planEnc (f ()) ByteArray.empty)
+def planPacketInWith (d : Daemon) (f : Unit → ByteArray) (onChildEnd : IO Unit := pure ()) : IO (Option (Except String Mochi.Remote.PlanReplyB.Packed)) := do
+  let (st, out) ← planChildRaw f
     d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
   onChildEnd
   match st with
@@ -1488,6 +1492,9 @@ def planReplyInWith (d : Daemon) (f : Unit → Plan) (onChildEnd : IO Unit := pu
     -- throwing is `_exit 4`) or a short write.
     logD "the planning child ended without a usable plan: a crash, a non-zero exit (the plan threw) or a short write; refused (NOT the memory cap, C27-R-childcap)"
     return some (.error "plan")
+
+def planReplyInWith (d : Daemon) (f : Unit → Plan) (onChildEnd : IO Unit := pure ()) : IO (Option (Except String Mochi.Remote.PlanReplyB.Packed)) :=
+  planPacketInWith d (fun _ => Mochi.Remote.ReplanPacketB.planEnc (f ()) ByteArray.empty) onChildEnd
 
 theorem planReplyInWith_eq (d : Daemon) (f : Unit → Plan) :
     planReplyInWith d f (pure ()) = planReplyIn d f := rfl
@@ -2825,7 +2832,7 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           let memo ← IO.mkRef Mochi.Remote.ReplanViews.empty
           let job : Job := ⟨← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase, memo,
             Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target, ← IO.mkRef none, checkedHead,
-            ← IO.mkRef none, Mochi.Coord.targetToken h.target, (0,rid), ← IO.mkRef false, none, none⟩
+            ← IO.mkRef none, Mochi.Coord.targetToken h.target, (0,rid), ← IO.mkRef false, none, none, none⟩
           -- C27-R-readlane: a request that writes nothing commutes with the commit
           -- order (`ReadLane.readOnly_outside_commit`), so it is answered from the
           -- bundle it pinned and never takes a ticket. This is what stops a
@@ -3661,9 +3668,9 @@ def publishFlatIn (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (R : Mochi.F
   let old ← f.saved.get
   if (old.map (·.1)) == R.main.back? then return Mochi.Shell.FlatBoot.table old
   let t0 ← IO.monoMsNow
-  let compute := fun (_ : Unit) => Mochi.Foot.ForkRows.advance f.keys.get R old
+  let compute := fun (_ : Unit) => Mochi.Foot.PublicationRows.advance f.keys.get R old
   let result ← if d.child then do
-      let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.ForkRows.produce f.keys.get R old ())
+      let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.PublicationRows.produce f.keys.get R old ())
         d.L.landMemBytes.toUInt64 (min d.L.landHardMs 4000000000).toUInt32
       pure (if code == 0 then Mochi.Foot.FlatPacketRefs.decode old bytes else none)
     else pure none
@@ -3985,6 +3992,10 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
     (job : Job) : IO (Except String FootCandidate) := do
   let aid ← d.nextAttempt.modifyGet fun n => (n,n+1)
   let t0 ← IO.monoMsNow
+  let d := if MappedWriter.offLane job.reqB then
+      {d with L := {d.L with landHardMs := HotRefresh.remaining d.L.landHardMs job.adm t0}}
+    else d
+  if d.L.landHardMs == 0 then return .error "time"
   d.attempts.modify (·.insert aid (t0, ← residentBytes, job, false, t0 + d.L.landHardMs, none))
   try
     if (match job.reqB with | .agent (.wsNew _ none _) _ | .agent (.wsView ..) _ => true | _ => false) then
@@ -4040,20 +4051,12 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
     match req with
     | .agent (.refresh ..) _ => logD s!"foot: refresh planner={strategy} flat={repr (f.flat.map (·.c))}"
     | _ => pure ()
-    -- Install the observational reader before AttemptMemo forces the canonical
-    -- head. MappedRefreshQueries.plan_eq preserves the entire guarded plan.
-    let plan := fun (_ : Unit) =>
-      if flatRefresh && compactRefresh then
-        Mochi.Foot.MappedLand.plan f.flat f.keys.get d.prov rows job.now req S
-      else
-        Mochi.Foot.AttemptMemo.refresh req S fun U =>
-          Mochi.Remote.ResolveSidesRd.addB req U.rd
-            (Mochi.Remote.ResolveSeen.reads req U.rd
-              (Mochi.Remote.ResolveAtomic.guardB req
-                (if flatRefresh then
-                  Mochi.Foot.RefreshTree.plan f.flat f.keys.get d.prov rows job.now req U
-                 else
-                  Mochi.Foot.EverydayIndexed.plan f.flat f.keys.get d.prov rows job.now req U)))
+    -- Complete compact metadata only for land attempts. For merge
+    -- checkout the bounded child encodes packed file payloads directly.
+    let plan := fun (_ : Unit) => Mochi.Foot.CheckoutMergePacked.current
+      flatRefresh compactRefresh f.flat f.keys.get d.prov rows job.now req S
+    let packet := fun (_ : Unit) => Mochi.Foot.CheckoutMergePacked.packet
+      flatRefresh compactRefresh f.flat f.keys.get d.prov rows job.now req S
     if (← IO.getEnv "MOCHID_REFRESH_PHASES").isSome then
       refreshPhases f.keys.get f.flat rows job.now (Mochi.Foot.AttemptMemo.snapshot S) req
     if (← IO.getEnv "MOCHID_REFRESH_MEM").isSome then
@@ -4109,7 +4112,7 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
     if left == 0 then return .error "time"
     let short := { d with L := { d.L with landHardMs := left } }
     let found ← if d.child then
-        inPlanningChild d aid (planReplyInWith short plan (planningParent d aid))
+        inPlanningChild d aid (planPacketInWith short packet (planningParent d aid))
       else pure none
     let result ← match found with
       | some r => pure r
@@ -4151,8 +4154,8 @@ def stopFootJob (job : Job) (why msg : String) : IO Unit := do
   job.noteRefusal why
   job.answer.resolve (renderB job.rt (.fail msg))
 
-/-- The pool has a separate writer slot. A refresh tries once and never
-waits for capacity. An expired child or an old generation is terminal. -/
+/-- One pool reservation per preparation. Expiry and lack of capacity
+are terminal. A moved generation is handled at writer dispatch. -/
 def submitFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) : IO Unit := do
   if readOnlyCmd job.req then
     poolTake d
@@ -4175,10 +4178,13 @@ def submitFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) 
       return ← stopFootJob job "pool-full" "refresh planning pool busy. Nothing written. Retry later.\n"
     let t ← IO.monoMsNow
     let attempt ← try
+        logD s!"mapped-refresh attempt={if job.hotPrior.isSome then 2 else 1} gen={P.gen} budget_ms={HotRefresh.remaining d.L.landHardMs job.adm t} request_id={job.journalTicket.2}"
         planFoot d {f with flat := P.flat} P.snapshot P.rows job
       finally poolDrop d
     let elapsed := (← IO.monoMsNow) - t
-    job.phase.set s!" plan_ms={elapsed} off_lane=true"
+    job.planMs.set elapsed
+    let first := (job.hotPrior.map Prod.fst).getD elapsed
+    job.phase.set s!" plan_ms={first} replan_ms={if job.hotPrior.isSome then elapsed else 0} off_lane=true"
     let result := match ← job.refused.get with
       | some why => Except.error why
       | none => attempt
@@ -4192,6 +4198,19 @@ def submitFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) 
       ready := {job with mappedPlan := some (P.gen,req,p)}
   unless ← enqueueFoot d ready ticket do
     stopFootJob job "queue-full" "Writer busy or preparation overtaken. Nothing written. Retry later.\n"
+
+/-- The handler retains admission until this task retires, even when the
+watchdog replies first. The first preparation has returned and released
+its slot before the replacement begins. Reuse the original request only. -/
+def prepareFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) : IO Unit := do
+  unless MappedWriter.offLane job.reqB do return ← submitFoot d f P job
+  let wake ← IO.Promise.new
+  submitFoot d f P {job with mappedRetry := some wake}
+  let some queue ← IO.waitAny [wake.result?, job.answer.result?.map (fun _ => none) (sync := true)]
+    | return
+  let some latest ← f.pub.get
+    | return ← stopFootJob job "unavailable" "No snapshot for refresh. Nothing written. Retry later.\n"
+  submitFoot d f latest {job with hotPrior := some (← job.planMs.get, queue)}
 
 /-- The new snapshot machine uses exactly the old WAL calls and durability
 boundaries. A child plan enters via the proved constant-planner step. -/
@@ -4210,7 +4229,8 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let some job ← receiveFoot d | return
     let turn ← IO.monoMsNow
     journalTurn d job turn
-    job.phase.modify fun s => s ++ s!" queue_ms={turn - job.journalTicket.1}"
+    let queue := turn - job.journalTicket.1 + (job.hotPrior.map Prod.snd).getD 0
+    job.phase.modify fun s => s ++ s!" queue_ms={queue}"
     if let .agent (.resolve ..) _ := job.reqB then
       let rows := (← f.pub.get).bind (·.rows)
       if ← coordinationCheck d job (fun q intent inp state now events => Id.run do
@@ -4251,15 +4271,25 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let rows := if usesRows job.req then pub.bind (·.rows) else none
     let current := {f with flat := (pub.map (·.flat)).getD f.flat}
     let start ← IO.monoMsNow
+    let decision := MappedRetry.route job.reqB (pub.map (·.gen)) job.mappedPlan
+      job.hotPrior.isSome d.L.landHardMs job.adm start
     let result : Except String FootCandidate ←
-      match MappedWriter.dispatch job.reqB (pub.map (·.gen)) job.mappedPlan with
-      | .refuse =>
+      match decision with
+      | .replace =>
         journalStage d "stale"
-        pure (.error "stale")
-      | .commit (req,plan) =>
-        job.phase.modify fun s => s ++ s!" dispatch_ms={start - turn} replan_ms=0"
+        match job.mappedRetry with
+        | some wake => wake.resolve queue
+        | none => stopFootJob job "stale" "Main changed during refresh. Nothing written. Retry refresh.\n"
+        return ← workerFoot d f F s none
+      | .stale => pure (.error "stale")
+      | .expired => pure (.error "time")
+      | .invalid =>
+        stopFootJob job "invalid-plan" "Missing refresh plan or publication. Nothing written.\n"
+        return ← workerFoot d f F s none
+      | .accept (req,plan) =>
+        job.phase.modify fun s => s ++ s!" dispatch_ms={start - turn}"
         pure (.ok (.plan req plan))
-      | .plan =>
+      | .ordinary =>
         journalStage d "plan"
         let r ← planFoot d current S rows job
         let stop ← IO.monoMsNow
@@ -4514,7 +4544,7 @@ def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false)
   cand.resolve .unplanned
   return ⟨← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
     ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty,
-    adoptWorkspace, ← IO.mkRef none, checkedHead, ← IO.mkRef none, lease, (0,rid), ← IO.mkRef false, none, none⟩
+    adoptWorkspace, ← IO.mkRef none, checkedHead, ← IO.mkRef none, lease, (0,rid), ← IO.mkRef false, none, none, none⟩
 
 
 /-- C31-R-tree-gate-early: refuse a duplicate-path landing BEFORE it is queued.
@@ -4806,7 +4836,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
           return
         -- Full/older clients need the same exact basis as compact status.
         -- FullStatusBasis.plan_eq identifies the complete old mapped plan;
-        -- unavailable/conflicted bases retain the original router below.
+        -- IndexedConflictStatus.machine_eq covers a missing dictionary.
         if let (.agent (.status ws j) inp, .ok D) := (reqB, P.snapshot.rd) then
           if let some (.change n) := Mochi.Impl.Agent.Base.parse inp.base.toList then
             if D.reads.main.contains n then
@@ -4832,7 +4862,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
                 -- Share the original hard deadline. Oversize, cap and child
                 -- failures have already returned above. Never plan on the writer.
                 serveFootWire d rid c (fun _ => renderB rt
-                  (Mochi.Foot.ConflictStatus.plan P.flat f.keys.get D.reads n j ws inp).reply) (some deadline)
+                  (Mochi.Foot.IndexedConflictStatus.plan P.flat f.keys.get D.reads n j ws inp).reply) (some deadline)
                 endReq d rid h.target "answered"
                 return
         if let .agent (.conflicts json) _ := reqB then
@@ -4858,7 +4888,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
             -- preparation is still running. Keep admission until retirement.
             if MappedWriter.offLane reqB || readOnlyCmd job.req then
               let prep ← IO.asTask (prio := .dedicated) do
-                try submitFoot d f P job
+                try prepareFoot d f P job
                 catch _ => stopFootJob job "preparation" "Planning failed before submission. Nothing written.\n"
               try
                 sendCloseB c (← IO.wait job.answer.result!)

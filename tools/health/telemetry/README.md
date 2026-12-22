@@ -8,8 +8,12 @@ All mochid and mochid-project units contribute anonymous summaries. The CLI
 panel is independent of the registry. Updated clients send one best-effort
 HTTPS POST on normal completion, including local and private stores. Set
 MOCHI_TELEMETRY=0 to disable. Payload fields are a fixed operation label,
-elapsed ms, peak RSS in MiB, exit code and client build. No paths, workspace
-or project names, contents, host IDs or credentials. Transport exposes the
+elapsed ms, peak RSS in MiB, exit code and client build. On nonzero exits, newer clients also send the hosted project label when known
+and up to 240 characters of diagnostic text. These public messages can contain
+workspace names, paths or other project data. Filtering common credential
+markers is best effort. Disable reporting for sensitive work. Update the Caddy
+body limit (1200 bytes) and restart the collector before publishing clients.
+The collector adds nullable columns on startup. Old reports retain exit codes only. Transport exposes the
 source IP to the receiver. Version probes, early mread execs, offline machines
 and systems without /usr/bin/curl or /run/current-system/sw/bin/curl do not report. Never add the two panels.
 Reports are unauthenticated and unverified. Store at most 100255 samples

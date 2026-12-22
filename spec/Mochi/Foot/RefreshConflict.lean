@@ -41,83 +41,139 @@ theorem toW_filterPath (files : WorkspaceB) :
     WorkspaceB.toW (files.filter fun x => !x.1.contains ".mochi") = files.toW.filter (fun x => !x.1.contains ".mochi") := by
   simp only [WorkspaceB.toW, List.filter_map, Function.comp_def]
 
-def readConflicted (R : Rd) (inp : Input) (files : WorkspaceB) (json : Bool) (ws : String)
-    (n h : Nat) (us uh : List (Nat × List String)) : List Action :=
+open HistoricalRefresh in
+theorem names_toW (w : WorkspaceB) : names w = names w.toW := by
+  simp [names, WorkspaceB.toW, Function.comp_def]
+
+open HistoricalRefresh in
+theorem same_toW (u v : WorkspaceB) :
+    same eqB u v = same (· == ·) u.toW v.toW := by
+  funext p
+  simp only [same, PathCache.firstMap_get, lookup_toW]
+  cases u.lookup p <;> cases v.lookup p <;> try rfl
+  apply Bool.eq_iff_iff.mpr
+  simp [eqB_iff]
+
+open HistoricalRefresh in
+theorem check_toW (us uh a b) (u v w : WorkspaceB) :
+    check eqB us uh a b u v w = check (· == ·) us uh a b u.toW v.toW w.toW := by
+  simp only [check, proposed, names_toW, same_toW]
+
+open HistoricalRefresh in
+theorem destination_toW (dirty) (u v w : WorkspaceB) :
+    WorkspaceB.toW (destination eqB dirty u v w) =
+      destination (· == ·) dirty u.toW v.toW w.toW := by
+  cases dirty
+  · rfl
+  · simp only [destination, ite_true, proposed, names_toW, same_toW, overlay,
+      WorkspaceB.toW, List.map_append, List.filter_map, Function.comp_def]
+
+namespace CheckedOverlay
+open Mochi.Impl.Agent.HistoricalRefresh
+
+private theorem same_iff (a b : Workspace) (p : List String) :
+    same (· == ·) a b p = true ↔ a.lookup p = b.lookup p := by
+  simp only [same, PathCache.firstMap_get]
+  cases a.lookup p <;> cases b.lookup p <;> simp
+
+/-- Success requires the exact checkout bytes on every historically
+undecided path. The resolved head supplies the whole replacement. -/
+theorem checked_side {us uh a b} {base files target : Workspace}
+    (h : check (· == ·) us uh a b base files target = true) (x) (hx : x ∈ us) :
+    files.lookup x.2 = base.lookup x.2 ∧
+    (destination (· == ·) true base files target).filter (·.1 == x.2) =
+      target.filter (·.1 == x.2) := by
+  obtain ⟨hn, hb, _⟩ := (resolved h).2 x hx
+  constructor
+  · symm
+    apply (same_iff ..).mp
+    apply Classical.byContradiction
+    intro he
+    exact hn (List.mem_filter.mpr ⟨List.mem_append_left _ hb, by simp [Bool.eq_false_iff.mpr he]⟩)
+  · simp only [destination, ite_true, overlay, List.filter_append, List.filter_filter]
+    have no : (files.filter fun y => y.1 == x.2 &&
+        (proposed (· == ·) base files).contains y.1) = [] := by
+      apply List.filter_eq_nil_iff.mpr
+      intro y _
+      by_cases hy : y.1 = x.2 <;> simp [hy, hn]
+    rw [no, List.append_nil]
+    apply List.filter_congr
+    intro y _
+    by_cases hy : y.1 = x.2 <;> simp [hy, hn]
+
+/-- An edit includes a one-sided absence. No edit can overlap a changed
+upstream value. The entire local slice survives, including an empty slice. -/
+theorem checked_edit {us uh a b} {base files target : Workspace}
+    (h : check (· == ·) us uh a b base files target = true) (p : List String)
+    (hp : p ∈ names base ∨ p ∈ names files)
+    (hd : base.lookup p ≠ files.lookup p) :
+    base.lookup p = target.lookup p ∧
+    (destination (· == ·) true base files target).filter (·.1 == p) =
+      files.filter (·.1 == p) := by
+  have he : p ∈ proposed (· == ·) base files :=
+    List.mem_filter.mpr ⟨List.mem_append.mpr hp, by
+      have hs := Bool.eq_false_iff.mpr (mt (same_iff base files p).mp hd)
+      simp [hs]⟩
+  refine ⟨(same_iff ..).mp ?_, retains _ _ _ p he⟩
+  simp only [check, allowed, Bool.and_eq_true] at h
+  have hj := List.all_eq_true.mp h.1.2 p he
+  simp only [Bool.and_eq_true] at hj
+  exact hj.1.1.1
+
+end CheckedOverlay
+
+theorem syncIndexedB_eq (dir : String) (files target : WorkspaceB) :
+    HistoricalRefresh.syncIndexed eqB ByteArray.toList dir files target =
+      syncActsB dir files target := by
+  simp only [HistoricalRefresh.syncIndexed, syncActsB, PathCache.firstMap_get]
+
+def readConflictedWith (R : Rd) (inp : Input) (files : WorkspaceB) (json : Bool) (ws : String)
+    (n h : Nat) (us uh : List (Nat × List String)) (old next : Unit → WorkspaceB) : List Action :=
   let dir := wsDir ws
   let mine := mkWorkspaceB (files.filter fun (p,_) => !p.contains ".mochi")
-  if !eqFiles mine (viewFilesAnyB R (some n)) then
+  let base := old ()
+  let dirty := !eqFiles mine base
+  let target := Thunk.mk next
+  let paths := Thunk.mk fun _ => HistoricalRefresh.proposed eqB base files
+  if dirty && !(uh.isEmpty && HistoricalRefresh.checkPaths eqB us uh
+      ((baseGetRd R (some n)) treePath).treeOps.toList
+      ((baseGetRd R (some h)) treePath).treeOps.toList base files target.get paths.get) then
     if us.isEmpty then refuseOpen json (wsId ws) uh else
-    failA json (s!"refresh refused: your base (change {n}) has conflicts (" ++
-      ", ".intercalate (us.map fun (f,p) => s!"F{f} {pathStr p}") ++
-      ") and your workspace has edits on it. Resolve them (write what all sides meant, then mochi resolve F<n> ... --workspace " ++
-      wsId ws ++ "), or make a workspace on main (mochi workspace new NAME --base head) and copy your edits into it")
+    failA json (HistoricalRefresh.explain ws n us uh)
   else if !(moved R n h inp.reads).isEmpty then
     failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
   else
-    syncActsB dir files (viewFilesAnyB R (some h)) ++
+    HistoricalRefresh.syncIndexed eqB ByteArray.toList dir files (HistoricalRefresh.applyPaths dirty paths files target.get) ++
     refreshMark dir ((baseGetRd R (some h)) treePath).treeOps.toList (Base.change h) ++
     (if json then [outJ (.obj [("ok",.bool true),("workspace",.str (wsId ws)),("from",.num n),
       ("base",.num h),("conflicted",.arr (uh.map fun (_,p) => .str (pathStr p))),("exit",.num exitOk)])]
-     else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
+     else [say (HistoricalRefresh.movedText dirty ws n h)] ++
        uh.map fun (_,p) => say s!"conflicted on main: {pathStr p} (mochi conflicts)\n") ++
     [event inp.now "refresh" [("workspace",.str (wsId ws)),("from",.num n),("base",.num h)],.exit exitOk]
+
+def readConflicted (R : Rd) (inp : Input) (files : WorkspaceB) (json : Bool) (ws : String)
+    (n h : Nat) (us uh : List (Nat × List String)) : List Action :=
+  readConflictedWith R inp files json ws n h us uh
+    (fun () => viewFilesAnyB R (some n)) (fun () => viewFilesAnyB R (some h))
 
 def stateConflicted (st : FState) (inp : Input) (json : Bool) (ws : String)
     (n h : Nat) (us uh : List (Nat × List String)) : List Action :=
-  let dir := wsDir ws
-  let mine := mkWorkspace (inp.files.filter fun (p,_) => !p.contains ".mochi")
-  if mine != Agent.viewFilesAny st (st.changeView n) then
-    if us.isEmpty then refuseOpen json (wsId ws) uh else
-    failA json (s!"refresh refused: your base (change {n}) has conflicts (" ++
-      ", ".intercalate (us.map fun (f,p) => s!"F{f} {pathStr p}") ++
-      ") and your workspace has edits on it. Resolve them (write what all sides meant, then mochi resolve F<n> ... --workspace " ++
-      wsId ws ++ "), or make a workspace on main (mochi workspace new NAME --base head) and copy your edits into it")
-  else if !((parseReads inp.reads).filter fun p => fileAt (st.changeView n) p != fileAt (st.changeView h) p).isEmpty then
-    failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
-  else
-    syncActs dir inp.files (Agent.viewFilesAny st (st.changeView h)) ++
-    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
-    (if json then [outJ (.obj [("ok",.bool true),("workspace",.str (wsId ws)),("from",.num n),
-      ("base",.num h),("conflicted",.arr (uh.map fun (_,p) => .str (pathStr p))),("exit",.num exitOk)])]
-     else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
-       uh.map fun (_,p) => say s!"conflicted on main: {pathStr p} (mochi conflicts)\n") ++
-    [event inp.now "refresh" [("workspace",.str (wsId ws)),("from",.num n),("base",.num h)],.exit exitOk]
+  conflictedOn st inp json ws n h us uh
 
-/-- Reuse each view's lazy path/content index across the loop. -/
+/-- The shared loaded branch already indexes both views. -/
 def stateConflictedM (st : FState) (inp : Input) (json : Bool) (ws : String)
     (n h : Nat) (us uh : List (Nat × List String)) : List Action :=
-  let nc := Agent.fileCache (st.changeView n)
-  let hc := Agent.fileCache (st.changeView h)
-  let dir := wsDir ws
-  let mine := mkWorkspace (inp.files.filter fun (p,_) => !p.contains ".mochi")
-  if mine != Agent.viewFilesAny st (st.changeView n) then
-    if us.isEmpty then refuseOpen json (wsId ws) uh else
-    failA json (s!"refresh refused: your base (change {n}) has conflicts (" ++
-      ", ".intercalate (us.map fun (f,p) => s!"F{f} {pathStr p}") ++
-      ") and your workspace has edits on it. Resolve them (write what all sides meant, then mochi resolve F<n> ... --workspace " ++
-      wsId ws ++ "), or make a workspace on main (mochi workspace new NAME --base head) and copy your edits into it")
-  else if !((parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p).isEmpty then
-    failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
-  else
-    syncActs dir inp.files (Agent.viewFilesAny st (st.changeView h)) ++
-    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
-    (if json then [outJ (.obj [("ok",.bool true),("workspace",.str (wsId ws)),("from",.num n),
-      ("base",.num h),("conflicted",.arr (uh.map fun (_,p) => .str (pathStr p))),("exit",.num exitOk)])]
-     else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
-       uh.map fun (_,p) => say s!"conflicted on main: {pathStr p} (mochi conflicts)\n") ++
-    [event inp.now "refresh" [("workspace",.str (wsId ws)),("from",.num n),("base",.num h)],.exit exitOk]
+  conflictedOn st inp json ws n h us uh
 
-@[csimp] theorem stateConflicted_eq_M : @stateConflicted = @stateConflictedM := by
-  funext st inp json ws n h us uh
-  unfold stateConflictedM
-  simp only [Agent.fileCache_lookup] <;> rfl
-
+@[csimp] theorem stateConflicted_eq_M : @stateConflicted = @stateConflictedM := rfl
 
 theorem readConflicted_eq {R : Rd} {st : FState} (hR : R.Agrees st) (I : st.Inv)
     (inp : Input) (files : WorkspaceB) (hfiles : files.toW = inp.files)
     (json : Bool) (ws : String) (n h : Nat) (us uh : List (Nat × List String)) :
     readConflicted R inp files json ws n h us uh = stateConflicted st inp json ws n h us uh := by
-  simp only [readConflicted, stateConflicted, eqFiles_eq, mkWorkspaceB_toW, toW_filterPath,
+  simp only [readConflicted, readConflictedWith, stateConflicted, conflictedOn, Thunk.get,
+    HistoricalRefresh.checkPaths_proposed, HistoricalRefresh.applyPaths_proposed,
+    syncIndexedB_eq, HistoricalRefresh.sync, check_toW, destination_toW, Agent.fileCache_lookup, eqFiles_eq, mkWorkspaceB_toW, toW_filterPath,
     viewFilesAnyB_eq hR I, syncActsB_eq, moved_eq hR I, hfiles,
     -- the refresh's own two writes are the same list on both sides: the reader answers the
     -- base's tree as the loaded state's view does (C27-R-refresh-drops-modes)

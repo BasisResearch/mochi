@@ -1448,9 +1448,12 @@ namespace ForgeCli
 export Mochi.Forge.CliText (field str arr who pad lpad changeLine blameText logLines historyText)
 end ForgeCli
 
+private initialize reportRemote : IO.Ref (Option String) ← IO.mkRef none
+
 /-- `mochi blame PATH | history PATH | log [-n N] | show N|PATH --remote URL` (each with `--json`):
 the forge's read endpoints as commands, C31-G6 and C27-T-M2. -/
 def remoteRead (url : String) (args : List String) : IO (Option UInt32) := do
+  reportRemote.set (some url)
   let json := args.contains "--json"
   let args := args.filter fun a => a != "--json" && a != "--fresh"
   let base := if url.endsWith "/" then (url.dropEnd 1).toString else url
@@ -1602,6 +1605,22 @@ def performQuiet (acts : List Action) : IO UInt32 := do
   let acts := acts.filter fun a => match a with | .out _ => false | _ => true
   return codeOf acts (← performAll acts)
 
+/-- A follow-up refresh must run the same workspace preflight, name checks
+and mode restoration as an explicit refresh. Keep its output separate from
+the original command's reply. A failed probe never authorizes a resolve. -/
+private def refreshForResolve (url ws : String) : IO Bool := do
+  let flags := (← mainArgs.get).filter fun a =>
+    a == "--mapped" || a == "--no-mapped" || a == "--project-override"
+  let args := ["refresh", ws, "--json", "--remote", url] ++ flags
+  let r ← try
+    IO.Process.output
+      { cmd := (← IO.appPath).toString, args := args.toArray,
+        env := #[("MOCHI_AUTO_UPGRADE", some "0"), ("MOCHI_TELEMETRY", some "0")] }
+  catch _ => return false
+  if r.exitCode != 0 then return false
+  if !r.stderr.isEmpty then (← IO.getStderr).putStr r.stderr
+  return true
+
 open Mochi.Fields.ResolvePlan in
 /-- The end of a typed follow-up: `refresh` the workspace, write `files` into
 it, and `resolve` the open file items of the paths `cs` with landing `c`. -/
@@ -1609,9 +1628,7 @@ def resolveTyped (url ws : String) (c : Nat) (cs : List String)
     (files : List (List String × List UInt8)) (intent : String) (code : UInt32) : IO UInt32 := do
   let err ← IO.getStderr
   let paths := ", ".intercalate cs
-  let rcmd := Mochi.Impl.Agent.ACmd.refresh ws false
-  let some racts ← remoteSend url rcmd (← agentInput rcmd) | return code
-  if codeOf racts (← performAll racts) != 0 then return code
+  unless ← refreshForResolve url ws do return code
   let ccmd := Mochi.Impl.Agent.ACmd.conflicts true
   let some cacts ← remoteSend url ccmd (← agentInput ccmd) | return code
   let some fids := (parseJ (outText cacts)).bind (fileIds · cs) | do
@@ -1623,6 +1640,21 @@ def resolveTyped (url ws : String) (c : Nat) (cs : List String)
   let scmd := Mochi.Impl.Agent.ACmd.resolve (fids ++ [s!"L{c}"]) ws intent [] false
   let some sacts ← remoteSend url scmd (← agentInput scmd) | return code
   return codeOf sacts (← performAll sacts)
+
+/-- A retried resolve can land a trailing mode change. Its id is
+already in the committed JSON reply. Suppress only the duplicate text
+announcement for that exact id, leaving every effect and error intact. -/
+private def retryJson (acts : List Action) : List Action := Id.run do
+  let some body := (acts.findSome? fun a => match a with
+    | .out b => String.fromUTF8? ⟨b.toArray⟩
+    | _ => none) | return acts
+  let some j := Mochi.Forge.Json.parse body.trimAscii.toString.toList | return acts
+  let some (.bool true) := Mochi.Impl.Agent.Workspaces.field j "committed" | return acts
+  let some n := Mochi.Impl.Agent.Workspaces.numF j "change" | return acts
+  let notice := s!"change {n} landed\n".toUTF8.toList
+  return acts.filter fun a => match a with
+    | .out b => b != notice
+    | _ => true
 
 /-- **C27-R-resolve-race.** A resolve is refused outright when the landing it would make
 comes out flagged, and one way that happens is not the resolver's fault: the resolving change
@@ -1648,14 +1680,12 @@ def resolveRaceRetry (url : String) (cmd : Mochi.Impl.Agent.ACmd) (acts : List A
   -- the base carries an open conflict, the workspace has edits on it -- must read exactly as
   -- it always did, so nothing is said unless the base really moves
   let base0 ← readOrEmpty (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir ws))
-  let rcmd := Mochi.Impl.Agent.ACmd.refresh ws j
-  let some racts ← remoteSend url rcmd (← agentInput rcmd) | return none
-  let rquiet := racts.filter fun a => match a with | .out _ | .err _ => false | _ => true
-  if codeOf rquiet (← performAll rquiet) != 0 then return none
+  unless ← refreshForResolve url ws do return none
   let base1 ← readOrEmpty (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir ws))
   if base1 == base0 then return none
   (← IO.getStderr).putStr s!"mochi: the resolve was refused because main moved under ws/{ws}; nothing landed, so refreshed to {String.fromUTF8! ⟨base1.toArray⟩} and sent once more (MOCHI_RESOLVE_RETRY=0 turns this off)\n"
   let some sacts ← remoteSend url cmd (← agentInput cmd) | return none
+  let sacts := if j then retryJson sacts else sacts
   return some (codeOf sacts (← performAll sacts))
 
 open Mochi.Fields.ResolvePlan in
@@ -1767,6 +1797,9 @@ def performB : Mochi.Remote.ActionB → IO Bool
   | .exit _ => return true
 
 def performAllB (acts : List Mochi.Remote.ActionB) : IO Bool := do
+  checkRefreshNames acts fun
+    | .write f _ | .rmtree f => some f
+    | _ => none
   let mut ok := true
   for a in acts do ok := (← performB a) && ok
   return ok
@@ -1979,8 +2012,36 @@ def carryEdits (oldWs newWs : String) (text : String) : IO (Nat × Nat) := do
         try IO.FS.removeFile dst; removed := removed + 1 catch _ => pure ()
   return (copied, removed)
 
+/-- Check the command before expanding packed file writes into byte lists.
+A checkout never needs the resolve refusal recognizer. -/
+@[noinline] def resolveRaceRetryB (url : String) (cmd : Mochi.Impl.Agent.ACmd)
+    (ms : List Mochi.Remote.ActionB) : IO (Option UInt32) :=
+  match cmd with
+  | .resolve .. => resolveRaceRetry url cmd (ms.map Mochi.Remote.ActionB.toAction)
+  | _ => pure none
+
+theorem resolveRaceRetryB_eq (url cmd ms) :
+    resolveRaceRetryB url cmd ms =
+      resolveRaceRetry url cmd (ms.map Mochi.Remote.ActionB.toAction) := by
+  cases cmd <;> rfl
+
+/-- Only a text-mode landing can use a typed follow-up. In particular,
+a JSON conflict receipt need never expand the entire submitted workspace. -/
+@[noinline] def typedFollowUpB (url : String) (cmd : Mochi.Impl.Agent.ACmd)
+    (inp : Mochi.Remote.InputB) (ms : List Mochi.Remote.ActionB) (code : UInt32) : IO UInt32 :=
+  match cmd with
+  | .land _ _ _ _ false => typedFollowUp url cmd inp.toInput (ms.map Mochi.Remote.ActionB.toAction) code
+  | _ => pure code
+
+theorem typedFollowUpB_eq (url cmd inp ms code) :
+    typedFollowUpB url cmd inp ms code =
+      typedFollowUp url cmd inp.toInput (ms.map Mochi.Remote.ActionB.toAction) code := by
+  cases cmd <;> try rfl
+  case land _ _ _ _ j => cases j <;> rfl
+
 def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false)
     (adoptWorkspace : Bool := false) (projectOverride : Bool := false) : IO UInt32 := do
+  reportRemote.set (some url)
   if Mochi.Foot.RequiredMerge.publisher cmd then
     unless ← joinedServer url do
       let acts := Mochi.Impl.Agent.failA cmd.json
@@ -2039,7 +2100,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     -- C27-R-resolve-race: a refused resolve landed nothing, so refresh and send it once more
     -- BEFORE its refusal is printed -- a `--json` caller still gets exactly one object. If the
     -- retry cannot be made, this returns none and the refusal is reported as it always was.
-    if let some c ← resolveRaceRetry url cmd (msB.map Mochi.Remote.ActionB.toAction) then
+    if let some c ← resolveRaceRetryB url cmd msB then
       return c
     let hide := match cmd with | .conflicts false => !showAll | _ => false
     let (acts, ok) ← if hide then do
@@ -2052,7 +2113,10 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     let codeA : UInt32 := if hide then codeOf acts ok else
       match Mochi.Remote.exitOfB msB with | some n => n.toUInt32 | none => if ok then 0 else 1
     if ok && codeA == 0 then
-      if let .wsNew ws .. := cmd then primeStatusBasis url ws
+      -- A large checkout may exceed the 128 MiB dictionary limit. Skip
+      -- speculative transfer. Status still has its usual uncached path.
+      if let .wsNew ws .. := cmd then
+        if b.size ≤ 128 * 1024 * 1024 then primeStatusBasis url ws
       -- C27-R-modes: the bits and symlinks the checkout could only write down
       match cmd with
       | .wsNew ws .. | .wsView ws _ | .refresh ws .. =>
@@ -2069,7 +2133,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     -- the typed follow-up needs the list form only after a flagged land (exit 3)
     let code := codeA
     if code != 3 then return code
-    typedFollowUp url cmd inp.toInput (msB.map Mochi.Remote.ActionB.toAction) code
+    typedFollowUpB url cmd inp msB code
 
 /-- The store protocol's boot, up to its report: the store's bytes. -/
 partial def bootRead (c : Mochi.Crash.Ctl) : IO (Option (Bytes × Bytes)) :=
@@ -3252,11 +3316,22 @@ def captureRefreshModes (args : List String) : IO (Option String) := do
   unless Mochi.Impl.Agent.Base.parse base.toList == some (.change n) do
     return fail s!"this workspace's status is for base {n}, which is not the base marker in \
       {Mochi.Impl.Agent.baseFile dir}; run `mochi workspace status {ws}` and retry"
-  for key in ["changed", "added"] do
+  for key in ["changed", "added", "removed"] do
     let some (.arr xs) := field key
       | return fail s!"this workspace's status does not list its {key} paths"
     unless xs.all (fun x => match x with | .str _ => true | _ => false) do
       return fail s!"this workspace's status lists a {key} path that is not a name"
+  -- A folded checkout can appear to delete a path and add it under
+  -- another spelling. This is indistinguishable from an intentional
+  -- case-only rename. Warn once, even if the planner emits no writes.
+  let mut aliases := #[]
+  for key in Mochi.Impl.Agent.WsRemove.paths (some j) "removed" do
+    let some rel := refreshStructureRel dir (dir ++ "/" ++ key) | continue
+    if rel.any skipDir then continue
+    if ← refreshLeafExists dir rel then aliases := aliases.push key
+  unless aliases.isEmpty do
+    let names := ", ".intercalate (aliases.toList.take 3)
+    (← IO.getStderr).putStrLn s!"warning: {aliases.size} path(s) reported removed still name files here ({names}). Landing from this checkout can revert edits on main. Do not land until you verify these paths on a case-sensitive volume."
   -- The same workspace is observed before status and before refresh; concurrent
   -- edits to a single workspace are outside the existing shell execution model.
   unless (← readArr (Mochi.Impl.Agent.baseFile dir)) == base do
@@ -3269,6 +3344,7 @@ def captureRefreshModes (args : List String) : IO (Option String) := do
     (Mochi.Impl.Agent.RefreshModePolicy.dirtyPaths (some j))
   refreshModeContext.set (some (baseline, kept))
   beginRefreshStructure dir
+    (if kept.isEmpty then none else some (Std.HashSet.ofList (files.map Prod.fst)))
   return none
 
 private def cliMain (args : List String) : IO UInt32 := do
@@ -3309,7 +3385,16 @@ private def cliMain (args : List String) : IO UInt32 := do
         lockMarked.set (some mark)
     | .error () => storeBusy.set true
   mainArgs.set args
-  let code ← run args
+  -- A workspace alias is a refusal at the client boundary. Report it in
+  -- the requested format and release the lock normally. Propagate all
+  -- other I/O errors, in particular failures after effects have started.
+  let code ← try run args catch e =>
+    if let .userError msg := e then
+      if msg.startsWith "refresh refused: " && (← refreshStructureContext.get).isSome then
+        let acts := Mochi.Impl.Agent.failA (args.contains "--json") msg
+        pure (codeOf acts (← performAll acts))
+      else throw e
+    else throw e
   -- the handle is used here, so it stays open (and locked) until now
   if let some h ← heldLock.get then unlockStore h
   -- after an automatic upgrade: the same command, by the new client, where it was started
@@ -3321,8 +3406,43 @@ private def cliMain (args : List String) : IO UInt32 := do
 
 @[extern "mochi_cli_peak_mb"] private opaque cliPeakMB : BaseIO UInt64
 
-/-- Only fixed operation labels and numeric measurements leave this process.
-Never serialize arguments, the current directory, or a URL from the workspace. -/
+-- Only label a hosted project, never send the URL or its query string.
+private def projectLabel (url : String) : String := Id.run do
+  let host := "https://mochi.kirancodes.me"
+  if url == host || url == host ++ "/" then return "mochi"
+  unless url.startsWith (host ++ "/") do return "other"
+  let name := ((url.drop (host.length + 1)).takeWhile fun c => c != '/' && c != '?' && c != '#').toString
+  if name.isEmpty || name.length > 64 || !name.toList.all (fun c =>
+      c.isAlphanum || c == '-' || c == '_' || c == '.') then return "other"
+  return name
+
+-- Forward the original streams unchanged. Only retain a bounded diagnostic,
+-- never arbitrary stdout (which can be file contents).
+private initialize failureLine : IO.Ref String ← IO.mkRef ""
+
+private def observeCli (run : IO UInt32) : IO UInt32 := do
+  let err ← IO.getStderr
+  let out ← IO.getStdout
+  let stderr := { err with putStr := fun s => do
+    err.putStr s
+    for line in (s.take 512).toString.splitOn "\n" do
+      if !line.isEmpty && !line.startsWith "note:" && !line.startsWith "warning:" then
+        failureLine.set line
+        break }
+  let stdout := { out with putStr := fun s => do
+    out.putStr s
+    let jsonStart := "{\"ok\":false,\"error\":\""
+    if s.startsWith jsonStart then
+      failureLine.set (((s.drop jsonStart.length).take 512).takeWhile (· != '"')).toString }
+  IO.withStderr stderr (IO.withStdout stdout run)
+
+private def diagnostic (s : String) : String := Id.run do
+  let lower := s.toLower
+  if ["authorization", "bearer ", "token", "password", "secret", "api_key", "api-key",
+      "cookie", "://", "private key"].any (fun key => lower.contains key) then
+    return "sensitive diagnostic withheld"
+  return ((s.take 240).toString.map fun c => if c.toNat < 32 then ' ' else c).trimAscii.toString
+
 private def reportTiming (args : List String) (elapsed : Nat) (code : UInt32) : IO Unit := do
   let op := match args with
     | "workspace" :: sub :: _ =>
@@ -3338,7 +3458,12 @@ private def reportTiming (args : List String) (elapsed : Nat) (code : UInt32) : 
   if (← IO.getEnv "MOCHI_TELEMETRY") == some "0" then return
   let peak ← cliPeakMB
   let build := Mochi.Remote.buildLine.trimAscii.toString
-  let body := s!"{op} {elapsed} {peak} {code} {build}"
+  let base := s!"{op} {elapsed} {peak} {code} {build}"
+  let body ← if code == 0 then pure base else do
+    let url := (← reportRemote.get) <|> (Mochi.Remote.takeRemote args).1
+    let project := (url.map projectLabel).getD "unknown"
+    let detail := diagnostic (← failureLine.get)
+    pure (base ++ " " ++ project ++ " " ++ (if detail.isEmpty then "no diagnostic" else detail))
   let curl := if ← (System.FilePath.mk "/usr/bin/curl").pathExists then
     "/usr/bin/curl" else "/run/current-system/sw/bin/curl"
   -- No shell, user curl configuration, authentication, redirects or inherited stdio.
@@ -3398,7 +3523,8 @@ def main (args : List String) : IO UInt32 := do
     try checkRelease true catch _ => return 1
     return 0
   let start ← IO.monoMsNow
-  let code ← cliMain args
+  let code ← if (← IO.getEnv "MOCHI_TELEMETRY") == some "0" then cliMain args
+    else observeCli (cliMain args)
   try
     if (← rerun.get).isNone then reportTiming args ((← IO.monoMsNow) - start) code
   catch _ => pure ()

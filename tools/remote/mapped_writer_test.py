@@ -87,7 +87,7 @@ class Fixture:
         return self.logs[-1].read_text(errors="replace")
 
     @contextmanager
-    def serve(self, lands=2, cap_ms=10000):
+    def serve(self, lands=2, cap_ms=10000, mapped=True):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
@@ -95,15 +95,16 @@ class Fixture:
         self.logs.append(self.root / f"server-{len(self.logs)}.log")
         with self.logs[-1].open("wb") as log:
             self.proc = subprocess.Popen(
-                [self.server, "serve", "--footprint", "--hot", "--port", str(port),
+                [self.server, "serve", "--footprint" if mapped else "--no-mapped", "--hot", "--port", str(port),
                  "--plan-pool", "1", "--lands", str(lands), "--land-hard-ms", str(cap_ms)],
                 cwd=self.store, env=self.env, stdout=log, stderr=subprocess.STDOUT,
                 start_new_session=True)
         try:
             def ready():
                 check(self.proc.poll() is None, "daemon exited during boot")
-                return f"ready on 127.0.0.1:{port} (footprint" in self.log()
-            wait_for(ready, 15, "mapped daemon")
+                return f"ready on 127.0.0.1:{port}" in self.log()
+            wait_for(ready, 15, "daemon")
+            check(("(footprint;" in self.log()) == mapped, "wrong serving mode")
             yield
             check(self.proc.poll() is None, "daemon died")
         except BaseException:
@@ -181,7 +182,7 @@ class Fixture:
             ["ps", "-o", "state=", "-p", str(pid)], timeout=2, text=True)
 
     @contextmanager
-    def held(self, name):
+    def held(self, name, attempts=1):
         """No other clients run between the marker and identifying the new child."""
         daemon = self.proc.pid
         old = children(daemon)
@@ -200,7 +201,7 @@ class Fixture:
             wait_for(lambda: self.stopped(pid), 1, "stopped planner")
             yield pid, p
             check(p.poll() is not None, "uncollected refresh reply")
-            check(self.log().count("refresh planner=") == mark + 1, "refresh was replanned")
+            check(self.log().count("refresh planner=") == mark + attempts, "wrong refresh attempt count")
         finally:
             if p.poll() is None:
                 p.kill()
@@ -269,32 +270,91 @@ def exercise(f):
             f.finish(pending, failure="preparation overtaken")
             f.outcome("round", "refused:queue-full")
 
-        with f.held("stale") as (child, pending):
-            prior = f.disk()
-            f.land("publish", "third\n")
-            committed = f.disk()
-            check(committed != prior, "land did not publish")
-            check(f.stopped(child), "publisher waited for the refresh")
-            os.kill(child, signal.SIGCONT)
-            f.finish(pending, failure="Main changed during refresh")
-            f.outcome("stale", "refused:stale")
-            check(f.disk() == committed, "stale plan changed durable state")
-        f.new("latest")
-        check((f.ws("latest") / "head.txt").read_text() == "third\n", "lost publication")
+        committed = replacement(f, "stale", "publish", "third\n", "success")
+        check((f.ws("stale") / ".mochi/base").read_text().strip() == "3",
+              "replacement did not advance base")
 
     with f.serve():
         check(f.disk() == committed, "recovery replayed stale writes")
         f.new("restarted")
         check((f.ws("restarted") / "head.txt").read_text() == "third\n", "wrong recovered head")
-        for name in ("timeout", "pool", "round", "stale"):
+        for name in ("timeout", "pool", "round"):
             actual = files(f.ws(name))
             changed = [k for k in actual.keys() | before[name].keys()
                        if actual.get(k) != before[name].get(k)]
             check(not changed, (name, "changed after refusal", changed))
         for name, outcome in (("timeout", "refused:time"), ("pool", "refused:pool-full"),
                               ("fresh", "answered"), ("limited", "answered"),
-                              ("round", "refused:queue-full"), ("stale", "refused:stale")):
+                              ("round", "refused:queue-full"), ("stale", "answered")):
             f.outcome(name, outcome)
+
+    for name, mode in (("twice", "stale"), ("expired", "time")):
+        with f.serve(lands=3, cap_ms=6500):
+            f.new(name)
+            f.new(name + "-publisher")
+            (f.ws(name) / "private-edit.txt").write_text("pending " + name + "\n")
+            f.run("workspace", "status", name)
+            before = files(f.ws(name))
+            committed = replacement(f, name, name + "-publisher", name + "\n", mode)
+            check(files(f.ws(name)) == before, "refusal changed workspace or metadata")
+            # A fresh user request in the very same workspace remains possible.
+            f.run("refresh", name)
+            expected = "moved twice\n" if mode == "stale" else name + "\n"
+            check((f.ws(name) / "head.txt").read_text() == expected, "wrong final head")
+            check((f.ws(name) / "private-edit.txt").read_text() == "pending " + name + "\n",
+                  "lost private edit")
+            check(f.disk() == committed, "fresh refresh wrote a second change")
+
+
+def replacement(f, name, publisher, text, mode):
+    """Move the generation with a real writer, then stop the replacement."""
+    before = f.log().count("refresh planner=")
+    start = time.monotonic()
+    with f.held(name, attempts=2) as (child, pending):
+        prior = f.disk()
+        f.land(publisher, text)
+        committed = f.disk()
+        check(committed != prior and f.stopped(child), "publisher waited for refresh")
+        if mode == "time":
+            time.sleep(2)
+        old = children(f.proc.pid)
+        os.kill(child, signal.SIGCONT)
+        wait_for(lambda: f.log().count("refresh planner=") >= before + 2, 4, "replacement")
+        new = wait_for(lambda: children(f.proc.pid) - old, 2, "replacement child")
+        check(len(new) == 1, "ambiguous replacement")
+        retry = new.pop()
+        check(os.getpgid(retry) == f.proc.pid, "replacement outside fixture")
+        os.kill(retry, signal.SIGSTOP)
+        wait_for(lambda: f.stopped(retry), 1, "stopped replacement")
+        peer = name + "-peer"
+        f.new(peer, timeout=3)
+        check((f.ws(peer) / "head.txt").read_text() == text and f.stopped(retry),
+              "checkout blocked on replacement")
+        if mode == "stale":
+            f.land(peer, "moved twice\n")
+            check(f.stopped(retry) and f.disk() != committed, "second publisher blocked")
+            committed = f.disk()
+        if mode != "time":
+            os.kill(retry, signal.SIGCONT)
+        failure = {"stale": "Main changed during refresh", "time": "time cap"}.get(mode)
+        f.finish(pending, failure=failure, timeout=7)
+        row = f.outcome(name, "refused:" + mode if failure else "answered")
+        check(int(row["replan_ms"]) > 0 and row["durable"] == "0", row)
+        attempts = [dict(x.split("=", 1) for x in l.split() if "=" in x)
+                    for l in f.log().splitlines() if "mapped-refresh attempt=" in l
+                    and l.split("request_id=")[-1] == row["id"]]
+        check([r["attempt"] for r in attempts] == ["1", "2"] and
+              int(attempts[0]["gen"]) < int(attempts[1]["gen"]), attempts)
+        if mode == "time":
+            check(int(attempts[1]["budget_ms"]) <= 4500 and
+                  int(row["ms"]) < 8000 and time.monotonic() - start < 9, row)
+        if not failure:
+            check((f.ws(name) / "head.txt").read_text() == text and
+                  (f.ws(name) / "private-edit.txt").read_text() == "pending " + name + "\n",
+                  "replacement lost edits")
+        check(retry not in children(f.proc.pid), "replacement child leaked")
+        check(f.disk() == committed, "replacement changed durable state")
+        return committed
 
 
 def main():
@@ -305,7 +365,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="mapped-writer-") as tmp:
         exercise(Fixture(Path(tmp), args.mochi.resolve(), args.mochid.resolve()))
     print("ok: parallel checkout, pool and lands limits, terminal timeout, "
-          "fresh dispatch, overtake bound, stale refusal and restart")
+          "fresh dispatch, overtake bound, bounded replacement, second move, expiry and restart")
 
 
 if __name__ == "__main__":

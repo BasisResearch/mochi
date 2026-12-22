@@ -2939,35 +2939,358 @@ def refuseOpen (json : Bool) (ws : String) (cs : List (Nat × List String)) : Li
       s!"on main, mochi resolve ID --workspace NEW), or land your edits as they are (mochi land {ws}); " ++
       "your workspace is unchanged\n")]) ++ [.exit exitOpen]
 
+/-! A historical conflict has no line document to replay against. Compare
+the checkout, not a synthetic landing. Only copy independent workspace changes
+onto a strict, resolved target. A missing local path is a deletion. -/
+namespace HistoricalRefresh
+
+abbrev Names := List (List String)
+
+def names {α : Type} (w : List (List String × α)) : Names := w.map Prod.fst
+
+def same {α : Type} (eq : α → α → Bool) (a b : List (List String × α)) :
+    List String → Bool :=
+  let u := PathCache.firstMap a
+  let v := PathCache.firstMap b
+  fun p => match u[p]?, v[p]? with
+    | some x, some y => eq x y
+    | none, none => true
+    | _, _ => false
+
+def edits (base mine : Names) (unchanged : List String → Bool) : Names :=
+  (base ++ mine).filter fun p => !unchanged p
+
+def overlay {α : Type} (localPaths : Names) (files target : List (List String × α)) :=
+  (target.filter fun x => !localPaths.contains x.1) ++
+  (files.filter fun x => localPaths.contains x.1)
+
+/-- A server cannot observe the client's path comparison. Require a
+distinguishing pair of ASCII components even after case folding. Other
+components may be aliases, including after Unicode normalization. -/
+def separate : List String → List String → Bool
+  | a :: ps, b :: qs =>
+    (a.length == a.utf8ByteSize && b.length == b.utf8ByteSize &&
+     a.toLower != b.toLower) || separate ps qs
+  | _, _ => false
+
+theorem separate_prefix {p q : List String} (h : separate p q = true) :
+    (p.map String.toLower).isPrefixOf (q.map String.toLower) = false ∧
+    (q.map String.toLower).isPrefixOf (p.map String.toLower) = false := by
+  induction p generalizing q with
+  | nil => simp [separate] at h
+  | cons a ps ih =>
+    cases q with
+    | nil => simp [separate] at h
+    | cons b qs =>
+      by_cases e : a.toLower = b.toLower
+      · have recCall : separate ps qs = true := by simpa [separate, e] using h
+        simpa [List.isPrefixOf, e] using ih recCall
+      · simp [List.isPrefixOf, e, Ne.symm e]
+
+/-- A conflict may be re-keyed by resolution. Other edited paths must
+still name the very same file with the same bytes and kind. A local addition
+must not collide with a file or directory on the target. -/
+def independent (a b : List Tree.Op) (target : Names) (stable : List String → Bool)
+    (paths : Names) : Bool :=
+  let old := liveKeys a
+  let new := liveKeys b
+  paths.all fun p =>
+    stable p && !p.contains ".mochi" &&
+    (target.all fun q => separate p q || paths.contains q) &&
+    match old.find? (·.2 == p), new.find? (·.2 == p) with
+    | none, none => target.all fun q => !p.isPrefixOf q && !q.isPrefixOf p
+    | some (i,_), some (j,_) => i == j && (TreeK.modeOf a i).isSome &&
+        TreeK.modeOf a i == TreeK.modeOf b j
+    | _, _ => false
+
+/-- Every target file the overlay can install is separate from each
+preserved edit, including additions and deletions. An exact local edit
+of the target path is safe because the overlay never installs that row. -/
+theorem independent_separate {a b target stable paths p q}
+    (h : independent a b target stable paths = true) (hp : p ∈ paths)
+    (hq : q ∈ target) (ht : q ∉ paths) :
+    separate p q = true := by
+  have ok := List.all_eq_true.mp h p hp
+  simp only [Bool.and_eq_true] at ok
+  simpa [ht] using List.all_eq_true.mp ok.1.2 q hq
+
+#print axioms separate_prefix
+#print axioms independent_separate
+
+def allowed (us uh : List (Nat × List String)) (a b : List Tree.Op)
+    (base mine target paths : Names) (stable : List String → Bool) : Bool :=
+  !us.isEmpty && uh.isEmpty &&
+  (TreeK.flatten ⟨a⟩).isSome && (TreeK.flatten ⟨b⟩).isSome &&
+  (recreated a a).isEmpty &&
+  (us.all fun x => !paths.contains x.2 && base.contains x.2 && target.contains x.2) &&
+  independent a b target stable paths &&
+  mine.all fun p => paths.contains p || (base.contains p && target.contains p)
+
+theorem resolved {us uh a b base mine target paths stable}
+    (h : allowed us uh a b base mine target paths stable = true) :
+    uh = [] ∧ ∀ x ∈ us, x.2 ∉ paths ∧ x.2 ∈ base ∧ x.2 ∈ target := by
+  simp only [allowed, Bool.and_eq_true, List.isEmpty_iff, List.all_eq_true] at h
+  refine ⟨h.1.1.1.1.1.1.2, fun x hx => ?_⟩
+  simpa [and_assoc] using h.1.1.2 x hx
+
+theorem covered {us uh a b base mine target paths stable}
+    (h : allowed us uh a b base mine target paths stable = true) :
+    recreated a a = [] ∧ ∀ p ∈ mine, p ∈ paths ∨ (p ∈ base ∧ p ∈ target) := by
+  simp only [allowed, Bool.and_eq_true, List.isEmpty_iff, List.all_eq_true] at h
+  exact ⟨h.1.1.1.2, fun p hp => by simpa using h.2 p hp⟩
+
+theorem retains {α : Type} (paths : Names) (files target : List (List String × α))
+    (p : List String) (hp : p ∈ paths) :
+    (overlay paths files target).filter (·.1 == p) = files.filter (·.1 == p) := by
+  simp only [overlay, List.filter_append, List.filter_filter]
+  have no : (target.filter fun x => x.1 == p && !paths.contains x.1) = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro x _
+    by_cases hx : x.1 = p <;> simp [hx, hp]
+  rw [no, List.nil_append]
+  apply List.filter_congr
+  intro x _
+  by_cases hx : x.1 = p <;> simp [hx, hp]
+
+def proposed {α : Type} (eq : α → α → Bool) (base files : List (List String × α)) :=
+  edits (names base) (names files) (same eq base files)
+
+def check {α : Type} (eq : α → α → Bool) (us uh : List (Nat × List String))
+    (a b : List Tree.Op) (base files target : List (List String × α)) : Bool :=
+  allowed us uh a b (names base) (names files) (names target)
+    (proposed eq base files) (same eq base target)
+
+def destination {α : Type} (eq : α → α → Bool) (dirty : Bool)
+    (base files target : List (List String × α)) :=
+  if dirty then overlay (proposed eq base files) files target else target
+
+private def byPath (keys : List (Tree.Inode × List String)) :=
+  PathCache.firstMap (keys.map fun x => (x.2, x.1))
+
+private theorem findPath (keys : List (Tree.Inode × List String)) (p : List String) :
+    ((byPath keys)[p]?).map (fun f => (f,p)) = keys.find? (·.2 == p) := by
+  unfold byPath
+  rw [PathCache.firstMap_get]
+  induction keys with
+  | nil => rfl
+  | cons x xs ih =>
+    obtain ⟨f,q⟩ := x
+    by_cases hp : p = q
+    · subst q
+      simp
+    · have hne : (p == q) = false := beq_eq_false_iff_ne.mpr hp
+      simp [List.lookup_cons, hne, Ne.symm hp, ih]
+
+def overlayFast {α : Type} (localPaths : Names) (files target : List (List String × α)) :=
+  let localSet := Std.HashSet.ofList localPaths
+  (target.filter fun x => !localSet.contains x.1) ++
+  (files.filter fun x => localSet.contains x.1)
+
+@[csimp] theorem overlay_eq_fast : @overlay = @overlayFast := by
+  funext α localPaths files target
+  simp only [overlayFast, overlay, Std.HashSet.contains_ofList]
+
+def independentFast (a b : List Tree.Op) (target : Names) (stable : List String → Bool)
+    (paths : Names) : Bool :=
+  let old := byPath (liveKeys a)
+  let new := byPath (liveKeys b)
+  let am := TreeK.groups a
+  let bm := TreeK.groups b
+  let localSet := Std.HashSet.ofList paths
+  paths.all fun p =>
+    stable p && !p.contains ".mochi" &&
+    (target.all fun q => separate p q || localSet.contains q) &&
+    match old[p]?.map (fun i => (i,p)), new[p]?.map (fun i => (i,p)) with
+    | none, none => target.all fun q => !p.isPrefixOf q && !q.isPrefixOf p
+    | some (i,_), some (j,_) =>
+      let k := ModeIndex.lookup am i
+      i == j && k.isSome && k == ModeIndex.lookup bm j
+    | _, _ => false
+
+@[csimp] theorem independent_eq_fast : @independent = @independentFast := by
+  funext a b target stable paths
+  simp only [independentFast, independent, findPath, ModeIndex.lookup_groups,
+    Std.HashSet.contains_ofList] <;> rfl
+
+/-- Index the name coverage checks and the identity comparison on
+the base. Keep the first occurrence even on a malformed view. -/
+def allowedFast (us uh : List (Nat × List String)) (a b : List Tree.Op)
+    (base mine target paths : Names) (stable : List String → Bool) : Bool :=
+  let old := liveKeys a
+  let byName := PathCache.firstMap (old.map fun x => (x.2, x.1))
+  let before := Std.HashSet.ofList base
+  let after := Std.HashSet.ofList target
+  let changed := Std.HashSet.ofList paths
+  !us.isEmpty && uh.isEmpty &&
+  (TreeK.flatten ⟨a⟩).isSome && (TreeK.flatten ⟨b⟩).isSome &&
+  (old.filterMap fun x => match byName[x.2]? with
+    | some f => if f == x.1 then none else some x.2
+    | none => none).isEmpty &&
+  (us.all fun x => !changed.contains x.2 && before.contains x.2 && after.contains x.2) &&
+  independent a b target stable paths &&
+  mine.all fun p => changed.contains p || (before.contains p && after.contains p)
+
+@[csimp] theorem allowed_eq_fast : @allowed = @allowedFast := by
+  funext us uh a b base mine target paths stable
+  have one (x : Tree.Inode × List String) :
+      (match (PathCache.firstMap ((liveKeys a).map fun x => (x.2, x.1)))[x.2]? with
+       | some f => if f == x.1 then none else some x.2
+       | none => none) =
+      (match (liveKeys a).find? fun q => q.2 == x.2 with
+       | some y => if y.1 == x.1 then none else some x.2
+       | none => none) := by
+    rw [PathCache.firstMap_get]
+    have ht := PathCache.lookup_paths (liveKeys a) id x.2
+    dsimp only [id] at ht
+    rw [ht]
+    cases (liveKeys a).find? fun q => q.2 == x.2 <;> rfl
+  simp only [allowedFast, allowed, recreated, Std.HashSet.contains_ofList, one] <;> rfl
+
+/-- Bind the two maps before entering a path loop. Partially applying
+`same` can place both calls to `firstMap` inside the generated worker. -/
+@[noinline] def indexed {α : Type} (eq : α → α → Bool)
+    (u v : Std.HashMap (List String) α) (p : List String) : Bool :=
+  match u[p]?, v[p]? with
+  | some x, some y => eq x y
+  | none, none => true
+  | _, _ => false
+
+/-- Compare the bytes once per distinct path. Preserve the order and
+multiplicity of the reference edit list. -/
+def proposedFast {α : Type} (eq : α → α → Bool) (base files : List (List String × α)) :=
+  let keys := names base ++ names files
+  let u := PathCache.firstMap base
+  let v := PathCache.firstMap files
+  let changed := Std.HashSet.ofList ((eraseDupsH keys).filter fun p => !indexed eq u v p)
+  keys.filter fun p => changed.contains p
+
+@[csimp] theorem proposed_eq_fast : @proposed = @proposedFast := by
+  funext α eq base files
+  unfold proposed proposedFast edits
+  apply List.filter_congr
+  intro p hp
+  apply Bool.eq_iff_iff.mpr
+  simp [eraseDupsH_eq, hp, same, indexed] <;> rfl
+
+def checkPaths {α : Type} (eq : α → α → Bool) (us uh : List (Nat × List String))
+    (a b : List Tree.Op) (base files target : List (List String × α)) (paths : Names) :=
+  allowed us uh a b (names base) (names files) (names target) paths (same eq base target)
+
+def checkPathsFast {α : Type} (eq : α → α → Bool) (us uh : List (Nat × List String))
+    (a b : List Tree.Op) (base files target : List (List String × α)) (paths : Names) :=
+  let u := PathCache.firstMap base
+  let v := PathCache.firstMap target
+  allowed us uh a b (names base) (names files) (names target) paths (indexed eq u v)
+
+@[csimp] theorem checkPaths_eq_fast : @checkPaths = @checkPathsFast := rfl
+
+def checkFast {α : Type} (eq : α → α → Bool) (us uh : List (Nat × List String))
+    (a b : List Tree.Op) (base files target : List (List String × α)) :=
+  checkPathsFast eq us uh a b base files target (proposedFast eq base files)
+
+@[csimp] theorem check_eq_fast : @check = @checkFast := by
+  funext α eq us uh a b base files target
+  rw [checkFast, ← proposed_eq_fast]
+  rfl
+
+theorem checkPaths_proposed {α : Type} (eq : α → α → Bool) (us uh a b)
+    (base files target : List (List String × α)) :
+    checkPaths eq us uh a b base files target (proposed eq base files) =
+      check eq us uh a b base files target := rfl
+
+def applyPaths {α : Type} (dirty : Bool) (paths : Thunk Names)
+    (files target : List (List String × α)) :=
+  if dirty then overlay paths.get files target else target
+
+theorem applyPaths_proposed {α : Type} (eq : α → α → Bool) (dirty : Bool)
+    (base files target : List (List String × α)) :
+    applyPaths dirty (Thunk.mk fun _ => proposed eq base files) files target =
+      destination eq dirty base files target := rfl
+
+/-- Index each workspace once, preserving the first entry and action
+order. Only the conflicted refresh route uses these indexes. -/
+def syncIndexed {α : Type} (eq : α → α → Bool) (bytes : α → Bytes)
+    (dir : String) (files target : List (List String × α)) : List Action :=
+  let src := PathCache.firstMap files
+  let want := PathCache.firstMap target
+  (target.flatMap fun (p,b) =>
+    if src[p]?.any (fun a => eq a b) then []
+    else [mkParent dir p, safeWrite (underDir dir p) (bytes b)]) ++
+  (files.filterMap fun (p,_) =>
+    if want[p]?.isSome then none else some (.rmtree (underDir dir p)))
+
+theorem syncIndexed_eq (dir : String) (files target : Workspace) :
+    syncIndexed (· == ·) id dir files target = syncActs dir files target := by
+  have cmp (p : List String) (b : Bytes) :
+      (files.lookup p).any (fun a => a == b) = (files.lookup p == some b) := by
+    cases files.lookup p <;> rfl
+  simp only [syncIndexed, syncActs, PathCache.firstMap_get, cmp, id]
+
+def sync (dir : String) (files target : Workspace) := syncActs dir files target
+
+def syncFast (dir : String) (files target : Workspace) :=
+  syncIndexed (· == ·) id dir files target
+
+@[csimp] theorem sync_eq_fast : @sync = @syncFast := by
+  funext dir files target
+  exact (syncIndexed_eq dir files target).symm
+
+def refusal (n : Nat) (us : List (Nat × List String)) : String :=
+  s!"refresh refused: ambiguous historical conflicts or overlapping edits (including path aliases) from base {n} (" ++
+    ", ".intercalate (us.map fun (f, p) => s!"F{f} {pathStr p}") ++
+    "). Compare your edits with main and reconcile overlapping paths before retrying."
+
+def explain (ws : String) (n : Nat) (us uh : List (Nat × List String)) : String :=
+  if uh.isEmpty then refusal n us else
+    s!"refresh refused: main still has conflicts (" ++
+      ", ".intercalate (uh.map fun (f, p) => s!"F{f} {pathStr p}") ++
+      "). Run mochi conflicts, reconcile the sides, then run mochi resolve F<n> ... --workspace " ++
+      wsId ws ++ "."
+
+def movedText (dirty : Bool) (ws : String) (n h : Nat) : String :=
+  s!"workspace {wsId ws} moved from change {n} to change {h}" ++
+    if dirty then " (kept independent edits)\n" else " (it had no edits)\n"
+
+end HistoricalRefresh
+
+/-- Both loaded planners use the same guard. Defer the target until the
+open-head refusal has been ruled out. -/
+def conflictedOn (st : FState) (inp : Input) (json : Bool) (ws : String) (n h : Nat)
+    (us uh : List (Nat × List String)) : List Action :=
+  let dir := wsDir ws
+  let mine := mkWorkspace (inp.files.filter fun (p, _) => !p.contains ".mochi")
+  let base := viewFilesAny st (st.changeView n)
+  let dirty := mine != base
+  let nc := fileCache (st.changeView n)
+  let hc := fileCache (st.changeView h)
+  let target := Thunk.mk fun _ => viewFilesAny st (st.changeView h)
+  let paths := Thunk.mk fun _ => HistoricalRefresh.proposed (· == ·) base inp.files
+  if dirty && !(uh.isEmpty && HistoricalRefresh.checkPaths (· == ·) us uh
+      ((st.changeView n).get treePath).treeOps.toList
+      ((st.changeView h).get treePath).treeOps.toList base inp.files target.get paths.get) then
+    if us.isEmpty then refuseOpen json (wsId ws) uh else
+    failA json (HistoricalRefresh.explain ws n us uh)
+  else if !((parseReads inp.reads).filter fun p =>
+      nc.lookup p != hc.lookup p).isEmpty then
+    failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
+  else
+    HistoricalRefresh.sync dir inp.files (HistoricalRefresh.applyPaths dirty paths inp.files target.get) ++
+    refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
+    (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
+        ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
+     else [say (HistoricalRefresh.movedText dirty ws n h)] ++
+       uh.map fun (_, p) => say s!"conflicted on main: {pathStr p} (mochi conflicts)\n") ++
+    [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
+
 /-- Refresh onto head `h` of the store `o`/`l` (state `st`), from base `n`. -/
 def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (n h : ChangeId) :
     List Action :=
   let dir := wsDir ws
   let cid := st.nextChange
-  -- conflicts on the base or on main (`undecided`): replaying the workspace's edits on a
-  -- conflicted base would re-create each conflicted file from the workspace's side, and moving
-  -- a workspace with edits onto a conflicted main would leave them unlandable until it is
-  -- resolved; so a workspace with edits is refused, one with none moves by sync
   let us := undecided st (some n) []
   let uh := undecided st (some h) []
   if !us.isEmpty || !uh.isEmpty then
-    let mine := mkWorkspace (inp.files.filter fun (p, _) => !p.contains ".mochi")
-    if mine != viewFilesAny st (st.changeView n) then
-      if us.isEmpty then refuseOpen json (wsId ws) uh else
-      failA json (s!"refresh refused: your base (change {n}) has conflicts (" ++
-        ", ".intercalate (us.map fun (f, p) => s!"F{f} {pathStr p}") ++
-        ") and your workspace has edits on it. Resolve them (write what all sides meant, then mochi resolve F<n> ... --workspace " ++
-        wsId ws ++ "), or make a workspace on main (mochi workspace new NAME --base head) and copy your edits into it")
-    else if !((parseReads inp.reads).filter fun p => fileAt (st.changeView n) p != fileAt (st.changeView h) p).isEmpty then
-      failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
-    else
-      syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
-      (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
-          ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
-       else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
-         uh.map fun (_, p) => say s!"conflicted on main: {pathStr p} (mochi conflicts)\n") ++
-      [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
+    conflictedOn st inp json ws n h us uh
   else
   let sa := landStore o l inp.files dir (wsId ws) "refresh" [] (some n) cid
   if !snapAppends (sa.take 3) then failA json (errText sa) else
@@ -3041,30 +3364,10 @@ def refreshOnM (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSt
   let hc := fileCache (st.changeView h)
   let dir := wsDir ws
   let cid := st.nextChange
-  -- conflicts on the base or on main (`undecided`): replaying the workspace's edits on a
-  -- conflicted base would re-create each conflicted file from the workspace's side, and moving
-  -- a workspace with edits onto a conflicted main would leave them unlandable until it is
-  -- resolved; so a workspace with edits is refused, one with none moves by sync
   let us := undecided st (some n) []
   let uh := undecided st (some h) []
   if !us.isEmpty || !uh.isEmpty then
-    let mine := mkWorkspace (inp.files.filter fun (p, _) => !p.contains ".mochi")
-    if mine != viewFilesAny st (st.changeView n) then
-      if us.isEmpty then refuseOpen json (wsId ws) uh else
-      failA json (s!"refresh refused: your base (change {n}) has conflicts (" ++
-        ", ".intercalate (us.map fun (f, p) => s!"F{f} {pathStr p}") ++
-        ") and your workspace has edits on it. Resolve them (write what all sides meant, then mochi resolve F<n> ... --workspace " ++
-        wsId ws ++ "), or make a workspace on main (mochi workspace new NAME --base head) and copy your edits into it")
-    else if !((parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p).isEmpty then
-      failA json "refresh refused: since your last landing you read files main has changed; make a workspace on main"
-    else
-      syncActs dir inp.files (viewFilesAny st (st.changeView h)) ++
-      refreshMark dir ((st.changeView h).get treePath).treeOps.toList (Base.change h) ++
-      (if json then [outJ (.obj [("ok", .bool true), ("workspace", .str (wsId ws)), ("from", .num n),
-          ("base", .num h), ("conflicted", .arr (uh.map fun (_, p) => .str (pathStr p))), ("exit", .num exitOk)])]
-       else [say s!"workspace {wsId ws} moved from change {n} to change {h} (it had no edits)\n"] ++
-         uh.map fun (_, p) => say s!"conflicted on main: {pathStr p} (mochi conflicts)\n") ++
-      [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
+    conflictedOn st inp json ws n h us uh
   else
   let sa := landStore o l inp.files dir (wsId ws) "refresh" [] (some n) cid
   if !snapAppends (sa.take 3) then failA json (errText sa) else

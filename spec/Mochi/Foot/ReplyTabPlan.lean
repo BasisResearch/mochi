@@ -13,7 +13,8 @@ open Mochi.Foot.NativeThin
 @[nospecialize] def replyIndexed (tab : Option TabI) (cache : KeyCache) (R2 : Rd) (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : ChangeId)
     (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Mochi.Forge.Json.J) × Nat)
     (dropped : List (List String × String)) (retry : Bool)
-    (rep : Except String (FState × Change R × Report)) : List Action :=
+    (rep : Except String (FState × Change R × Report))
+    (own : Change R → List (Nat × List ChangeId) := LandDrops.own cache R2) : List Action :=
   match rep with
   | .error e => failA json e
   | .ok (st, c, r) =>
@@ -40,7 +41,7 @@ open Mochi.Foot.NativeThin
       wsf (M'.getLast?) wsBase r.flags
     let gv := Facts.withFp gv0 fpf wsBase
     let gvF := gv.fields ++ [("fingerprint", .bool (Facts.fpApplies gv0 fpf wsBase).isSome)]
-    let lost := (LandDrops.own cache R2 c).filter fun (f, cs) => removesB c f || cs.contains c.id
+    let lost := (own c).filter fun (f, cs) => removesB c f || cs.contains c.id
     let treeBad := decide (treePath ∈ c.writes) && !(treeConflicts src.tree).isEmpty
     let code := max (max (max (max (landExit r) xcode) (if dstale then exitFlagged else exitOk))
       (if gv.flagged then exitFlagged else exitOk)) (if lost.isEmpty && !treeBad then exitOk else exitFlagged)

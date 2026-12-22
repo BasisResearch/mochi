@@ -36,6 +36,90 @@ theorem writes_eq (o : CObj) : (Mochi.Forge.Thin.expandT o).writes = o.edits.map
   funext e
   cases e <;> rfl
 
+/-- Most line IDs predate a new change. Compute an actual lower bound
+rather than assuming that all submitted IDs are fresh or sorted. -/
+def lower (ts : List (Nat × ByteArray)) (n : Nat) : Nat :=
+  ts.foldl (fun a p => min a p.1) n
+
+theorem lower_le (ts : List (Nat × ByteArray)) (n : Nat) : lower ts n ≤ n := by
+  induction ts generalizing n with
+  | nil => exact Nat.le_refl _
+  | cons t ts ih => exact Nat.le_trans (ih _) (Nat.min_le_left _ _)
+
+theorem before_lower (ts : List (Nat × ByteArray)) (n x : Nat) (hx : x < lower ts n) :
+    ts.lookup x = none := by
+  induction ts generalizing n with
+  | nil => rfl
+  | cons t ts ih =>
+    obtain ⟨i,b⟩ := t
+    change x < lower ts (min n i) at hx
+    have h : x < i := Nat.lt_of_lt_of_le hx (Nat.le_trans (lower_le _ _) (Nat.min_le_right _ _))
+    simp [List.lookup_cons, show (x == i) = false from beq_eq_false_iff_ne.mpr (Nat.ne_of_lt h), ih _ hx]
+
+theorem textMap_eq (ts : List (Nat × ByteArray)) (x : Nat) :
+    (LandState.newTextMap ts)[x]? = ts.lookup x := by
+  induction ts with
+  | nil => simp [LandState.newTextMap]
+  | cons t ts ih =>
+    obtain ⟨i,b⟩ := t
+    simp only [LandState.newTextMap,List.foldr_cons,Std.HashMap.getElem?_insert,List.lookup_cons] at *
+    by_cases h : x = i
+    · subst i; simp
+    · simp [show (x == i) = false from beq_eq_false_iff_ne.mpr h, Ne.symm h, ih]
+
+/-- A submitted change has one lower bound and a lazy first-hit index.
+Keep the index as a value so native code shares it across line lookups. -/
+structure TextIndex where
+  lo : Nat
+  table : Thunk (Std.HashMap Nat ByteArray)
+
+@[noinline] def textIndex (ts : List (Nat × ByteArray)) (n : Nat) : Option TextIndex :=
+  if ts.isEmpty then none else
+  some ⟨lower ts n, Thunk.mk fun _ => LandState.newTextMap ts⟩
+
+@[inline] def textRoute {α : Type} (ix : Option TextIndex)
+    (old : Nat → α) (probe : Std.HashMap Nat ByteArray → Nat → α) (x : Nat) : α :=
+  match ix with
+  | none => old x
+  | some i => if x < i.lo then old x else probe i.table.get x
+
+@[noinline] def textReader (ix : Option TextIndex) (old : Nat → Option ByteArray)
+    (x : Nat) : Option ByteArray :=
+  textRoute ix old (fun m => LandState.fromTextMap m old) x
+
+theorem textReader_eq (ts : List (Nat × ByteArray)) (n : Nat)
+    (old : Nat → Option ByteArray) :
+    textReader (textIndex ts n) old = fun x => match ts.lookup x with | some b => some b | none => old x := by
+  unfold textIndex
+  split
+  · next h => rw [List.isEmpty_iff.mp h]; rfl
+  · funext x
+    dsimp only [textReader,textRoute]
+    by_cases hx : x < lower ts n
+    · simp only [ite_eq_left hx, before_lower ts n x hx]
+    · simp only [ite_eq_right hx]
+      change LandState.fromTextMap (LandState.newTextMap ts) old x = _
+      rw [LandState.fromTextMap, textMap_eq]
+      cases ts.lookup x <;> rfl
+
+/-- Count probes of this change's table, excluding older readers. -/
+def probes (ts : List (Nat × ByteArray)) (n : Nat) (xs : List Nat) : Nat :=
+  xs.countP (textRoute (textIndex ts n) (fun _ => false) (fun _ _ => true))
+
+theorem probes_bound (ts n xs) : probes ts n xs ≤ xs.length := by
+  exact List.countP_le_length
+
+theorem probes_old (ts n xs) (h : ∀ x ∈ xs, x < lower ts n) : probes ts n xs = 0 := by
+  apply List.countP_eq_zero.mpr
+  intro x hx
+  unfold textIndex
+  split <;> simp [textRoute,h x hx]
+
+#print axioms textReader_eq
+#print axioms probes_bound
+#print axioms probes_old
+
+
 @[noinline] def submitted (R : Rd2) (hh : Cli.Hash) (o : CObj) : Rd2 :=
   let om := LandState.newOpMap o
   let written := Std.HashSet.ofList (o.edits.map CEdit.key)
@@ -49,7 +133,7 @@ theorem writes_eq (o : CObj) : (Mochi.Forge.Thin.expandT o).writes = o.edits.map
     writers := fun p => R.writers p ++ if written.contains p then [o.id] else []
     op := fun x => match om[x]? with | some co => some co | none => R.op x
     anc := fun x => if o.id = x then some (ancOfR R.toRd o.deps) else R.anc x
-    text := fun x => match o.texts.lookup x with | some b => some b | none => R.text x
+    text := textReader (textIndex o.texts R.nextId) R.text
     tops := fun i => if o.id = i then topsNew R o else R.tops i
     tids := fun i => if o.id = i then (atKey o.edits []).map CEdit.id else R.tids i
     lids := fun i p => if o.id = i then (atKey o.edits p).map CEdit.id else R.lids i p
@@ -58,7 +142,7 @@ theorem writes_eq (o : CObj) : (Mochi.Forge.Thin.expandT o).writes = o.edits.map
 theorem submitted_eq (R : Rd2) (hh : Cli.Hash) (o : CObj) : submitted R hh o = R.submitted hh o := by
   have hop := mapped_ops_eq o R.op
   unfold LandState.fromOpMap at hop
-  dsimp only [submitted,Rd2.submitted]
+  simp only [submitted, textReader_eq, Rd2.submitted]
   congr 2
   · funext p
     simp only [writes_eq,Std.HashSet.contains_ofList,List.mem_eraseDups]

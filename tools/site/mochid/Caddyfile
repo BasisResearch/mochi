@@ -43,7 +43,7 @@ mochi.kirancodes.me {
 	import /etc/caddy/mochi-projects.caddy
 	handle /telemetry/v1/cli {
 		request_body {
-			max_size 80
+			max_size 1200
 		}
 		reverse_proxy 127.0.0.1:7892
 	}

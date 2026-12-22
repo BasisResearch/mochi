@@ -56,16 +56,46 @@ those later removals cannot erase a newly created replacement directory. -/
 structure RefreshStructureContext where
   root : String
   produced : Std.HashSet (List String) := {}
+  /-- Exact spellings from the same walk that captured pending edits. -/
+  before : Option (Std.HashSet String) := none
 
 initialize refreshStructureContext : IO.Ref (Option RefreshStructureContext) ← IO.mkRef none
 
-def beginRefreshStructure (root : String) : IO Unit :=
-  refreshStructureContext.set (some ⟨root, {}⟩)
+def beginRefreshStructure (root : String) (before : Option (Std.HashSet String)) : IO Unit :=
+  refreshStructureContext.set (some ⟨root, {}, before⟩)
 
 /-- Only ordinary workspace paths, never store or workspace metadata. Component
 checking prevents textual-prefix aliases and traversal outside the workspace. -/
 def refreshStructureRel (root p : String) : Option (List String) :=
   Mochi.Impl.Agent.RefreshStructure.relative root p
+
+/-- Test the validated relative path one component at a time. Neither
+missing parents nor obstructing leaves authorize descent through a link. -/
+def refreshLeafExists (root : String) (rel : List String) : IO Bool := do
+  let mut parent := root
+  for component in rel, i in [:rel.length] do
+    parent := parent ++ "/" ++ component
+    let some kind ← (try pure (some (← retryIntr (System.FilePath.symlinkMetadata parent)).type)
+                      catch
+                      | .noFileOrDirectory .. => pure none
+                      | e => throw e) | return false
+    if kind != .dir then return i + 1 == rel.length
+  return false
+
+/-- On a folding volume a new name such as docs/new.md can designate an
+existing docs/New.md. Check the *entire* action list before the first workspace
+effect. Existing directories and obstructing ancestors still go through the
+ordinary structure recovery protocol. Never descend through a link. -/
+def checkRefreshNames {α : Type} (acts : List α) (target : α → Option String) : IO Unit := do
+  let some c ← refreshStructureContext.get | return
+  let some names := c.before | return
+  for a in acts do
+    let some f := target a | continue
+    let some rel := refreshStructureRel c.root f | continue
+    let key := "/".intercalate rel
+    if names.contains key then continue
+    if ← refreshLeafExists c.root rel then
+      throw (IO.userError s!"refresh refused: {key} aliases an existing workspace entry. Check path spelling on this filesystem. Workspace files unchanged.")
 
 def refreshProduced (rel : List String) : IO Unit :=
   refreshStructureContext.modify fun c => c.map fun c => {c with produced := Mochi.Impl.Agent.RefreshStructure.remember c.produced rel}
@@ -286,6 +316,9 @@ def ckWrite (hs : List ByteArray) : IO Unit :=
 
 /-- Perform the command's messages; `false` if one is an error. -/
 def performAll (acts : List Action) : IO Bool := do
+  checkRefreshNames acts fun
+    | .write f _ | .rmtree f => some f
+    | _ => none
   let mut ok := true
   for a in acts do ok := (← perform a) && ok
   return ok

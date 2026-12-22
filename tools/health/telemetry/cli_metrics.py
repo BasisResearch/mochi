@@ -1,6 +1,7 @@
-"""Anonymous CLI measurements only. Public reports are untrusted and separate from daemon logs."""
+"""Bounded CLI reports. Public reports are untrusted and separate from daemon logs."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+import re
 import sqlite3
 import time
 
@@ -13,7 +14,15 @@ LIMIT = 100000
 
 
 def parse(body):
-    fields = body.decode('ascii').split(' ')
+    fields = body.decode('utf8').split(' ', 6)
+    extra = ()
+    if len(fields) == 7:
+        project, message = fields[5:]
+        fields = fields[:5]
+        if (not re.fullmatch(r'[a-zA-Z0-9_.-]{1,64}', project)
+                or not 1 <= len(message) <= 240 or not message.isprintable()):
+            raise ValueError
+        extra = project, message
     if len(fields) != 5 or fields[0] not in OPS:
         raise ValueError
     if any(not x.isdecimal() or len(x) > 10 for x in fields[1:]):
@@ -21,12 +30,25 @@ def parse(body):
     ms, rss, code, build = map(int, fields[1:])
     if ms > 86400000 or rss > 1048576 or code > 255 or build > 999999999:
         raise ValueError
-    return fields[0], ms, rss, code, build
+    if extra and not code:
+        raise ValueError
+    return (fields[0], ms, rss, code, build) + extra
+
+
+def initialize(db):
+    with db:
+        db.execute("CREATE TABLE IF NOT EXISTS samples(id INTEGER PRIMARY KEY,at,op,ms,rss,code,build)")
+        columns = {r[1] for r in db.execute("PRAGMA table_info(samples)")}
+        for name in ("project", "message"):
+            if name not in columns:
+                db.execute(f"ALTER TABLE samples ADD COLUMN {name} TEXT")
 
 
 def record(db, at, fields):
+    if len(fields) == 5:
+        fields = (*fields, None, None)
     with db:
-        row = db.execute("INSERT INTO samples VALUES(NULL,?,?,?,?,?,?)", (at, *fields))
+        row = db.execute("INSERT INTO samples VALUES(NULL,?,?,?,?,?,?,?,?)", (at, *fields))
         if row.lastrowid % 256 == 0:
             db.execute("DELETE FROM samples WHERE id <= ?", (row.lastrowid - LIMIT,))
 
@@ -35,7 +57,7 @@ def recent(now, path=DB):
     if not path.exists():
         return []
     with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=2) as db:
-        return list(db.execute("SELECT at,op,ms,rss,code,build FROM samples WHERE at BETWEEN ? AND ?",
+        return list(db.execute("SELECT at,op,ms,rss,code,build,project,message FROM samples WHERE at BETWEEN ? AND ?",
                                (now - 86400, now)))
 
 
@@ -50,7 +72,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             size = int(self.headers.get('Content-Length', '0'))
-            if self.path != '/telemetry/v1/cli' or not 1 <= size <= 80:
+            if self.path != '/telemetry/v1/cli' or not 1 <= size <= 1200:
                 raise ValueError
             body = self.rfile.read(size)
             if len(body) != size:
@@ -73,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     with HTTPServer(('127.0.0.1', 7892), Handler) as server, sqlite3.connect(DB) as db:
-        db.execute("CREATE TABLE IF NOT EXISTS samples(id INTEGER PRIMARY KEY,at,op,ms,rss,code,build)")
+        initialize(db)
         server.db = db
         server.second = server.count = 0
         server.serve_forever()

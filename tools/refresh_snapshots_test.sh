@@ -18,7 +18,8 @@ ln -s a.txt "$T/src/link"
 (cd "$T/seed" &&
  "$M" init > /dev/null &&
  "$M" snapshot --agent setup ../src > /dev/null &&
- "$M" workspace new maker --base 1 > /dev/null &&
+ # The initial mode companion is itself a change. Start on the sole head.
+ "$M" workspace new maker --base head > /dev/null &&
  printf 'two\n' > ws/maker/a.txt &&
  chmod 644 ws/maker/run.sh &&
  "$M" land --agent maker --intent second maker > /dev/null &&
@@ -34,11 +35,11 @@ for mode in mapped loaded; do
  done
 done
 for behind in 0 2; do
- grep -Fqx 'mochid: foot: refresh planner=tree' "$T/mapped-$behind/1-before/daemon.log" || {
+ grep -Eqx 'mochid: foot: refresh planner=tree flat=some [0-9]+' "$T/mapped-$behind/1-before/daemon.log" || {
   echo 'tree planner selection was not recorded' >&2
   exit 1
  }
- grep -Fqx 'mochid: foot: refresh planner=queries' "$T/mapped-$behind/1-after/daemon.log" || {
+ grep -Eqx 'mochid: foot: refresh planner=queries flat=some [0-9]+' "$T/mapped-$behind/1-after/daemon.log" || {
   echo 'query planner selection was not recorded' >&2
   exit 1
  }
