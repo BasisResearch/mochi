@@ -6,16 +6,18 @@ port 7767). Link only, never ssh: if HOST's mosshid doesn't answer, it fails
 with exit 255 and says so. HOST may be the hosts-file name or any alias/IP
 listed for it in ~/.config/cove-remote/routes.
 
+MOSSHI_TTY=1 connects a local terminal directly to an interactive Mosshi
+PTY. Prediction is off. A timeout detaches without killing remote work.
 With --pipe, stdin, stdout and stderr are separate binary streams.
-Without --pipe, the command runs in a PTY:
+By default the command runs in a PTY:
   - stdin is /dev/null; nothing is forwarded;
   - stderr comes back merged into stdout, through a pty (CMD sees a tty,
     TERM=dumb), so output is text, not binary-safe;
   - CMD runs under the remote $SHELL -c (zsh reads ~/.zshenv, as with ssh),
     starting in DIR (default: the remote home); a missing DIR is exit 1.
-Exit status: CMD's own status. 124 on timeout. In pipe mode the timeout
-ends the local wait. PTY mode also kills the remote process tree. 255 if
-the daemon does not answer the initial probe.
+Exit status: CMD's own status, 124 on timeout, 255 if the initial probe fails.
+Only the default mode tries to kill the remote process tree on timeout.
+With MOSSHI_TTY=1 or --pipe, the local wait ends and remote work may continue.
 """
 import os, re, signal, subprocess, sys, tempfile, time, random, shlex
 
@@ -62,6 +64,9 @@ if args[:1] == ["--"]:
 if not args:
     die("no command")
 cmd = " ".join(args)
+interactive = os.environ.pop("MOSSHI_TTY", "") == "1"
+if interactive and (pipe or not sys.stdin.isatty() or not sys.stdout.isatty()):
+    die("MOSSHI_TTY=1 requires an interactive terminal and cannot use --pipe")
 
 mosshi = {f[0]: f[2] for f in read_cfg("hosts") if len(f) >= 3 and f[1] == "mosshi"}
 host = None
@@ -82,6 +87,75 @@ base = ["--host", host, "--addr", ip, "--port", port]
 if subprocess.run([LINK, "reach", *base, "--ms", "4000"],
                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
     die(f"mosshid on {host} ({mosshi[host]}) did not answer; not falling back to ssh", 255)
+
+if interactive:
+    import select
+    import termios
+    sess = f"mtty-{os.getpid()}-{random.randrange(1 << 30)}"
+    argv = [LINK, "attach", *base, "--predict", "off", "--create"]
+    if cwd is not None:
+        argv += ["--cwd", cwd]
+    argv += [sess, "--", "/bin/sh", "-c",
+             'exec "${SHELL:-/bin/sh}" -c "$1"', "mosshi-run", cmd]
+    # The native client can stay blocked reading stdin after remote exit.
+    # Give it the keyboard directly. Only forward output and detect its exit line.
+    exited = re.compile(rb"\[cove-link: " + re.escape(sess.encode()) + rb" exited \((-?\d+)\)\]")
+    saved = termios.tcgetattr(0)
+    deadline = time.monotonic() + limit
+    # Use a separate open file description. Changing stdout's blocking flag
+    # can otherwise change the keyboard and the calling shell as well.
+    output = os.open(os.ttyname(sys.stdout.fileno()), os.O_WRONLY | os.O_NOCTTY | os.O_NONBLOCK)
+    client = None
+
+    def remaining():
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError
+        return left
+
+    def forward(chunk):
+        view = memoryview(chunk)
+        while view:
+            if not select.select([], [output], [], remaining())[1]:
+                raise TimeoutError
+            try:
+                view = view[os.write(output, view):]
+            except BlockingIOError:
+                continue
+
+    try:
+        client = subprocess.Popen(argv, stdout=subprocess.PIPE)
+        tail = b""
+        while True:
+            if not select.select([client.stdout], [], [], remaining())[0]:
+                raise TimeoutError
+            chunk = os.read(client.stdout.fileno(), 16384)
+            if not chunk:
+                sys.exit(client.wait(timeout=remaining()) or 255)
+            forward(chunk)
+            tail += chunk
+            match = exited.search(tail)
+            if match:
+                sys.exit(int(match[1]))
+            tail = tail[-128:]
+    except (TimeoutError, subprocess.TimeoutExpired):
+        try:
+            os.write(output, f"mosshi-run: detached after {limit:g}s, remote work may continue ({sess})\r\n".encode())
+        except BlockingIOError:
+            pass
+        sys.exit(124)
+    finally:
+        try:
+            os.close(output)
+            if client is not None:
+                if client.poll() is None:
+                    client.kill()
+                client.wait()
+        finally:
+            # Restore input without waiting for an unread terminal to drain.
+            termios.tcsetattr(0, termios.TCSANOW, saved)
+            # On macOS leaving raw mode sets PENDIN. Flush after the change.
+            termios.tcflush(0, termios.TCIFLUSH)
 
 if pipe:
     argv = [LINK, "mosshi", "run", host]

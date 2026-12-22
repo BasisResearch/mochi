@@ -115,6 +115,12 @@ Datagrams that belong to one retransmission are reassembled in the credit window
 - **Fairness.** Ready sessions (those with data and credit) take turns round-robin.
 - **A session without credit is not ready**, so a viewer that stopped reading holds up nobody.
 
+### Interactive terminal
+
+Run `MOSSHI_TTY=1 ~/.local/bin/mosshi-run HOST -t 120 -- 'COMMAND'` from a terminal when a program needs the keyboard. The runner opens a PTY, disables local prediction and forwards input directly to the native client. It recognizes the session's completion marker even when it spans two reads. The runner restores the terminal when the command finishes or the deadline expires. Timeout returns 124 and detaches. The remote work can continue. This mode needs a terminal on both standard input and standard output and cannot be combined with `--pipe`.
+
+Run `python3 tools/mosshi_tty_test.py` to exercise input, exit status, restoration and a full output buffer with a local stand-in.
+
 ### Pipe mode: `mosshi run HOST [--cwd DIR] -- CMD...`
 
 One command on the host without a terminal, the link's `ssh HOST CMD` (built 2026-12-16).
