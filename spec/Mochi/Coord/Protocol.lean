@@ -46,7 +46,7 @@ def targetToken (target : String) : Option Nat :=
 
 def parseCli (args : List String) : Option Request := do
   let "conflict" :: op :: rest := args | none
-  guard (["claim","renew","release","status","wait"].contains op)
+  guard (["claim","renew","release","status","wait","inspect"].contains op)
   let rec go (q : Request) : List String → Option Request
     | [] => if validWsName (wsId q.ws) && !q.ws.isEmpty && !q.ids.isEmpty then
         some { q with ids := q.ids.reverse.eraseDups } else none
@@ -57,7 +57,7 @@ def parseCli (args : List String) : Option Request := do
     | id :: r => if validId id then go { q with ids := id :: q.ids } r else none
   go { op, ws := "", ids := [] } rest
 
-def usage := "usage: mochi conflict claim|renew|release|status|wait ID... --workspace WS [--ttl SECONDS] [--timeout SECONDS] [--remote URL] [--json]\n"
+def usage := "usage: mochi conflict claim|renew|release|status|wait|inspect ID... --workspace WS [--ttl SECONDS] [--timeout SECONDS] [--remote URL] [--json]\n"
 
 /-- A coordination reply cannot represent workspace writes or store effects.
 Only an explicit lease decision can replace the sidecar. -/
@@ -96,6 +96,7 @@ def reply (q : Request) (status : String) (code : Nat) (msg : String)
 
 def failure (q : Request) (msg : String) := reply q "error" 1 msg q.ids
 
+#guard (parseCli ["conflict","inspect","L3","--workspace","w"]).any fun q => q.op == "inspect" && q.ids == ["L3"]
 #guard targetToken "/api?mochi-lease=42" == some 42
 #guard targetToken "/api?mochi-lease=x" == some 0
 #guard targetToken "/api" == none

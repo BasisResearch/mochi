@@ -269,5 +269,7 @@ A fresh resolve reports its effects in `committed`, `change`, `wrote` and
 `removed`. A known closed retry returns `already_resolved`, false, null
 and empty path lists. An exact retry can identify `replayed_change`.
 Inspect `resolved_by`, `resolutions`, `remaining` and `reconciliation` before
-continuing. A closed retry never updates workspace files. See
+continuing. A closed retry never updates workspace files. If an edit is not
+preserved, `mochi conflict inspect` says whether the resolution or a later
+landing changed it. See
 [conflict coordination](conflict-coordination.md) for examples and exits.

@@ -4,6 +4,7 @@ import Mochi.Impl.Agent.HeaderGraph
 import Mochi.Shell.Store
 import Mochi.Hot.OwnSparse
 import Mochi.Remote.ReplanViewsU
+import Mochi.Foot.Check.P4Semantics
 
 /-! Forced small-land profile on a private production copy. No input-store writes. -/
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
@@ -292,6 +293,7 @@ def check : IO UInt32 := do
 
 def main (args : List String) : IO UInt32 := do
   if args == ["check"] then return ← check
+  if let "p4-semantics" :: rest := args then return ← P4Semantics.run rest
   let [store, out, mode] := args | throw (IO.userError "smalllandprofile STORE OUTPUT_PREFIX capture|parts|whole")
   let ob ← IO.FS.readBinFile s!"{store}/.mochi/objects"
   let lb ← IO.FS.readBinFile s!"{store}/.mochi/log"

@@ -98,7 +98,8 @@ land           {"ok":true,"workspace":"bob","change":3,"flags":["stale"],
                land also reports "decl_stale":[{"change":2,"workspace":"a","decls":["D.foo"]}] (C14 P5: an
                unseen landing changed a declaration this change's declarations use) and
                "p4_dropped":[{"path":"D.lean","theorem":"D.one"}] (C14 P4: main had proved the same
-               statement meanwhile; its proof is kept and this change's is dropped, so there is no conflict),
+               statement meanwhile; its proof is kept and this change's is dropped, so there is no conflict. Also when
+               both added the theorem, at the same place of the file. Not when main's proof has a sorry),
                and C15c's typed merge of lean-toolchain and lake-manifest.json:
                "field_conflicts":[{"path":"lake-manifest.json","fields":[{"field":"packages.batteries.rev",
                "main":"\"eeee\"","mine":"\"ffff\""}]}] (the fields that really disagree: two agents bumping

@@ -54,6 +54,33 @@ private def checks : Except String (List Bool) := do
 
 #guard checks.toOption == some (List.replicate 14 true)
 
+/-- The same lost edit, before and after someone else lands over the resolution. -/
+private def inspected : Except String (List Bool) := do
+  let st ← fixture
+  let (moved,_) ← st.doSnapshot (file "base") none "late" "undo" []
+  let ask := fun (s : FState) op ws ids =>
+    let R := Rd.ofState s
+    already R [it] (receipts R audit) audit {op := op, ids := ids, ws := ws, json := true} ids
+  let kept := ask st "inspect" "right" ["L3"]
+  let later := ask moved "inspect" "right" ["L3"]
+  let lost := ask st "inspect" "left" ["F1"]
+  let plain := ask moved "status" "right" ["L3"]
+  return [
+    kept.code == 0 && kept.body.contains "\"handoff\":[{\"change\":4,\"workspace\":\"owner\",\"ids\":[\"L3\"]",
+    kept.body.contains "\"landed_after\":0" && kept.body.contains "\"changed_after\":[]",
+    -- Head lost the edit, the resolution did not.
+    later.code == 5 && later.body.contains "\"landed_after\":1",
+    later.body.contains "\"changed_after\":[\"p\"]",
+    (atResolution (Rd.ofState moved) 4 3).map (·.status) == [.preserved],
+    (Reconcile.fromLanding (Rd.ofState moved) 3).map (·.status) == [.missing],
+    -- The resolution itself dropped this one.
+    lost.code == 5 && lost.body.contains "\"changed_after\":[]",
+    (atResolution (Rd.ofState st) 4 2).all (·.status != .preserved),
+    -- Other operations are unchanged.
+    plain.code == 5 && !plain.body.contains "handoff" && !plain.body.contains "inspect"]
+
+#guard inspected.toOption == some (List.replicate 9 true)
+
 private def pair (x y : String) : Workspace :=
   [(["x"],x.toUTF8.toList), (["y"],y.toUTF8.toList)]
 

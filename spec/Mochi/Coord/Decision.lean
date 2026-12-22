@@ -57,6 +57,8 @@ private def controlReply (epoch : Nat) (q : Request) (ids : List String) (s : Cl
     let other := holder.any fun l => l.owner != q.ws
     let msg := holder.elim "unclaimed" fun l => s!"claimed by {l.owner} until {l.expires}"
     reply q (if other then "contended" else "open") (if other then 6 else 0) msg ids ids holder
+  -- Closed ids never reach here. There is no resolution to compare yet.
+  | "inspect" => reply q "open" 6 "not resolved yet, nothing to inspect" ids ids holder
   | _ => failure q "unknown coordination command"
 
 def leaseReply (epoch : Nat) (q : Request) (ids : List String) (s : Claims.State) (now : Nat) : Option Reply :=

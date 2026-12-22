@@ -173,6 +173,84 @@ def groupIds (items : List Item) (ids : List String) : List String :=
   let part := Claims.expand items ids
   if (joint items).any part.contains then Claims.expand items (part ++ joint items) else part
 
+/-! ## Handoff to a worker that lost the race
+The reconciliation compares an original landing with the current head. It
+cannot say whether the resolver or a later landing changed an edit. `inspect`
+also compares with the resolution's own snapshot. Only that explicit request
+reads the extra snapshot. -/
+
+/-- The change whose snapshot shows the finished resolution. The CLI can
+append file modes as a direct successor. None when that successor also
+merged other work. -/
+def settled (R : Rd) (c : Nat) : Option Nat :=
+  if !R.main.contains (c+1) then some c else
+  match R.obj c, R.obj (c+1) with
+  | some o, some m =>
+    if !Reconcile.modeCompanion o m then some c
+    else if m.deps == [c] then some (c+1) else none
+  | _, _ => none
+
+/-- The existing landing report, with snapshot `c` in place of the head. -/
+def atResolution (R : Rd) (c n : Nat) : List Reconcile.Row :=
+  Reconcile.report R.main R.obj (readView R) (Thunk.mk fun _ => readView R c) n
+
+theorem atResolution_eq {R : Rd} {st : FState} (hr : R.Agrees st) (hi : st.Inv) (c n : Nat) :
+    atResolution R c n =
+      Reconcile.report st.main (fun i => st.changes[i]?) (fun i => ReadView.of (st.changeView i))
+        (Thunk.mk fun _ => ReadView.of (st.changeView c)) n := by
+  unfold atResolution
+  rw [hr.main, funext hr.obj, funext (readView_eq hr hi)]
+
+structure Handoff where
+  change : Nat
+  workspace : String
+  ids : List String
+  parents : List Nat
+  landedAfter : Nat
+  rows : List Reconcile.Row
+  changedAfter : List String
+
+/-- One entry per resolving change of the requested ids. `now` holds the
+comparison with head already computed for the ordinary receipt. -/
+def handoffs (R : Rd) (outcomes : List (String × Option Nat)) (groups : List (String × List Nat))
+    (now : List (Nat × List Reconcile.Row)) : List Handoff :=
+  (outcomes.filterMap (·.2)).eraseDups.map fun c =>
+    let ids := (outcomes.filter fun x => x.2 == some c).map (·.1)
+    let ns := ((groups.filter fun g => ids.contains g.1).flatMap (·.2)).eraseDups
+    let view := settled R c
+    let held : List (Nat × List Reconcile.Row) := ns.map fun n =>
+      (n, match view with
+        | some v => atResolution R v n
+        | none => [Reconcile.unknown [] s!"inspect mode change {c+1} on multiple parents"])
+    let later := held.flatMap fun x =>
+      let cur := (now.lookup x.1).getD []
+      (x.2.filter fun r => r.status == .preserved &&
+        cur.any fun y => y.path == r.path && y.status != .preserved).map fun r => pathStr r.path
+    let rows := held.flatMap fun x => x.2.map fun r =>
+      {r with intended := "", reason := s!"change {x.1}: {r.reason.replace "head" "resolution"}"}
+    { change := c, ids := ids
+      workspace := (R.obj c).elim "" (·.info.agent)
+      parents := (R.obj c).elim [] (·.deps)
+      landedAfter := R.main.size - (R.main.toList.idxOf (view.getD c) + 1)
+      rows := if ns.isEmpty then
+        [Reconcile.unknown [] "no matching original landing from this workspace"] else rows
+      changedAfter := later.eraseDups }
+
+def Handoff.json (h : Handoff) : J :=
+  .obj [("change",.num h.change), ("workspace",.str h.workspace), ("ids",strings h.ids),
+    ("parents",.arr (h.parents.map J.num)), ("landed_after",.num h.landedAfter),
+    ("at_resolution",Reconcile.json h.rows), ("changed_after",strings h.changedAfter)]
+
+def Handoff.render (h : Handoff) : String :=
+  let ids := " ".intercalate h.ids
+  let parents := " ".intercalate (h.parents.map toString)
+  s!"\nresolution {h.change} by {h.workspace} closed {ids} (parents {parents}, {h.landedAfter} landed after)" ++
+    String.join (h.rows.map fun r =>
+      s!"\n  {r.status.label} {pathStr r.path} ({r.reason})" ++
+      (if r.delta.isEmpty then "" else "\n  resolution -> intended (review before applying)\n" ++ r.delta)) ++
+    (if h.changedAfter.isEmpty then "" else
+      "\n  changed by a later landing: " ++ " ".intercalate h.changedAfter)
+
 def already (R : Rd) (items : List Item) (rs : List Receipt) (events : String)
     (q : Request) (closed : List String) (replayed : Option Nat := none) : Reply :=
   let outcomes := closed.map fun id => (id,resolver R items rs id)
@@ -187,18 +265,23 @@ def already (R : Rd) (items : List Item) (rs : List Receipt) (events : String)
   let own := items.filter fun it => it.isOpen &&
     (belongs it q.ws || (it.id.startsWith "L" && mine.contains (itemNumber it.id)))
   let remaining := (groupIds items (ids ++ own.map (·.id))).filter (isOpen items)
-  let rows := uncovered groups ++ droppedProofs events ns ++ ns.flatMap fun n =>
-    (Reconcile.fromLanding R n).map fun r => {r with reason := s!"change {n}: {r.reason}"}
+  let compared := ns.map fun n => (n, Reconcile.fromLanding R n)
+  let rows := uncovered groups ++ droppedProofs events ns ++ compared.flatMap fun x =>
+    x.2.map fun r => {r with reason := s!"change {x.1}: {r.reason}"}
   let code := if success byChange remaining rows then 0 else 5
   let msg := (byChange.elim "resolution provenance incomplete" fun n => s!"resolved by change {n}") ++
     ". Local files unchanged.\n" ++ Reconcile.render rows ++
     (if code == 0 then "\nRerun checks on head." else
      s!"\nReview mochi workspace status {q.ws} and the deltas before continuing. Do not retry closed ids.")
+  let found := if q.op == "inspect" then handoffs R outcomes groups compared else []
+  let msg := msg ++ String.join (found.map Handoff.render)
   reply q "already_resolved" code msg ids remaining none
-    [("resolved",strings closed), ("resolved_by",number byChange), ("replayed_change",number replayed),
+    ([("resolved",strings closed), ("resolved_by",number byChange), ("replayed_change",number replayed),
      ("resolutions",.obj (outcomes.map fun (id,n) => (id,number n))),
-     ("original_changes",.arr (ns.map J.num)), ("reconciliation",Reconcile.json rows)]
+     ("original_changes",.arr (ns.map J.num)), ("reconciliation",Reconcile.json rows)] ++
+     (if q.op == "inspect" then [("handoff",.arr (found.map Handoff.json))] else []))
 
 #print axioms success_requires_evidence
 #print axioms success_requires_origins
+#print axioms atResolution_eq
 end Mochi.Coord

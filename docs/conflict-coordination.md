@@ -61,6 +61,39 @@ requires a known resolver, evidence for every closed ID, no remaining work
 and a nonempty set of entirely preserved rows. Rerun the task's checks on
 head. The report does not certify semantic equivalence or unlanded edits.
 
+### Inspecting the winning resolution
+
+`reconciliation` compares the original landing with the current head. When an
+edit is missing there, either the resolver dropped it or a later landing did.
+A worker that lost the race can ask once:
+
+```sh
+mochi conflict inspect L5 --workspace Regex --json
+```
+
+The reply is the ordinary receipt plus `handoff`, one entry per change that
+resolved the requested IDs:
+
+* `change`, `workspace`, `parents` and `ids` name the exact resolution, who
+  landed it, what it was based on and which requested IDs it closed.
+* `at_resolution` compares the worker's original landing with the snapshot of
+  that change. `delta` runs from the resolution to the intended version.
+* `changed_after` lists paths preserved by the resolution whose edit is no
+  longer established at head. `landed_after` counts the landings since.
+
+If `at_resolution` is missing or uncertain, review the resolution. If the path
+is in `changed_after`, review its later history instead. Exit codes match a closed
+retry. An ID that is still open exits 6 without waiting. Inspect takes no claim
+and changes nothing. The agent hook names the command when closed work is
+unverified. Other commands reply as before and never read the extra snapshot.
+
+Keeping the join separate from later states follows work on merging. A joined
+revision can overwrite the other side's write (`conf/esop/BurckhardtL11`,
+[10.1007/978-3-642-19718-5_7](https://doi.org/10.1007/978-3-642-19718-5_7),
+PDF p. 5). Agreement of edits is also weaker than a correct merge
+(`journals/pacmpl/SousaDL18`, [10.1145/3276535](https://doi.org/10.1145/3276535),
+pp. 165:6-7), so `preserved` still means the file edit and not its behaviour.
+
 ## Safety and progress
 
 The writer checks ownership at the serialized decision point. The ordinary
@@ -99,6 +132,7 @@ The archived store must match all three checksums in the incident test.
 (cd spec && lake env lean Mochi/Coord/ReconcileTests.lean && lake env lean Mochi/Coord/ResolutionTests.lean)
 python3 -B tools/coordination_test.py --before "$BEFORE" --before-daemon "$BEFORED"
 python3 -B tools/coordination_test.py --before "$BEFORE" --before-daemon "$BEFORED" --lanes local mapped --pairs 7
+python3 -B tools/conflict_inspect_test.py
 python3 -B tools/coord_incident_test.py "$ARCHIVE" --before "$BEFORE"
 python3 -B tools/agent/eval/replay_glm2c.py
 python3 -B tools/agent/eval/conflict_hooks.py 7
@@ -137,3 +171,28 @@ The reply identified change 7 for F467, F2004 and F4006, no open IDs
 and uncertain preservation. Exit 5 required review. The store and
 workspace were unchanged. A few local operations cost more. These
 samples measure CLI latency, excluding model inference and integration.
+
+### Inspect
+
+Seven alternating pairs on 2011 with and without `conflict inspect`, both built
+in one workspace. The old route checks out the resolving change and leaves the
+comparison to the worker. Other work ran on the machine, so ranges are wide.
+Median milliseconds:
+
+| Route | Closed retry, before | after | Checkout of the resolution | Inspect |
+| --- | ---: | ---: | ---: | ---: |
+| Local | 81.3 | 79.4 | 64.5 | 66.7 |
+| Local mapped | 61.6 | 54.3 | 64.7 | 52.8 |
+| One-shot HTTP | 150.6 | 142.1 | 226.1 | 123.2 |
+| Loaded daemon | 150.0 | 121.4 | 154.1 | 81.4 |
+| Mapped daemon | 128.4 | 132.5 | 145.4 | 69.7 |
+
+The closed retry's reply is byte-identical. Its median peak RSS moved by at most
+0.07 MB in the client and did not grow in the daemon. In an interleaved run with
+an A/A control, retry, status and conflicts stayed within 0.05 MB of the old
+client. Inspect peaked 0.2 to 0.7 MB above the checkout in the client. The
+fixture has three small files. A large store was not measured.
+
+```sh
+python3 -B tools/conflict_inspect_test.py --before "$BEFORE" --before-daemon "$BEFORED" --pairs 7
+```

@@ -101,6 +101,15 @@ structure DeclFact where
 - Proved: `p4Rebase_spec`, which says only such theorems change. The landing stays a snapshot plus merge (`landWith_runs`).
 - Brute force: `tools/p4_race_check.sh` (random races of 2–6 agents on 1–4 theorems): `main` is always clean, and every theorem holds the first lander's proof.
 - No new store command is needed.
+- **Theorems both sides added** (2026-12-22). The base has no text to restore, so the workspace's copy is deleted (`addedHunk`). `addedHunk_context`: up to the theorem, both files are the same lines of the base. The merged file then has the same text at the same place whichever copy is kept, and what the workspace wrote after it can use it.
+  - The change's own snapshot lacks the theorem, so that snapshot alone may not build. `main` does have it. The landing report names it in `p4_dropped`, and the `p4` event keeps the record. The dropped proof's text is not stored.
+- **Statements are compared more strictly** (`stmtSig`), for changed theorems too. The old cut at the first `:=` took `(n : Nat := 0) : P` and `(n : Nat := 0) : Q` for one statement. A string, line comment, `let` or equations in the statement, or another command in the theorem's block, is now refused and conflicts as usual. The comparison is still of text: notation with a bare `:=` inside a statement is not detected.
+- **`main`'s proof must have no `sorry`, `admit`, `native_decide` or `stop`** (`strong`). Before, `main`'s unfinished proof replaced a finished one. A macro that hides one of them is not seen; the facts gate checks axioms.
+- `contested_spec`: every dropped proof has a declaration on `main` of the same name with the same statement and a `strong` proof.
+- Research. A merge can be conflict-free by a syntactic criterion and still wrong, and correct merges can be rejected by it (Sousa, Dillig and Lahiri, "Verified three-way program merge", OOPSLA 2018, conf key `journals/pacmpl/SousaDL18`, doi 10.1145/3276535, p. 165:6-7), so P4 refuses what it cannot read. An incorrect merge costs more to correct than a conflict costs to resolve (Schesch et al., "Evaluation of Version Control Merge Tools", ASE 2024, `conf/kbse/ScheschFYRE24`, doi 10.1145/3691620.3695075, abstract).
+- Tests: `smalllandprofile p4-semantics check` (merges and refusals on stores in memory, all P4 implementations compared). Cost: `tools/p4_semantics_bench.py`.
+  - On the MBP under heavy load (300 theorems, medians of 5 processes; best times in brackets, which the load disturbs least): a file `main` left alone, 3.1 to 2.6 ms (2.0 to 2.0) and 9.7 MiB both; different theorems changed, 26.6 to 27.3 ms (18.6 to 18.2) and 11.4 MiB both; one theorem changed by both, 29.0 to 33.3 ms (22.5 to 24.0) and 11.8 MiB both; one added by both, 23.0 to 25.3 ms (17.9 to 16.8) and 11.6 to 12.3 MiB. These time the rule alone, not a landing.
+- A landing that the old rule rewrote and the new one refuses is not recognised if it is retried after the server is upgraded, so it would land again.
 
 **All agent commands are sequences of `mochi` commands on the store files** (`RunsAs`, `agent_runs`), so `agent_twin` covers everything.
 

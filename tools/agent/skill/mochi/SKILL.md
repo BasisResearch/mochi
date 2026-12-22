@@ -92,7 +92,8 @@ On contention (exit 6), do independent work or use
 ownership unchanged. Claim again if free or expired. If already resolved, stop
 duplicate work. Keep local edits and check the resolving change, reconciliation
 and remaining IDs. Verify preserved work on main. Recover missing work and inspect
-uncertain results before reporting completion. An unknown ID is never success.
+uncertain results before reporting completion. `mochi conflict inspect L42 --workspace NAME --json`
+shows whether that resolution or a later landing changed your edit. An unknown ID is never success.
 With an older client or server lacking coordination, arrange one resolver explicitly.
 
 ## A conflict, by example

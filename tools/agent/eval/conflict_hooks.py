@@ -100,6 +100,7 @@ def trial(root, active):
     message = hook("c", "closure")
     if active:
         assert "L4 already resolved by change 6" in message and "uncertain" in message, message
+        assert "conflict inspect L4 --workspace c" in message, message
         assert not hook("c", "after closure")
     else:
         assert not message

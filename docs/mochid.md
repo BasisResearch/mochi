@@ -448,6 +448,63 @@ in `/var/lib/mochi/checked-merge`; inspect `journalctl -u mochi-auto-merge`
 and `systemctl status mochi-auto-merge.timer`. Concurrent attempts are locked
 out, and each failed publisher is attempted only once per tick.
 
+## Validated snapshots (opt in)
+
+`workspace new --base head` is the newest landed state, whether or not it passes anything.
+`--base green` takes the revision number in the box's `green.json`, which covers the statement
+check only. `tools/validated_snapshot.py` answers a third question: which is the newest landed
+change on which **my** required checks passed? It is a separate command, and nothing else calls it.
+
+```sh
+python3 tools/validated_snapshot.py check N   --policy P.json --evidence DIR [--remote URL]
+python3 tools/validated_snapshot.py select WS --policy P.json --evidence DIR [--remote URL]
+```
+
+`check` runs the policy's checks in a fresh checkout of change `N` and writes `DIR/N.json`.
+`select` makes workspace `WS` at the newest change with acceptable evidence, and prints how far
+behind head it is and why newer evidence was rejected. Neither lands anything. Keep `DIR` outside
+every workspace.
+
+```json
+{"format": 1,
+ "checks": [{"name": "build", "argv": ["lake", "build"], "timeout_sec": 1800}],
+ "env": {"PATH": "/opt/mochi-lean/bin:/usr/bin:/bin"},
+ "tools": ["/opt/mochi-lean/bin/lean"],
+ "box_green": false}
+```
+
+Only `format` and `checks` are required. `PATH` defaults to `/usr/bin:/bin`. `box_green` also
+requires a completed green row for exactly `N` in `--box-history FILE` (the statement verdicts
+above), judged by `checked_merge.numbered_green`, so a later red row wins. Its `context` must
+match `N`'s dependency closure in this store.
+
+Evidence is accepted only if all of these hold:
+
+- **State.** The files `select` has just checked out hash to the recorded digest (path, kind,
+  executable bit, bytes), and the landed history up to `N` is the recorded one.
+- **Integrated.** `N`'s snapshot contains every change landed up to `N`. The later branch of a fork
+  does not, so it is refused until a merge joins the branches.
+- **Policy.** The policy, the executables it runs from outside the checkout, its `tools` and the
+  checker itself hash to the recorded digest.
+- **Complete.** Exactly the required checks are recorded, in order, each with exit 0 and no timeout.
+  A recheck first replaces the old record with an unfinished one, so an interrupted run is not a pass.
+- **Trusted.** The directory and the record belong to the current user and nobody else can write them.
+
+Evidence that fails is skipped, with its reason, in favour of an older change. If the files
+themselves do not match, or the evidence changes during the checkout, `select` removes the
+workspace and refuses. It never falls back to head. Exit codes: 0 done, 1 a check failed, 4 refused.
+
+The selection rule is tested, not proved, and evidence is unsigned: it is only as good as the
+user account that wrote it. No Mochi command, landing or deployment relies on it. `HOME`,
+`TMPDIR`, the network and programs a check starts indirectly are not covered unless `tools`
+names them.
+
+`tools/validated_snapshot_test.py` holds the tests, and `tools/validated_snapshot_bench.py`
+measures latency and peak RSS against the ordinary checkouts.
+On a busy MBP (2026-12-22, load average about 60, 1,000 files, 21 changes, 7 rounds), `select` took
+a median 0.43 s longer than an unverified checkout of the same change (1.41 s against 0.84 s), and
+peak RSS was the same, 123 MB. Single rounds varied by seconds under that load.
+
 ## Gaps
 
 - **The GitHub push needs a deploy key (C18-B1).** The box's key, `/var/lib/mochi/.ssh/id_ed25519.pub`, needs write access to BasisResearch/mochi. Until then the mirror commits pile up on `/srv/mochi-mirror` `mochi-main`. The mirror deliberately writes `mochi-main`, not `main`, while agents still push git `main`. Switching it is a decision for the lead.

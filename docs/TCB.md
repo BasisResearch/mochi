@@ -3337,6 +3337,8 @@ and forces the complete small-land phases and planner packet inside IO clocks.
 Its `check` compares changed-root lists with the original function body on
 missing paths, duplicate/reversed files, empty/malformed line lists, newlines
 and arbitrary bytes. It never writes the input store and does not ship.
+Its `p4-semantics` mode (`spec/Mochi/Foot/Check/P4Semantics.lean`) checks which
+proofs P4 drops and refuses to drop on stores in memory, and times the rule.
 It also retains the original fused base-tree body, compares both complete
 projections on malformed and ordinary operation lists, and forces paired
 tree-analysis timings. The shipping indexed variant is proved equal for

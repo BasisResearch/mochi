@@ -239,7 +239,7 @@ def notice(ws, seed=None, action=None, claim=False):
             problems = sorted({r.get("status") for r in rec or [] if r.get("status") in ("missing", "uncertain")})
             what = ", ".join(problems) or "unverified"
             msg += (f"Check {what} work and remaining IDs with "
-                    f"`{coord_cmd(ws.name, 'status', seed)}`. Recover any missing edits before finishing.")
+                    f"`{coord_cmd(ws.name, 'inspect', seed)}`. Recover any missing edits before finishing.")
     elif status == "unknown":
         msg = f"{seed} unknown. Keep edits and verify the ID and store. Do not infer success."
     elif status == "contended" and mine:
