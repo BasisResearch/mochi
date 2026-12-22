@@ -1,0 +1,17 @@
+[
+ {
+  "id": "L3-reap-launchers",
+  "group": "Cove link",
+  "dep": [
+   "L1"
+  ],
+  "owner": "mosshi-reap-1222",
+  "state": "done",
+  "title": "Reap launcher shells and recover after a failed peer lookup",
+  "done_when": "Repeated terminal sessions leave no zombie children under the daemon. Failed identity lookups deny traffic until a successful retry. Explicit refusals stay cached.",
+  "detail": "One exited shell per session exhausted the user process limit. A failed lookup then kept the host unreachable after processes became available again. Both detached launch paths now wait only for the launcher. The peer cache retries failed lookups after five seconds.",
+  "evidence": "tools/cove_link_lifecycle_test.py reproduced three zombies in three sessions before the fix. Twenty sessions left zero after the fix. The allowlist, adapter, shim and local command tests passed.",
+  "crit": true,
+  "ord": 705
+ }
+]

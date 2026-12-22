@@ -763,15 +763,19 @@ def loadAllow : IO Allow := do
     return { users := u.toList, nodes := [] }
   | .error _ => return { users := [], nodes := [] }
 
-def authorize (a : Allow) (ip : String) : IO Bool := do
-  let some s := (← (tailscale #["whois", "--json", ip]).toBaseIO).toOption | return false
-  let some j := (Json.parse s).toOption | return false
+/-- A failed lookup gives no decision. A peer still needs a positive match. -/
+private def lookupPeer (a : Allow) (ip : String) : IO (Option Bool) := do
+  let some s := (← (tailscale #["whois", "--json", ip]).toBaseIO).toOption | return none
+  let some j := (Json.parse s).toOption | return none
   let user := ((j.getObjValD "UserProfile").getObjValAs? String "LoginName").toOption
   let node := ((j.getObjValD "Node").getObjValAs? String "ComputedName").toOption
   let tagged := match (j.getObjValD "Node").getObjVal? "Tags" with | .ok (.arr t) => !t.isEmpty | _ => false
   -- A node by its short name, exactly. (Not by its full name: a prefix test,
   -- `m.`, admitted `m.evil.…`, tools/cove_link_allow_test.sh.)
-  return (user.any (a.users.contains ·) && !tagged) || node.any (a.nodes.contains ·)
+  return some ((user.any (a.users.contains ·) && !tagged) || node.any (a.nodes.contains ·))
+
+def authorize (a : Allow) (ip : String) : IO Bool := do
+  return (← lookupPeer a ip).getD false
 
 /-! ## The host daemon -/
 
@@ -817,9 +821,12 @@ def openHolder (spec : Json) : IO UInt32 := do
   IO.FS.createDirAll sdir
   let errTo := if debugLink then (sdir / "holder.err").toString else "/dev/null"
   let path := (← IO.getEnv "PATH").getD "/usr/bin:/bin"
-  let _ ← IO.Process.spawn { cmd := "/bin/sh", args := #["-c", s!"nohup \"$0\" \"$@\" </dev/null >/dev/null 2>>'{errTo}' &", me.toString] ++ args,
-                             env := #[("PATH", some s!"{home}/.local/bin:{path}")],
-                             stdin := .null, stdout := .null, stderr := .null, setsid := true }
+  let launcher ← IO.Process.spawn { cmd := "/bin/sh", args := #["-c", s!"nohup \"$0\" \"$@\" </dev/null >/dev/null 2>>'{errTo}' &", me.toString] ++ args,
+                                    env := #[("PATH", some s!"{home}/.local/bin:{path}")],
+                                    stdin := .null, stdout := .null, stderr := .null, setsid := true }
+  -- Only the launcher is our child. Its background process stays detached.
+  let rc ← launcher.wait
+  unless rc == 0 do throw (IO.userError s!"launcher exited with status {rc}")
   for _ in [0:100] do
     IO.sleep 30
     if let .ok fd ← (unixConnect sock).toBaseIO then return fd
@@ -880,15 +887,23 @@ def daemon (bind : String) (port : Nat) (allowAny : Bool) : IO UInt32 := do
     -- Authorized?
     let ok ← if allowAny then pure true else do
       match (← authz.get).get? ip with
-      | some (v, t) => if now - t < 600000 then pure v else do authz.modify (·.erase ip); pure false
+      | some (v, expires) => if now < expires then pure v else do authz.modify (·.erase ip); pure false
       | none =>
         unless (← checking.get).contains ip do
           checking.modify (·.insert ip)
           let _ ← IO.asTask (prio := .dedicated) do
-            let v ← try authorize allow ip catch _ => pure false
-            unless v do IO.eprintln s!"cove-link daemon: refused {ip}"
-            authz.modify (·.insert ip (v, ← IO.monoMsNow))
-            checking.modify (·.erase ip)
+            try
+              let decision ← try lookupPeer allow ip catch _ => pure none
+              -- Keep the ten-minute policy cache. A local process shortage can
+              -- prevent whois from starting. Refuse traffic and retry after 5 s.
+              let ttl := if decision.isSome then 600000 else 5000
+              authz.modify (·.insert ip (decision.getD false, (← IO.monoMsNow) + ttl))
+              match decision with
+              | none => IO.eprintln s!"cove-link daemon: peer lookup failed for {ip}, retry in 5 s"
+              | some false => IO.eprintln s!"cove-link daemon: refused {ip}"
+              | some true => pure ()
+            finally
+              checking.modify (·.erase ip)
         pure false
     unless ok do continue
     let some dg := Wire.unpackB d | continue
@@ -1195,8 +1210,11 @@ def connectLinkd (host : String) (addr : Option String) (port : Nat) : IO UInt32
   let log := (path.parent.get! / s!"{host}.log").toString
   IO.FS.createDirAll path.parent.get!
   let args := #["linkd", host, "--port", toString port] ++ (match addr with | some a => #["--addr", a] | none => #[])
-  let _ ← IO.Process.spawn { cmd := "/bin/sh", args := #["-c", s!"nohup \"$0\" \"$@\" </dev/null >>'{log}' 2>&1 &", me.toString] ++ args,
-                             stdin := .null, stdout := .null, stderr := .null, setsid := true }
+  let launcher ← IO.Process.spawn { cmd := "/bin/sh", args := #["-c", s!"nohup \"$0\" \"$@\" </dev/null >>'{log}' 2>&1 &", me.toString] ++ args,
+                                    stdin := .null, stdout := .null, stderr := .null, setsid := true }
+  -- Only the launcher is our child. Its background process stays detached.
+  let rc ← launcher.wait
+  unless rc == 0 do throw (IO.userError s!"launcher exited with status {rc}")
   for _ in [0:100] do
     IO.sleep 30
     if let .ok fd ← (unixConnect path.toString).toBaseIO then return fd
