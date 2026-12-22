@@ -10,11 +10,12 @@ namespace Mochi.Foot.ReplyTabPlan
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote Mochi.Forge
 open Mochi.Foot.NativeThin
 
-@[nospecialize] def replyIndexed (tab : Option TabI) (cache : KeyCache) (R2 : Rd) (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : ChangeId)
+-- Keep the choice of dropped-file reader out of the public statement.
+@[nospecialize] def replyIndexedWith (tab : Option TabI) (cache : KeyCache) (R2 : Rd) (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : ChangeId)
     (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Mochi.Forge.Json.J) × Nat)
     (dropped : List (List String × String)) (retry : Bool)
     (rep : Except String (FState × Change R × Report))
-    (own : Change R → List (Nat × List ChangeId) := LandDrops.own cache R2) : List Action :=
+    (own : Change R → List (Nat × List ChangeId)) : List Action :=
   match rep with
   | .error e => failA json e
   | .ok (st, c, r) =>
@@ -92,13 +93,18 @@ open Mochi.Foot.NativeThin
        (if lost.isEmpty then [] else [event inp.now "dropped" [("workspace", .str ws), ("change", .num c.id),
          ("dropped", lostJ)]])) ++ [.exit code]
 
+@[nospecialize] def replyIndexed (tab : Option TabI) (cache : KeyCache) (R2 : Rd) (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Mochi.Forge.Json.J) × Nat)
+    (dropped : List (List String × String)) (retry : Bool)
+    (rep : Except String (FState × Change R × Report)) : List Action :=
+  replyIndexedWith tab cache R2 inp json ws dir cid extra dropped retry rep (LandDrops.own cache R2)
 
 theorem replyIndexed_eq (tab : Option TabI) {R2 : Rd} {st : FState}
     (I : st.Inv) (hR : R2.Agrees st) (ht : TabIFor st tab)
     (cache inp json ws dir cid extra dropped retry rep) :
     replyIndexed tab cache R2 inp json ws dir cid extra dropped retry rep =
       NativeThin.replyIndexed cache R2 inp json ws dir cid extra dropped retry rep := by
-  simp only [replyIndexed,NativeThin.replyIndexed,ReplyTabView.view_eq tab I hR ht]
+  simp only [replyIndexed,replyIndexedWith,NativeThin.replyIndexed,ReplyTabView.view_eq tab I hR ht]
   rfl
 
 def replyDirect (tab : Option TabI) (cache : KeyCache) (R : Rd) (inp : Input) (json : Bool)

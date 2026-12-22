@@ -18,7 +18,7 @@ theorem indexed_none (cache : KeyCache) (R : Rd) (inp : Input) (json : Bool)
     (rep : Except String (FState × Change Mochi.Impl.R × Report)) :
     ReplyTabPlan.replyIndexed none cache R inp json ws dir cid extra dropped retry rep =
       NativeThin.replyIndexed cache R inp json ws dir cid extra dropped retry rep := by
-  simp only [ReplyTabPlan.replyIndexed,NativeThin.replyIndexed,tabView_none]
+  simp only [ReplyTabPlan.replyIndexed,ReplyTabPlan.replyIndexedWith,NativeThin.replyIndexed,tabView_none]
   rfl
 
 theorem certified_none (cache : KeyCache) (R : Rd) (o : CObj) (inp : Input)

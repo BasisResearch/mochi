@@ -25,7 +25,7 @@ def land (tab : Option TabI) (cache : KeyCache) (A : Rd) (o : CObj) (inp : Input
     (_h : ∀ R, NativeThin.ExtraThin (extra R)) : List Action × Bool :=
   let post := match NativeThin.report cache A o.id with
     | .error e => failA json e
-    | .ok (c,r) => ReplyTabPlan.replyIndexed tab cache A inp json ws dir o.id
+    | .ok (c,r) => ReplyTabPlan.replyIndexedWith tab cache A inp json ws dir o.id
         (PreviewRd.extraOf (extra A)) dropped false (.ok (default,c,r)) (own cache A)
   LandAppend.attach o on json post
 

@@ -7,7 +7,9 @@
  *
  *     <pid> <o|r> <f|d> <absolute path>
  *
- * o = opened, r = read from; f = file, d = directory. Nothing else: no parsing, no attribution
+ * o = opened, r = read from; f = file, d = directory. Two other lines, which `ReadCapture.parseLine`
+ * skips: `mochi-reads 2` at the start, and `lost` for an event with no path to print, above all the
+ * kernel's report that its queue overflowed and opens were dropped. No parsing, no attribution
  * to workspaces, no filtering by process. The read set is computed from these lines by
  * `Mochi.Impl.ReadCapture.sliceReadSet` (proved), and `mochi land` waits for its own barrier line
  * (spec/ReadHook.lean). Trusted: listed in docs/TCB.md.
@@ -48,6 +50,7 @@ int main(int argc, char **argv) {
   }
   setvbuf(stdout, NULL, _IOLBF, 0);
   fprintf(stderr, "mochi-reads: watching %s\n", root);
+  puts("mochi-reads 2");
   static char buf[1 << 16] __attribute__((aligned(__alignof__(struct fanotify_event_metadata))));
   for (;;) {
     ssize_t len = read(fan, buf, sizeof buf);
@@ -58,11 +61,16 @@ int main(int argc, char **argv) {
     }
     struct fanotify_event_metadata *m = (struct fanotify_event_metadata *)buf;
     for (; FAN_EVENT_OK(m, len); m = FAN_EVENT_NEXT(m, len)) {
-      if (m->fd < 0) continue;
+      if (m->fd < 0) {
+        puts("lost");
+        continue;
+      }
       char proc[64], path[PATH_MAX];
       snprintf(proc, sizeof proc, "/proc/self/fd/%d", m->fd);
       ssize_t k = readlink(proc, path, sizeof path - 1);
-      if (k > 0) {
+      if (k <= 0 || (size_t)k == sizeof path - 1) {
+        puts("lost");
+      } else {
         path[k] = 0;
         if ((size_t)k > n && strncmp(path, root, n) == 0 && path[n] == '/') {
           struct stat st;
@@ -71,6 +79,10 @@ int main(int argc, char **argv) {
         }
       }
       close(m->fd);
+    }
+    if (ferror(stdout)) {  /* the log has a hole, so stop: nothing after it may be trusted */
+      perror("mochi-reads: write");
+      return 1;
     }
   }
 }

@@ -72,6 +72,8 @@ the kernel's record of file opens, so the agent's own claims play no part.
   - It puts a fanotify filesystem mark on ROOT's filesystem (`FAN_OPEN | FAN_ACCESS | FAN_ONDIR`).
   - For each event it resolves the event's fd to a path. If the path is under ROOT/ it
     prints `<pid> <o|r> <f|d> <path>`, line-buffered.
+  - The log starts with `mochi-reads 2`. A line `lost` means that events were dropped,
+    usually because the kernel's queue overflowed. The read set skips both lines.
   - Start one per run root, before any agent starts.
 - **Read set:** `Mochi.Impl.ReadCapture.sliceReadSet root mochiPids start barrier log`
   (proved: `mem_sliceReadSet`, `sliceReadSet_sound`). It contains every file under the

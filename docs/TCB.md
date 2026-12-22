@@ -646,13 +646,15 @@ trusted.
 
 | Entry | What it does | Logic of its own |
 |---|---|---|
-| `tools/linux/mochi-reads.c` | fanotify filesystem mark on the run root: for every open or read of a path under the root, by any process, prints `<pid> <o\|r> <f\|d> <path>` | the prefix test "path is under ROOT/", and choosing `f`/`d` by `fstat` |
+| `tools/linux/mochi-reads.c` | fanotify filesystem mark on the run root: for every open or read of a path under the root, by any process, prints `<pid> <o\|r> <f\|d> <path>`; prints `lost` for an event it has no path for | the prefix test "path is under ROOT/", and choosing `f`/`d` by `fstat` |
 | `ReadHook.registerPid` (`spec/Mochi/Shell/ReadHook.lean`, called first in `main`) | appends the process's pid to `$MOCHI_READS_LOG.mochi-pids` | none |
 | `ReadHook.capturedReads` | writes a barrier file under the workspace, waits until the capture logs it, then reads the workspace's start mark (`.mochi/start`) and the pid list, and passes them, the barrier's name and the whole log to `ReadCapture.sliceReadSet`; returns the read set and the barrier's name | the wait (10 s, then an error). Which lines count is proved, not shell logic: `ReadCapture.sliceReadSet` is exactly the paths read in the slice after the workspace's last start mark and before the barrier, by processes other than `mochi` (`mem_sliceReadSet`, `isSlice_unique`, `sliceReadSet_sound`; it is contained in the whole-log `readSet`, `sliceReadSet_sub`). The start marks are written by the core: `.mochi/created` at `workspace new`, and a landing records its barrier in `.mochi/start` only if it landed (`Agent.checkoutActs`, `Agent.landWith`) |
 | `tools/linux/build.sh` | clean-checkout build: gcc if missing, elan, the pinned toolchain, `lake build` | none |
 
 Trusted about the kernel: fanotify reports every `open` and `read` under a
-filesystem mark, in order per group (the barrier relies on this); `stat` without
+filesystem mark, in order per group (the barrier relies on this), unless its queue
+overflows, which the capture logs as `lost` (`tools/revalidate.py` then records no
+evidence; the landing's read set skips the line, so it can miss a read); `stat` without
 `open` is not reported; a file mapped with `mmap` reports its open but not its
 reads, which is why the read set counts opens.
 

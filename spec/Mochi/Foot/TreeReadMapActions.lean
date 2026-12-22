@@ -64,7 +64,7 @@ theorem replyIndexed (g : Tree.Op → Tree.Op) (R : Rd) (V : Valid g R)
   | error e => rfl
   | ok x =>
     rcases x with ⟨st,c,r⟩
-    simp only [ReplyTabPlan.replyIndexed,source,hp,hi,hm,tabView,spanTab g R _ (hk _),
+    simp only [ReplyTabPlan.replyIndexed,ReplyTabPlan.replyIndexedWith,source,hp,hi,hm,tabView,spanTab g R _ (hk _),
       declReads g _ (hk _),hw,dropped g R V,agent,hl,pathOrInode g _ hs,
       hunks g R V _ hs,reportJ g R _ hs,reportLines g R _ hs,events g R _ hs]
     simp only [mapSrc,TreePastCut.treeConflicts_map hs]
