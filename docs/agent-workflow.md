@@ -69,6 +69,32 @@ The hunks come from a checked diff: `segsOld_segsOf` and `segsNew_segsOf` prove 
 
 **Refresh: the cheap path after a stale flag.** After a landing flagged stale and not conflicted, `mochi refresh WS` puts `main` into the workspace (the agent's landed edits are already in it), the agent re-runs its tests, and `mochi resolve L<c> --workspace WS` lands the re-read and resolves the flag, with no handoff. `tools/revalidate.py` can run only the tests whose recorded inputs the refresh changed ([revalidate.md](revalidate.md)). Proved (`Agent/CliProof.lean`): `refresh_store` (the store is untouched, or gets one `merge-heads` when `main` has several heads, so `agent_runs` and `agent_twin` cover it), `refresh_open` (exit 4 only when `main` has conflicts the workspace did not make and the workspace has edits, and then it only prints: no workspace file, base, event or store write), and `refresh_reads` (when it moves the workspace, every file read since the last landing has the same content in the new base as in the old, so read sets still name what the agent read), `refresh_removes_only_base` (every workspace file it removes still held its base's checkout bytes, or the workspace had no edits at all: it never removes a file the workspace had its own bytes in), and `refresh_refusal_prints`/`refresh_refusal_no_effect` with `refresh_open_cmd` (a refresh that does not exit 0 only prints -- no store write and no workspace write -- stated at the command, which is where C27-R-refresh-refusal-writes was: `refresh_open` was true of the inner `refreshOn` and false of `refreshActs`, whose merge batch sat in front of it). `workspace new --base head` shares it too (`wsNew_refusal_prints`, `wsNew_refusal_no_effect`, stated on `runAOn` as C27-R-spec-family's A is), and `claim` and `release` through `noteWith` (`noteWith_prints_of_refusal`, `noteWith_refusal_no_effect`, and `noteWith_store`, now "the merge, or nothing"). Over `--remote`, refresh needs a `mochid` built from this change.
 
+## The next action, bounded
+
+A `--json` reply grows with the diffs, the witnesses and, for `conflicts`, every
+landing ever flagged. `mochi next` reads one reply on standard input and prints
+the commands to run next, at most `--limit` witnesses (5 by default, 50 at most)
+and the count of everything it left out.
+
+```
+$ mochi land bob --json | mochi next
+{"ok":true,"exit":3,"next":["mochi refresh bob --json","mochi resolve L3 --workspace bob --json"],
+ "note":"after refresh, rerun the tests before resolving","ids":["L3"],
+ "witnesses":[{"kind":"stale","id":"L3","change":2,"workspace":"alice","paths":["lib.py"]},
+  {"kind":"changed","path":"lib.py","at":"@@ -1 +1 @@","omitted_diff_lines":3}],"omitted_witnesses":0}
+$ mochi conflicts --json | mochi next --workspace bob
+```
+
+1. It takes replies of `land`, `resolve`, `refresh`, `conflicts`, `conflict` and `workspace status`. Any other input is an error, never a guess.
+2. It exits with the reply's own code, so a pipeline keeps it.
+3. Ids are never cut. `conflicts` answers with one group of joined conflicts (the coordinator's own grouping), and `open` still lists every open id.
+4. A list does not say whose turn it is: pass `--workspace`, or the commands carry the placeholder `WS`.
+5. Diffs are not in the output. After a `land`, whose reply is printed once, keep it with `mochi land bob --json | tee land.json | mochi next`.
+6. It reads only standard input: no store, lock, network or telemetry. The other commands do no work for it.
+
+The value it acts on is the one the proved JSON parser gives (`NextAction.accept_sound`), and the witness count is exact (`shown_hidden`).
+`tools/next_action_test.py` runs the printed commands until nothing is open, and `tools/next_action_bench.py` measures it.
+
 ## Exit codes
 
 | Code | Meaning |

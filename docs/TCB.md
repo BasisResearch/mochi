@@ -3418,6 +3418,7 @@ Unknown/failed status refuses; gc forwards its explicit discard opt-in.
 | `Disk.floorCheck` | Refuses `workspace new` when `freeBytes` is below `MOCHI_DISK_FLOOR` (default 10 GB); an unreadable free space never refuses. |
 | `Disk.gc` | Per workspace: runs `mochi workspace status --json` (proved: `statusActs`) as a process; removes a clean workspace unused for the grace period with `mochi workspace rm`; for one with edits unused for `--idle` days removes only `.lake` directories, or (with `--discard-unlanded`) the workspace. Never removes one whose status it cannot read. Use is the newest modification time under it. |
 | `Disk.list`, `Disk.status` | Read `.mochi/events.jsonl` (folded by `Workspaces.rows`, pure) or a published `workspaces.json`; sum apparent file sizes. Print only. |
+| `NextAction.main`, `readAll`, `parseOpts` (`Shell/NextAction.lean`) | `mochi next`: read standard input up to 16 MiB, print one JSON object, exit with the code in the reply. Opens no file, takes no lock, starts no process. The decisions are `Impl/Agent/NextAction.lean`. The byte reader there is not trusted: its value is used only if the proved encoder prints it back as the input (`accept_sound`). Print only. |
 
 The deploy installer and `tools/site/mochid/memory-max.sh` select the service's
 systemd memory ceiling from the target box's `MemTotal` (40%, at least 16 GiB),

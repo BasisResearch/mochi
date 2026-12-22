@@ -75,6 +75,7 @@ import Std.Time
 import Mochi.Shell.BuildCache
 import Mochi.Shell.Toolchains
 import Mochi.Shell.Upgrade
+import Mochi.Shell.NextAction
 import Mochi.Remote.Projects
 import Mochi.Fields.ResolvePlan
 import Mochi.Remote.ResolveRetry
@@ -2931,6 +2932,7 @@ def run (args : List String) : IO UInt32 := do
     out.putStr "workspace new: existing store-side names require --adopt or --from WS; choose a new name for an independent workspace.\n"
     out.putStr "usage: mochi diff [WS] [--json] [--remote URL]  (against the workspace base; WS optional inside ws/NAME)\n"
     out.putStr "usage: mochi workspace rm NAME [--discard-unlanded] [--json] [--remote URL]\n"
+    out.putStr Mochi.Shell.NextAction.usage
     return 0
   if let (url, "diff" :: rest) := Mochi.Remote.takeRemote args then
     let json := rest.contains "--json"
@@ -3522,6 +3524,8 @@ def main (args : List String) : IO UInt32 := do
   if args == ["--check-release"] then
     try checkRelease true catch _ => return 1
     return 0
+  -- a filter over one reply on stdin: before telemetry, the lock and the release check
+  if let "next" :: rest := args then return ← Mochi.Shell.NextAction.main rest
   let start ← IO.monoMsNow
   let code ← if (← IO.getEnv "MOCHI_TELEMETRY") == some "0" then cliMain args
     else observeCli (cliMain args)
