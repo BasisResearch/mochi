@@ -19,6 +19,12 @@ if sys.argv[1] == "reach":
 assert sys.argv[1] == "attach"
 assert sys.argv[sys.argv.index("--predict")+1] == "off"
 assert "--create" in sys.argv
+if os.environ.get("TEST_BATCH"):
+    import subprocess
+    i = sys.argv.index("--")
+    r = subprocess.run(sys.argv[i+1:], env=dict(os.environ, SHELL="/bin/sh"))
+    print(f"[cove-link: {sys.argv[i-1]} exited ({r.returncode})]", flush=True)
+    sys.exit(0)
 assert sys.argv[sys.argv.index("--cwd")+1] == "/tmp/fake cwd"
 assert sys.argv[-1] == "one command"
 assert "MOSSHI_TTY" not in os.environ
@@ -89,6 +95,15 @@ class Interactive(unittest.TestCase):
 
         self.addCleanup(cleanup)
         return child
+
+    def test_keyboard_free_pagers(self):
+        env = dict(self.env, TEST_BATCH="1", PAGER="less", GIT_PAGER="less")
+        env.pop("MOSSHI_TTY")
+        cmd = self.command(4)[:5] + ["--", 'echo "$PAGER $GIT_PAGER"; exit 7']
+        r = subprocess.run(cmd, env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, timeout=10)
+        self.assertEqual(r.returncode, 7, (r.stdout, r.stderr))
+        self.assertIn("cat cat", r.stdout)
 
     def test_input_and_split_exit(self):
         child = self.child(4)

@@ -10,7 +10,7 @@ MOSSHI_TTY=1 connects a local terminal directly to an interactive Mosshi
 PTY. Prediction is off. A timeout detaches without killing remote work.
 With --pipe, stdin, stdout and stderr are separate binary streams.
 By default the command runs in a PTY:
-  - stdin is /dev/null; nothing is forwarded;
+  - stdin is /dev/null and PAGER and GIT_PAGER default to cat;
   - stderr comes back merged into stdout, through a pty (CMD sees a tty,
     TERM=dumb), so output is text, not binary-safe;
   - CMD runs under the remote $SHELL -c (zsh reads ~/.zshenv, as with ssh),
@@ -166,7 +166,9 @@ if pipe:
     except subprocess.TimeoutExpired:
         die(f"timed out after {limit:g}s", 124)
 
-pre = "exec </dev/null; TERM=dumb; export TERM; "
+# This PTY has no keyboard. A pager can wait for input on /dev/tty even
+# if stdin is /dev/null. The interactive and binary modes exit above.
+pre = "exec </dev/null; export TERM=dumb PAGER=cat GIT_PAGER=cat; "
 if cwd:
     pre += f"cd {shlex.quote(cwd)} || exit 1; "
 wrapped = pre + 'exec "${SHELL:-/bin/sh}" -c "$1"'
@@ -180,10 +182,18 @@ def run_link(sess, script_argv, out):
 
 
 def killpg(p):
+    # A fast exit can reap the last member of this group before cleanup.
+    # macOS can return EPERM for the vanished group. A live child must
+    # still surface a genuine permission failure.
+    if p.poll() is not None:
+        return
     try:
         os.killpg(p.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
+    except PermissionError:
+        if p.poll() is None:
+            raise
     p.wait()
 
 
