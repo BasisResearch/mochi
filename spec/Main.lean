@@ -3355,10 +3355,14 @@ private def managedClient : IO (Option (String × System.FilePath)) := do
   if Mochi.buildChange == 0 || (← IO.getEnv "MOCHI_AUTO_UPGRADE") == some "0" then return none
   let some home ← IO.getEnv "HOME" | return none
   unless home.startsWith "/" do return none
-  let exe := System.FilePath.mk home / ".local/bin/mochi"
-  if (← IO.appPath) != exe then return none
+  -- AWS aliases HOME to its data volume. Resolve only that prefix so links
+  -- below HOME still disqualify the installation.
+  let root ← IO.FS.realPath (System.FilePath.mk home)
+  let exe := root / ".local/bin/mochi"
+  let app ← IO.appPath
+  if app != exe && app != System.FilePath.mk home / ".local/bin/mochi" then return none
   if (← IO.FS.realPath exe) != exe then return none
-  return some (home, exe)
+  return some (root.toString, exe)
 
 private def updateDue (stamp : System.FilePath) : IO Bool := do
   let now := (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat

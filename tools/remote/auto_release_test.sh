@@ -24,3 +24,16 @@ MOCHI_AUTO_UPGRADE=1 "$client" status >/dev/null
 test "$stamp" = "$(cat "$client.last-check")"
 echo 'automatic check, opt-out and cooldown OK'
 
+
+# The AWS home is a symlink. Links inside it must still disable updates.
+root=$HOME
+mkdir -p "$root/physical/.local/bin" "$root/linked/.local"
+ln -s "$root/physical" "$root/alias"
+ln -s "$root/physical/.local/bin" "$root/linked/.local/bin"
+cp "$client" "$root/physical/.local/bin/mochi"
+export MOCHI_AUTO_UPGRADE=1
+HOME="$root/linked" "$root/linked/.local/bin/mochi" --check-release
+test ! -e "$root/physical/.local/bin/mochi.last-check"
+HOME="$root/alias" "$root/alias/.local/bin/mochi" --check-release
+test -s "$root/physical/.local/bin/mochi.last-check"
+echo 'aliased HOME accepted, linked bin rejected'
