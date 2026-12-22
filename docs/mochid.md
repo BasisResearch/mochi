@@ -71,6 +71,9 @@ function on a public project, which is what makes it safe on the request path, a
 `checkHeadP_auth` is the one that makes a store private: a private project admits no class
 without the token.
 
+The client sends the token on reads as well as landings (`spawnGet`, `Main.lean`).
+`tools/remote/private_test.sh` runs the real client against a private daemon.
+
 The registry half is a wrapper, not an edit: `ProjectP` holds a `Project` plus the flag,
 `dropPriv` forgets it, and `parseP` reads the fifth field. `Project`, `Valid`, `parse`,
 `route` and `caddy` are untouched, and so are `parse_valid`, `route_default`,
@@ -87,6 +90,12 @@ What is not published, for a project whose fifth field is `private`: `caddyP` le
 of the generated Caddy routes entirely, so it has no route under the public host;
 `publicNames` is what a public artefact may name, and the forge's project list, the site
 build and the health page take their names from it.
+
+A private project is reached over the tailnet, at `http://BOX:7980/NAME`:
+`mochi-private.service` on the box runs a second Caddy, bound to the tailnet address
+only, that strips `/NAME` and proxies to the project's port (`/etc/caddy/mochi-private.caddy`,
+written by hand; `install.sh` does not touch it). The name is in the URL so that the
+client finds `~/.config/mochi/tokens/NAME`.
 
 An operator can hold one project's GitHub mirror by creating
 `/etc/mochid/mirror-hold/NAME`. Deploys preserve that marker and disable the

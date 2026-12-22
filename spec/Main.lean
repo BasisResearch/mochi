@@ -1403,13 +1403,32 @@ def httpPost (url : String) (body : ByteArray) (limit : Array String := #[]) : I
   finally
     if let some p := hdr then try IO.FS.removeFile p catch _ => pure ()
 
-/-- C31-G6: GET a forge read (`URL/api/forge/Q`) with curl; the body, or an error. Reads need no token. -/
+/-- Start a `curl` GET of `url`, with the remote's token (`remoteToken`) when there is one:
+a private project answers a read only with it (`Remote.checkHeadP`), and a public one
+ignores it. The token goes through curl's standard input (`-K -`), so it is in no command
+line and no file. -/
+def spawnGet (args : Array String) (url : String) :
+    IO (IO.Process.Child { stdin := .null, stdout := .piped, stderr := .piped }) := do
+  let child ← IO.Process.spawn
+    { cmd := "curl", args := #["-K", "-"] ++ args ++ #[url], stdin := .piped, stdout := .piped, stderr := .piped }
+  let (cfg, child) ← child.takeStdin
+  if let some t ← remoteToken url then
+    let t := (t.trimAscii.toString.replace "\\" "\\\\").replace "\"" "\\\""
+    cfg.putStr s!"header = \"Authorization: Bearer {t}\"\n"
+    cfg.flush
+  return child
+
+/-- C31-G6: GET a forge read (`URL/api/forge/Q`) with curl; the body, or an error. -/
 def forgeGet (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) := do
   try
-    let out ← IO.Process.output { cmd := "curl", args := limit ++ #["-sS", "--compressed", "--fail-with-body", url] }
-    if out.exitCode = 0 then return .ok out.stdout.toUTF8
-    return .error (s!"error: the remote refused or could not be reached ({out.stderr.trimAscii}) {out.stdout.trimAscii}\n" ++
-      unreachableHint out.stderr)
+    let child ← spawnGet (limit ++ #["-sS", "--compressed", "--fail-with-body"]) url
+    let errTask ← IO.asTask child.stderr.readToEnd
+    let out ← child.stdout.readBinToEnd
+    let err ← IO.ofExcept errTask.get
+    if (← child.wait) = 0 then return .ok out
+    let text := ((String.fromUTF8? out).getD "").trimAscii
+    return .error (s!"error: the remote refused or could not be reached ({err.trimAscii}) {text}\n" ++
+      unreachableHint err)
   catch e => return .error s!"error: {e}\n"
 
 /-- C27-R-project-id: ask a server for its own identity (`URL/api/project`). `none` from a
@@ -1426,7 +1445,7 @@ def projectIdOf (url : String) (limit : Array String := #[]) : IO (Option String
 curl's negotiated HTTP content decoding does not change the response body. -/
 def forgeGetB (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) := do
   try
-    let child ← IO.Process.spawn { cmd := "curl", args := limit ++ #["-sS", "--compressed", "--fail-with-body", url], stdout := .piped, stderr := .piped }
+    let child ← spawnGet (limit ++ #["-sS", "--compressed", "--fail-with-body"]) url
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
     let err ← IO.ofExcept errTask.get
@@ -1560,10 +1579,11 @@ def refusedOld (url : String) (b : ByteArray) : IO (Option UInt32) := do
 def joinedServer (url : String) : IO Bool := do
   try
     let url := if url.endsWith "/" then url.dropEnd 1 |>.toString else url
-    let out ← IO.Process.output {
-      cmd := "curl"
-      args := #["-fsS", "--max-time", "30", url ++ "/api/checked-merge"] }
-    return out.exitCode == 0 && out.stdout == "mochi checked merge 2\n"
+    let child ← spawnGet #["-fsS", "--max-time", "30"] (url ++ "/api/checked-merge")
+    let errTask ← IO.asTask child.stderr.readToEnd
+    let out ← child.stdout.readToEnd
+    discard <| IO.ofExcept errTask.get
+    return (← child.wait) == 0 && out == "mochi checked merge 2\n"
   catch _ => return false
 
 /-- One agent request to the remote: the reply's actions, not yet performed
@@ -2218,8 +2238,7 @@ def clone (url dir : String) : IO UInt32 := do
 /-- `curl` GET of a URL's bytes. -/
 def httpGet (url : String) : IO (Except String ByteArray) := do
   try
-    let args : Array String := #["-sS", "--fail-with-body", url]
-    let child ← IO.Process.spawn { cmd := "curl", args, stdin := .null, stdout := .piped, stderr := .piped }
+    let child ← spawnGet #["-sS", "--fail-with-body"] url
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
     let err ← IO.ofExcept errTask.get
@@ -2290,8 +2309,7 @@ def cloneHead (url dir : String) : IO UInt32 := do
   if ← pathExistsR (d / mochiDir) then err.putStr s!"error: {dir} already has a store\n"; return 1
   let made := !(← d.pathExists)
   IO.FS.createDirAll (d / mochiDir)
-  let args : Array String := #["-sS", "--fail-with-body", Mochi.Remote.HeadCk.ckStreamEndpoint url]
-  let child ← IO.Process.spawn { cmd := "curl", args, stdin := .null, stdout := .piped, stderr := .piped }
+  let child ← spawnGet #["-sS", "--fail-with-body"] (Mochi.Remote.HeadCk.ckStreamEndpoint url)
   let errTask ← IO.asTask child.stderr.readToEnd
   let hdr ← IO.mkRef (none : Option Mochi.Remote.HeadCk.Hdr)
   let written ← IO.mkRef 0
@@ -2370,10 +2388,7 @@ def cloneCkpt (url dir : String) : IO UInt32 := do
     try IO.FS.removeDirAll (d / mochiDir) catch _ => pure ()
     if made then try IO.FS.removeDirAll d catch _ => pure ()
     return 1
-  let args : Array String :=
-    #["-sS", "--fail-with-body", Mochi.Remote.CkptClone.streamEndpoint url]
-  let child ← IO.Process.spawn
-    { cmd := "curl", args, stdin := .null, stdout := .piped, stderr := .piped }
+  let child ← spawnGet #["-sS", "--fail-with-body"] (Mochi.Remote.CkptClone.streamEndpoint url)
   let errTask ← IO.asTask child.stderr.readToEnd
   let hdrR ← IO.mkRef (none : Option Mochi.Remote.CkptClone.Hdr)
   let pathsR ← IO.mkRef ([] : List (Nat × List String))

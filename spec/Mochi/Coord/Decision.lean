@@ -57,8 +57,6 @@ private def controlReply (epoch : Nat) (q : Request) (ids : List String) (s : Cl
     let other := holder.any fun l => l.owner != q.ws
     let msg := holder.elim "unclaimed" fun l => s!"claimed by {l.owner} until {l.expires}"
     reply q (if other then "contended" else "open") (if other then 6 else 0) msg ids ids holder
-  -- Closed ids never reach here. There is no resolution to compare yet.
-  | "inspect" => reply q "open" 6 "not resolved yet, nothing to inspect" ids ids holder
   | _ => failure q "unknown coordination command"
 
 def leaseReply (epoch : Nat) (q : Request) (ids : List String) (s : Claims.State) (now : Nat) : Option Reply :=
@@ -101,6 +99,13 @@ def exactRetry (R : Rd) (keys : KeyCache) (q : Request) (intent : String) (inp :
     let it := (if intent.isEmpty then "" else intent ++ "; ") ++ "resolve " ++ " ".intercalate q.ids
     (RetryRd.findKeys keys R q.ws it b inp.files).join
 
+/-- `inspect` on ids that are still open. It only reads the lease state, so it
+is answered before the lease kernel. There is no resolution to compare yet. -/
+def inspectOpen (q : Request) (ids : List String) (s : Claims.State) (now : Nat) : Reply :=
+  let hits := Claims.holders s now ids
+  let holder := (hits.find? (·.owner != q.ws)).orElse (fun _ => hits.head?)
+  reply q "open" 6 "not resolved yet, nothing to inspect" ids ids holder
+
 /-- Only an admitted original resolve can reach a store continuation. -/
 def decideOn (q : Request) (intent : String) (inp : InputB) (R : Rd) (keys : KeyCache)
     (rows : List (ChangeId × List Flag)) (s : Claims.State) (now : Nat) (events : String) :
@@ -132,6 +137,7 @@ def decideOn (q : Request) (intent : String) (inp : InputB) (R : Rd) (keys : Key
       let left := l.ids.filter fun id => isOpen items id &&
         !(rs.any fun r => newer.contains r.change && r.ids.contains id)
       if left.isEmpty then none else some {l with ids := left}}
+  if q.op == "inspect" then return some (inspectOpen q ids s now)
   return leaseReply R.main.size q ids s now
 
 def loaded (q : Request) (intent : String) (inp : InputB) (st : FState)

@@ -84,6 +84,31 @@ for r in $ROUTES; do
   check "$r + token" \
     "$(code -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:$PORT_PRIV$r")" "$want"
 done
+
+echo "== the client: with the token every command works, without it none does =="
+# The routes above were tested with curl, and the client itself was not: its reads sent no
+# token, so no client could open a private project at all.
+U=http://127.0.0.1:$PORT_PRIV; C=$T/client; mkdir -p "$C/home/.config/mochi" "$C/none"
+cli() { ( cd "$C" && env -u MOCHI_TOKEN HOME="$C/home" "$CLI" "$@" ) > "$T/cli.out" 2>&1 && echo ok || echo no; }
+check "log, no token"        "$(cli log --remote "$U")" no
+check "clone --head, no token" "$(cli clone --head "$U" "$C/c0")" no
+printf 'nope\n' > "$C/home/.config/mochi/token"
+check "log, wrong token"     "$(cli log --remote "$U")" no
+printf '%s\n' "$TOKEN" > "$C/home/.config/mochi/token"
+check "workspace new"        "$(cli workspace new w --base head --remote "$U")" ok
+echo hello > "$C/ws/w/hello.txt"
+check "land"                 "$(cli land --agent t --intent 'a private change' w --remote "$U")" ok
+check "log"                  "$(cli log --remote "$U")" ok
+check "log names the change" "$(grep -c 'a private change' "$T/cli.out")" 1
+check "show"                 "$(cli show hello.txt --remote "$U")" ok
+check "refresh"              "$(cli refresh w --remote "$U")" ok
+check "clone --head"         "$(cli clone --head "$U" "$C/c1")" ok
+check "clone"                "$(cli clone "$U" "$C/c2")" ok
+check "clone --head has the file" "$(cat "$C/c1/hello.txt" 2>/dev/null)" hello
+# a full clone is the store alone; its files come from `mochi show` or a workspace
+check "clone has the file"   "$(cd "$C/c2" && "$CLI" show hello.txt 2>/dev/null)" hello
+mv "$C/home/.config/mochi/token" "$C/tok"
+check "MOCHI_TOKEN alone"    "$( ( cd "$C" && MOCHI_TOKEN=$TOKEN HOME="$C/home" "$CLI" log --remote "$U" ) >/dev/null 2>&1 && echo ok || echo no)" ok
 for p in $pids; do kill "$p" 2>/dev/null || true; done; pids=""; sleep 2
 
 echo "== the registry: the fifth field, and what it keeps out of Caddy =="

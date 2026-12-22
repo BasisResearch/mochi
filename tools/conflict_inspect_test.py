@@ -93,6 +93,14 @@ def behaviour(lane, m, d):
         with fixture(lane, m, d) as c:
             early = c.conflict("inspect", "Regex", [c.l], expect=(6,))
             assert early["status"] == "open" and "handoff" not in early, early
+            assert early["owner"] is None and early["remaining"], early
+            # A peer's lease is reported, and inspecting never changes it.
+            held = c.conflict("claim", "Phone", [c.l])
+            for w in ("Regex", "Phone"):
+                seen = c.conflict("inspect", w, [c.l], expect=(6,))
+                assert seen["status"] == "open" and "token" not in seen, seen
+                assert (seen["owner"], seen["expires_at"]) == ("Phone", held["expires_at"]), seen
+            c.conflict("release", "Phone", [c.l])
             change = c.lose(dropped_by)
             before = c.frozen()
             retry = c.resolve("Regex", expect=(5,))
