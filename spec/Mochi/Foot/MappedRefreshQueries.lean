@@ -1,5 +1,5 @@
 import Mochi.Foot.RefreshRetreatPlan
-import Mochi.Foot.LocalRefreshPair
+import Mochi.Foot.RefreshLabels
 import Mochi.Foot.AttemptMemo
 import Mochi.Foot.LandTextCache
 
@@ -141,6 +141,30 @@ def reference (tab : Option TabI) (cache : KeyCache) (prov : Bool)
     (S : RdMachine.SnapF) : Plan :=
   AttemptMemo.refresh req S fun U => guarded req U.rd (RefreshRetreat.plan tab cache prov rows now req U)
 
+/-- Keep the published and linear-chain cases. On forks, check file labels
+before asking for the full graph at the requested version. -/
+def indexed (t : TabI) (cache : KeyCache) (R N : Rd) (i : Nat) : TabI :=
+  if t.c == i then t else
+  match retreat cache N i with
+  | some fr => if fr.last == t.c then retreatTab N fr.writes t i else RefreshLabels.build cache R N t i
+  | none => RefreshLabels.build cache R N t i
+
+theorem indexed_eq {R : Rd} {st : FState} {ob lb : ByteArray}
+    (hl : FState.loadB ob lb = .ok st) (I : st.Inv) (hr : R.Agrees st)
+    (cache : KeyCache) (hc : cache.Valid R) (g : Tree.Op → Tree.Op)
+    (t : TabI) (ht : LocalFlatRead.Exact (reader g R) t) (i : Nat) :
+    indexed t cache R (reader g R) i =
+      RefreshRetreat.baseTabOf (some t) cache (reader g R) i := by
+  simp only [indexed,RefreshRetreat.baseTabOf,RefreshLabels.build_eq hl I hr cache hc g t ht]
+  rfl
+
+def selectTables (tab : Option TabI) (cache : KeyCache) (R N : Rd) (n h : Nat) : TabI × TabI :=
+  match tab with
+  | none => RefreshFrontier.pair cache R N n h
+  | some t =>
+    let tn := indexed t cache R N n
+    (tn,if n == h then tn else indexed t cache R N h)
+
 /-- Keep the exact source separately from the past-safe query reader. -/
 @[noinline] def run (tab : Option TabI) (cache : KeyCache) (prov : Bool)
     (rows : Option (List (ChangeId × List Flag))) (now : Nat) (ws : String) (json : Bool)
@@ -150,7 +174,7 @@ def reference (tab : Option TabI) (cache : KeyCache) (prov : Bool)
   let Q := {P.source with reads := P.queries}
   let req := ReqB.agent (.refresh ws json) inp
   guarded req (.ok Q)
-    (LocalRefreshPair.refreshWith (tables tab cache P.queries) cache P.queries prov rows now ws json inp C P.source)
+    (RefreshFrontier.refresh (selectTables tab cache P.source.reads P.queries) cache P.queries prov rows now ws json inp C P.source)
 
 theorem run_loaded (tab cache prov rows now ws json inp S T D st)
     (h : RdMachine.RelF2 S T) (I : InvSnap T) (hs : T.st = .ok st)
@@ -179,16 +203,21 @@ theorem run_loaded (tab cache prov rows now ws json inp S T D st)
     cases he
     exact hc
   have hn : ∀ s, T.st = .ok s → TabIFor s none := fun s _ => tabIFor_none s
-  have hx : ∀ n t, LocalFlatRead.Exact (reader g E.reads) (tables tab cache (reader g E.reads) n t).1 ∧
-      LocalFlatRead.Exact (reader g E.reads) (tables tab cache (reader g E.reads) n t).2 :=
-    fun n t => tables_exact hl J hD.reads tab ht cache hc g n t
+  have hx : ∀ n t, LocalFlatRead.Exact (reader g E.reads) (selectTables tab cache E.reads (reader g E.reads) n t).1 ∧
+      LocalFlatRead.Exact (reader g E.reads) (selectTables tab cache E.reads (reader g E.reads) n t).2 := by
+    intro n t
+    cases tab with
+    | none => exact RefreshFrontier.pair_exact hl J hE.reads cache hc g n t
+    | some u =>
+      have hu := exact_queries g D.reads u (RefreshFlat.exact_of_OK J hD.reads u (ht u rfl))
+      simp only [selectTables,indexed_eq hl J hE.reads cache hc g u hu]
+      exact tables_exact hl J hD.reads (some u) ht cache hc g n t
   unfold run
   rw [prepare_eq hl J hD tab cache hc]
   change guarded req (.ok {E with reads := TreeQueryReader.reader cache D.reads})
-    (LocalRefreshPair.refreshWith (tables tab cache (TreeQueryReader.reader cache D.reads))
+    (RefreshFrontier.refresh (selectTables tab cache E.reads (TreeQueryReader.reader cache D.reads))
       cache (TreeQueryReader.reader cache D.reads) prov rows now ws json inp C E) = _
-  rw [hq,LocalRefreshPair.refreshWith_eq _ _ _ _ _ _ _ _ _ _ _ hx]
-  rw [LocalQueryRefresh.refresh_eq hl J hE _ H B cache prov rows now ws json inp C rfl]
+  rw [hq,RefreshFrontier.refresh_eq hl J hE cache hc _ H B _ hx prov rows now ws json inp C rfl]
   rw [LocalRefreshResolveStream.inner_eq cache prov rows now req C T hC I hk,
     LocalLand.inner_eq none cache prov rows now req C T hC I hk hn,
     UFlatRetry.plan_sound none cache prov rows now req C T hC I hk hn]

@@ -52,8 +52,8 @@ def main():
     ap.add_argument('--mochi', required=True)
     ap.add_argument('--mochid', required=True)
     args = ap.parse_args()
-    if sys.platform != 'linux':
-        print('skip: the bounded child the check runs in is Linux-only')
+    if sys.platform not in ('darwin', 'linux'):
+        print('skip: requires a bounded child')
         return 0
 
     work = Path(tempfile.mkdtemp(prefix='early-tree-gate-'))

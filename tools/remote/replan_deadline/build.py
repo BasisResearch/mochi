@@ -12,7 +12,26 @@ out.mkdir(parents=True, exist_ok=False)
 source = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else spec / 'Mochid.lean'
 body, n = re.subn(r'^def main \(args : List String\)', 'def productionMain (args : List String)', source.read_text(), flags=re.M)
 assert n == 1
-(out / 'Check.lean').write_text(body + '\n' + Path(__file__).with_name('Check.lean').read_text())
+# The production sampler reads Linux procfs. Keep the actual handoff,
+# watchdog, refusal and retirement intact on Darwin. Supply the live
+# process's RSS through ps in this test translation unit only.
+if sys.platform == 'darwin':
+    marker = 'def residentBytes : IO (Option Nat) := do'
+    assert body.count(marker) == 1
+    body = body.replace(marker, "initialize useTestRSS : IO.Ref Bool ← IO.mkRef false\n" + marker + """
+  if ← useTestRSS.get then
+    let r ← IO.Process.output {cmd := "/bin/ps", args := #["-o", "rss=", "-p", toString (← IO.Process.getPID)]}
+    let some kb := r.stdout.trimAscii.toString.toNat? | throw (IO.userError "ps RSS unavailable")
+    return some (kb * 1024)""")
+    # Other cases deliberately exhaust file descriptors. Never spawn ps there.
+    body += '\n' + Path(__file__).with_name('Check.lean').read_text()
+    arm = '["memory"] => DeadlineCheck.handoff true'
+    assert body.count(arm) == 1
+    body = body.replace(arm, '["memory"] => useTestRSS.set true *> DeadlineCheck.handoff true')
+    print('Darwin test sampler: live RSS from ps (KiB)', flush=True)
+else:
+    body += '\n' + Path(__file__).with_name('Check.lean').read_text()
+(out / 'Check.lean').write_text(body)
 env = {**os.environ, 'LEAN_NUM_THREADS': '6'}
 def run(*args):
     subprocess.run(['nice', 'lake', 'env', *map(str,args)], cwd=spec, env=env, check=True)

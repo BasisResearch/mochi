@@ -23,11 +23,20 @@ WAITED_ON = ("agent:land", "agent:resolve", "agent:status", "agent:refresh",
 def problems(day, slow_ms=30000):
     """Why this project-day is worth reading, as a list of short strings."""
     out = []
+    plans = day.get("plan_stalls")
+    if plans:
+        out.append("plan stall samples %(samples)d, maxima selected attempt %(elapsed_ms)d ms, "
+                   "slow plans %(slow_plans)d, slow children %(slow_children)d" % plans)
+    stalls = day.get("writer_stalls")
+    if stalls:
+        out.append("writer stall samples %(samples)d, maxima writer %(writer_ms)d ms, "
+                   "phase %(phase_ms)d ms, queued %(queued)d, oldest wait %(oldest_ms)d ms"
+                   % stalls)
     if day["landings"]["refused"]:
         out.append("%d landing(s) refused" % day["landings"]["refused"])
     caps = sum(day["cap_reasons"].values())
     if caps:
-        out.append("%d cap refusal(s)" % caps)
+        out.append("%d separate cap diagnostic(s)" % caps)
     real = {k: v for k, v in day["refusals"].items() if k not in ("http-404", "unknown-route")}
     if real:
         out.append("refusals: " + ", ".join("%s x%d" % kv for kv in sorted(real.items())))
@@ -36,9 +45,8 @@ def problems(day, slow_ms=30000):
     slow = [(k, v["p95_ms"]) for k, v in day["kinds"].items()
             if k in WAITED_ON and (v.get("p95_ms") or 0) >= slow_ms]
     for k, p95 in sorted(slow, key=lambda kv: -(kv[1] or 0)):
-        # a bucket upper edge, not an exact sample: the buckets are powers of two,
-        # so at this end the true p95 is somewhere in (edge/2, edge]
-        out.append("%s p95 <=%.0fs" % (k, p95 / 1000.0))
+        # Round the upper bound upward, including overflow samples.
+        out.append("%s p95 <=%ds" % (k, (p95 + 999) // 1000))
     return out
 
 
@@ -92,10 +100,10 @@ def page(days, reports, generated, public=None, slow_ms=30000):
         secs.append(
             "<section><h2>%s &middot; %s</h2>%s"
             "<p class=k>%d requests &middot; landings %d committed / %d refused &middot; "
-            "queue p95 %s, max %s &middot; 404s %d</p>"
+            "concurrent requests p95 %s, max %s &middot; 404s %d</p>"
             "<table><thead><tr><th>kind</th><th>count</th><th>p50 ms</th><th>p95 ms</th>"
             "<th>max ms</th></tr></thead><tbody>%s</tbody></table>"
-            "<p class=k>p50 and p95 are power-of-two bucket upper edges; max is exact.</p>"
+            "<p class=k>p50 and p95 use bucket upper bounds. Overflow uses the observed maximum.</p>"
             "<p class=u>%s</p></section>"
             % (html.escape(d["day"]), html.escape(nameof(d["project"])),
                ("<p class=p>" + html.escape("; ".join(ps)) + "</p>") if ps else "",

@@ -127,9 +127,16 @@ def refreshBeforeWrite (p : String) : IO Unit := do
     recoverRefreshStructure c.root rel
   refreshProduced rel
 
+/-- Only a GC rm child handles rmtree itself. Never fall through to deleting
+the original name after the handler has moved the tree out of the way. -/
+initialize gcTreeRemoval : IO.Ref (Option (String → IO Unit)) ← IO.mkRef none
+
 /-- Missing paths below a newly written file are already removed. Never follow
 an ancestor symlink to remove anything outside this workspace. -/
 def refreshRemoval (p : String) : IO Bool := do
+  if let some remove ← gcTreeRemoval.get then
+    remove p
+    return true
   let some c ← refreshStructureContext.get | return false
   let some rel := refreshStructureRel c.root p | return false
   if c.produced.contains rel then return true

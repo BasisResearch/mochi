@@ -62,8 +62,9 @@ not recording `workspace_rm`. An unreadable or conflicted base also refuses.
 Land the edits first, or explicitly pass `--discard-unlanded` to delete them.
 Clean workspaces need no flag; `.mochi` metadata is excluded from the comparison.
 
-`mochi workspace gc [--idle DAYS] [--grace HOURS] [--discard-unlanded] [--dry-run]
-[--remote URL]`, from the directory holding `ws/`, handles each workspace by its status:
+Run `mochi workspace gc [--idle DAYS] [--grace HOURS] [--status-timeout SECONDS]
+[--discard-unlanded] [--dry-run] [--remote URL]` from the directory holding `ws/`.
+Use `--dry-run` to preview decisions without deleting anything.
 
 | status | not used for | gc |
 |---|---|---|
@@ -72,9 +73,58 @@ Clean workspaces need no flag; `.mochi` metadata is excluded from the comparison
 | edits not on `main` | `--idle` days, with `--discard-unlanded` | removes it |
 | status cannot be read (no store, an older server) | any | keeps it |
 
-"Not used" is the newest modification time of anything in the workspace. The grace
-period keeps a workspace an agent has just made or just landed from, since agents keep
-working after a landing.
+Age starts at the newest modification time in the workspace, including the root
+directory, `.mochi` and build outputs. GC stops scanning and skips status as soon
+as it finds a timestamp younger than **both** thresholds. Either threshold can
+be zero. At a threshold, status still decides. Future timestamps, unreadable
+age metadata and symlinked workspace roots cause GC to keep the workspace.
+GC does not follow directory symlinks to find build outputs.
+
+`--status-timeout` takes a positive whole number of seconds (default 30). Each
+remote status check shares one budget across project lookup, basis lookup,
+compact status and full fallback. A clean candidate still goes through guarded
+`workspace rm`, whose independent status check gets a fresh budget. GC keeps
+a workspace on failed or expired status, even with `--discard-unlanded`.
+Failed removals contribute zero bytes to the total.
+
+The deadline limits curl transfers. It starts on entry to remote status and
+each transfer gets the time left. Local scans, encoding, decoding, subprocess
+startup and store locks can still run past it. GC processes workspaces in
+sequence. There is no deadline on a mutation, a whole child or the sweep.
+
+Before status, GC records the identities of the workspace, metadata directory,
+base marker and build directories, plus each entry's relative path, type, size
+and modification time. GC keeps status hints in memory. After sizing it takes
+a nonblocking exclusive lock on the existing base marker and checks the sample
+again. This applies to dry runs and explicit discard too. The GC child checks
+again before sending a removal request.
+
+Immediately before a removal, GC rechecks the identity of the workspace or
+build directory. A replacement detected at this point stays at its own path.
+There is still a race between the identity check and the rename. GC handles
+a change during that interval by preserving the moved tree for recovery.
+
+GC atomically renames each target into a private sibling
+directory before the final scan. It compares the moved tree with the earlier
+sample, allowing for the change of path and the rename's effect on inode change
+times. It deletes only the moved tree, and only if the sample matches and the
+original name is still absent. Ordinary `workspace rm` is unchanged.
+
+If the comparison fails or a writer reuses the name, GC prints `preserved at`
+and the recovery path. It leaves both trees alone. Look beside the original
+target for `.mochi-gc-*/tree` (workspace) or `.mochi-gc-*/.lake` (build), including
+after an interrupted sweep. Inspect these before restoring anything. GC skips
+workspaces containing a pending recovery directory. A server may already have
+recorded removal when the final check fails.
+
+The lock coordinates GC runs. A writer with an open file or working directory
+inside the moved tree can still write after the scan passes that file. Stop
+such writers before GC. Changes preserving all sampled metadata can go undetected.
+
+A completed sweep returns 0 even if it skipped workspaces. Invalid options
+return 2. After building `mochi`, run `python3 tools/workspace_gc_test.py`
+from the repository root. It exercises dry runs, real removals and concurrent
+writers in disposable local stores with a loopback server.
 
 `mochi workspace list [--idle DAYS] [--json]` reads a store's event log
 (`Agent/Workspaces.lean`). A workspace appears at `workspace_new` and disappears at

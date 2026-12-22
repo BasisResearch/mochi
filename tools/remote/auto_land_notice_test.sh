@@ -8,7 +8,7 @@ PID=
 trap 'if [ -n "$PID" ]; then kill "$PID" 2>/dev/null || :; wait "$PID" 2>/dev/null || :; fi; rm -rf "$T"' EXIT
 unset MOCHI_REMOTE MOCHI_TOKEN MOCHI_AUTO_UPGRADE
 fail() { echo "FAIL: $*"; exit 1; }
-for mode in local loaded; do
+for mode in local loaded mapped; do
   for operation in new refresh; do
     for format in text json; do
       D=$T/$mode-$operation-$format
@@ -18,7 +18,9 @@ for mode in local loaded; do
       printf 'base b\n' >../source/b.txt
       "$M" init >/dev/null
       "$M" snapshot ../source >/dev/null
-      "$M" workspace new keep --base 1 >/dev/null
+      # Reserve "keep" only on the actual client. The server store must not
+      # preempt the remote client's workspace reservation.
+      if [ "$mode" = local ]; then "$M" workspace new keep --base 1 >/dev/null; fi
       printf 'alice\n' >../source/a.txt
       "$M" snapshot --on 1 ../source >/dev/null
       printf 'base a\n' >../source/a.txt
@@ -27,20 +29,22 @@ for mode in local loaded; do
       "$M" merge 2 >/dev/null
       "$M" merge 3 >/dev/null
       # For the remote fixture, create its client workspace through Mochi.
-      if [ "$mode" = loaded ]; then
+      if [ "$mode" != local ]; then
 # C27-R-daemon-crash-flake: a port from `$$ % 20000` can already be in use, and a
 # daemon that fails to bind is not noticed -- the client then talks to whatever else
 # holds the port. Ask the kernel for a free one instead.
         PORT=$(python3 "$R/tools/remote/free_port.py")
         URL=http://127.0.0.1:$PORT
-        "$R/spec/.lake/build/bin/mochid" serve --hot --no-mapped --port "$PORT" >../daemon.log 2>&1 & PID=$!
+        flag=--no-mapped
+        if [ "$mode" = mapped ]; then flag=--footprint; fi
+        "$R/spec/.lake/build/bin/mochid" serve --hot "$flag" --port "$PORT" >../daemon.log 2>&1 & PID=$!
         for i in $(seq 100); do grep -q ready ../daemon.log && break; sleep .1; done
         grep -q ready ../daemon.log || fail 'daemon did not start'
         cd "$D/client"
         "$M" workspace new keep --base 1 --remote "$URL" >/dev/null
       fi
       cli() {
-        if [ "$mode" = loaded ]; then "$M" "$@" --remote "$URL"
+        if [ "$mode" != local ]; then "$M" "$@" --remote "$URL"
         else "$M" "$@"; fi
       }
       set --
@@ -70,4 +74,4 @@ for mode in local loaded; do
     done
   done
 done
-echo 'automatic landing notices: local/loaded new/refresh text/JSON, PASS'
+echo 'automatic landing notices: local/loaded/mapped new/refresh text/JSON, PASS'

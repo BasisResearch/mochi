@@ -44,9 +44,10 @@ def add_sample(hist, ms):
     hist[i] = hist.get(i, 0) + 1
 
 
-def hist_pct(hist, q):
+def hist_pct(hist, q, maximum):
     """Nearest-rank percentile over a histogram: the upper edge of the bucket the
-    q-th sample falls in, so it is an over-estimate bounded by that bucket."""
+    q-th sample falls in. The overflow bucket has no finite edge, so use
+    the observed maximum, also for rollups written by older versions."""
     total = sum(hist.values())
     if not total:
         return None
@@ -55,8 +56,8 @@ def hist_pct(hist, q):
     for i in sorted((int(k) for k in hist), key=int):
         seen += hist[str(i)]
         if seen >= want:
-            return BUCKETS[i] if i < len(BUCKETS) else BUCKETS[-1]
-    return BUCKETS[-1]
+            return BUCKETS[i] if i < len(BUCKETS) else maximum
+    return maximum
 
 
 class State:
@@ -134,6 +135,15 @@ class State:
 def fold(roll, requests, notes, reason_of):
     """Add a window's requests to a day's rollup. Keeps no per-request state."""
     roll["runs"] = roll.get("runs", 0) + 1
+    for key in ("writer_stalls", "plan_stalls"):
+        if key not in notes:
+            continue
+        stalls = roll.setdefault(key, {"samples": 0})
+        for k, v in notes[key].items():
+            if k == "samples":
+                stalls[k] += v
+            else:
+                stalls[k] = max(stalls.get(k, 0), v)
     for r in requests:
         roll["requests"] += 1
         kind = r.get("kind", "?")
@@ -150,8 +160,13 @@ def fold(roll, requests, notes, reason_of):
                 why = reason_of(r, notes)
                 roll["refusals"][why] = roll["refusals"].get(why, 0) + 1
         if kind in ("agent:land", "agent:resolve"):
-            key = "committed" if r.get("outcome") == "answered" else "refused"
-            roll["landings"][key] += 1
+            # Older daemons reported only the reply. An idempotent retry
+            # can be answered without publishing another change.
+            if r.get("outcome") == "refused":
+                roll["landings"]["refused"] += 1
+            elif r.get("durable") in ("1", 1) or (
+                    "durable" not in r and r.get("outcome") == "answered"):
+                roll["landings"]["committed"] += 1
         c = r.get("concurrent")
         if c is not None:
             add_sample(roll["queue"]["hist"], c)

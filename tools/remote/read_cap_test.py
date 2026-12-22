@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A stalled mapped basis child must not take down its parent (Linux)."""
+"""A stalled mapped basis child must not take down its parent (macOS or Linux)."""
 import argparse
 import hashlib
 import http.client
@@ -21,9 +21,10 @@ def main():
     p.add_argument('--mochi', type=Path, default=repo/'spec/.lake/build/bin/mochi')
     p.add_argument('--mochid', type=Path, default=repo/'spec/.lake/build/bin/mochid')
     a = p.parse_args()
-    if sys.platform != 'linux':
-        print('SKIP: read-child SIGSTOP regression needs Linux /proc')
+    if sys.platform not in ('linux','darwin'):
+        print('SKIP: read-child SIGSTOP regression needs libproc or Linux /proc')
         return
+    from mapped_writer_test import children
     env = {k: v for k, v in os.environ.items() if not k.startswith(('MOCHI_', 'MOCHID_'))}
     env.update(LEAN_NUM_THREADS='6', MOCHI_LEAN_THREADS='6', MOCHI_DISK_FLOOR='0',
                MOCHI_AUTO_UPGRADE='0', MOCHI_NO_MIRROR='1')
@@ -59,6 +60,9 @@ def main():
             while not (store/'.mochi-flags').exists():
                 assert daemon.poll() is None and time.monotonic() < deadline, 'flags fixture setup'
                 time.sleep(.01)
+            while children(daemon.pid):
+                assert daemon.poll() is None and time.monotonic() < deadline, 'boot child remained'
+                time.sleep(.002)
             result = []
 
             def request():
@@ -74,19 +78,14 @@ def main():
             thread.start()
             deadline = time.monotonic()+3
             while thread.is_alive() and time.monotonic() < deadline and not stopped:
-                for task in (Path('/proc')/str(daemon.pid)/'task').glob('*'):
+                for pid in children(daemon.pid):
                     try:
-                        children = (task/'children').read_text().split()
-                    except FileNotFoundError:
-                        continue
-                    for child in children:
-                        try:
-                            os.kill(int(child), signal.SIGSTOP)
-                            stopped.add(int(child))
-                        except ProcessLookupError:
-                            pass
-                time.sleep(.001)
-            assert stopped, 'fixture failed to stop its own planning child'
+                        os.kill(pid, signal.SIGSTOP)
+                        stopped.add(pid)
+                    except ProcessLookupError:
+                        pass
+                time.sleep(.0001)
+            assert stopped, ('fixture failed to stop its own planning child', str(result)[:140], logpath.read_text()[-1200:])
             # Old binary exits 75 here: its anonymous parent timer beats the
             # child's unrelated 5 s landing budget. The stopped fork inherits
             # the socket, so parent death need not produce EOF for the client.
@@ -104,9 +103,10 @@ def main():
             c.close()
             assert before == {n: hashlib.sha256((store/'.mochi'/n).read_bytes()).hexdigest()
                               for n in before}, 'read changed store bytes'
+            assert re.search(r'kind=diff-basis .*outcome=refused:time', logpath.read_text()), logpath.read_text()
             print('read cap: stalled child refused, parent and next request survive; mismatches 0')
         finally:
-            for pid in stopped:
+            for pid in stopped & children(daemon.pid):
                 try: os.kill(pid, signal.SIGKILL)
                 except ProcessLookupError: pass
             daemon.terminate()

@@ -62,29 +62,169 @@ def floorCheck : IO (Option String) := do
     return some s!"error: refusing to make a workspace: {showBytes free} free here, below the floor of {showBytes fl} (MOCHI_DISK_FLOOR). Free space first: `mochi workspace gc` removes landed workspaces and the build outputs of idle ones; `mochi status` shows what uses space.\n"
   return none
 
-/-- Newest modification time (ms) of anything under `d`, `.lake` included. -/
-partial def newest (d : FilePath) : IO Nat := do
-  let mut m := 0
+/-- Round up so sub-second writes cannot shorten the grace or idle period. -/
+private def modifiedMs (md : IO.FS.Metadata) : Nat :=
+  md.modified.sec.toNat * 1000 + (md.modified.nsec.toNat + 999999) / 1000000
+
+def nowMs : IO Nat := do return (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
+
+private structure Scan where
+  latest : Nat := 0
+  entries : Array String := #[]
+  lakes : Array String := #[]
+
+/-- Include metadata and build outputs. Stop early only when both actions
+are too early. Keep per-entry times so a different file cannot mask a write. -/
+private partial def scanTree (d : FilePath) (cutoff : Nat) (scan : Scan)
+    (stem : String := "") : IO Scan := do
+  let mut s := scan
   for ent in ← d.readDir do
-    let md ← try some <$> ent.path.symlinkMetadata catch _ => pure none
-    match md with
-    | some md =>
-      let t := md.modified.sec.toNat * 1000
-      m := max m t
-      if md.type == .dir then m := max m (← newest ent.path)
-    | none => pure ()
-  return m
+    let md ← ent.path.symlinkMetadata
+    let t := md.modified
+    let latest := max s.latest (modifiedMs md)
+    if latest > cutoff then return { s with latest }
+    -- A rescue left under a package must never be swept by a later GC.
+    if ent.fileName.startsWith ".mochi-gc-" then throw (IO.userError "pending GC recovery")
+    let rel := stem ++ ent.fileName
+    let entry := s!"{rel.utf8ByteSize}:{rel}:{t.sec}:{t.nsec}:{md.byteSize}:{repr md.type}"
+    s := { s with latest, entries := s.entries.push entry }
+    if md.type == .dir then
+      if ent.fileName == ".lake" then s := { s with lakes := s.lakes.push ent.path.toString }
+      s ← scanTree ent.path cutoff s (rel ++ "/")
+      if s.latest > cutoff then return s
+  return s
+
+/-- Lean's Metadata omits device and inode. Use lstat semantics and refuse
+on unsupported systems, excessive argument lists or any missing path. -/
+private def identity (d : FilePath) (lakes : Array String) (build := false) : IO String := do
+  let paths := #[d.toString, (d / ".mochi").toString, (d / ".mochi/base").toString] ++ lakes
+  let flags := if System.Platform.isOSX then #["-f", "%d:%i:%c"] else #["-c", "%d:%i:%Z"]
+  let r ← IO.Process.output { cmd := "/usr/bin/stat", args := flags ++ paths }
+  if r.exitCode != 0 || (r.stdout.trimAscii.toString.splitOn "\n").length != paths.size then
+    throw (IO.userError "cannot identify workspace")
+  -- A rename changes the target's ctime and may change the workspace
+  -- parent's ctime for a top-level .lake. Keep dev/inode and check mtime
+  -- separately. Descendants, including .mochi/base, retain their ctimes.
+  let mut ids := ""
+  for line in r.stdout.trimAscii.toString.splitOn "\n", i in [:paths.size] do
+    let [dev, ino, ct] := line.splitOn ":" | throw (IO.userError "invalid stat output")
+    ids := ids ++ dev ++ ":" ++ ino ++ (if i == 0 || (build && i == 3) then "" else ":" ++ ct) ++ "\n"
+  return ids
+
+private def sample (d : FilePath) (cutoff : Nat) : IO (Option (Nat × String)) := do
+  try
+    let md ← d.symlinkMetadata
+    if md.type != .dir then return none
+    let t := modifiedMs md
+    if t > cutoff then return some (t, "")
+    if (← (d / ".mochi").symlinkMetadata).type != .dir ||
+        (← (d / ".mochi/base").symlinkMetadata).type != .file then return none
+    let root ← identity d #[]
+    let s ← scanTree d cutoff { latest := t }
+    if s.latest > cutoff then return some (s.latest, "")
+    let ids ← identity d (s.lakes.qsort (· < ·))
+    if !ids.startsWith root then return none
+    let text := s!"{md.modified.sec}:{md.modified.nsec}\n{ids}" ++ String.join (s.entries.qsort (· < ·)).toList
+    let rootId := Mochi.BuildCache.sha256Hex root.toUTF8
+    return some (s.latest, rootId ++ ":" ++ Mochi.BuildCache.sha256Hex text.toUTF8)
+  catch _ => return none
+
+private def unchanged (d : FilePath) (expected : String) : IO Bool := do
+  if expected.isEmpty then return false
+  let some (_, actual) ← sample d (← nowMs) | return false
+  return actual == expected
+
+/-- Hold the existing base file open and exclusively locked across the check
+and the action. Never create a missing marker or wait behind another GC. -/
+private def guarded (d : FilePath) (expected : String) (act : IO Bool) : IO Bool := do
+  let marker := d / ".mochi/base"
+  let .ok md ← marker.symlinkMetadata.toBaseIO | return false
+  if md.type != .file then return false
+  let .ok h ← (IO.FS.Handle.mk marker .read).toBaseIO | return false
+  let .ok true ← h.tryLock.toBaseIO | return false
+  try
+    unless ← unchanged d expected do return false
+    act
+  finally h.unlock
+
+/-- Recheck after rm admission, before dispatch. -/
+def checkRemoval (path expected : String) : IO Unit := do
+  unless ← unchanged path expected do
+    throw (IO.userError "workspace changed during gc; refusing removal")
+
+/-- Claim the name by a same-parent rename. Only the tree inside our private
+directory may be deleted. A failed comparison, re-created name or uncertain
+result leaves the tree for recovery. Never rename back over a concurrent writer. -/
+private def quarantine (target : FilePath) (sameTarget : IO Bool) (verify : FilePath → IO Bool) : IO Bool := do
+  let some parent := target.parent | return false
+  let stem := (parent / ".mochi-gc-").toString
+  let r ← IO.Process.output { cmd := "/usr/bin/mktemp", args := #["-d", stem ++ "XXXXXXXXXX"] }
+  let name := (r.stdout.dropEnd 1).toString
+  if r.exitCode != 0 || !name.startsWith stem || name.length != stem.length + 10 then
+    err s!"gc: cannot create private directory beside {target}\n"
+    return false
+  let box := FilePath.mk name
+  -- A rescued build must stay excluded from future workspace walks.
+  let moved := box / (if target.fileName == some ".lake" then ".lake" else "tree")
+  -- An RPC or a previous output removal may have taken a long time.
+  -- Refuse a reused path before moving it. Keep the post-rename check
+  -- for the residual race between the identity read and the rename.
+  unless (← sameTarget.toBaseIO).toOption == some true do
+    try IO.FS.removeDir box catch _ => pure ()
+    err s!"gc: target replaced or missing before rename: {target}\n"
+    return false
+  try
+    IO.FS.rename target moved
+  catch _ =>
+    try IO.FS.removeDir box catch _ => pure ()
+    err s!"gc: rename failed for {target}; check {moved}\n"
+    return false
+  -- No recursive cleanup in a finally block. A mismatch is a recovery copy.
+  let checked ← (verify moved).toBaseIO
+  let absent ← match ← target.symlinkMetadata.toBaseIO with
+    | .error (.noFileOrDirectory ..) => pure true
+    | _ => pure false
+  unless checked.toOption == some true && absent do
+    err s!"gc: changed or unverifiable {target}; preserved at {moved}\n"
+    return false
+  try
+    IO.FS.removeDirAll moved
+  catch _ =>
+    err s!"gc: incomplete removal of {target}; check {moved}\n"
+    return false
+  try IO.FS.removeDir box catch _ => err s!"gc: check leftover directory {box}\n"
+  return true
+
+def removeWorkspace (target expected path : String) : IO Unit := do
+  unless path == target do throw (IO.userError "unexpected gc removal path")
+  let same : IO Bool := do
+    let ids ← identity target #[]
+    return expected.startsWith (Mochi.BuildCache.sha256Hex ids.toUTF8 ++ ":")
+  unless ← quarantine target same (fun moved => unchanged moved expected) do
+    throw (IO.userError "gc removal stopped")
 
 /-- Build-output directories (`.lake`) under `d`. -/
 partial def lakeDirs (d : FilePath) : IO (List FilePath) := do
   let mut acc := []
   for ent in ← d.readDir do
-    if ← ent.path.isDir then
+    if (← ent.path.symlinkMetadata).type == .dir then
       if ent.fileName == ".lake" then acc := acc ++ [ent.path]
       else if ent.fileName != ".mochi" && ent.fileName != ".git" then acc := acc ++ (← lakeDirs ent.path)
   return acc
 
-def nowMs : IO Nat := do return (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
+/-- Moving a build changes its parent directory. Compare each detached build
+separately, including the workspace, marker and build identities. -/
+private def buildSample (d l : FilePath) (cutoff : Nat) : IO (Option String) := do
+  try
+    let md ← l.symlinkMetadata
+    if md.type != .dir then return none
+    let s ← scanTree l cutoff { latest := modifiedMs md }
+    if s.latest > cutoff then return none
+    let entries := String.join (s.entries.qsort (· < ·)).toList
+    let stamp := Mochi.BuildCache.sha256Hex entries.toUTF8
+    let ids ← identity d (#[l.toString] ++ s.lakes.qsort (· < ·)) true
+    return some s!"{ids}{md.modified.sec}:{md.modified.nsec}:{stamp}"
+  catch _ => return none
 
 /-- The workspaces here: `ws/NAME` with a `.mochi/base`. -/
 def localWorkspaces : IO (List String) := do
@@ -96,27 +236,33 @@ def localWorkspaces : IO (List String) := do
   return ns.mergeSort (· ≤ ·)
 
 /-- `mochi workspace status NAME --json [--remote URL]`, by running this binary. -/
-def statusOf (name : String) (remote : Option String) : IO (Option Bool) := do
+def statusOf (name : String) (remote : Option String) (timeout : Nat) : IO (Option Bool) := do
   let args := #["workspace", "status", name, "--json"] ++ (match remote with | some u => #["--remote", u] | none => #[])
-  let r ← IO.Process.output { cmd := (← IO.appPath).toString, args }
+  let env := #[("MOCHI_GC_STATUS_SECONDS", some (toString timeout))]
+  let r ← IO.Process.output { cmd := (← IO.appPath).toString, args, env }
+  if r.exitCode != 0 then return none
   match Forge.Json.parse r.stdout.trimAscii.toString.toList with
-  | some j => match Workspaces.field j "ok", Workspaces.field j "clean" with
+  | some j =>
+    if Workspaces.strF j "workspace" != some name || Workspaces.numF j "exit" != some 0 then return none
+    match Workspaces.field j "ok", Workspaces.field j "clean" with
     | some (.bool true), some (.bool c) => return some c
     | _, _ => return none
   | none => return none
 
 /-- `mochi workspace rm NAME [--remote URL]` (the proved command: removes the
 directory and records `workspace_rm`, so the store's list forgets it). -/
-def rmWorkspace (name : String) (remote : Option String) (discardUnlanded : Bool := false) : IO Bool := do
+def rmWorkspace (name : String) (remote : Option String) (timeout : Nat) (expected : String) (discardUnlanded : Bool := false) : IO Bool := do
   let args := #["workspace", "rm", name] ++ (if discardUnlanded then #["--discard-unlanded"] else #[]) ++
     (match remote with | some u => #["--remote", u] | none => #[])
-  let r ← IO.Process.output { cmd := (← IO.appPath).toString, args }
+  let env := #[("MOCHI_GC_STATUS_SECONDS", some (toString timeout)), ("MOCHI_GC_EXPECT", some expected)]
+  let r ← IO.Process.output { cmd := (← IO.appPath).toString, args, env }
   if r.exitCode != 0 then err r.stderr
   return r.exitCode == 0
 
 structure GcOpts where
   idleDays : Nat := 7
   graceHours : Nat := 1
+  statusTimeout : Nat := 30
   discard : Bool := false
   dryRun : Bool := false
   remote : Option String := none
@@ -125,6 +271,8 @@ def parseGc : List String → GcOpts → Option GcOpts
   | [], o => some o
   | "--idle" :: d :: r, o => d.toNat?.bind fun n => parseGc r { o with idleDays := n }
   | "--grace" :: h :: r, o => h.toNat?.bind fun n => parseGc r { o with graceHours := n }
+  | "--status-timeout" :: t :: r, o => t.toNat?.bind fun n =>
+    if n == 0 then none else parseGc r { o with statusTimeout := n }
   | "--discard-unlanded" :: r, o => parseGc r { o with discard := true }
   | "--dry-run" :: r, o => parseGc r { o with dryRun := true }
   | "--remote" :: u :: r, o => parseGc r { o with remote := some u }
@@ -132,41 +280,72 @@ def parseGc : List String → GcOpts → Option GcOpts
 
 def gc (args : List String) : IO UInt32 := do
   let some o := parseGc args {} | do
-    err "usage: mochi workspace gc [--idle DAYS] [--grace HOURS] [--discard-unlanded] [--dry-run] [--remote URL]\n"; return 2
+    err "usage: mochi workspace gc [--idle DAYS] [--grace HOURS] [--status-timeout SECONDS] [--discard-unlanded] [--dry-run] [--remote URL]\n"; return 2
   let remote ← match o.remote with
     | some u => pure (some u)
     | none => do
       let f : FilePath := ".mochi/remote"
       if ← f.pathExists then pure (some (← IO.FS.readFile f).trimAscii.toString) else pure none
   let now ← nowMs
+  let grace := o.graceHours * 3600000
+  let idle := o.idleDays * 86400000
+  let cutoff := now - min grace idle
   let mut freed := 0
   for n in ← localWorkspaces do
     let d : FilePath := FilePath.mk "ws" / n
-    let age := now - (← newest d)
-    let (size, _) ← Cas.duApparent d
-    match ← statusOf n remote with
-    | none => out s!"{n}: kept (its status could not be read)\n"
-    | some true =>
-      if age ≥ o.graceHours * 3600000 then
-        out s!"{n}: {if o.dryRun then "would remove" else "removed"} (no edits; everything in it is on main) {showBytes size}\n"
-        unless o.dryRun do discard <| rmWorkspace n remote
-        freed := freed + size
-      else out s!"{n}: kept (no edits, but used in the last {o.graceHours} h)\n"
-    | some false =>
-      if age < o.idleDays * 86400000 then out s!"{n}: kept (edits not on main; used {age / 3600000} h ago)\n"
-      else if o.discard then
-        out s!"{n}: {if o.dryRun then "would remove" else "removed"} with its unlanded edits (idle {age / 86400000} days, --discard-unlanded) {showBytes size}\n"
-        unless o.dryRun do discard <| rmWorkspace n remote true
-        freed := freed + size
+    let some (latest, expected) ← sample d cutoff | do
+      out s!"{n}: kept (could not determine last use)\n"
+      continue
+    let age := now - latest
+    -- Neither status can authorize an action. In particular --idle can be zero.
+    if latest > now || (age < grace && age < idle) then
+      out s!"{n}: kept (recently used; status skipped)\n"
+      continue
+    let some clean ← statusOf n remote o.statusTimeout | do
+      out s!"{n}: kept (status unavailable or timed out)\n"
+      continue
+    if clean && age < grace then
+      out s!"{n}: kept (no edits, but used in the last {o.graceHours} h)\n"
+    else if !clean && age < idle then
+      out s!"{n}: kept (edits not on main; used {age / 3600000} h ago)\n"
+    else if clean || o.discard then
+      let (size, _) ← Cas.duApparent d
+      -- Always recheck a clean candidate through guarded rm, even with --discard-unlanded.
+      let ok ← guarded d expected do
+        if o.dryRun then return true
+        rmWorkspace n remote o.statusTimeout expected (!clean && o.discard)
+      unless ok do
+        out s!"{n}: busy, changed or removal failed (size excluded)\n"
+        continue
+      let why := if clean then "(no edits; everything in it is on main)"
+        else s!"with its unlanded edits (idle {age / 86400000} days, --discard-unlanded)"
+      out s!"{n}: {if o.dryRun then "would remove" else "removed"} {why} {showBytes size}\n"
+      freed := freed + size
+    else
+      let ls ← lakeDirs d
+      let mut b := 0
+      for l in ls do b := b + (← Cas.duApparent l).1
+      if b == 0 then out s!"{n}: kept (edits not on main, idle {age / 86400000} days; land them, or --discard-unlanded)\n"
       else
-        let ls ← lakeDirs d
-        let mut b := 0
-        for l in ls do b := b + (← Cas.duApparent l).1
-        if b == 0 then out s!"{n}: kept (edits not on main, idle {age / 86400000} days; land them, or --discard-unlanded)\n"
-        else
-          out s!"{n}: {if o.dryRun then "would remove" else "removed"} its build outputs {showBytes b} (edits not on main kept; idle {age / 86400000} days)\n"
-          unless o.dryRun do for l in ls do IO.FS.removeDirAll l
-          freed := freed + b
+        let stamps ← ls.mapM fun l => buildSample d l (now - idle)
+        let ok ← guarded d expected do
+          if stamps.any Option.isNone then return false
+          for l in ls, stamp in stamps do
+            let some old := stamp | return false
+            if o.dryRun then
+              unless (← buildSample d l (now - idle)) == some old do return false
+            else
+              let same : IO Bool := do
+                return old.startsWith (← identity d #[l.toString] true)
+              let removed ← quarantine l same fun moved => do
+                return (← buildSample d moved (now - idle)) == some old
+              unless removed do return false
+          return true
+        unless ok do
+          out s!"{n}: skipped remaining outputs (busy or changed during gc)\n"
+          continue
+        out s!"{n}: {if o.dryRun then "would remove" else "removed"} its build outputs {showBytes b} (edits not on main kept; idle {age / 86400000} days)\n"
+        freed := freed + b
   out s!"workspace gc: {if o.dryRun then "would free" else "freed"} {showBytes freed} (apparent size; clones share blocks)\n"
   return 0
 

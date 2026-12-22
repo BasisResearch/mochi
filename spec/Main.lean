@@ -1423,9 +1423,9 @@ def projectIdOf (url : String) (limit : Array String := #[]) : IO (Option String
 
 /-- The CLI read endpoints can return arbitrary file bytes. Keep stdout binary;
 curl's negotiated HTTP content decoding does not change the response body. -/
-def forgeGetB (url : String) : IO (Except String ByteArray) := do
+def forgeGetB (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) := do
   try
-    let child ← IO.Process.spawn { cmd := "curl", args := #["-sS", "--compressed", "--fail-with-body", url], stdout := .piped, stderr := .piped }
+    let child ← IO.Process.spawn { cmd := "curl", args := limit ++ #["-sS", "--compressed", "--fail-with-body", url], stdout := .piped, stderr := .piped }
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
     let err ← IO.ofExcept errTask.get
@@ -1812,37 +1812,58 @@ def writeStatusTip (url ws : String) (n : Nat) (fs : Mochi.Impl.Fast.WorkspaceB)
   try Mochi.Shell.Cas.writeAtomic (Mochi.Impl.Agent.wsDir ws ++ "/.mochi/status-tip") b
   catch _ => pure ()
 
+private def curlLimitMs (ms : Nat) : Array String :=
+  #["--max-time", s!"{ms / 1000}.{(toString (1000 + ms % 1000)).drop 1}"]
+
+/-- Only GC's status subprocess (including the one spawned by guarded rm)
+has a deadline. Refuse before starting another transfer on an exhausted budget.
+In particular, curl treats a zero timeout as unlimited. -/
+private def statusLimit (deadline : Option Nat) : IO (Array String) := do
+  let some endMs := deadline | return #[]
+  let ms := endMs - (← IO.monoMsNow)
+  if ms == 0 then throw (IO.userError "workspace gc status timed out")
+  return curlLimitMs ms
+
 /-- New workspaces learn their dictionary from a canonical server read. We do
 not infer canonicality from checkout filenames, timestamps or conflict output. -/
+private def fetchStatusBasis (url : String) (n : Nat) (deadline : Option Nat) :
+    IO (Option (Nat × Mochi.Impl.Fast.WorkspaceB)) := do
+  let base := if url.endsWith "/" then (url.dropEnd 1).toString else url
+  let .ok b ← forgeGetB s!"{base}/api/cli/basis/{n}" (← statusLimit deadline) | return none
+  let some (k, fs) := Mochi.Remote.StatusRefs.basisB.decode b | return none
+  return if k == n then some (k, fs) else none
+
 def primeStatusBasis (url ws : String) : IO Unit := do
   let b ← readArr (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir ws))
   let some (.change n) := Mochi.Impl.Agent.Base.parse b.toList | return
-  let base := if url.endsWith "/" then (url.dropEnd 1).toString else url
-  if let .ok b ← forgeGetB s!"{base}/api/cli/basis/{n}" then
-    if let some (k, fs) := Mochi.Remote.StatusRefs.basisB.decode b then
-      if k == n then writeStatusBasis url ws n fs
+  if let some (_, fs) ← fetchStatusBasis url n none then writeStatusBasis url ws n fs
 
 /-- Unsupported transports, malformed metadata and unavailable canonical bases
 fall back to the unchanged agent request. Status is read-only, so retrying
 cannot duplicate a write. The returned body is the original response body. -/
-def postStatusRefs (url ws : String) (j : Bool) (inp : Mochi.Remote.InputB) :
+def postStatusRefs (url ws : String) (j : Bool) (inp : Mochi.Remote.InputB)
+    (deadline : Option Nat := none) :
     IO (Option ByteArray) := do
   let some (.change n) := Mochi.Impl.Agent.Base.parse inp.base.toList | return none
   -- Discover the feature with a bounded GET before uploading any file bytes.
   -- An older/mapped server can reject it cheaply; never send two full trees.
   let mut cached ← readStatusBasis url ws
   if cached.isNone then
-    primeStatusBasis url ws
-    cached ← readStatusBasis url ws
+    if deadline.isSome then
+      -- GC must not manufacture activity in the tree it is rechecking.
+      cached ← fetchStatusBasis url n deadline
+    else
+      primeStatusBasis url ws
+      cached ← readStatusBasis url ws
   if cached.isNone then return none
   let (k, fs) := cached.getD (n, [])
   let req := (ws, j, n, k, Mochi.Remote.StatusRefs.pack fs inp.files)
   let base := if url.endsWith "/" then (url.dropEnd 1).toString else url
   let .ok raw ← httpPost (base ++ "/api/cli/status")
-      (Mochi.Remote.StatusRefs.encode Mochi.Remote.StatusRefs.requestB req) | return none
+      (Mochi.Remote.StatusRefs.encode Mochi.Remote.StatusRefs.requestB req) (← statusLimit deadline) | return none
   let some (body, hint) := Mochi.Remote.StatusRefs.envelopeB.decode raw | return none
   if let some (m, refs) := hint then
-    if m == n && cached.map (·.1) != some n then
+    if deadline.isNone && m == n && cached.map (·.1) != some n then
       if let some canonical := Mochi.Remote.StatusRefs.unpack inp.files refs then
         writeStatusTip url ws n canonical
   return some body
@@ -1970,7 +1991,14 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
   -- comparison is proved (`Impl.Agent.ProjectGuard`); this is the only place every
   -- remote agent command passes through, and the check is before the request is built,
   -- so a refusal cannot have planned anything.
-  if let some acts ← Mochi.Shell.ProjectGuard.check cmd url (← projectIdOf url) projectOverride then
+  let deadline ← match cmd with
+    | .status .. => do
+      let secs := (← IO.getEnv "MOCHI_GC_STATUS_SECONDS").bind String.toNat?
+      let start ← IO.monoMsNow
+      pure (secs.map fun n => start + n * 1000)
+    | _ => pure none
+  let project ← projectIdOf url (← statusLimit deadline)
+  if let some acts ← Mochi.Shell.ProjectGuard.check cmd url project projectOverride then
     return codeOf acts (← performAll acts)
   -- the modes file as it stands before the command, for the drop half
   -- (C27-R-refresh-cannot-drop-modes): a mode it names and the reply's does not was dropped
@@ -1983,7 +2011,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     | .status ws _ => statusInputB ws
     | _ => agentInputB cmd
   let compact ← match cmd with
-    | .status ws j => postStatusRefs url ws j inp
+    | .status ws j => postStatusRefs url ws j inp deadline
     | _ => pure none
   let reply ← match compact with
     | some b => pure (.ok b)
@@ -1996,7 +2024,10 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
         checked.toList.map ("mochi-checked-head=" ++ ·)
       let endpoint := Mochi.Remote.endpoint url ++
         (if qs.isEmpty then "" else "?" ++ "&".intercalate qs)
-      httpPost endpoint (Mochi.Remote.encodeAgentB cmd inp)
+      let body := Mochi.Remote.encodeAgentB cmd inp
+      httpPost endpoint body (← statusLimit deadline)
+  if let some endMs := deadline then
+    if (← IO.monoMsNow) >= endMs then return 1
   match reply with
   | .error e => (← IO.getStderr).putStr e; return 1
   | .ok b =>
@@ -2708,7 +2739,7 @@ budget. Zero is unlimited to curl, so a spent budget gets one millisecond. -/
 def pollLimit : IO (Array String) := do
   let some endMs := (← IO.getEnv "MOCHI_WAIT_DEADLINE").bind String.toNat? | return #[]
   let ms := max 1 (endMs - (← IO.monoMsNow))
-  return #["--max-time", s!"{ms / 1000}.{(toString (1000 + ms % 1000)).drop 1}"]
+  return curlLimitMs ms
 
 /-- Each sample runs in its own process so no store lock spans a sleep. -/
 partial def waitFor (q : Request) (args : List String) (deadline : Nat) : IO UInt32 := do
@@ -2907,6 +2938,10 @@ def run (args : List String) : IO UInt32 := do
         pure (if r.exitCode == 0 then Mochi.Forge.Json.parse r.stdout.trimAscii.toString.toList else none)
       if let some acts := Mochi.Impl.Agent.WsRemove.refusal discardUnlanded json ws status then
         return codeOf acts (← performAll acts)
+      if let some expected ← IO.getEnv "MOCHI_GC_EXPECT" then
+        let target := Mochi.Impl.Agent.wsDir ws
+        Mochi.Shell.Disk.checkRemoval target expected
+        gcTreeRemoval.set (some (Mochi.Shell.Disk.removeWorkspace target expected))
     if let .wsNew .. := cmd then
       if let some m ← Mochi.Shell.Disk.floorCheck then (← IO.getStderr).putStr m; return 1
     -- Explain the automatic merge before either a local command or a remote

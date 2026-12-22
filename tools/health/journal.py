@@ -10,12 +10,9 @@ with the lane's phase split (`queue_ms`, `plan_ms`, `wait_ms`, `replan_ms`,
 
 WHAT THE JOURNAL DOES NOT SAY, which this records rather than guesses:
 
-* A cap refusal is a SEPARATE line and carries no request id and no workspace --
-  `a request (agent:refresh) exceeded the time cap while being planned (in a
-  child); refused, nothing of it was written`. So a cap can be attributed to a
-  kind and a time, never to the request line it belongs to. `cap_reasons` counts
-  them on their own; refusals whose reason is not on their own line come out
-  `unknown-reason`, and `reason_attributable` says what fraction could be told.
+* A finished request can carry outcome=refused:time or refused:memory.
+  Separate cap diagnostics do not identify the finished request. Count those
+  lines independently and never guess at a match by kind or proximity.
 * `child_peak_mb` does not exist in the journal yet (MEM's field, C27-R-childcap
   and the planEnded split landed in 1897/1919; the field itself is not in these
   lines). Where it appears this reads it; where it does not, `child_peak_mb` is
@@ -33,6 +30,11 @@ PAIR = re.compile(r"([a-z_]+)=([^ ]*)")
 # also contains "request id=", and reading it as a finished request both invents a
 # request and loses the reason it carries. The finished-request line is the one where
 # `request id=` follows nothing but the unit prefix.
+STALL = re.compile(r"^(?:mochid:\s*)?(writer|plan)-stall ")
+STALL_FIELDS = {
+    "writer": ("writer_ms", "phase_ms", "queued", "oldest_ms"),
+    "plan": ("elapsed_ms", "slow_plans", "slow_children"),
+}
 REQUEST = re.compile(r"^(?:[^:]*:\s*)?request id=")
 # the cap lines, which name a kind but no id (Mochid: capRefusal / the watchdog)
 CAP = re.compile(r"a request \(([^)]+)\) exceeded the (memory|time) cap")
@@ -45,7 +47,7 @@ PLAN_ENDED = re.compile(r"ended without a usable plan")
 
 INT_FIELDS = ("id", "ms", "rss_start_mb", "peak_mb", "grow_mb", "concurrent",
               "child_peak_mb", "queue_ms", "plan_ms", "wait_ms", "replan_ms",
-              "commit_ms", "status")
+              "commit_ms", "status", "plan_limit_ms", "plan_limit_mb")
 
 
 def parse_request(line):
@@ -57,6 +59,12 @@ def parse_request(line):
         rec[k] = v
     if "id" not in rec or "kind" not in rec:
         return None
+    # Normalize both generations of the journal before folding. The outcome
+    # suffix belongs to this request, even across journal cursor boundaries.
+    outcome, _, why = rec.get("outcome", "").partition(":")
+    if outcome == "refused" and why:
+        rec["outcome"] = outcome
+        rec["reason"] = {"time": "time cap", "memory": "memory cap"}.get(why, why)
     for k in INT_FIELDS:
         if k in rec:
             try:
@@ -75,10 +83,21 @@ def parse(lines):
     Returns (requests, notes) where notes holds the lines that carry a reason the
     request line cannot: cap refusals by kind, hard-time exits and memory-growth
     exits by request id, the status-basis refusals from C31-R-status-nonhead-base,
-    and mem's dead-child line."""
+    dead-child lines and aggregate writer and planning stall samples."""
     requests, notes = [], {"caps": [], "hard_time_ids": [], "grew_ids": [],
                            "no_basis": [], "plan_ended": 0}
     for line in lines:
+        stall = STALL.match(line)
+        if stall:
+            kind = stall.group(1)
+            metrics = STALL_FIELDS[kind]
+            fields = dict(PAIR.findall(line))
+            if all(re.fullmatch(r"[0-9]{1,20}", fields.get(k, "")) for k in metrics):
+                stalls = notes.setdefault(kind + "_stalls", {"samples": 0})
+                stalls["samples"] += 1
+                for k in metrics:
+                    stalls[k] = max(stalls.get(k, 0), int(fields[k]))
+            continue
         m = HARD_TIME.search(line)
         if m:
             notes["hard_time_ids"].append(int(m.group(1)))
@@ -112,7 +131,7 @@ def reason_of(rec, notes):
     """Why one refused request was refused, or 'unknown-reason'.
 
     Only the reasons the journal ties to a request id can be told: its own
-    `reason=` field, the hard-time exit, and the memory-growth exit. Cap lines
+    outcome suffix or `reason=` field, the hard-time exit, and the memory-growth exit. Cap lines
     name a kind but no id, so they are NOT attributed here -- see `cap_reasons`."""
     if rec.get("outcome") != "refused":
         return None

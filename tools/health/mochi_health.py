@@ -69,8 +69,8 @@ def present(roll, red_minutes=None):
     kinds = {}
     for k, v in roll["kinds"].items():
         kinds[k] = {"count": v["count"],
-                    "p50_ms": store.hist_pct(v["hist"], .50),
-                    "p95_ms": store.hist_pct(v["hist"], .95),
+                    "p50_ms": store.hist_pct(v["hist"], .50, v["max_ms"]),
+                    "p95_ms": store.hist_pct(v["hist"], .95, v["max_ms"]),
                     "max_ms": v["max_ms"]}
     real = sum(n for r, n in roll["refusals"].items() if r != "unknown-reason")
     unknown = roll["refusals"].get("unknown-reason", 0)
@@ -78,7 +78,10 @@ def present(roll, red_minutes=None):
         "project": roll["project"], "day": roll["day"], "requests": roll["requests"],
         "kinds": kinds, "refusals": roll["refusals"], "http_404": roll.get("http_404", 0),
         "cap_reasons": roll.get("cap_reasons", {}), "landings": roll["landings"],
-        "queue_depth": {"p95": store.hist_pct(roll["queue"]["hist"], .95),
+        "plan_stalls": roll.get("plan_stalls"),
+        "writer_stalls": roll.get("writer_stalls"),
+        # Legacy JSON key. This measures all concurrent requests.
+        "queue_depth": {"p95": store.hist_pct(roll["queue"]["hist"], .95, roll["queue"]["max"]),
                         "max": roll["queue"]["max"]},
         "agents": dict(sorted(roll["agents"].items(), key=lambda kv: -kv[1])[:10]),
         "main_red_minutes": red_minutes,
