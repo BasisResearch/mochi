@@ -116,11 +116,15 @@ fi
             return
         require(reachable(3000), "test daemon not reachable")
         with running(link, env, tmp) as client:
-            path = tmp / ".cache/cove-link/l2" / (host + ".sock")
+            # Older clients use l/. Both create a fresh, per-host socket.
+            sockets = [tmp / ".cache/cove-link" / name / (host + ".sock")
+                       for name in ("l2", "l")]
             end = time.monotonic() + 5
-            while not path.is_socket() and time.monotonic() < end:
+            while client.poll() is None and time.monotonic() < end:
+                if any(path.is_socket() for path in sockets):
+                    break
                 time.sleep(.025)
-            require(path.is_socket(), "test link not ready")
+            require(any(path.is_socket() for path in sockets), "test link not ready")
             for i in range(count):
                 session(client_bin, common, f"s{i}", env, tmp)
             require(client.poll() is None and service.poll() is None, "child exited")
