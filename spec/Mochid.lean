@@ -476,6 +476,13 @@ def WriterWatch.poll (w : WriterWatch) (now next budget : Nat) : Nat × Option S
     | some msg => (now + 60000, some msg)
 
 structure Job where
+  /-- `?mochi-auto=1` on the request's target: one of OUR OWN automation jobs (the
+  statement checker, the build-cache fill, auto-check, auto-join), not an agent (board
+  SPEED). Two things follow from it and nothing else does: the job is held to `autoPool`
+  slots of the planning pool, and a checkout whose only server action is the audit event
+  may be answered off the commit lane. It is never a licence to skip a check: the lane
+  decision still TESTS the plan it is about to act on. -/
+  auto : Bool := false
   now : Nat
   /-- the request without its files (`ReqB.light`): its kind, cap refusal and table use -/
   req : Req
@@ -1390,15 +1397,32 @@ def cpuCount : IO (Nat × String) := do
   catch _ => pure ()
   return (1, "unknown")
 
-/-- Take a slot of the planning pool, waiting for one. -/
-partial def poolTake (d : Daemon) : IO Unit := do
+/-- At most this many planning slots may be held by our own automation at once, so a
+burst of statement-check, fill and auto-check jobs can never fill the pool ahead of an
+agent (board SPEED). With the production pool of 3 this leaves two slots for agents at
+all times.
+
+It costs automation nothing real: each of those jobs already serialises itself under its
+own `flock` (`mochi-build-cache-fill`, `mochi-statement-check`), so there is never more
+than one of a kind in flight to be held back. -/
+def autoPool : Nat := 1
+
+/-- Take a slot of the planning pool, waiting for one. `auto` marks one of our own
+automation jobs, which is held to `autoPool` of the pool rather than all of it. -/
+partial def poolTake (d : Daemon) (auto : Bool := false) : IO Unit := do
   let cap ← d.pool.get
+  -- `running` is one counter for everybody, so holding automation to `autoPool` is a
+  -- lower ceiling on the SAME counter: an automation job is admitted only while fewer
+  -- than `autoPool` slots are in use at all. That is deliberately conservative -- it can
+  -- make a second automation job wait on an idle pool -- and is what guarantees the
+  -- property asked for, that automation can never hold the pool against an agent.
+  let cap := if auto then min cap autoPool else cap
   let got ← d.running.atomically (m := IO) (β := Bool) do
     let n ← get
     if n < cap then set (n + 1); pure true else pure false
   if got then return
   IO.sleep 5
-  poolTake d
+  poolTake d auto
 
 def poolDrop (d : Daemon) : IO Unit :=
   d.running.atomically (m := IO) (β := Unit) (modify fun n => n - 1)
@@ -1730,7 +1754,7 @@ apply to it, and (unless it is the head ticket's retry, which must run) a slot o
 the planning pool. Returns the candidate and how long the attempt took. -/
 def attemptIn (d : Daemon) (P : Pub) (job : Job) (usePool : Bool)
     (reserved : Bool := false) : IO (Cand × Nat) := do
-  if usePool && !reserved then poolTake d
+  if usePool && !reserved then poolTake d job.auto
   let aid ← d.nextAttempt.modifyGet fun n => (n, n + 1)
   let t0 ← IO.monoMsNow
   let budget :=
@@ -2647,6 +2671,50 @@ request's answer and no generation, and its own answer is the one the serial ord
 gives it on the generation it read (`readOnly_outside_commit`). So such a request can
 be answered from the bundle it pinned without taking a ticket. -/
 
+/-- `?mochi-auto=1` on the target: one of our own automation jobs (board SPEED).
+
+The marker is a QUERY PARAMETER and not a header on purpose. `Http.Head` carries only
+method, target, contentLength, chunked and auth, and it appears in `checkHead_cap` and
+`checkHead_auth`, so a new header field would change proved statements. `classOf` already
+reads `(h.target.splitOn "?").headD ""`, so `/api/v1?mochi-auto=1` is class `.land`
+exactly as `/api/v1` is, and nothing about admission, the token check or the body caps
+moves. -/
+def autoOf (h : Http.Head) : Bool :=
+  match (h.target.splitOn "?").drop 1 with
+  | [] => false
+  | q :: _ => (q.splitOn "&").contains "mochi-auto=1"
+
+#guard autoOf { method := "POST", target := "/api/v1", contentLength := 0, chunked := false } == false
+#guard autoOf { method := "POST", target := "/api/v1?mochi-auto=1", contentLength := 0, chunked := false } == true
+#guard autoOf { method := "POST", target := "/api/v1?x=2&mochi-auto=1", contentLength := 0, chunked := false } == true
+#guard autoOf { method := "POST", target := "/api/v1?mochi-auto=0", contentLength := 0, chunked := false } == false
+#guard autoOf { method := "POST", target := "/api/v1?mochi-autos=1", contentLength := 0, chunked := false } == false
+-- and the marker does not change the class, which is what keeps checkHead untouched
+#guard classOf { method := "POST", target := "/api/v1?mochi-auto=1", contentLength := 0, chunked := false } == Class.land
+
+/-- A server action that is only the audit event log: an `appendAfter` of
+`.mochi/events.jsonl`. `wsNewPrefix` emits exactly one action, that event
+(`wsNewPrefix_server_audit`), and it is the ONLY reason `workspace new` is not already in
+`readOnlyCmd`. Anything else -- an append to the log, a write, an rmtree -- is not this,
+so the test fails closed. -/
+def isAuditEvent : ActionB → Bool
+  | .appendAfter f _ => f == Mochi.Impl.Agent.eventsFile
+  | _ => false
+
+/-- The same test for the loaded path, whose `Plan.server` is `List Action` where the
+mapped path's is `List ActionB` (`Remote/Server.lean` against `Remote/PlanReplyB.lean`).
+Two one-line functions rather than a conversion, so neither path pays for the other. -/
+def isAuditEventA : Mochi.Impl.Cli.Action → Bool
+  | .appendAfter f _ => f == Mochi.Impl.Agent.eventsFile
+  | _ => false
+
+/-- A checkout asked for by our own automation: `workspace new`/`--view`, marked `auto`.
+Its tree is what the automation reads; `headws` then removes the base marker, so it is
+read-only by construction rather than by a flag. -/
+def autoCheckout : Req → Bool
+  | .agent (.wsNew ..) _ | .agent (.wsView ..) _ => true
+  | _ => false
+
 /-- The agent commands whose plan is their reply and nothing else. `conflictsActs`,
 `obligationsActs` and `statusActs` are `outJ`/`say` and an exit code: no batch, no
 `event`, no file written, nothing appended. They are `ReadLane.ReadOnly`.
@@ -2672,8 +2740,21 @@ def readOnly (d : Daemon) (c : TCP.Socket.Client) (job : Job) : IO Bool := do
   let (cv, ms) ← attemptIn d P job true
   match cv with
   | .plan _ _ p =>
-    if p.batch.isNone && p.server.isEmpty then
-      job.phase.set s!" read_ms={ms} lane=read"
+    -- An agent's request must write nothing at all. One of OUR OWN automation checkouts
+    -- may also leave the audit event behind: `wsNewPrefix` emits exactly that one action
+    -- and nothing else, and it is the only reason `workspace new` is not already in
+    -- `readOnlyCmd`. The event is then NOT performed -- an automation checkout is absent
+    -- from `.mochi/events.jsonl` rather than recorded out of order, which is the honest
+    -- of the two: the log's value is that an agent's workspace has an observable place
+    -- in the order, and a scratch checkout by the statement checker has no business
+    -- claiming one.
+    --
+    -- This is still a TEST on the plan that is about to be acted on, not a licence: a
+    -- plan with a batch, or with any action that is not the audit event, takes the
+    -- commit lane exactly as before.
+    let onlyAudit := job.auto && autoCheckout job.req && p.server.all isAuditEventA
+    if p.batch.isNone && (p.server.isEmpty || onlyAudit) then
+      job.phase.set s!" read_ms={ms} lane=read{if onlyAudit && !p.server.isEmpty then " auto=1 event=dropped" else ""}"
       sendCloseB c (renderB job.rt p.reply)
       return true
     else
@@ -2853,7 +2934,7 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           let planMs ← IO.mkRef (0 : Nat)
           let phase ← IO.mkRef ""
           let memo ← IO.mkRef Mochi.Remote.ReplanViews.empty
-          let job : Job := ⟨← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase, memo,
+          let job : Job := ⟨autoOf h, ← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase, memo,
             Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target, ← IO.mkRef none, checkedHead,
             ← IO.mkRef none, Mochi.Coord.targetToken h.target, (0,rid), ← IO.mkRef false, none, none, none⟩
           -- C27-R-readlane: a request that writes nothing commutes with the commit
@@ -2861,7 +2942,12 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           -- bundle it pinned and never takes a ticket. This is what stops a
           -- ten-minute `conflicts` holding up the landings behind it, which is what
           -- production did between 04:05 and 04:16 on 2026-12-13.
-          let answered ← if readOnlyCmd req then readOnly d c job else pure false
+          -- Our own automation's checkouts are offered the read lane too; `readOnly`
+          -- tests the plan and hands it back to the commit lane if it writes anything
+          -- beyond the audit event.
+          let answered ← if readOnlyCmd req || (job.auto && autoCheckout req) then
+              readOnly d c job
+            else pure false
           unless answered do
             if hotRefresh d job then scheduleHotRefresh d job
             else
@@ -4180,8 +4266,11 @@ def stopFootJob (job : Job) (why msg : String) : IO Unit := do
 /-- One pool reservation per preparation. Expiry and lack of capacity
 are terminal. A moved generation is handled at writer dispatch. -/
 def submitFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) : IO Unit := do
-  if readOnlyCmd job.req then
-    poolTake d
+  -- The mapped path, which is what production runs. Same rule as the loaded one: an
+  -- agent's read-only command, or one of our own automation checkouts whose only server
+  -- action is the audit event (board SPEED).
+  if readOnlyCmd job.req || (job.auto && autoCheckout job.req) then
+    poolTake d job.auto
     let attempt ← try planFoot d {f with flat := P.flat} P.snapshot P.rows job finally poolDrop d
     let result := match ← job.refused.get with
       | some why => Except.error why
@@ -4189,7 +4278,11 @@ def submitFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) 
     match result with
     | .ok (.ws ..) => pure ()
     | .ok (.plan _ plan) =>
-      if plan.batch.isNone && plan.server.isEmpty then
+      let onlyAudit := job.auto && autoCheckout job.req && plan.server.all isAuditEvent
+      if plan.batch.isNone && (plan.server.isEmpty || onlyAudit) then
+        -- the same phase the loaded path writes, so one journal line says what happened
+        -- on either path and a gate can check it
+        job.phase.set s!" lane=read{if onlyAudit && !plan.server.isEmpty then " auto=1 event=dropped" else ""}"
         return ← job.answer.resolve (Mochi.Remote.PlanReplyB.render job.rt plan.reply)
     | .error what =>
       return ← stopFootJob job what (capRefusal job.req what ++ "(the server kept running)\n")
@@ -4564,11 +4657,11 @@ def servePullRangesFoot (d : Daemon) (rid : Nat) (f : FootRuntime) (S : FootSnap
 
 def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false)
     (checkedHead : Option (List Nat) := none) (lease : Option Nat := none)
-    (rid : Nat := 0) : IO Job := do
+    (rid : Nat := 0) (auto : Bool := false) : IO Job := do
   let answer ← IO.Promise.new
   let cand ← IO.Promise.new
   cand.resolve .unplanned
-  return ⟨← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
+  return ⟨auto, ← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
     ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty,
     adoptWorkspace, ← IO.mkRef none, checkedHead, ← IO.mkRef none, lease, (0,rid), ← IO.mkRef false, none, none, none⟩
 
@@ -4918,7 +5011,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
               endReq d rid h.target "refused:tree"
               return
             | none => pure ()
-            let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) checkedHead (Mochi.Coord.targetToken h.target) rid
+            let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) checkedHead (Mochi.Coord.targetToken h.target) rid (autoOf h)
             -- A watchdog may resolve the promise while a parent-side
             -- preparation is still running. Keep admission until retirement.
             if MappedWriter.offLane reqB || readOnlyCmd job.req then

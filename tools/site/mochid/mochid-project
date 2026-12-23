@@ -5,19 +5,30 @@ set -e
 . "${MOCHI_BIN_DIR:-/srv/mochid/bin}/mochi-project-env"
 project "$1"
 cd "$STORE"
-# C27-G accepts Twin provenance for Cove's proved mogi import, followed only by
-# Mochi commands (coord/C27-R-cove-import.md). Match the main service for this
-# verified store; arbitrary registered stores retain the history fallback.
-# Kensa is the same shape (its seed is a checked v2 store): without --hot its
-# landings replay the history and exceed the memory cap (Kensa's K8e).
+# --hot FOR EVERY PROJECT (board H16, the lead's decision of 2026-12-20).
+#
+# It used to be `cove|kensa` only. C27-G accepts Twin provenance for Cove's proved mogi
+# import followed only by Mochi commands (coord/C27-R-cove-import.md), and Kensa is the
+# same shape, so those two matched the main service while an arbitrary registered store
+# kept the history fallback. The trouble is what the fallback costs: without --hot a
+# store's landings REPLAY ITS HISTORY and exceed the memory cap (Kensa's K8e), which was
+# measured again on the Framework at 8.3 GB to plan a one-line edit against the 8 GiB
+# per-landing cap, and 78 MB with --hot (coord/H15-framework-measurements.md). So every
+# project that was not cove or kensa could not land at all once it had any history --
+# which is every project of Kiran's that is about to be imported.
+#
+# What makes extending it defensible rather than reckless: --hot does not assert that the
+# hot plan is right, it permits the hot path WHEN THE RUNTIME CHECKERS PASS (`planOnG`,
+# `gateOn`; see the `prov` field in Mochid.lean). The checkers are the guard, and they run
+# per request whatever the project is called. A store whose provenance does not hold fails
+# the checkers and takes the same route it takes today.
+set -- --hot
+# dashboard additionally keeps --footprint, which 2017 added and measured: served from the
+# mapped files, with the same answers, the daemon peaked at 247 MB instead of 529 and a
+# planning child at 264 instead of 498, landings as fast. H16 was written before 2017, so
+# a wholesale copy of it would have dropped this; it is a separate axis from --hot.
 case "$NAME" in
-  cove|kensa) set -- --hot ;;
-  # dashboard is the same shape (a mogi import, then Mochi landings only). --footprint
-  # serves it from the mapped files: on a copy of the store on the box, with the same
-  # answers, the daemon peaked at 247 MB instead of 529 and a planning child at 264
-  # instead of 498, landings as fast.
   dashboard) set -- --hot --footprint ;;
-  *) set -- ;;
 esac
 # A private project answers nothing without its token, a read as much as a landing
 # (board H12; Remote.checkHeadP). The daemon's "ready on" line says which it thinks it is.

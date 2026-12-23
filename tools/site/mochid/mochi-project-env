@@ -105,8 +105,12 @@ headws() { # headws DIR WS
   # main's newest change, as the daemon reports it: `mochi log` lists main newest first
   _at=$(MOCHI_TOKEN=$_tv "$BIN/mochi" log -n 1 --remote "$_url" 2>/dev/null | awk 'NR==1{print $1}')
   case "$_at" in '' | *[!0-9]*) return 1 ;; esac
+  # MOCHI_AUTOMATION=1: this is one of OUR OWN jobs, not an agent (board SPEED). The
+  # daemon holds it to one planning slot and answers it off the commit lane, so the
+  # statement checker, the fill and the auto-checks stop queueing ahead of agents. The
+  # checkout itself is unchanged -- the same bytes at the same numbered change.
   ( cd "$1" || exit 1
-    MOCHI_TOKEN=$_tv "$BIN/mochi" workspace new "$2" --base "$_at" --remote "$_url" ) || return 1
+    MOCHI_TOKEN=$_tv MOCHI_AUTOMATION=1 "$BIN/mochi" workspace new "$2" --base "$_at" --remote "$_url" ) || return 1
   printf '%s\n' "$_at" > "$1/ws/$2/.mochi/at" || return 1
   rm -f "$1/ws/$2/.mochi/base"
 }

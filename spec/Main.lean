@@ -2164,7 +2164,16 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
       -- gate. The daemon checks this witness at commit, closing the check/send race.
       let checked ← IO.getEnv "MOCHI_CHECKED_HEAD"
       let lease ← CoordIO.tokenFor cmd
+      -- MOCHI_AUTOMATION=1 marks one of OUR OWN automation jobs -- the statement checker,
+      -- the build-cache fill, auto-check, auto-join -- so the daemon can hold it to one
+      -- planning slot and answer its checkout off the commit lane (board SPEED). An env
+      -- var rather than a flag, because `headws` already sets the environment and every
+      -- automation caller goes through it. It is only ever a request to be DEPRIORITISED:
+      -- the daemon still tests the plan before it acts on it, so a client that sets this
+      -- when it should not gets a slower request, never a skipped check.
+      let auto ← IO.getEnv "MOCHI_AUTOMATION"
       let qs := lease.toList.map Mochi.Coord.leaseParam ++ (if adoptWorkspace then ["mochi-adopt=1"] else []) ++
+        (if auto == some "1" then ["mochi-auto=1"] else []) ++
         checked.toList.map ("mochi-checked-head=" ++ ·)
       let endpoint := Mochi.Remote.endpoint url ++
         (if qs.isEmpty then "" else "?" ++ "&".intercalate qs)
