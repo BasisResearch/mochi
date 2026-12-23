@@ -16,10 +16,44 @@ def run(args, **kwargs):
     return subprocess.run([str(a) for a in args], check=True, **kwargs)
 
 
+def certified_names(verdict):
+    """The meaning changes this verdict records a justifying theorem for (POLICY-A point 4).
+
+    A row counts only when it names both the declaration and the theorem: the point of the
+    record is that nothing is accepted without saying what justifies it.
+    """
+    rows = verdict.get("meaning_certified")
+    if not isinstance(rows, list):
+        return set()
+    return {r["name"] for r in rows
+            if isinstance(r, dict) and isinstance(r.get("name"), str)
+            and isinstance(r.get("theorem"), str) and r["theorem"]}
+
+
+def meaning_ok(verdict):
+    """POLICY-A (Kiran, 2026-12-23): a meaning change is allowed only with a proved equality.
+
+    Empty is clean as it always was. Otherwise EVERY changed declaration must appear in
+    `meaning_certified`, which `leanfacts certify` writes only for a declaration whose tree
+    keeps the stock definition and proves the new one equal to it using standard axioms alone.
+    A single uncertified entry makes the whole verdict red: a partly justified meaning change is
+    not a justified one, and `meaning_uncertified` being present at all is enough to refuse.
+    """
+    meaning = verdict.get("meaning_changed")
+    if meaning == []:
+        return True
+    if not isinstance(meaning, list) or verdict.get("meaning_uncertified"):
+        return False
+    return set(meaning) <= certified_names(verdict)
+
+
 def clean(verdict):
+    # `meaning_exact` stays required: it says the fingerprint fixpoint converged, and an
+    # imprecise `meaning_changed` list is not one worth certifying against.
     return (verdict.get("ok") is True and verdict.get("meaning_exact") is True
             and all(verdict.get(k) == [] for k in
-                    ("statements_changed", "spec_defs_changed", "approved_changed", "meaning_changed")))
+                    ("statements_changed", "spec_defs_changed", "approved_changed"))
+            and meaning_ok(verdict))
 
 
 def orphaned_check(row, superseded=False):

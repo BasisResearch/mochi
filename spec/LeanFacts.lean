@@ -391,6 +391,108 @@ unsafe def treeNodes (built : System.FilePath) (pre : String) (out : System.File
   IO.println s!"wrote {out}: {E.size} constants, {decls.length} written declarations"
   return 0
 
+/-! ## POLICY-A: a meaning change certified by a proved equality to the stock definition
+
+Kiran's decision of 2026-12-23 (POLICY-A.md): a `meaning_changed` entry is acceptable when the
+tree keeps the baseline definition under a stable name and proves the new one equal to it. The
+shape cannot be checked from `tree-nodes` output -- `FNode.stmt` is `hexStr (exprHash e)`, a hash,
+and `tree-check` never sees a tree -- so this loads the real environment and matches on the `Expr`,
+and takes the axioms from `Lean.collectAxioms` rather than from our own closure. -/
+
+/-- The least monad `Lean.collectAxioms` needs, with the instance it wants (as `FactsCheck`). -/
+abbrev CertM := StateM Environment
+
+instance : MonadEnv CertM where
+  getEnv := get
+  modifyEnv f := modify f
+
+/-- The axioms a certified equality may use. Anything else -- `sorryAx`, `native_decide`'s
+`Lean.ofReduceBool`/`Lean.ofReduceNat`/`Lean.trustCompiler`, or a new axiom of the tree's own --
+makes the certificate worthless, which is the point of checking at all. -/
+def certAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+
+/-- `e` is `nm` applied to exactly the `k` bound variables, in order: the outermost binder is
+`.bvar (k-1)` and the innermost `.bvar 0`. `k = 0` asks for the bare constant. -/
+def appliedToBinders (nm : Name) (k : Nat) (e : Expr) : Bool := Id.run do
+  let args := e.getAppArgs
+  unless args.size == k do return false
+  match e.getAppFn with
+  | .const n _ =>
+    unless n == nm do return false
+    for i in [0:k] do
+      unless args[i]! == Expr.bvar (k - 1 - i) do return false
+    return true
+  | _ => return false
+
+/-- Does this type say `nm` equals `stock`? Every form the lead accepts (2026-12-23):
+
+* the plain `@Eq T nm stock`,
+* the pointwise `∀ args, nm args = stock args` over ALL arguments, explicit and implicit,
+  which `funext` turns into the plain form using only standard axioms, and
+* EITHER ORIENTATION of both, since `Eq.symm` gives the same guarantee and an agent should not
+  trip on which side it wrote the stock definition.
+
+The binders are counted and each side must be the constant applied to exactly those binders in
+order, so a theorem that quantifies and then states something weaker -- a partial application
+(`f 0 = f_stock 0`), the arguments permuted, one side applied to something else -- does not pass.
+That is the case a "mentions both constants" test would wave through, and the reason this is
+matched on the `Expr` here rather than on `tree-nodes` output. -/
+partial def certifiesEq (nm stock : Name) : Expr → Nat → Bool
+  | .forallE _ _ body _, k => certifiesEq nm stock body (k + 1)
+  | .app (.app (.app (.const ``Eq _) _) lhs) rhs, k =>
+      (appliedToBinders nm k lhs && appliedToBinders stock k rhs)
+      || (appliedToBinders stock k lhs && appliedToBinders nm k rhs)
+  | _, _ => false
+
+/-- `certify BUILT NAME...`: for every NAME, the stock definition `NAME_stock` and a theorem of
+BUILT proving them equal, with its axioms. JSON on stdout; exit 0 only when every NAME is
+certified, 3 when one is not, 4 when the tree cannot be read. -/
+unsafe def certify (built : System.FilePath) (names : List String) : IO UInt32 := do
+  let src := (← walkWs built []).filter fun f => f.1.head? == some "Mochi" || f.1 == ["Mochi.lean"]
+  if src.isEmpty then IO.eprintln s!"leanfacts: no Mochi modules in {built}"; return 4
+  if !(← freshModules built (src.map fun f => ".".intercalate (Facts.modName f.1))) then
+    IO.eprintln s!"leanfacts: the build in {built} is not current (lake build --no-build)"; return 4
+  -- `importModules` resolves by search path, unlike the olean readers `tree-nodes` uses,
+  -- so the tree's own library has to be on it or every module is "unknown module prefix".
+  let lib := built / ".lake" / "build" / "lib" / "lean"
+  let sp ← Lean.searchPathRef.get
+  unless sp.contains lib do Lean.searchPathRef.set (lib :: sp)
+  enableInitializersExecution
+  let mods := (src.toArray.map fun f =>
+    ({ module := (Facts.modName f.1).foldl (fun a p => Name.mkStr a p) Name.anonymous } : Import))
+  let env ← importModules mods {} (loadExts := true)
+  let thms := env.constants.map₁.fold (fun acc n ci =>
+    match ci with | .thmInfo _ => acc.push (n, ci.type) | _ => acc) (#[] : Array (Name × Expr))
+  let mut certified : List Json := []
+  let mut uncertified : List Json := []
+  for raw in names do
+    let nm := raw.splitOn "." |>.foldl (fun a p => Name.mkStr a p) Name.anonymous
+    let stock := Name.mkStr nm.getPrefix ((nm.getString!) ++ "_stock")
+    if !(env.constants.contains stock) then
+      uncertified := uncertified ++ [Json.mkObj [("name", raw),
+        ("reason", s!"no stock definition {nameStr stock}: POLICY-A needs the baseline kept \
+in the tree under that name so the equality is checkable")]]
+      continue
+    match thms.find? (fun (_, ty) => certifiesEq nm stock ty 0) with
+    | none =>
+      uncertified := uncertified ++ [Json.mkObj [("name", raw),
+        ("reason", s!"no theorem of this tree states {nameStr nm} = {nameStr stock}, either \
+plainly or pointwise over all its arguments")]]
+    | some (thm, _) =>
+      let ax := ((Lean.collectAxioms (m := CertM) thm).run' env).toList
+      let bad := ax.filter fun a => !certAxioms.contains a
+      if bad.isEmpty then
+        certified := certified ++ [Json.mkObj [("name", raw), ("stock", nameStr stock),
+          ("theorem", nameStr thm), ("axioms", toJson (ax.map nameStr))]]
+      else
+        uncertified := uncertified ++ [Json.mkObj [("name", raw),
+          ("theorem", nameStr thm),
+          ("reason", s!"{nameStr thm} proves it but uses {bad.map nameStr}, which POLICY-A \
+does not allow (no sorry, no new axioms, no native_decide)")]]
+  IO.println (Json.pretty (Json.mkObj [("format", (1 : Nat)),
+    ("certified", Json.arr certified.toArray), ("uncertified", Json.arr uncertified.toArray)]))
+  return (if uncertified.isEmpty then 0 else 3)
+
 /-- `tree-check OLD NEW [APPROVALS]`: what changed between two `tree-nodes` outputs, as JSON:
 `statements_changed`, written theorems of OLD whose statement (type, universe parameters) differs
 or which are gone; `spec_defs_changed`, written definitions under `Mochi/Spec` of OLD whose node
@@ -444,6 +546,7 @@ where main' (args : List String) : IO UInt32 := do
   | ["tree-nodes", built, pre, out] => treeNodes built pre out
   | ["tree-check", old, new] => treeCheck old new none
   | ["tree-check", old, new, appr] => treeCheck old new (some appr)
+  | "certify" :: built :: names => certify built names
   | dir :: rest =>
     let d : System.FilePath := dir
     if !(← (d / ".mochi").pathExists) then

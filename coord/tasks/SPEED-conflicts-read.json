@@ -1,0 +1,18 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-conflicts-read",
+  "state": "task",
+  "owner": "lead",
+  "ord": 190302,
+  "crit": true,
+  "title": "mochi conflicts is the last read still over its cap: 30.9 s then a 503 on production, against a 3 s target",
+  "detail": "Opened by the lead after deploying 2062, with the dead end recorded so nobody repeats it.",
+  "measured": "Production, after the 2062 deploy, single head: `mochi conflicts --json` ran 30,881 ms and was refused with a 503, 'the read took too long'. On an uncontended scratch daemon over a 1,899-change clone of the production store it answers in about 15 s. The same store answers `mochi workspace status` in 1.9 s, so this is specific to the conflicts list.",
+  "shape_of_the_cost": "It is proportional to history, not to open items. The answer carries 297 items of which 9 are open and 288 are CLOSED landing rows -- `items` emits a row for every landing ever flagged, with open=false and resolved_by, which is deliberate (you can see L18 was conflicted and which change settled it) and is not a wrong answer. But it means a question about 9 things pays for 294 flagged landings.",
+  "dead_end_do_not_repeat": "I hypothesised that `landingItemOn` recomputes `dropped src` twice per flagged landing (`dropped` is `(writtenInodes src).filterMap` with `droppedBy src f` inside, and `droppedBy` scans `src.landed` per landed change, so it is quadratic in the landings) and `treeConflicts src.tree` once more. I wrote the hoist, it compiled, both equalities came out as `rfl` with only the three standard axioms, and it bought NOTHING: two daemons on identical stores gave 14798/13291/15276 ms before against 14241/14215/15409 ms after on the mapped path, and 36421/35815 against 39572/38343 on the loaded path. Two reasons, both mine to own: the mapped path that production runs (`itemsWithC`) ALREADY hoists `dropped`, and `&&`/`||` short-circuit so it was never evaluated for a stale-only landing anyway. Reverted to byte-identical against a fresh checkout. Nothing landed.",
+  "where_to_look_instead": "`spec/Mochi/Hot/ItemsC.lean` says it in its own docstring, from the C27-R-slow-resolve work: half the time went to `reachB`'s closure, rebuilt from scratch for every pair, because `staleBy` asks it once per change on main and `resolvedBy` once per candidate and per witness, for every flagged landing; most of the rest went to flattening main's tree, which `Api.pathOf` redoes for every key `rereadB` and `showKey` touch. `itemsQ` fixed both for resolve (`pathOfQ`, `reachA`). Whether the conflicts path reaches `itemsQ` or still goes through `itemsWithC` is the first thing to check.",
+  "method": "Profile before changing anything: `confprof STORE` times the phases of `items` one by one and `confprof STORE stats` prints the shape, and both are already built as non-shipped lean_exe targets. Measure, then take the biggest phase. Do not hoist anything else on a reading of the source alone -- that is what cost me this round.",
+  "also_worth_deciding": "Whether a plain `mochi conflicts` should answer only the OPEN items, with the 288 settled landing rows behind `--all`. That would make the common call proportional to what is open rather than to all history, and it is a smaller change than making the history cheap. It changes the default output, so it is Kiran's call, not mine."
+ }
+]

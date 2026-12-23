@@ -15,4 +15,5 @@ fi
 python3 "$D/statement_baseline_test.py"
 python3 "$D/statement_check_test.py"
 python3 "$D/statement_multihead_test.py"
+python3 "$D/policy_a_test.py"
 exec python3 "$D/statement_check_integration.py" "$(dirname -- "$1")"

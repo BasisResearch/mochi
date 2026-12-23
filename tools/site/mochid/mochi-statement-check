@@ -123,39 +123,6 @@ def history():
     return rows
 
 
-def recorded_green(number, context, base):
-    '''True when an EARLIER RUN already recorded this exact head as green.
-
-    C31-R-statements-across-runs. The argument is the one `done` already makes
-    inside a run, which does not stop at the run boundary: `number` fixes the
-    head's content, `context` is the hash of its dependency closure and both are
-    immutable once the change has landed, and `from` fixes what it was compared
-    against. So a clean verdict for the same triple IS the verdict, and checking
-    it again cannot say anything new.
-
-    It said it repeatedly. `mochi-statements@NAME.path` fires on every landing,
-    and while main is forked -- its normal state, a merge about once a minute --
-    every firing re-checked every stale head. In the 300 retained rows of
-    $WWW/statements/mochi.json on 2026-12-23: 2012 checked nine times, 2031 five,
-    2016 four, and 14,574 seconds -- four hours -- spent re-deriving greens that
-    were already published, each one also taking an agent:workspace-new slot out
-    of the three-slot plan pool (board SPEED: about 90 of the 93 minutes of
-    workspace-new is our own automation).
-
-    Only a clean tree-check counts. An exit 5 (a failed build, an unreachable
-    daemon), an exit 124 (the deadline) or an exit 4 (incomparable) says nothing
-    about the statements and must be retried, so those rows are not matched. A
-    `checking` row is a progress marker, not a verdict.
-    '''
-    if context is None:
-        return False
-    return any(row.get('schema') == 2 and row.get('checking') is not True
-               and row.get('at') == number and row.get('context') == context
-               and row.get('from') == base and row.get('exit') == 0
-               and row.get('ok') is True
-               for row in history())
-
-
 def publish(v, head, base, started, checked_at=None):
     v = dict(v)
     for k in ('meaning_changed', 'theorems_added'):
@@ -261,6 +228,27 @@ def while_restarting(attempt, what):
 def log_changes():
     '''`mochi log`, retried while the daemon is restarting (see `while_restarting`).'''
     return while_restarting(lambda: remote(['log']), 'mochi log failed')
+
+
+def certify_meaning(build, names):
+    """POLICY-A: ask leanfacts whether each meaning change has a proved equality to stock.
+
+    Kiran's decision of 2026-12-23: a changed definition is acceptable when the tree keeps the
+    baseline under `NAME_stock` and proves the new one equal to it -- plainly or pointwise,
+    either orientation -- using standard axioms only. `leanfacts certify` does the shape and
+    axiom check against the real environment, because the statement is a HASH in the nodes
+    files and cannot be matched there.
+    """
+    p = run([lf, 'certify', str(build), *names], stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True, env=lean_env(build))
+    try:
+        report = json.loads(p.stdout)
+    except ValueError:
+        # No answer is not a certificate: every name stays uncertified, with the reason.
+        return dict(certified=[], uncertified=[
+            dict(name=n, reason='leanfacts certify did not answer (exit %d): %s'
+                 % (p.returncode, (p.stderr or '').strip()[-200:])) for n in names])
+    return report
 
 
 def settled_contexts():
@@ -490,19 +478,28 @@ try:
             # Its number fixes its content and `context` fixes its closure, so a verdict
             # already recorded in this run IS the verdict: re-checking cannot say
             # anything new and costs another five minutes.
-            if done.get(number) == head['context']:
-                continue
-            # The same test against what EARLIER runs recorded. A green reused here
-            # must not cost green its chance to advance, and only a SOLE head can
-            # advance it (`whole` below), so reuse is confined to a forked frontier:
-            # there every head has `whole` false and the round's only effect is to
-            # republish verdicts that are already published.
-            if len(frontier['heads']) > 1 and recorded_green(
-                    number, head['context'], green['at'] if green else None):
-                done[number] = head['context']
-                print('mochi-statement-check: numbered', number, 'from',
-                      green['at'] if green else None,
-                      'is already green in a recorded verdict; not re-checking', flush=True)
+            # Reuse is confined to a FORKED frontier. Only a SOLE head advances whole-main
+            # green, and green cannot advance without the build the check does, so a head
+            # that went green while main was forked and is then the only one left must be
+            # checked again -- otherwise green sticks and every later delta is measured
+            # from a baseline further and further back (C31-R-statements-across-runs).
+            # Skip a settled head only when checking it could not advance green anyway:
+            # a FORKED frontier never advances whole-main green, and a head green is
+            # already on has nothing left to move. A head that went green while main was
+            # forked and is then the only one left is NOT skipped -- green cannot advance
+            # without the build the check does, and skipping there sticks green and makes
+            # every later delta measure from a baseline further back
+            # (C31-R-statements-across-runs).
+            green_here = bool(green) and green.get('at') == number
+            if (len(frontier['heads']) > 1 or green_here) and done.get(number) == head['context']:
+                # Say so: a silent skip leaves the journal unable to show why a head was
+                # not checked.
+                print('mochi-statement-check: not re-checking %d: a verdict for this exact '
+                      'revision (context %s) is already published, and checking it could '
+                      'not advance green (%s)'
+                      % (number, str(head['context'])[:12],
+                         'green is already here' if green_here else 'the frontier is forked'),
+                      flush=True)
                 continue
             started = time.monotonic()
             base = green['at'] if green else None
@@ -525,6 +522,27 @@ try:
                             verdict['incomparable'] = (w / 'check.err').read_text()[-500:]
                     else:
                         verdict, rc = dict(ok=True, baseline=True), 0
+                    # POLICY-A: a meaning change may be justified by a proved equality to
+                    # the stock definition. Asked ONLY when nothing else is wrong -- a changed
+                    # statement, a changed spec definition or a changed approved name stays RED
+                    # whatever the certificates say, which is policy points 1 and 2. The result
+                    # is recorded either way (point 4), so nothing is accepted silently.
+                    meaning = verdict.get('meaning_changed') or []
+                    if (rc == 0 and meaning and verdict.get('meaning_exact') is True
+                            and not verdict.get('statements_changed')
+                            and not verdict.get('spec_defs_changed')
+                            and not verdict.get('approved_changed')):
+                        report = certify_meaning(w / 'build', meaning)
+                        verdict['meaning_certified'] = report.get('certified') or []
+                        if report.get('uncertified'):
+                            verdict['meaning_uncertified'] = report['uncertified']
+                        print('mochi-statement-check: POLICY-A: %d of %d meaning change(s) '
+                              'certified by a proved equality%s'
+                              % (len(verdict['meaning_certified']), len(meaning),
+                                 '' if not report.get('uncertified') else
+                                 '; NOT certified: ' + ', '.join(
+                                     str(u.get('name')) for u in report['uncertified'])),
+                              flush=True)
                     verdict['ok'] = rc == 0 and verdict.get('ok') is True
                     verdict['exit'] = rc if rc or verdict['ok'] else 4
                     # `main_head()` here only confirms main has not moved. On a loaded box
