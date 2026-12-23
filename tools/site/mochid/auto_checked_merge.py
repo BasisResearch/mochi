@@ -76,6 +76,55 @@ def digest(path):
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
 
+# How long to wait after an attempt that published nothing, by how many times in a row
+# that has now happened for the SAME heads. The timer fires a minute after each run ends,
+# so without this the box repeats an 8-9 minute check of the same heads for the same
+# verdicts for ever -- which is what it was doing on 2026-12-21, holding the
+# checked-merge lock against manual joins the whole time (Kiran's item).
+BACKOFF_MINUTES = [15, 30, 60, 120, 240, 360]
+
+
+def attempt_key(heads, verdicts, base):
+    """What an attempt's outcome depends on: the frontier, the verdicts it reads for
+    those heads, and the baseline it would use. If none of that has moved, neither will
+    the result, so there is nothing to learn from running again."""
+    material = {
+        "heads": sorted(heads),
+        "base": base,
+        "verdicts": {str(n): hashlib.sha256(
+            json.dumps(verdicts.get(n), sort_keys=True).encode()).hexdigest()
+            for n in sorted(heads)},
+    }
+    return hashlib.sha256(json.dumps(material, sort_keys=True).encode()).hexdigest()
+
+
+def backoff_due(state, key, now):
+    """None if this attempt should run, else the message saying why it is being skipped.
+
+    A different key always runs: new heads or new verdicts are new information. The same
+    key waits out a window that grows with the number of fruitless attempts, so a frontier
+    that cannot be joined costs the box one check and then almost nothing."""
+    if not state or state.get("key") != key:
+        return None
+    due = state.get("next_attempt")
+    if type(due) is not int or now >= due:
+        return None
+    mins = max(0, (due - now + 59) // 60)
+    return (f"the same heads and verdicts were checked {state.get('attempts', 1)} time(s) "
+            f"and published nothing (last: {state.get('result', 'unknown')}); "
+            f"waiting another {mins} min before trying again")
+
+
+def next_state(state, key, result, now):
+    """The attempt record. `published` clears it: the frontier has moved and whatever
+    comes next is new work."""
+    if result == "published":
+        return dict(key=key, result=result, at=now, attempts=0, next_attempt=now)
+    attempts = (state.get("attempts", 0) + 1) if state and state.get("key") == key else 1
+    wait = BACKOFF_MINUTES[min(attempts, len(BACKOFF_MINUTES)) - 1] * 60
+    return dict(key=key, result=result, at=now, attempts=attempts, next_attempt=now + wait)
+
+
 
 class Worker:
     def __init__(self, args):
@@ -88,6 +137,29 @@ class Worker:
             self.env.pop(key, None)
         self.remote = ["--remote", args.remote.rstrip("/")]
         self.cache = []
+        # The record of the last attempt: what was tried, what came of it, and when the
+        # same thing may be tried again (Kiran's item, 2026-12-21). Per remote, so a
+        # worker pointed at another project cannot read this one's record.
+        self.state_file = self.work / "last-attempt.json"
+        self.state = None
+        if self.state_file.exists():
+            try:
+                saved = json.loads(self.state_file.read_text())
+                if saved.get("remote") == args.remote.rstrip("/"):
+                    self.state = saved
+            except (ValueError, OSError):
+                # An unreadable record costs one extra attempt, never a wrong skip.
+                self.state = None
+
+    def record(self, key, result):
+        """Write the attempt record. Best effort: failing to write it must not fail the
+        run, and the cost of losing it is one repeated attempt, not a wrong decision."""
+        try:
+            atomic(self.state_file,
+                   dict(next_state(self.state, key, result, int(time.time())),
+                        remote=self.args.remote.rstrip("/")))
+        except OSError as e:
+            print(f"auto-checked-merge: could not write the attempt record ({e})", flush=True)
 
     def cli(self, command, cwd):
         result = subprocess.run([str(self.args.mochi), *command, *self.remote, "--json"],
@@ -227,6 +299,14 @@ class Worker:
             known = numbered_verdicts(self.args.statements)
             if any(n in known and not numbered_green(known[n]) for n in heads):
                 print(f"auto-checked-merge: frontier {heads} has a red or unfinished head; nothing sent", flush=True)
+                self.record(attempt_key(heads, known, None), "red-head")
+                return 0
+            # Nothing to learn from repeating an attempt whose inputs have not moved.
+            # Checked here, before the expensive part: the key is the frontier and the
+            # verdicts read for it, and the baseline is added to the key once chosen.
+            skip = backoff_due(self.state, attempt_key(heads, known, None), int(time.time()))
+            if skip:
+                print(f"auto-checked-merge: frontier {heads}: {skip}", flush=True)
                 return 0
             # Retain only an actually observed green box record. Public history
             # is bounded to 300 rows; truncation must not erase our trust anchor.
@@ -244,15 +324,32 @@ class Worker:
             eligible = dict(saved)
             eligible.update(known)
             base = select_baseline(heads, main, ancestors, eligible)
+            last_common = max(set.intersection(*(ancestors(n) for n in heads)) & main,
+                              default=None)
             prepared = None
-            if base is None:
+            # PREFER THE LAST COMMON CHANGE. `select_baseline` takes the newest common
+            # ancestor that already has a green numbered verdict; `establish_baseline`
+            # checks the last common change against the durable green receipt and was
+            # only ever reached when selection found nothing at all. On the box on
+            # 2026-12-21 that meant the frontier [2012, 2016, 2017], whose last common
+            # change is 2011, was checked against 2005: seven changes of distance for
+            # every head, every run, because 2011 had no verdict and 2005 did. Establish
+            # 2011 once instead, and fall back to the older green only if that fails.
+            if base != last_common:
                 established = self.establish_baseline(heads, main, ancestors, known, temp)
-                if established is None:
-                    print(f"auto-checked-merge: frontier {heads} has no trusted green numbered common ancestor; nothing sent", flush=True)
-                    return 0
-                base, row, spec, out = established
-                prepared = spec, out
-                eligible[base] = row
+                if established is not None:
+                    base, row, spec, out = established
+                    prepared = spec, out
+                    eligible[base] = row
+                elif base is not None:
+                    print(f"auto-checked-merge: could not establish a baseline at the last "
+                          f"common change {last_common}; falling back to the green ancestor "
+                          f"{base} ({last_common - base if last_common else '?'} changes further back)",
+                          flush=True)
+            if base is None:
+                print(f"auto-checked-merge: frontier {heads} has no trusted green numbered common ancestor; nothing sent", flush=True)
+                self.record(attempt_key(heads, known, None), "no-baseline")
+                return 0
             anchor = eligible[base]
             atomic(saved_file, dict(remote=self.args.remote.rstrip("/"), verdict=anchor,
                                     sha256=hashlib.sha256(json.dumps(anchor, sort_keys=True).encode()).hexdigest()))
@@ -263,11 +360,20 @@ class Worker:
             else:
                 old_spec = self.checkout(base, temp)
                 base_nodes = self.nodes(old_spec, temp)
+            key = attempt_key(heads, known, base)
+            skip = backoff_due(self.state, key, int(time.time()))
+            if skip:
+                print(f"auto-checked-merge: frontier {heads} against {base}: {skip}", flush=True)
+                return 0
             green = [self.certify(n, base, base_nodes, temp, ancestors) for n in heads]
             if not all(green):
-                print("auto-checked-merge: at least one numbered head is RED; no publisher sent", flush=True)
+                reds = [n for n, ok in zip(heads, green) if not ok]
+                print(f"auto-checked-merge: numbered head(s) {reds} RED against {base}; no publisher sent", flush=True)
+                self.record(key, f"red:{','.join(map(str, reds))}")
                 return 0
             if self.heads(temp)[0] != heads:
+                # Main moving is new information, so this is NOT recorded as a fruitless
+                # attempt: the next run has a different frontier and should go at once.
                 print("auto-checked-merge: main moved during head checks; no publisher sent", flush=True)
                 return 0
             # The official driver independently builds the joined tree, checks
@@ -286,9 +392,11 @@ class Worker:
             result = subprocess.run(command, cwd=temp, env=self.env)
             if result.returncode:
                 print(f"auto-checked-merge: join refused/failed ({result.returncode}); no automatic retry", flush=True)
+                self.record(key, f"join-refused:{result.returncode}")
                 return result.returncode
             after = self.heads(temp)[0]
             print(f"auto-checked-merge: checked join published; frontier now {after}", flush=True)
+            self.record(key, "published")
             return 0
 
 

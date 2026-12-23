@@ -1330,7 +1330,11 @@ by sending the same request again -- that is the lead's rule, and it is how chan
 848 came to be landed twice. -/
 def unreachableHint (err : String) : String :=
   let gone := ["(7)", "returned error: 502", "returned error: 503", "returned error: 504"]
-  let dropped := ["(52)", "(56)"]
+  -- (28) is curl's own timeout, which the client now sets: before it did, a server that
+  -- accepted the request and then stopped answering left curl waiting for ever and the
+  -- client blocked on it, so the hint below -- the thing the agent needs -- was never
+  -- reached at all. (18) is a reply that stopped part-way.
+  let dropped := ["(52)", "(56)", "(28)", "(18)"]
   let again :=
     "FIRST find out whether it landed -- `mochi log` will show your intent if it did, and " ++
     "`mochi workspace status WS` whether the edits are still yours. Only send it again once " ++
@@ -1362,6 +1366,18 @@ def timeCapHint (reply : ByteArray) : String :=
     else ""
   | none => ""
 
+/-- The client's backstop deadline in seconds, overridable with `MOCHI_MAX_TIME_S`.
+curl is given no deadline by default, and a server that accepts a request and then stops
+answering therefore leaves it waiting for ever (C31-R-client-hang: `mochi land` measured at
+2 h 23 min blocked on a futex with curl still running; three agents lost about two hours
+each). 2,400 s is the largest server hard cap (`--land-hard-ms 1800000`, 30 min) plus a
+margin, so it never cuts short a request the server would still have answered; the server's
+own caps, not this, bound honest work. NOT applied to the bulk transfers that share
+`spawnGet` -- a clone or a checkpoint stream is long by nature and a wall-clock cap would
+abort a healthy one; those want a stall check (`--speed-limit`/`--speed-time`) instead. -/
+def maxTimeS : IO String := do
+  return toString (((← IO.getEnv "MOCHI_MAX_TIME_S").bind String.toNat?).getD 2400)
+
 /-- POST `body` to `url` with `curl`; the response body, or an error. The
 token (`remoteToken`) is sent as a bearer token (through a private header
 file, not the command line). -/
@@ -1375,7 +1391,9 @@ def httpPost (url : String) (body : ByteArray) (limit : Array String := #[]) : I
     | none => pure none
   -- mochid reads the declared body before answering. Do not make curl wait
   -- for a 100-continue response that this HTTP server does not emit.
+  let maxTime ← maxTimeS
   let args := #["-sS", "--compressed", "--fail-with-body", "-X", "POST", "-H", "Expect:", "-H", "Content-Type: application/octet-stream",
+    "--connect-timeout", "30", "--max-time", maxTime,
     "--data-binary", "@-"] ++ limit ++ (match hdr with | some p => #["-H", s!"@{p}"] | none => #[]) ++ #[url]
   try
     let child ← IO.Process.spawn { cmd := "curl", args, stdin := .piped, stdout := .piped, stderr := .piped }
@@ -1395,7 +1413,8 @@ def httpPost (url : String) (body : ByteArray) (limit : Array String := #[]) : I
 /-- C31-G6: GET a forge read (`URL/api/forge/Q`) with curl; the body, or an error. -/
 def forgeGet (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) := do
   try
-    let child ← spawnGet (limit ++ #["-sS", "--compressed", "--fail-with-body"]) url
+    let mt ← maxTimeS
+    let child ← spawnGet (limit ++ #["-sS", "--compressed", "--fail-with-body", "--connect-timeout", "30", "--max-time", mt]) url
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
     let err ← IO.ofExcept errTask.get
@@ -1419,7 +1438,8 @@ def projectIdOf (url : String) (limit : Array String := #[]) : IO (Option String
 curl's negotiated HTTP content decoding does not change the response body. -/
 def forgeGetB (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) := do
   try
-    let child ← spawnGet (limit ++ #["-sS", "--compressed", "--fail-with-body"]) url
+    let mt ← maxTimeS
+    let child ← spawnGet (limit ++ #["-sS", "--compressed", "--fail-with-body", "--connect-timeout", "30", "--max-time", mt]) url
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
     let err ← IO.ofExcept errTask.get
@@ -2214,7 +2234,10 @@ def clone (url dir : String) : IO UInt32 := do
 /-- `curl` GET of a URL's bytes. -/
 def httpGet (url : String) : IO (Except String ByteArray) := do
   try
-    let child ← spawnGet #["-sS", "--fail-with-body"] url
+    -- C31-R-client-hang: the hint for a lost reply tells the agent to run `mochi log`, so
+    -- the read path must not be able to hang the same way the landing just did.
+    let mt ← maxTimeS
+    let child ← spawnGet #["-sS", "--fail-with-body", "--connect-timeout", "30", "--max-time", mt] url
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
     let err ← IO.ofExcept errTask.get

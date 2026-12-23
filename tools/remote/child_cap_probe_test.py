@@ -43,6 +43,32 @@ PAGE = os.sysconf('SC_PAGE_SIZE')
 SAMPLE_MS = 100
 
 
+GROUPS = []
+
+
+def reap_groups(*_):
+    """Kill every process group this test started, and say nothing if already gone.
+
+    Part C runs mochid UNDER strace, so the Popen handle is strace's: signalling it
+    left the daemon behind, which is how a mochid stayed on port 36187 after a cut-off
+    run and had to be traced and stopped by hand. `start_new_session` makes strace a
+    group leader, so the group is the right unit -- it covers strace and the daemon it
+    spawned. The .sh wrapper uses `exec`, so a shell trap would never run; this has to
+    be here.
+    """
+    for pid in GROUPS:
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
+    del GROUPS[:]
+
+
+def on_term(signum, _frame):
+    reap_groups()
+    os._exit(128 + signum)
+
+
 def free_port():
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0))
@@ -94,8 +120,50 @@ def wait_ready(daemon, logfile, what):
     return f'the daemon never became ready ({what})'
 
 
+def serve(mochid, store, cap_mb, logpath, env, port, strace_to=None):
+    """Start a daemon with a given per-child cap; return it, its log handle and url.
+
+    The PORT is passed in and reused across the setup and landing daemons: a workspace
+    records the project it was made against, and a new port is a different remote, so
+    the landing is refused by the project-id guard (C27-R-project-id) before the cap is
+    ever reached.
+    """
+    cmd = [str(mochid), 'serve', '--hot', '--port', str(port), '--plan-pool', '1',
+           '--footprint', '--land-mem-mb', str(cap_mb)]
+    if strace_to:
+        cmd = ['strace', '-f', '-e', 'trace=openat', '-o', str(strace_to)] + cmd
+    log = logpath.open('w')
+    daemon = subprocess.Popen(cmd, cwd=store, env=env, stdout=log, stderr=log,
+                              start_new_session=True)
+    GROUPS.append(daemon.pid)
+    return daemon, log, f'http://127.0.0.1:{port}'
+
+
+def stop(daemon, log):
+    try:
+        os.killpg(os.getpgid(daemon.pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+    try:
+        GROUPS.remove(daemon.pid)
+    except ValueError:
+        pass
+    try:
+        daemon.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        daemon.kill()
+    log.close()
+
+
 def land_under_cap(mochi, mochid, work, src, cap_mb, strace_to=None, files=0):
-    """Make a store, serve it with --land-mem-mb cap_mb, and land one edit.
+    """Land one edit against a daemon whose per-child cap is `cap_mb`.
+
+    The WORKSPACE is made first, against a daemon with a generous cap, and the capped
+    daemon is started only for the landing. `workspace new` plans in a child of its own,
+    so once the cap is actually enforced between samples (C31-R-join-gates) a 1 MB cap
+    refuses the setup as well as the landing -- which is correct, and meant the fixture
+    could no longer create the workspace it was going to land. The assertions are
+    unchanged: what is under test is still a LANDING under the cap.
 
     Returns (reply_text, client_exit, plan_ms, daemon_log).
     """
@@ -111,43 +179,54 @@ def land_under_cap(mochi, mochid, work, src, cap_mb, strace_to=None, files=0):
     subprocess.run([str(mochi), 'snapshot', '--agent', 'gate', '--intent',
                     'the fixture', str(src)], cwd=store, env=env, check=True,
                    capture_output=True)
+    # A log PER daemon: with one appended file, `wait_ready` found the first daemon's
+    # "ready on" line and reported the second ready before it had started, so the
+    # landing could not connect and every case failed on a curl (7).
+    setup_log, cap_log = work / 'daemon-setup.log', work / 'daemon-cap.log'
     port = free_port()
-    url = f'http://127.0.0.1:{port}'
-    logpath = work / 'daemon.log'
-    log = logpath.open('w')
-    cmd = [str(mochid), 'serve', '--hot', '--port', str(port), '--plan-pool', '1',
-           '--footprint', '--land-mem-mb', str(cap_mb)]
-    if strace_to:
-        cmd = ['strace', '-f', '-e', 'trace=openat', '-o', str(strace_to)] + cmd
-    daemon = subprocess.Popen(cmd, cwd=store, env=env, stdout=log, stderr=log,
-                              start_new_session=True)
+
+    SETUP_CAP = 8000
+    daemon, log, url = serve(mochid, store, SETUP_CAP, setup_log, env, port)
     try:
-        err = wait_ready(daemon, logpath, f'cap {cap_mb} MB')
+        err = wait_ready(daemon, setup_log, 'setup')
         if err:
             return None, None, None, err
         subprocess.run([str(mochi), 'workspace', 'new', 'w', '--base', 'head',
                         '--remote', url], cwd=client, env=env, check=True,
                        capture_output=True, timeout=600)
-        ws = client / 'ws/w'
-        for i in range(min(files, 40) or 1):
-            (ws / f'f{i:04d}.txt').write_text(f'an edit the landing carries {i}\n')
+    finally:
+        stop(daemon, log)
+
+    ws = client / 'ws/w'
+    for i in range(min(files, 40) or 1):
+        (ws / f'f{i:04d}.txt').write_text(f'an edit the landing carries {i}\n')
+
+    daemon, log, url = serve(mochid, store, cap_mb, cap_log, env, port, strace_to)
+    try:
+        err = wait_ready(daemon, cap_log, f'cap {cap_mb} MB')
+        if err:
+            return None, None, None, err
         t0 = time.monotonic()
         land = subprocess.run([str(mochi), 'land', '--agent', 'gate', '--intent',
                                'a landing under a memory cap', 'w', '--remote', url],
                               cwd=client, env=env, capture_output=True, timeout=1800)
         plan_ms = (time.monotonic() - t0) * 1000
         reply = (land.stdout + land.stderr).decode('utf-8', 'replace')
-        return reply, land.returncode, plan_ms, logpath.read_text(errors='replace')
+        return reply, land.returncode, plan_ms, cap_log.read_text(errors='replace')
     finally:
-        daemon.send_signal(signal.SIGTERM)
-        try:
-            daemon.wait(timeout=60)
-        except subprocess.TimeoutExpired:
-            daemon.kill()
-        log.close()
+        stop(daemon, log)
 
 
 def main():
+    signal.signal(signal.SIGTERM, on_term)
+    signal.signal(signal.SIGINT, on_term)
+    try:
+        return _main()
+    finally:
+        reap_groups()
+
+
+def _main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--mochi', required=True)
     ap.add_argument('--mochid', required=True)

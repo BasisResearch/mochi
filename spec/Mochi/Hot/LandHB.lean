@@ -1,3 +1,4 @@
+import Mochi.Hot.ItemsC
 import Mochi.Hot.BuiltRootsStream
 import Mochi.Hot.ThunkedK
 import Mochi.Hot.LandB
@@ -229,14 +230,18 @@ def staleViaBM (inp : Input) (files : WorkspaceB) (st : FState) (r : Report) : L
     let g := parseGraph inp.imports
     -- the stale keys as paths, from the head's tree only (not the store: `landExtra_thin`)
     let src := srcWith st []
-    let qs := (r.staleBy.flatMap (·.2)).eraseDups.filterMap (keyPath src)
+    -- `keyPath src` reaches `Api.pathOf`, which rebuilds `Repo.files src` from the
+    -- whole tree on **every** key. Build the live-file list once and look each key
+    -- up against it: `keyPathQ_eq` says that is the same function.
+    let fo := Repo.files src
+    let qs := (r.staleBy.flatMap (·.2)).eraseDups.filterMap (keyPathQ src fo)
     (qs.filter fun q => !roots.contains q && !direct.contains q).filterMap
       fun q => (importChain g roots q).map (q, ·)
 
 @[csimp] theorem staleViaB_eq_M : @staleViaB = @staleViaBM := by
   funext inp files st r
   unfold staleViaBM
-  simp only [fileCache_lookup] <;> rfl
+  simp only [fileCache_lookup, keyPathQ_eq] <;> rfl
 
 
 theorem staleViaB_eq (inp : Input) (files : WorkspaceB) (st : FState) (r : Report) :

@@ -1,3 +1,4 @@
+import Mochi.Hot.ConflictPaths
 import Mochi.Hot.SpanRanks
 import Mochi.Remote.BootRowsOnce
 import Mochi.Remote.ReplanViewsLoaded
@@ -18,12 +19,27 @@ import Mochi.Hot.BootRowsB
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent
 open Mochi.Remote
 
+/-- Private_Clean+Private_Dirty of this process, in MB: the same quantity
+`mochid_fork.c` charges a planning child against `--plan-child-mb`. -/
+def privateMB : IO Nat := do
+  try
+    let s ← IO.FS.readFile "/proc/self/smaps_rollup"
+    let kb := s.splitOn "\n" |>.foldl (init := 0) fun n line =>
+      if line.startsWith "Private_Clean:" || line.startsWith "Private_Dirty:" then
+        n + ((line.splitOn " ").filter (· != "") |>.getD 1 "0" |>.toNat?.getD 0)
+      else n
+    return kb / 1024
+  catch _ => return 0
+
 def timed {α : Type} (label : String) (f : Unit → IO α) : IO α := do
   IO.println s!"START {label}"
   (← IO.getStdout).flush
+  let m0 ← privateMB
   let start ← IO.monoMsNow
   let result ← f ()
-  IO.println s!"PHASE {label} {(← IO.monoMsNow)-start} ms"
+  let ms := (← IO.monoMsNow) - start
+  let m1 ← privateMB
+  IO.println s!"PHASE {label} {ms} ms priv_mb={m0}->{m1}"
   (← IO.getStdout).flush
   return result
 
@@ -85,7 +101,10 @@ def whole (args : List String) (mode : String) (o l : ByteArray) (st : FState)
       let w := ReplanViews.warm [] (ReplanViews.keys req S)
       IO.println s!"scenes={w.length} live={w.foldl (fun n e => n + (e.data.live.getD []).length) 0}"
       return w
-    let prep := TreeScene.readers warm
+    let prep ← timed "current: tree readers" fun _ => do
+      let p := TreeScene.readers warm
+      IO.println s!"readers built"
+      return p
     let _ ← timed "current: retry" fun _ => IO.println s!"retry={priorLandingWB st (preSt st) ws it (.change (c.deps.headD 0)) files}"
     let gr ← timed "current: graph reads" fun _ => do
       let r := buildReadsB inp files st on reads
@@ -127,7 +146,13 @@ def whole (args : List String) (mode : String) (o l : ByteArray) (st : FState)
         return p
       let rs ← timed "rank: declaration reads" fun _ => do
         let r := DeclSkip.reads (rep.1.changeView cc.id) cc (spanWith (ResolveOwn.groupedSpans rep.1 ss cc pp))
-        IO.println s!"reads={r.length} forced={r.foldl (fun n e => n+e.1+e.2.utf8ByteSize) 0}"
+        -- keep the two sums apart: the first field is an inode, not a size, and
+        -- adding it into a byte total inflates the figure
+        let ids := r.foldl (fun n e => n+e.1) 0
+        let txt := r.foldl (fun n e => n+e.2.utf8ByteSize) 0
+        let mx := r.foldl (fun n e => max n e.2.utf8ByteSize) 0
+        let distinct := (r.map (·.2)).eraseDups
+        IO.println s!"reads={r.length} text_bytes={txt} max_text={mx} id_sum={ids} distinct_texts={distinct.length} distinct_bytes={distinct.foldl (fun n s => n+s.utf8ByteSize) 0}"
         return r
       let _ ← timed "rank: declaration witnesses" fun _ => do
         let r := declWitnessesH ss (inMainBut rep.1 cc.id) cc pp rs
@@ -136,14 +161,85 @@ def whole (args : List String) (mode : String) (o l : ByteArray) (st : FState)
         let r := (ResolveOwn.ownCheap src cc).filter fun (f, cs) => removesB cc f || cs.contains cc.id
         IO.println s!"lost={r.length} ids={r.foldl (fun n e => n+e.1+e.2.length) 0}"
       let _ ← timed "rank: tree bad" fun _ => IO.println s!"bad={decide (treePath ∈ cc.writes) && !(treeConflicts src.tree).isEmpty}"
+      -- A/B in one process: the plain forms against the hoisted `Q` forms, so the
+      -- comparison cannot be explained by machine load. `reportJQ_eq` and
+      -- `landEventsQ_eq` say the outputs are identical; the printed byte counts
+      -- check that here too.
       let _ ← timed "rank: report json" fun _ => do
         let r := String.ofList (Mochi.Forge.Json.J.enc (.obj (reportJ src ss cc rr)))
         IO.println s!"bytes={r.utf8ByteSize}"
+      let _ ← timed "rank: report json HOISTED" fun _ => do
+        let r := String.ofList (Mochi.Forge.Json.J.enc (.obj (reportJQ src (Mochi.Forge.Repo.files src) ss cc rr)))
+        IO.println s!"bytes={r.utf8ByteSize}"
       let _ ← timed "rank: land events" fun _ => IO.println s!"bytes={((Codec.list C.action).enc (landEvents inp.now ws src ss cc rr)).length}"
+      let _ ← timed "rank: land events HOISTED" fun _ => IO.println s!"bytes={((Codec.list C.action).enc (landEventsQ inp.now ws src (Mochi.Forge.Repo.files src) ss cc rr)).length}"
+      let _ ← timed "rank: Mochi.Forge.Repo.files src once" fun _ => do
+        let r := Mochi.Forge.Repo.files src
+        IO.println s!"live_files={(r.map (·.length)).getD 0} reads={cc.reads.length} conflicts={rr.conflicts.length}"
+      let _ ← timed "rank: live vs dead read keys" fun _ => do
+        let fo := Mochi.Forge.Repo.files src
+        let live := cc.reads.filter (liveKeyQ fo)
+        IO.println s!"reads={cc.reads.length} live={live.length} dead={cc.reads.length - live.length} tree_flattens={(TreeK.flatten ⟨src.tree⟩).isSome}"
+      -- Every dead key falls through to `lastPath src.tree`, which folds ALL the
+      -- tree ops once per level of the path, once per key. `lastPathM` indexes the
+      -- same fold. Compare them on the same keys, in one process.
+      let inodes := cc.reads.filterMap keyInode
+      let _ ← timed "rank: lastPathOf per key (fold)" fun _ => do
+        let r := inodes.filterMap (lastPathOf src)
+        IO.println s!"keys={inodes.length} resolved={r.length}"
+      let _ ← timed "rank: lastPathM per key (indexed)" fun _ => do
+        let m := lastLocMap src.tree
+        let r := inodes.filterMap (lastPathM m (src.tree.length + 1))
+        IO.println s!"keys={inodes.length} resolved={r.length}"
+      -- Threading one shared map through the reply means editing a chain of
+      -- near-duplicate reply bodies and their congruence lemmas. A `csimp` on
+      -- `lastPath` alone needs no signature change anywhere, but then the map is
+      -- rebuilt on every call. Is that still a win? Measure it, do not reason.
+      let _ ← timed "rank: lastPathM per key (map rebuilt per call)" fun _ => do
+        let r := inodes.filterMap fun f =>
+          lastPathM (lastLocMap src.tree) (src.tree.length + 1) f
+        IO.println s!"keys={inodes.length} resolved={r.length}"
       let _ ← timed "rank: extra callback" fun _ => do
         let r := ReplanDelta.landExtra inp files true gr fs rep.1 cc rr
         IO.println s!"bytes={((Codec.list C.action).enc r.1).length}"
         IO.println s!"json={(String.ofList (Mochi.Forge.Json.J.enc (.obj r.2.1))).utf8ByteSize} code={r.2.2}"
+      -- Which half of landExtra costs it: withBuildReads or withFieldsB's staleViaB?
+      -- Do not assume; the flags decide whether staleViaB even gets past its guard.
+      IO.println s!"FLAGS imports_empty={inp.imports.isEmpty} stale_flagged={decide (Flag.stale ∈ rr.flags)} flags={rr.flags.length}"
+      -- Order matters here. These pieces share the base view, and the first one
+      -- to run pays for materialising it, so the roots timings must come BEFORE
+      -- the whole-staleViaB timing or they read as warm and look cheap.
+      let bv := match on with | some n => st.changeView n | none => st.headView
+      let _ ← timed "rank: parseGraph (imports blob)" fun _ => do
+        let g := parseGraph inp.imports
+        IO.println s!"imports_bytes={inp.imports.length} graph_nodes={g.length}"
+      let _ ← timed "rank: roots via BuiltRootsStream.cache (ByteArrays)" fun _ => do
+        let r := BuiltRootsStream.rootsA (PathCache.lookup (BuiltRootsStream.cache bv)) files
+        IO.println s!"rootsA={r.length}"
+      let _ ← timed "rank: roots via fileCache (byte lists, warm)" fun _ => do
+        let r := builtRootsB (fileCache bv).lookup files
+        IO.println s!"roots={r.length}"
+      let srcS ← timed "rank: srcWith st []" fun _ => do
+        let s := srcWith rep.1 []
+        IO.println s!"tree ops={s.tree.length}"
+        return s
+      let qs ← timed "rank: stale keys to paths (keyPath)" fun _ => do
+        let r := (rr.staleBy.flatMap (·.2)).eraseDups.filterMap (keyPath srcS)
+        IO.println s!"staleBy={rr.staleBy.length} keys={(rr.staleBy.flatMap (·.2)).eraseDups.length} qs={r.length}"
+        return r
+      let _ ← timed "rank: importChain per q" fun _ => do
+        let g := parseGraph inp.imports
+        let roots := BuiltRootsStream.rootsA (PathCache.lookup (BuiltRootsStream.cache bv)) files
+        let direct := parseReads inp.reads
+        let r := (qs.filter fun q => !roots.contains q && !direct.contains q).filterMap
+          fun q => (importChain g roots q).map (q, ·)
+        IO.println s!"chains={r.length}"
+      let _ ← timed "rank: staleViaB alone (warm view)" fun _ => do
+        let r := staleViaB inp files rep.1 rr
+        IO.println s!"stale_via={r.length}"
+      let _ ← timed "rank: withBuildReads alone" fun _ => do
+        let r := withBuildReads true gr (fun _ _ _ _ => ([], [], exitOk)) rep.1 [] cc rr
+        IO.println s!"buildreads actions={r.1.length} json={r.2.1.length}"
     if mode.contains "deep" then
       let v := rep.1.changeView rep.2.1.id
       let cc := rep.2.1
@@ -154,6 +250,18 @@ def whole (args : List String) (mode : String) (o l : ByteArray) (st : FState)
         let r := declsV v
         IO.println s!"decls={r.length}"
         return r
+      -- Is the declaration universe memoised per view, or reparsed on each ask?
+      -- A second ask on the same view answers it.
+      let _ ← timed "deep: declarations again (same view)" fun _ => do
+        let r := declsV v
+        IO.println s!"decls={r.length}"
+      let _ ← timed "deep: touches (full-view scan)" fun _ =>
+        IO.println s!"touches={DeclSkip.touches v cc}"
+      let _ ← timed "deep: files with a touched id" fun _ => do
+        let ids := Std.HashSet.ofList (touched cc)
+        let hit := (livePairs v).filter fun (f, p) => Search.isLeanPath p &&
+          ((v.fileLinesA f).getD []).any (fun x => ids.contains x.1)
+        IO.println s!"lean_files={((livePairs v).filter fun (_, p) => Search.isLeanPath p).length} touched_files={hit.length} touched_ids={(touched cc).length}"
       let da := ds.toArray
       let t := Std.HashSet.ofList (touched cc)
       let written ← timed "deep: written" fun _ => do
@@ -180,8 +288,13 @@ def whole (args : List String) (mode : String) (o l : ByteArray) (st : FState)
       let _ ← timed "deep: written spans" fun _ => do
         let r := written.flatMap fun i => ((da[i]?).map fun d => spanWith sp d.path d.ids).getD []
         IO.println s!"atoms={r.length}"
+      -- `table`'s values are Thunk-backed readers, so building it should be cheap
+      -- and the cost should sit in the lookups. Separate the two before assuming.
+      let cache ← timed "deep: build line table" fun _ => do
+        let t := DeclLinesCached.table v.fileLines (livePairs v)
+        IO.println s!"table entries={t.size}"
+        return t
       let uids ← timed "deep: used statement ids" fun _ => do
-        let cache := DeclLinesCached.table v.fileLines (livePairs v)
         let r := used.filterMap fun j => da[j]?.map fun e =>
           (e.path, if isThmKind e.kind then DeclLinesCached.stmt (DeclLinesCached.lineMap cache e.path) e else e.ids)
         IO.println s!"ids={r.foldl (fun n e => n+e.2.length) 0}"
@@ -195,9 +308,19 @@ def whole (args : List String) (mode : String) (o l : ByteArray) (st : FState)
       IO.println s!"hunks={r.1.1.length}/{r.1.2.length} chars={r.1.1.foldl (fun n e => n+e.2.length) 0 + r.1.2.foldl (fun n e => n+e.2.2.length) 0} memo={r.2.length}"
       return r
     let acts ← timed "current: reply remainder" fun _ => do
-      let r := noOut true stored.1 ++ ReplanReplyFast.replyWith aligned.1 inp true ws dir st.nextChange extra pr.2 false (.ok rep)
-      IO.println s!"bytes={((Codec.list C.action).enc r).length}"
-      return r
+      -- Each sub-step binds AND forces inside its own timer. A `let` in a compiled
+      -- do-block is strict, so a binding placed above the timer does its work above
+      -- the timer: the first split left both bindings outside and reported 8 ms for
+      -- a block that took 22 s.
+      let a1 ← timed "  reply/1 noOut" fun _ => do
+        let a1 := noOut true stored.1
+        IO.println s!"noOut actions={a1.length} bytes={((Codec.list C.action).enc a1).length}"
+        return a1
+      let a2 ← timed "  reply/2 replyWith" fun _ => do
+        let a2 := ReplanReplyFast.replyWith aligned.1 inp true ws dir st.nextChange extra pr.2 false (.ok rep)
+        IO.println s!"reply actions={a2.length} bytes={((Codec.list C.action).enc a2).length}"
+        return a2
+      return a1 ++ a2
     let _ ← timed "current: retry guard" fun _ => do
       let r ← IO.ofExcept (st.extend (readLog (appendedTo objFile acts)) (readLog (appendedTo logFile acts)))
       IO.println s!"recognised={priorLandingWB r (preHint st r st.nextChange) ws it (.change (c.deps.headD 0)) files}"

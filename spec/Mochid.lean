@@ -299,7 +299,16 @@ def oneShot : IO UInt32 := do
           send (Http.render rt (.acts acts))
           if let some l := lock then unlockStore l
           return 1
+      -- C31-R-join-gates: the one-shot path has its OWN coordination shortcut, and it
+      -- ran before the plan pipeline that carries the merge refusal, so a legacy
+      -- head-based resolve was answered by coordination ("unknown conflict F1") instead
+      -- of being told it bypasses the pinned-tree merge check. `legacyHead` needs only
+      -- the command and its base, both in hand here; the pinned half of the test needs
+      -- the loaded state, so the decision itself stays where it was -- this only stops
+      -- the shortcut pre-empting it, and `RequiredMerge.admitted` still has the last
+      -- word on the plan below.
       if let .agent cmd@(.resolve _ _ intent ..) inp := req then
+        if !Mochi.Foot.RequiredMerge.legacyHead cmd inp.base then
         if let some q := Mochi.Coord.request cmd (Mochi.Coord.targetToken h.target) then
           let input : InputB := {base := inp.base.toByteArray, files := inp.files.map fun (p,b) => (p,b.toByteArray)}
           if let some acts ← Mochi.Shell.CoordIO.onDisk q intent input then
@@ -2011,11 +2020,12 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     finishTurn d
     let some (job, pend) ← nextJob d pend | return
     journalTurn d job (← IO.monoMsNow)
-    if ← coordinationCheck d job (fun q intent inp state now events =>
-        match (planSnapT s).bind (fun S => S.st.toOption) with
-        | none => some (Mochi.Coord.failure q "no coordination snapshot")
-        | some st => Mochi.Coord.loaded q intent inp st state now events) then
-      return ← worker d s none pend
+    -- C31-R-join-gates: the merge refusal goes FIRST. A request that may publish a
+    -- merge without a joined-tree checker receipt must be told so; when
+    -- `coordinationCheck` ran first it answered that request itself -- with a
+    -- coordination verdict, or "no coordination snapshot" -- and the client never saw
+    -- why its merge was refused. checked_refresh_gate asserts the reply names the
+    -- joined-tree statement check, for every command and every malformed receipt.
     -- Mandatory for every client, including an older/raw protocol sender.
     -- A head header alone cannot replace the joined-tree checker receipt.
     if let .agent cmd inp := job.reqB then
@@ -2026,6 +2036,11 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
               job.noteRefusal "admission"
               job.answer.resolve (renderB job.rt r)
               return ← worker d s none pend
+    if ← coordinationCheck d job (fun q intent inp state now events =>
+        match (planSnapT s).bind (fun S => S.st.toOption) with
+        | none => some (Mochi.Coord.failure q "no coordination snapshot")
+        | some st => Mochi.Coord.loaded q intent inp st state now events) then
+      return ← worker d s none pend
     -- Read at the commit boundary, before effects or any replan. A new head
     -- invalidates a checked merge rather than silently changing its checked tree.
     if job.checkedHead.isSome then
@@ -2403,14 +2418,22 @@ def busy (m : String) : Bytes :=
   Http.response 503 "text/plain" m.toUTF8.toList
 
 def readFailureBytes (d : Daemon) (rid : Nat) (why : String) : IO ByteArray := do
-  noteReadFailure d rid why
-  if why == "pool-full" then return (busy "optional status basis busy\n").toByteArray
-  if why == "basis-size" then
-    return responseB 409 "text/plain" "no status basis for change: exceeds --status-basis-mb\n".toUTF8
-  if why == "read-limit" then return responseB 413 "text/plain" "diff base exceeds the read limit\n".toUTF8
-  if why == "time" || why == "memory" then
-    return (busy s!"the read exceeded its {why} cap\n").toByteArray
-  return (busy s!"read failed ({why}); retry\n").toByteArray
+  -- A reason may carry a detail after a colon (`basis-size:1892`). The tally and the
+  -- journal's `reason=` keep the bare reason, so the detail cannot fragment them.
+  let reason := (why.splitOn ":").headD why
+  let detail := String.intercalate ":" ((why.splitOn ":").drop 1)
+  noteReadFailure d rid reason
+  if reason == "pool-full" then return (busy "optional status basis busy\n").toByteArray
+  if reason == "basis-size" then
+    return responseB 409 "text/plain"
+      (s!"no status basis for change {detail}: this daemon could not keep one, so reading \
+this workspace's status would not finish inside its read cap. The base may be conflicted \
+on main, or its basis may be larger than --status-basis-mb. Run `mochi refresh` on this \
+workspace to move it onto main; an operator can also raise --status-basis-mb.\n").toUTF8
+  if reason == "read-limit" then return responseB 413 "text/plain" "diff base exceeds the read limit\n".toUTF8
+  if reason == "time" || reason == "memory" then
+    return (busy s!"the read exceeded its {reason} cap\n").toByteArray
+  return (busy s!"read failed ({reason}); retry\n").toByteArray
 
 /-- Journal a refused request in the same shape as an answered one, with its
 status and reason, and answer it (`headReason`, C27-R-refusal-journal). -/
@@ -4231,17 +4254,9 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     journalTurn d job turn
     let queue := turn - job.journalTicket.1 + (job.hotPrior.map Prod.snd).getD 0
     job.phase.modify fun s => s ++ s!" queue_ms={queue}"
-    if let .agent (.resolve ..) _ := job.reqB then
-      let rows := (← f.pub.get).bind (·.rows)
-      if ← coordinationCheck d job (fun q intent inp state now events => Id.run do
-          let some S := Mochi.Remote.DaemonReplyB.planSnap s |
-            return some (Mochi.Coord.failure q "no coordination snapshot")
-          let .ok D := S.rd | return some (Mochi.Coord.failure q "unreadable snapshot")
-          let keys := f.keys.get
-          let some rs := rows.orElse (fun _ => Mochi.Foot.ConflictsCold.cold keys D.reads) |
-            return some (Mochi.Coord.failure q "uncertified conflict rows")
-          return Mochi.Coord.decideOn q intent inp D.reads keys rs state now events) then
-        return ← workerFoot d f F s none
+    -- C31-R-join-gates: same ordering as `worker` -- the merge refusal first, so a
+    -- resolve that would publish an unchecked merge is told that, rather than being
+    -- answered by the coordination verdict.
     if let .agent cmd inp := job.reqB then
       if Mochi.Foot.RequiredMerge.mayPublish cmd then
         if let some S := Mochi.Remote.DaemonReplyB.planSnap s then
@@ -4253,6 +4268,17 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
               job.noteRefusal "admission"
               job.answer.resolve (renderB job.rt r)
               return ← workerFoot d f F s none
+    if let .agent (.resolve ..) _ := job.reqB then
+      let rows := (← f.pub.get).bind (·.rows)
+      if ← coordinationCheck d job (fun q intent inp state now events => Id.run do
+          let some S := Mochi.Remote.DaemonReplyB.planSnap s |
+            return some (Mochi.Coord.failure q "no coordination snapshot")
+          let .ok D := S.rd | return some (Mochi.Coord.failure q "unreadable snapshot")
+          let keys := f.keys.get
+          let some rs := rows.orElse (fun _ => Mochi.Foot.ConflictsCold.cold keys D.reads) |
+            return some (Mochi.Coord.failure q "uncertified conflict rows")
+          return Mochi.Coord.decideOn q intent inp D.reads keys rs state now events) then
+        return ← workerFoot d f F s none
     if job.checkedHead.isSome then
       let actual := (Mochi.Remote.DaemonReplyB.planSnap s).bind fun S => match S.rd with
         | .ok D => some (Mochi.Foot.LandAdmission.frontier f.packed D.reads)
@@ -4655,7 +4681,16 @@ def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat
   let size (w : Mochi.Impl.Fast.WorkspaceB) : Nat := w.foldl (fun z (p,b) =>
     z + b.size + p.foldl (fun z s => z + s.utf8ByteSize + 32) 64) 0
   let cap := d.statusBasisBytes
-  if size fs > cap then return if fullStatus then .error "basis-size" else .ok none
+  if size fs > cap then
+    if fullStatus then
+      -- C31-R-status-nonhead-base (c). The base number is carried in the reason because
+      -- neither `readFailureBytes` call site has it, and the refusal is worth nothing to
+      -- an agent without it: "no status basis for change" names no change to refresh.
+      -- The journal line is written HERE, where `n` is in scope, in the wording
+      -- tools/health/journal.py already parses (NO_BASIS) and the fixture records.
+      logD s!"foot: no status basis for base={n}; refused rather than read the whole view"
+      return .error s!"basis-size:{n}"
+    else return .ok none
   f.bases.modify (Mochi.Foot.BasisSharing.keepN size cap n d.statusBases fs)
   return .ok (some fs)
 

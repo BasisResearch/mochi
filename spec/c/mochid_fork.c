@@ -172,6 +172,26 @@ static uint64_t resident_rss(pid_t pid) {
 #endif
 }
 
+/* Is the child over `cap` on the figure the cap is defined in? Screen with the O(1)
+   bound and pay for smaps_rollup's page-table walk only when it might be over. The
+   decision is exactly "private_rss > cap": resident_rss is never below private_rss,
+   so a child that passes the screen is under the cap on the exact figure too, and a
+   0 means statm was unavailable, in which case the exact probe runs as it always did
+   (C31-R-speed-probe-cost). */
+static int over_cap(pid_t pid, uint64_t cap, int probe_when_unknown) {
+  uint64_t rss = resident_rss(pid);
+  /* statm reads 0 for a child that has exited or is a zombie as well as for one
+     whose statm cannot be read. On the timer that means "fall back to the exact
+     probe", which is what this did before the screen existed. At DELIVERY it almost
+     always means the child has already gone, and a gone child cannot grow, so there
+     is nothing to enforce and walking the page table of a process with no pages is
+     pure cost -- it also broke the promise that a child under the cap costs no
+     smaps_rollup read at all (C31-R-join-gates). */
+  if (rss == 0 && !probe_when_unknown) return 0;
+  if (rss == 0 || rss > cap) rss = private_rss(pid);
+  return rss > cap;
+}
+
 static lean_obj_res result(uint8_t status, lean_obj_arg bytes) {
   lean_object *p = lean_alloc_ctor(0, 2, 0);
   lean_ctor_set(p, 0, lean_box(status));
@@ -225,16 +245,9 @@ LEAN_EXPORT lean_obj_res mochid_plan_child(lean_obj_arg f, uint64_t cap, uint32_
        Probing smaps_rollup per chunk made a 25 MB reply spend 46 s in probes.
        Leave SAMPLE_MS between completed probes, as the idle poll already does. */
     if (cap && now >= next_sample) {
-      /* Screen with the O(1) bound and pay for smaps_rollup's page-table walk
-         only when the child might actually be over. The kill decision is
-         unchanged -- it still fires exactly when private_rss exceeds `cap` --
-         because resident_rss is never below private_rss, so a child that
-         passes the screen is under the cap on the exact figure too. A 0 means
-         statm was unavailable, and then the exact probe runs as it used to. */
-      uint64_t rss = resident_rss(pid);
-      if (rss == 0 || rss > cap) rss = private_rss(pid);
+      int over = over_cap(pid, cap, 1);
       next_sample = mono_ms() + (uint64_t)SAMPLE_MS;
-      if (rss > cap) { over_mem = 1; break; }
+      if (over) { over_mem = 1; break; }
     }
     /* A probe itself can be slow; do not poll using an expired deadline. */
     now = mono_ms();
@@ -259,6 +272,19 @@ LEAN_EXPORT lean_obj_res mochid_plan_child(lean_obj_arg f, uint64_t cap, uint32_
     if (k < 0) { if (errno == EINTR) continue; read_err = 1; break; }
     if (k == 0) break;
     len += (size_t)k;
+    /* C31-R-join-gates: a child that grows past the cap and finishes INSIDE one
+       sampling interval was never sampled at all, so the cap did not fire and the
+       landing was published. Right after `fork` every page is still shared
+       copy-on-write, so Private_Clean+Private_Dirty is about zero at the first
+       probe (which is at once, `next_sample = 0`) and only grows as the child
+       writes; a plan that completes within the next 100 ms is therefore never
+       looked at again. Measured: a 1 MB cap let the landing through on 1 run in 4.
+       So check on delivery too. The reason this is affordable now and was not
+       before -- "Probing smaps_rollup per chunk made a 25 MB reply spend 46 s in
+       probes" -- is the screen: statm costs about 2 us against smaps_rollup's
+       18 ms on a 3.6 GB child, and the walk happens only for a child already over
+       the cheap bound, which is one that is about to be killed anyway. */
+    if (cap && over_cap(pid, cap, 0)) { over_mem = 1; break; }
   }
   close(fds[0]);
   int st = 0;

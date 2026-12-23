@@ -164,12 +164,37 @@ def main():
                     assert (store/"ws/work/f.txt").read_text() == "real unlanded f edit\n"
                 if q.returncode == 0 and not case.startswith("refresh"):
                     assert b"bob" in (store/"ws/bob/f.txt").read_bytes()
+                if case == "resolve-bad-id":
+                    # Nothing written: a refused id must leave the store byte for byte.
+                    for n in ("objects", "log"):
+                        assert (store/".mochi"/n).read_bytes() == (base/".mochi"/n).read_bytes(), (
+                            f"resolve of an unknown id changed .mochi/{n}")
                 if case == "resolve-retry":
                     raw = {n: (store/".mochi"/n).read_bytes() for n in ("objects", "log")}
                     q = run(store, words, prepared, hot)
                     assert all((store/".mochi"/n).read_bytes() == data for n, data in raw.items())
-                if prepared and case not in ("unknown-origin", "forced-history"):
+                if prepared and case not in ("unknown-origin", "forced-history", "resolve-bad-id"):
                     assert (store/".mochi/footprint/text-index").exists(), "native preparation was bypassed"
+                if prepared and case == "resolve-bad-id":
+                    # CHANGE 1996 (perf-coord-1221, "Coordinate conflict claims, notify
+                    # peers and reconcile closed resolutions against head") refuses an id
+                    # that no open conflict has in the coordination step, BEFORE the
+                    # mapped tables are prepared. Bisected 1995 (prepares, message
+                    # "unknown conflict L999999") against 1996 (does not prepare, message
+                    # "unknown: unknown conflict L999999").
+                    #
+                    # That is better behaviour, not a bypass: there is nothing to read, so
+                    # building a text index for a store the command will not read is pure
+                    # cost. So this case is excluded from the assertion above and asserted
+                    # positively instead -- refused promptly, with a message that names the
+                    # id, and with nothing written to the store.
+                    assert not (store/".mochi/footprint/text-index").exists(), (
+                        "1996 refuses a bad id before preparing; an index here means it "
+                        "is preparing again, and the exclusion above should go")
+                    said = (q.stdout + q.stderr).decode()
+                    assert "unknown conflict" in said and "L999999" in said, said[-400:]
+                    assert "mochi conflicts" in said, ("the refusal should say where to "
+                                                      "look for the real ids: " + said[-400:])
                 (out/(case+"-"+label+".stdout")).write_bytes(q.stdout)
                 (out/(case+"-"+label+".stderr")).write_bytes(q.stderr)
                 arms.append(state(store, q))
