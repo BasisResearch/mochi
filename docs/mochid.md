@@ -71,7 +71,7 @@ function on a public project, which is what makes it safe on the request path, a
 `checkHeadP_auth` is the one that makes a store private: a private project admits no class
 without the token.
 
-The client sends the token on reads as well as landings (`spawnGet`, `Main.lean`).
+The client sends the token on reads as well as landings (`spawnGet`, `Mochi/Shell/RemoteGet.lean`).
 `tools/remote/private_test.sh` runs the real client against a private daemon.
 
 The registry half is a wrapper, not an edit: `ProjectP` holds a `Project` plus the flag,

@@ -77,6 +77,7 @@ import Mochi.Shell.Toolchains
 import Mochi.Shell.Upgrade
 import Mochi.Shell.NextAction
 import Mochi.Remote.Projects
+import Mochi.Shell.RemoteGet
 import Mochi.Fields.ResolvePlan
 import Mochi.Remote.ResolveRetry
 
@@ -98,7 +99,7 @@ after the command's batch is acknowledged, by `Mochi.Crash.ckNext`
 (`ckpt_atomic`). Each function is listed in `docs/TCB.md`.
 -/
 
-open Mochi.Impl Mochi.Impl.Cli Mochi.Shell
+open Mochi.Impl Mochi.Impl.Cli Mochi.Shell Mochi.Shell.RemoteGet
 
 /-! ## The store lock
 
@@ -1307,18 +1308,6 @@ def readMapped (cmd : Mochi.Impl.Cli.Cmd) : IO (Option (List Action)) := do
 HTTPS with `curl`. Nothing curl returns is trusted: the core decodes the reply
 (`Remote.decodeResp`) and checks it (`Remote.clientActs`, `Remote.pullApply`). -/
 
-/-- The remote's bearer token: `MOCHI_TOKEN`; else, for a project's URL
-(`https://HOST/NAME`, `Projects.projectOfUrl`), `~/.config/mochi/tokens/NAME`; else
-`~/.config/mochi/token`. -/
-def remoteToken (url : String) : IO (Option String) := do
-  if let some t ← IO.getEnv "MOCHI_TOKEN" then return some t
-  let some home ← IO.getEnv "HOME" | return none
-  let files := (match Mochi.Remote.Projects.projectOfUrl url with
-    | some n => [s!"{home}/.config/mochi/tokens/{n}"] | none => []) ++ [home ++ "/.config/mochi/token"]
-  for f in files do
-    if ← pathExistsR f then return some (← retryIntr (IO.FS.readFile f))
-  return none
-
 /-- C31: what to do after the remote could not answer -- the error agents hit most
 (26 mentions across the fleet's notes on 2026-12-13, against 6 for the body refusal
 this replaced the hint of). The old hint sent them to `workspace status` and
@@ -1403,21 +1392,6 @@ def httpPost (url : String) (body : ByteArray) (limit : Array String := #[]) : I
   finally
     if let some p := hdr then try IO.FS.removeFile p catch _ => pure ()
 
-/-- Start a `curl` GET of `url`, with the remote's token (`remoteToken`) when there is one:
-a private project answers a read only with it (`Remote.checkHeadP`), and a public one
-ignores it. The token goes through curl's standard input (`-K -`), so it is in no command
-line and no file. -/
-def spawnGet (args : Array String) (url : String) :
-    IO (IO.Process.Child { stdin := .null, stdout := .piped, stderr := .piped }) := do
-  let child ← IO.Process.spawn
-    { cmd := "curl", args := #["-K", "-"] ++ args ++ #[url], stdin := .piped, stdout := .piped, stderr := .piped }
-  let (cfg, child) ← child.takeStdin
-  if let some t ← remoteToken url then
-    let t := (t.trimAscii.toString.replace "\\" "\\\\").replace "\"" "\\\""
-    cfg.putStr s!"header = \"Authorization: Bearer {t}\"\n"
-    cfg.flush
-  return child
-
 /-- C31-G6: GET a forge read (`URL/api/forge/Q`) with curl; the body, or an error. -/
 def forgeGet (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) := do
   try
@@ -1451,7 +1425,9 @@ def forgeGetB (url : String) (limit : Array String := #[]) : IO (Except String B
     let err ← IO.ofExcept errTask.get
     let code ← child.wait
     if code == 0 then return .ok out
-    return .error s!"error: the remote refused or could not be reached ({err.trimAscii})\n"
+    -- the server says why (a private project names the token it wants); a binary body is not shown
+    let text := (((String.fromUTF8? out).getD "").take 2000).trimAscii
+    return .error s!"error: the remote refused or could not be reached ({err.trimAscii}) {text}\n"
   catch e => return .error s!"error: {e}\n"
 
 /-- A path for a URL: each segment percent-encoded except unreserved characters. -/

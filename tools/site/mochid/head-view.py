@@ -113,6 +113,18 @@ def choose(changes, verdicts, requested=None):
     return max(candidates), heads, "newest green numbered revision"
 
 
+def left_out(changes, number):
+    """Landed changes that `number` does not contain: a deploy of it drops their fixes."""
+    graph = {row["id"]: row["deps"] for row in changes}
+    kept, todo = set(), [number]
+    while todo:
+        n = todo.pop()
+        if n not in kept:
+            kept.add(n)
+            todo.extend(graph[n])
+    return [row for row in changes if row["landed"] and row["id"] not in kept]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", action="version", version=VERSION)
@@ -134,6 +146,9 @@ def main():
         raise ValueError("statement verdict history is not a list")
     number, heads, reason = choose(changes, verdicts, args.revision)
     print(f"deploy revision: {number} ({reason}; actual heads {heads})", file=sys.stderr)
+    for row in left_out(changes, number):
+        print(f"*** NOT in this deploy: landed change {row['id']}: {str(row.get('intent', ''))[:100]}",
+              file=sys.stderr)
     # A deploy starts with the installed client and a fresh clone. Keep this
     # checkout loaded until the cold mapped workspace-new path is fixed (K8g).
     result = subprocess.run([args.client, "workspace", "new", args.name, "--base", str(number),

@@ -73,6 +73,17 @@ sys.exit(s.get('exit',0))
         self.assertEqual(p.stdout,'2\n')
         self.assertEqual(calls[-1][calls[-1].index('--base')+1],'2')
 
+    def test_names_the_landed_changes_a_deploy_leaves_out(self):
+        self.state['changes'][2]['intent']='Send the token'
+        p,_=self.run_case([green(2)])
+        self.assertIn('NOT in this deploy: landed change 3: Send the token',p.stderr)
+        self.assertNotIn('landed change 1',p.stderr)
+
+    def test_a_join_leaves_nothing_out(self):
+        self.state['changes'].append(dict(id=4,deps=[2,3],landed=True))
+        p,_=self.run_case([green(4)])
+        self.assertNotIn('NOT in this deploy',p.stderr)
+
     def test_multihead_no_green_refuses_before_checkout(self):
         p,calls=self.run_case([green(3,[2,3])],False)
         self.assertIn('no green numbered revision',p.stderr)

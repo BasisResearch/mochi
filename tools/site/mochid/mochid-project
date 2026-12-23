@@ -12,6 +12,11 @@ cd "$STORE"
 # landings replay the history and exceed the memory cap (Kensa's K8e).
 case "$NAME" in
   cove|kensa) set -- --hot ;;
+  # dashboard is the same shape (a mogi import, then Mochi landings only). --footprint
+  # serves it from the mapped files: on a copy of the store on the box, with the same
+  # answers, the daemon peaked at 247 MB instead of 529 and a planning child at 264
+  # instead of 498, landings as fast.
+  dashboard) set -- --hot --footprint ;;
   *) set -- ;;
 esac
 # A private project answers nothing without its token, a read as much as a landing

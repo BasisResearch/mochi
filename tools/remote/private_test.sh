@@ -94,6 +94,9 @@ check "log, no token"        "$(cli log --remote "$U")" no
 check "clone --head, no token" "$(cli clone --head "$U" "$C/c0")" no
 printf 'nope\n' > "$C/home/.config/mochi/token"
 check "log, wrong token"     "$(cli log --remote "$U")" no
+check "the refusal says why" "$(grep -c 'this project is private' "$T/cli.out")" 1
+check "mirror, wrong token"  "$(cli mirror "$C/m0" --remote "$U")" no
+check "mirror refused as 401" "$(grep -c 'error: 401' "$T/cli.out" || true)" 1
 printf '%s\n' "$TOKEN" > "$C/home/.config/mochi/token"
 check "workspace new"        "$(cli workspace new w --base head --remote "$U")" ok
 echo hello > "$C/ws/w/hello.txt"
@@ -102,6 +105,9 @@ check "log"                  "$(cli log --remote "$U")" ok
 check "log names the change" "$(grep -c 'a private change' "$T/cli.out")" 1
 check "show"                 "$(cli show hello.txt --remote "$U")" ok
 check "refresh"              "$(cli refresh w --remote "$U")" ok
+# mochid serves no /api/mirror today (404, public or private); what is checked is the token
+cli mirror "$C/m1" --remote "$U" >/dev/null
+check "mirror sends the token" "$(grep -c 'error: 401' "$T/cli.out" || true)" 0
 check "clone --head"         "$(cli clone --head "$U" "$C/c1")" ok
 check "clone"                "$(cli clone "$U" "$C/c2")" ok
 check "clone --head has the file" "$(cat "$C/c1/hello.txt" 2>/dev/null)" hello

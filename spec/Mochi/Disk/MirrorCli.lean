@@ -3,6 +3,7 @@ import Mochi.Disk.RTab2Run
 import Mochi.Disk.IxWrite
 import Mochi.Disk.DepsTab
 import Mochi.Disk.Reads
+import Mochi.Shell.RemoteGet
 
 /-!
 # C27-T-D1: `mochi mirror DIR --remote URL` (shell)
@@ -21,11 +22,10 @@ namespace Mochi.Disk
 
 open Mochi.Impl
 
-/-- `curl` GET of a URL's bytes. -/
+/-- `curl` GET of a URL's bytes, with the project's token (`RemoteGet.spawnGet`). -/
 def mirrorGet (url : String) : IO (Except String ByteArray) := do
   try
-    let args : Array String := #["-sS", "--fail-with-body", url]
-    let child ← IO.Process.spawn { cmd := "curl", args, stdin := .null, stdout := .piped, stderr := .piped }
+    let child ← Mochi.Shell.RemoteGet.spawnGet #["-sS", "--fail-with-body"] url
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
     let err ← IO.ofExcept errTask.get
