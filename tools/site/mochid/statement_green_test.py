@@ -115,9 +115,13 @@ elif sys.argv[1:3] == ['workspace', 'new']:
 ''')
     toolchain = root / "lean/leanprover--lean4---v4.34.1/bin"; toolchain.mkdir(parents=True)
     executable(toolchain / "lake", '#!/bin/sh\nexit "${BUILD_RC:-0}"\n')
+    # C31-R-statements-deadline: the deadline path asks systemd for another run.
+    executable(bindir / "systemd-run", '#!/bin/sh\necho "$@" >> "$RERUNS"\n')
+    executable(bindir / "systemctl", '#!/bin/sh\necho "systemctl $@" >> "$RERUNS"\n')
     executable(bindir / "leanfacts", '''#!/bin/sh
 case "$1" in
- tree-nodes) echo "$CASE_AT" > "$4"; echo "decls$CASE_AT" > "$4.decls" ;;
+ tree-nodes) [ -z "$BUILD_SLEEP" ] || sleep "$BUILD_SLEEP"
+   echo "$CASE_AT" > "$4"; echo "decls$CASE_AT" > "$4.decls" ;;
  tree-check)
    ok=false; [ "$CASE_RC" != 0 ] || ok=true
    printf '{"ok": %s, "statements_changed": [], "spec_defs_changed": []}\\n' "$ok"
@@ -125,7 +129,11 @@ case "$1" in
  *) exit 99 ;;
 esac
 ''')
-    for name in ("rsync", "find", "sed", "sort", "date", "cat", "mv", "stat", "rm", "python3"):
+    # `sleep` is here for BUILD_SLEEP: the fakes run on PATH=<toolchain>/bin:/usr/bin:/bin,
+    # and on a non-FHS host neither of the last two holds it, so the delay silently did
+    # nothing and the deadline case could not fire.
+    for name in ("rsync", "find", "sed", "sort", "date", "cat", "mv", "stat", "rm", "python3",
+                 "sleep"):
         target = shutil.which(name)
         if target:
             (toolchain / name).symlink_to(target)
@@ -133,12 +141,18 @@ esac
 
 
 def run(script, root, bindir, state, **case):
-    env = dict(os.environ, MOCHI_BIN_DIR=str(bindir), MOCHI_STATEMENTS_DIR=str(state),
+    # bindir FIRST on PATH: the checker finds mochi and leanfacts by absolute path, but it
+    # calls `systemd-run` by name, and without this the fake is skipped and the real one
+    # runs (and fails, unprivileged) -- the rerun case would then be testing systemd.
+    env = dict(os.environ, PATH=str(bindir) + os.pathsep + os.environ.get("PATH", ""),
+               MOCHI_BIN_DIR=str(bindir), MOCHI_STATEMENTS_DIR=str(state),
                MOCHI_WWW=str(root / "www"), MOCHI_BUILD_CACHE=str(root / "cache"),
-               MOCHI_LEAN=str(root / "lean"), LOGS=str(root / "logs"))
+               MOCHI_LEAN=str(root / "lean"), LOGS=str(root / "logs"),
+               RERUNS=str(root / "reruns"))
     env.update({k: str(v) for k, v in case.items()})
     (root / "logs").unlink(missing_ok=True)
     (root / "logs.wsnew").unlink(missing_ok=True)
+    (root / "reruns").unlink(missing_ok=True)
     return subprocess.run(["sh", str(script)], env=env, capture_output=True, text=True)
 
 
@@ -265,7 +279,45 @@ def restart_during_checkout_is_retried_not_failed(script, root, bindir, state):
     assert "FAILED exit 5" not in out, ("a restart became a FAILED verdict", out[-600:])
 
 
+def a_settled_head_is_not_rechecked(script, root, bindir, state):
+    """A head with a successful verdict for the SAME context must not be checked again.
+
+    The run re-verified every head each time, at 5-9 minutes a head, and on 2026-12-23 at
+    12:01 that exhausted the 30-minute deadline: 2028, 2031 and 2032 were re-checked and
+    2033 to 2035 were never reached, leaving them with no verdict for three hours.
+    """
+    first = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0)
+    assert first.returncode == 0, first.stdout + first.stderr
+    rows = [x for x in json.loads((root / "www/statements/mochi.json").read_text())
+            if not x.get("checking")]
+    assert [r["at"] for r in rows] == [1786], rows
+    second = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0)
+    assert second.returncode == 0, second.stdout + second.stderr
+    after = [x for x in json.loads((root / "www/statements/mochi.json").read_text())
+             if not x.get("checking")]
+    assert [r["at"] for r in after] == [1786], (
+        "the head was checked a second time although its verdict already covered this exact "
+        "context", after)
+
+
+def a_deadline_schedules_a_rerun(script, root, bindir, state):
+    """A deadline must ask for another run, not go quiet: the .path unit fires on the log."""
+    r = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0,
+            MOCHI_STATEMENTS_TIMEOUT_SEC="0.3", BUILD_SLEEP="3",
+            INVOCATION_ID="test-invocation")   # systemd sets this for its own services
+    out = r.stdout + r.stderr
+    assert r.returncode == 1, (r.returncode, out[-500:])
+    assert "exceeded its wall-clock deadline" in out, out[-500:]
+    reruns = root / "reruns"
+    assert reruns.exists(), ("the deadline scheduled no rerun", out[-800:])
+    text = reruns.read_text()
+    assert "mochi-statements@mochi.service" in text, text
+    assert "--on-active" in text, text
+
+
 if __name__ == "__main__":
+    case("a settled head is not re-checked", a_settled_head_is_not_rechecked)
+    case("a deadline schedules a rerun", a_deadline_schedules_a_rerun)
     case("a restart under the checkout is a retry, not a failed verdict",
          restart_during_checkout_is_retried_not_failed)
     main()

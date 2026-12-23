@@ -76,6 +76,44 @@ def atomic(path, value):
     os.replace(tmp, path)
 
 
+# Exits that mean the CHECK did not finish, as against a verdict on the statements:
+# 5 is the checker's own exception path and 124 is its wall-clock deadline. Neither says
+# anything about the statements, so neither settles a head (C31-R-statements-deadline).
+UNFINISHED_EXITS = (5, 124)
+
+
+def schedule_rerun(delay='2min'):
+    """Ask systemd to run this check again shortly.
+
+    A deadline used to end the run with nothing scheduled, and `mochi-statements@.path`
+    fires on the LOG -- that is, on a landing -- so heads the run never reached had no
+    verdict until something else landed: three hours on 2026-12-23 after the 12:01
+    deadline. A transient timer restarts the unit without this run having to stay alive,
+    and without self-conflicting, because this process is on its way out.
+    """
+    unit = 'mochi-statements@%s.service' % name
+    # Only ask systemd when running UNDER systemd: INVOCATION_ID is what it sets for its
+    # own services. A check run by hand has no unit to restart, and calling systemd-run
+    # anyway can block on dbus -- which is what made two statement_check_test cases time
+    # out at 30 s once this path existed.
+    if not env.get('INVOCATION_ID'):
+        print('mochi-statement-check: the deadline was hit with heads still unchecked; not '
+              'under systemd, so no rerun was scheduled -- run `systemctl start %s`' % unit,
+              flush=True)
+        return
+    try:
+        subprocess.run(['systemd-run', '--quiet', '--on-active=' + delay,
+                        '--unit=mochi-statements-rerun-%s' % name,
+                        'systemctl', 'start', '--no-block', unit],
+                       check=True, capture_output=True, text=True, timeout=20)
+        print('mochi-statement-check: scheduled a rerun of %s in %s; the deadline was hit '
+              'with heads still unchecked' % (unit, delay), flush=True)
+    except Exception as error:
+        print('mochi-statement-check: could NOT schedule a rerun (%s); the unchecked heads '
+              'have no verdict until something lands -- run `systemctl start %s`'
+              % (error, unit), file=sys.stderr, flush=True)
+
+
 def history():
     if not public.exists():
         return []
@@ -190,6 +228,36 @@ def while_restarting(attempt, what):
 def log_changes():
     '''`mochi log`, retried while the daemon is restarting (see `while_restarting`).'''
     return while_restarting(lambda: remote(['log']), 'mochi log failed')
+
+
+def settled_contexts():
+    """Head number -> the context for which a SUCCESSFUL verdict is already published.
+
+    The per-run `done` map was seeded empty, so every run re-verified every head even
+    when the history already held a verdict for that exact revision. At 5-9 minutes a
+    head that is what exhausted the deadline on 2026-12-23 at 12:01: 2028, 2031 and 2032
+    were re-checked, 2033 to 2035 were never reached, and they had no verdict for three
+    hours. A head's number fixes its content and `context` fixes its dependency closure,
+    so a completed verdict for the same context cannot say anything new.
+
+    Narrowed to SUCCESSFUL verdicts on purpose. A red or incomparable head is re-checked:
+    that was the whole cost (the heads re-verified were already ok), a red head is where
+    fresh information is actually wanted, and its verdict can legitimately change when the
+    baseline or the checker moves -- neither of which is part of `context`. `checking` is
+    still in progress and UNFINISHED_EXITS never reached a verdict, so both reopen a head.
+    """
+    settled = {}
+    for row in history():
+        if not isinstance(row, dict):
+            continue
+        n, context = row.get('checked_at'), row.get('context')
+        if type(n) is not int or not isinstance(context, str):
+            continue
+        if row.get('ok') is True and row.get('exit') == 0 and not row.get('checking'):
+            settled[n] = context
+        else:
+            settled.pop(n, None)
+    return settled
 
 
 def main_head(limit=None, numbered=None):
@@ -367,7 +435,9 @@ try:
     # and never stopped: on the box 2012 at 03:41, 2015 at 03:47, 2016 at 03:50, then
     # 2012 again at 03:55, at up to 3.8 GB a check, competing with the landings it
     # exists to verify.
-    done = {}
+    # Seeded from the published history, not empty: a head with a successful verdict for
+    # this same context is already answered (C31-R-statements-deadline).
+    done = settled_contexts()
     all_ok = True
     rounds = 0
     while True:
@@ -483,6 +553,10 @@ except Exception as error:
                  error=str(error), head_unknown=head is None), head,
             green['at'] if green else None, started)
     print('mochi-statement-check: ' + str(error), file=sys.stderr)
+    if timed_out:
+        # Heads this run never reached still have no verdict, and nothing else will fire
+        # the unit until a landing does. Ask for another run instead of going quiet.
+        schedule_rerun()
     sys.exit(1)
 finally:
     signal.setitimer(signal.ITIMER_REAL, 0)
