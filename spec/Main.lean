@@ -80,6 +80,7 @@ import Mochi.Remote.Projects
 import Mochi.Shell.RemoteGet
 import Mochi.Fields.ResolvePlan
 import Mochi.Remote.ResolveRetry
+import Mochi.Shell.Tool
 
 /-!
 # The `mochi` executable: the I/O shell
@@ -1308,6 +1309,34 @@ def readMapped (cmd : Mochi.Impl.Cli.Cmd) : IO (Option (List Action)) := do
 HTTPS with `curl`. Nothing curl returns is trusted: the core decodes the reply
 (`Remote.decodeResp`) and checks it (`Remote.clientActs`, `Remote.pullApply`). -/
 
+/-- Did the server answer with a refusal of its own, rather than not answering?
+
+`--fail-with-body` keeps the body, and every 503 this daemon emits is a REFUSAL issued
+before the request was applied: store-not-loaded, the admission refusals
+(`land-queue-full`, `read-slots-full`), too-many-connections, and the read cap paths in
+`readFailureBytes`. None of them can follow a partial landing, so for those the agent
+must be told plainly that nothing was applied -- the opposite advice wastes its time and,
+worse, invites the resend that landed change 848 twice.
+
+A 503 from a PROXY is the dangerous case: nginx will answer 503 for an upstream that
+accepted the request and is still working on it, and that one may well have been applied.
+The daemon's refusals are short `text/plain`; a proxy's is an HTML page. So an HTML body
+is NOT treated as a refusal and keeps the cautious wording. The test is deliberately
+one-sided: anything that is not recognisably one of our own plain refusals falls back to
+"may have been applied". -/
+def refusedWithReason (err body : String) : Bool :=
+  (err.splitOn "returned error: 503").length > 1 &&
+  !body.trimAscii.isEmpty &&
+  (body.splitOn "<html").length == 1 && (body.splitOn "<!DOCTYPE").length == 1
+
+#guard refusedWithReason "curl: (22) The requested URL returned error: 503" "the read exceeded its time cap\n" == true
+#guard refusedWithReason "curl: (22) The requested URL returned error: 503" "" == false
+#guard refusedWithReason "curl: (22) The requested URL returned error: 503" "   \n" == false
+#guard refusedWithReason "curl: (22) The requested URL returned error: 503" "<html><head><title>503</title></head></html>" == false
+#guard refusedWithReason "curl: (22) The requested URL returned error: 502" "upstream is unwell" == false
+#guard refusedWithReason "curl: (28) Operation timed out" "" == false
+#guard refusedWithReason "curl: (22) The requested URL returned error: 503" "land queue full; retry\n" == true
+
 /-- C31: what to do after the remote could not answer -- the error agents hit most
 (26 mentions across the fleet's notes on 2026-12-13, against 6 for the body refusal
 this replaced the hint of). The old hint sent them to `workspace status` and
@@ -1328,8 +1357,28 @@ applied when that is not known. This is about a LOST REPLY only. A reply that ar
 `conflicted` or `stale` is settled with `mochi refresh` and `mochi resolve`, never
 by sending the same request again -- that is the lead's rule, and it is how change
 848 came to be landed twice. -/
-def unreachableHint (err : String) : String :=
+def unreachableHint (err : String) (body : String := "") : String :=
   let gone := ["(7)", "returned error: 502", "returned error: 503", "returned error: 504"]
+  -- A 503 carrying one of our own plain refusals is an ANSWER: the server said why and
+  -- applied nothing. A 503 with no body, or an HTML one from a proxy, stays below.
+  if refusedWithReason err body then
+    "hint: the server refused this request and did not apply it -- the reason is above. \
+Nothing was landed, planned or written, so there is nothing to check and nothing to undo. \
+Act on the reason: wait and send it again if it is a busy or capacity refusal, or fix \
+what it names if it is not. Do not treat this as a lost reply.\n"
+  else
+  -- (28) is curl's own timeout, which the client now sets: before it did, a server that
+  -- accepted the request and then stopped answering left curl waiting for ever and the
+  -- client blocked on it, so the hint below -- the thing the agent needs -- was never
+  -- reached at all. (18) is a reply that stopped part-way.
+  let dropped := ["(52)", "(56)", "(28)", "(18)"]
+  let again :=
+    "FIRST find out whether it landed -- `mochi log` will show your intent if it did, and " ++
+    "`mochi workspace status WS` whether the edits are still yours. Only send it again once " ++
+    "the first attempt has finished: a retry is idempotent against a store that already holds " ++
+    "that landing (C18, tools/remote/retry_test.sh), which is not the same as being safe while " ++
+    "an attempt may still be running. A reply that arrived and said conflicted or stale is not " ++
+    "this: settle those with `mochi refresh` and `mochi resolve`, never by sending it again.\n"
   -- (28) is curl's own timeout, which the client now sets: before it did, a server that
   -- accepted the request and then stopped answering left curl waiting for ever and the
   -- client blocked on it, so the hint below -- the thing the agent needs -- was never
@@ -1396,7 +1445,7 @@ def httpPost (url : String) (body : ByteArray) (limit : Array String := #[]) : I
     "--connect-timeout", "30", "--max-time", maxTime,
     "--data-binary", "@-"] ++ limit ++ (match hdr with | some p => #["-H", s!"@{p}"] | none => #[]) ++ #[url]
   try
-    let child ← IO.Process.spawn { cmd := "curl", args, stdin := .piped, stdout := .piped, stderr := .piped }
+    let child ← IO.Process.spawn { cmd := ← Mochi.Shell.Tool.curl, args, stdin := .piped, stdout := .piped, stderr := .piped }
     child.stdin.write body; child.stdin.flush
     let (_, child) ← child.takeStdin
     let errTask ← IO.asTask child.stderr.readToEnd
@@ -1406,22 +1455,39 @@ def httpPost (url : String) (body : ByteArray) (limit : Array String := #[]) : I
     if code = 0 then return .ok out
     let text := (String.fromUTF8? out).getD ""
     return .error (s!"error: the remote refused or could not be reached ({err.trimAscii}) {text.trimAscii}\n" ++
-      unreachableHint err)
+      unreachableHint err text)
   finally
     if let some p := hdr then try IO.FS.removeFile p catch _ => pure ()
+
+/-- The GET arguments, with the caller's `limit` LAST.
+
+Order is the whole point. curl takes the LAST occurrence of a repeated option, and
+`statusLimit` passes `--max-time` for gc's status deadline. While `limit` came first the
+default `--max-time 2400` that follows it won every time, so the deadline was accepted,
+passed down and silently discarded, and a stalled server held the client for forty
+minutes instead of the requested second. `httpPost` already had this right; these two
+did not. Pure, so the ordering is checked and not merely described. -/
+def getArgs (limit : Array String) (mt : String) : Array String :=
+  #["-sS", "--compressed", "--fail-with-body", "--connect-timeout", "30", "--max-time", mt] ++ limit
+
+-- a caller's deadline is the last --max-time, so it is the one curl obeys
+#guard (getArgs #["--max-time", "1.000"] "2400").toList.reverse.take 2 == ["1.000", "--max-time"]
+-- and with no caller limit the default still applies
+#guard (getArgs #[] "2400").toList.reverse.take 2 == ["2400", "--max-time"]
+#guard (getArgs #["--max-time", "1.000"] "2400").size == 9
 
 /-- C31-G6: GET a forge read (`URL/api/forge/Q`) with curl; the body, or an error. -/
 def forgeGet (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) := do
   try
     let mt ← maxTimeS
-    let child ← spawnGet (limit ++ #["-sS", "--compressed", "--fail-with-body", "--connect-timeout", "30", "--max-time", mt]) url
+    let child ← spawnGet (getArgs limit mt) url
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
     let err ← IO.ofExcept errTask.get
     if (← child.wait) = 0 then return .ok out
-    let text := ((String.fromUTF8? out).getD "").trimAscii
+    let text := ((String.fromUTF8? out).getD "").trimAscii.toString
     return .error (s!"error: the remote refused or could not be reached ({err.trimAscii}) {text}\n" ++
-      unreachableHint err)
+      unreachableHint err text)
   catch e => return .error s!"error: {e}\n"
 
 /-- C27-R-project-id: ask a server for its own identity (`URL/api/project`). `none` from a
@@ -1439,7 +1505,7 @@ curl's negotiated HTTP content decoding does not change the response body. -/
 def forgeGetB (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) := do
   try
     let mt ← maxTimeS
-    let child ← spawnGet (limit ++ #["-sS", "--compressed", "--fail-with-body", "--connect-timeout", "30", "--max-time", mt]) url
+    let child ← spawnGet (getArgs limit mt) url
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
     let err ← IO.ofExcept errTask.get

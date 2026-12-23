@@ -1,5 +1,6 @@
 import Mochi.Remote.Projects
 import Mochi.Shell.Retry
+import Mochi.Shell.Tool
 
 /-!
 # The client's token and its GETs (shell)
@@ -30,7 +31,7 @@ line and no file. -/
 def spawnGet (args : Array String) (url : String) :
     IO (IO.Process.Child { stdin := .null, stdout := .piped, stderr := .piped }) := do
   let child ← IO.Process.spawn
-    { cmd := "curl", args := #["-K", "-"] ++ args ++ #[url], stdin := .piped, stdout := .piped, stderr := .piped }
+    { cmd := ← Mochi.Shell.Tool.curl, args := #["-K", "-"] ++ args ++ #[url], stdin := .piped, stdout := .piped, stderr := .piped }
   let (cfg, child) ← child.takeStdin
   if let some t ← remoteToken url then
     let t := (t.trimAscii.toString.replace "\\" "\\\\").replace "\"" "\\\""
