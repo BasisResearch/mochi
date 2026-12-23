@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""A run must not re-check the same heads round and round when main has forked.
+
+C31-R-statements-loop. The rerun loop landed in 1978 exists for a real reason: systemd
+does not queue a second firing of `mochi-statements@NAME.path` while the service is
+active, so landings arriving DURING a run were never checked (1976/1977 were missed
+while the 1975 run worked). The loop re-reads the log at the end of a round and goes
+round again if main moved.
+
+With main at THREE heads it never stopped. On the box, one run checked 2012 at 03:41,
+2015 at 03:47, 2016 at 03:50, then 2012 again at 03:55, and on. Each check is about
+5 minutes and up to 3.8 GB, competing with the landings it is meant to be verifying, so
+a stuck run is a direct speed cost -- the lead stopped it by hand.
+
+What this pins:
+
+  1. NO LOOP. With a forked main, each head is checked exactly once in a run.
+  2. STILL RERUNS WHEN IT SHOULD. A head ADDED during a run is still picked up, which
+     is the 1976/1977 case the loop was built for and must not be regressed away.
+"""
+import json
+import os
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from statement_green_test import case, fixture, run          # noqa: E402
+
+
+def checks_per_head(root):
+    """How many verdicts each head got, from the published history."""
+    public = json.loads((root / "www/statements/mochi.json").read_text())
+    rows = public if isinstance(public, list) else public.get("history", [])
+    per = {}
+    for v in rows:
+        n = v.get("checked_at")
+        if n is not None and not v.get("checking"):
+            per[n] = per.get(n, 0) + 1
+    return per
+
+
+def forked_main_is_checked_once(script, root, bindir, state):
+    # MOVE_AFTER is what makes this the box's case rather than a toy: a head takes about
+    # five minutes to check, so a landing lands under the round and the loop goes again.
+    # The question is whether round two re-checks heads already recorded at the same
+    # revision -- on the box it did, for ever.
+    r = run(script, root, bindir, state, CASE_AT=1781, CASE_RC=0, BUILD_RC=0,
+            HEADS="2012,2015,2016", MOVE_AFTER=3)
+    per = checks_per_head(root)
+    assert {2012, 2015, 2016} <= set(per), f"expected the three heads, got {per}"
+    repeated = {n: k for n, k in per.items() if k > 1}
+    assert not repeated, (
+        f"REPRODUCED: a forked main is re-checked round and round: {per}. Each of those "
+        f"is about 5 minutes and up to 3.8 GB on the box, competing with landings.")
+    assert r.returncode == 0, (r.returncode, r.stderr[-400:])
+
+
+def a_head_added_during_a_run_is_still_checked(script, root, bindir, state):
+    # MOVE_AFTER makes the log grow a new head part-way through, which is the case the
+    # rerun loop exists for. Fixing the loop must not stop it noticing this.
+    r = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0,
+            MOVE_AFTER=2)
+    per = checks_per_head(root)
+    assert 1787 in per, (
+        f"a head that arrived during the run was never checked: {per} -- this is the "
+        f"1976/1977 regression the rerun loop was landed for")
+    assert all(k == 1 for k in per.values()), f"something was checked twice: {per}"
+    assert r.returncode == 0, (r.returncode, r.stderr[-400:])
+
+
+if __name__ == "__main__":
+    case("a forked main is checked once, not in a loop", forked_main_is_checked_once)
+    case("a head added during a run is still checked", a_head_added_during_a_run_is_still_checked)

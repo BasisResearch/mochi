@@ -84,6 +84,23 @@ check("no record at all runs", backoff_due({}, k, now), None)
 check("a record with no window runs", backoff_due({"key": k}, k, now), None)
 check("a record with a junk window runs", backoff_due({"key": k, "next_attempt": "soon"}, k, now), None)
 
+# --- the ORDERING of the two bails (the hole in 2019/2022) -------------------------
+# A frontier whose head already has a red verdict takes the red-head bail, which returns.
+# When the skip was checked AFTER it, that branch wrote the record every minute and never
+# read it, so the loop continued on that path. These assert the record is consulted for a
+# red-head frontier as it is for any other.
+red_key = attempt_key([2024, 2025], {2024: dict(green_at(2024), ok=False)}, None)
+check("a red-head attempt records and then waits",
+      backoff_due(next_state(None, red_key, "red-head", now), red_key, now + 60) is None, False)
+check("...with the red-head result named in the message",
+      "red-head" in (backoff_due(next_state(None, red_key, "red-head", now), red_key, now + 60) or ""), True)
+check("...and runs again once the window passes",
+      backoff_due(next_state(None, red_key, "red-head", now), red_key,
+                  now + BACKOFF_MINUTES[0] * 60), None)
+check("...while a frontier whose verdicts changed runs at once",
+      backoff_due(next_state(None, red_key, "red-head", now),
+                  attempt_key([2024, 2025], {2024: green_at(2024)}, None), now + 60), None)
+
 # --- the baseline: the box used 2005 when the last common change was 2011 ------------
 # frontier [2012, 2016, 2017] over 2011, with a green verdict at 2005 and none at 2011
 graph = {2005: [2004], 2011: [2005], 2012: [2011], 2013: [2011], 2015: [2011],

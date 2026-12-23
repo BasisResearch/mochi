@@ -14,4 +14,5 @@ if [ -n "$B" ] && [ ! -x "$B/leanfacts" ]; then
 fi
 python3 "$D/statement_baseline_test.py"
 python3 "$D/statement_check_test.py"
+python3 "$D/statement_multihead_test.py"
 exec python3 "$D/statement_check_integration.py" "$(dirname -- "$1")"

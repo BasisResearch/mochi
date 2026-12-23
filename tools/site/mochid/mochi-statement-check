@@ -156,31 +156,40 @@ def remote(args, cwd=None):
     return json.loads(p.stdout)
 
 
-def log_changes():
-    '''`mochi log`, retried while the daemon is restarting.
+def while_restarting(attempt, what):
+    '''Run `attempt`, waiting out a daemon that is restarting under us.
 
-    A deploy restarts mochid under a running check, and the single `mochi log` that
-    lands in that gap failed the whole verdict with 'mochi log failed (exit 1)' even
-    though nothing was wrong with the statements -- it was re-run by hand after every
-    deploy. So wait and try again for about a minute before giving a failed verdict; a
-    daemon still down after that is a real failure and is still reported as one.
+    A deploy restarts mochid under a running check, and the single request that lands in
+    that gap failed the whole verdict even though nothing was wrong with the statements.
+    This covered `mochi log` only, so a restart during the CHECKOUT still became a
+    verdict: on the box, "numbered 2022 from 2022 FAILED exit 5: mochi workspace failed
+    (exit 1)" at 06:56 and again at 07:31, each re-run by hand. Every step that talks to
+    the daemon now gets the same treatment (C31-R-statements-restart).
 
-    Only a FAILED log is retried, never a hanging one: the wall-clock deadline raises
+    Only a FAILED request is retried, never a hanging one: the wall-clock deadline raises
     through both the request and the sleeps, so a short deadline still makes exactly one
     attempt (test_timeout_before_head_is_known_does_not_retry_the_network asserts that,
     down to the number of calls the fake records).
+
+    A restart is reported as a RETRY, not a failure: the daemon being away is not a
+    statement problem, and the journal should say so.
     '''
     delays = [2, 3, 5, 8, 12, 15, 15]                  # 60s in all, over 8 attempts
     for i, delay in enumerate(delays + [None]):
         try:
-            return remote(['log'])
+            return attempt()
         except RemoteDown as error:
             if delay is None:
                 raise
-            print('mochi-statement-check: mochi log failed (%s); the daemon may be '
-                  'restarting, waiting %ds before attempt %d of %d'
-                  % (error, delay, i + 2, len(delays) + 1), flush=True)
+            print('mochi-statement-check: retry: %s (%s); the daemon may be restarting, '
+                  'waiting %ds before attempt %d of %d'
+                  % (what, error, delay, i + 2, len(delays) + 1), flush=True)
             time.sleep(delay)
+
+
+def log_changes():
+    '''`mochi log`, retried while the daemon is restarting (see `while_restarting`).'''
+    return while_restarting(lambda: remote(['log']), 'mochi log failed')
 
 
 def main_head(limit=None, numbered=None):
@@ -215,7 +224,11 @@ def main_head(limit=None, numbered=None):
 
 def checkout(root, numbered):
     workspace = 'statement-check-' + uuid.uuid4().hex
-    j = remote(['workspace', 'new', workspace, '--base', str(numbered)], root)
+    # The checkout talks to the daemon too, so a deploy mid-run must not become a
+    # verdict here either (C31-R-statements-restart).
+    j = while_restarting(
+        lambda: remote(['workspace', 'new', workspace, '--base', str(numbered)], root),
+        'mochi workspace new failed')
     src = root.resolve() / 'ws' / workspace
     marker = (src / '.mochi/base').read_text().strip()
     if j.get('base') != numbered or marker != str(numbered):
@@ -347,6 +360,14 @@ try:
     # round ends, look at the log again and go round once more if it moved -- the
     # same shape `mochi-after-land` uses for the same reason. It converges when
     # landings stop, and the wall-clock deadline above bounds it either way.
+    # C31-R-statements-loop: what this run has already recorded, head number -> the
+    # revision it was recorded at (`context`, the hash of that head's dependency
+    # closure). With main forked and a landing arriving under every round -- a head
+    # takes about five minutes -- the loop below re-checked all of them each time round
+    # and never stopped: on the box 2012 at 03:41, 2015 at 03:47, 2016 at 03:50, then
+    # 2012 again at 03:55, at up to 3.8 GB a check, competing with the landings it
+    # exists to verify.
+    done = {}
     all_ok = True
     rounds = 0
     while True:
@@ -363,6 +384,11 @@ try:
         for number in frontier['heads']:
             head = dict(at=number, heads=[number], context=None)
             head = main_head(numbered=number)
+            # Its number fixes its content and `context` fixes its closure, so a verdict
+            # already recorded in this run IS the verdict: re-checking cannot say
+            # anything new and costs another five minutes.
+            if done.get(number) == head['context']:
+                continue
             started = time.monotonic()
             base = green['at'] if green else None
             publish(dict(ok=False, exit=None, checking=True), head, base, started)
@@ -412,6 +438,7 @@ try:
                     if verdict['ok'] and whole:
                         green = save_green(head, out)
                     publish(verdict, head, base, started, number)
+                    done[number] = head['context']
                     all_ok = all_ok and verdict['ok']
                     print('mochi-statement-check: numbered', number, 'from', base,
                           'ok' if verdict['ok'] else 'RED', 'exit', verdict['exit'], flush=True)
@@ -419,6 +446,11 @@ try:
                 raise
             except Exception as error:
                 publish(dict(ok=False, exit=5, error=str(error)), head, base, started)
+                # Record a head that THREW too, or the round-end test below never sees it
+                # recorded and goes round for ever. The two failing cases in
+                # statement_check_test.py (a failed build, a wrong view) caught exactly
+                # that when this assignment was missing.
+                done[number] = head['context'] if isinstance(head, dict) else None
                 all_ok = False
                 print('mochi-statement-check: numbered', number, 'from', base,
                       'FAILED exit 5:', str(error), file=sys.stderr, flush=True)
@@ -433,10 +465,14 @@ try:
                   'stopping rather than reddening a checked head -- the next firing of the '
                   'path unit catches anything that arrived' % (rounds, reread), flush=True)
             break
-        if moved['heads'] == checked_this_round and moved['at'] == frontier['at']:
+        # Compare the SET of heads, and go round again only for one this run has not
+        # recorded. Comparing `at` as well -- as this did -- reruns on ANY landing,
+        # including one already covered, which is what looped for ever.
+        fresh = [n for n in moved['heads'] if n not in done]
+        if not fresh:
             break
-        print('mochi-statement-check: the log moved during round %d (checked %s, now %s); '
-              'checking again' % (rounds, checked_this_round, moved['heads']), flush=True)
+        print('mochi-statement-check: main gained %s during round %d (checked %s); '
+              'checking the new head(s)' % (fresh, rounds, checked_this_round), flush=True)
     sys.exit(0 if all_ok else 1)
 except Exception as error:
     signal.setitimer(signal.ITIMER_REAL, 0)

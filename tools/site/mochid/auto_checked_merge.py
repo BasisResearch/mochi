@@ -297,16 +297,19 @@ class Worker:
                 print(f"auto-checked-merge: frontier {heads}; no join needed", flush=True)
                 return 0
             known = numbered_verdicts(self.args.statements)
-            if any(n in known and not numbered_green(known[n]) for n in heads):
-                print(f"auto-checked-merge: frontier {heads} has a red or unfinished head; nothing sent", flush=True)
-                self.record(attempt_key(heads, known, None), "red-head")
-                return 0
             # Nothing to learn from repeating an attempt whose inputs have not moved.
-            # Checked here, before the expensive part: the key is the frontier and the
-            # verdicts read for it, and the baseline is added to the key once chosen.
+            # BEFORE the red-head bail, not after: that bail RETURNS, so with the order
+            # reversed it wrote the record every minute and never read it, and a frontier
+            # with a red head went on logging "has a red or unfinished head" once a minute
+            # -- the very loop this is here to stop (observed on heads [2024, 2025] once
+            # 2022 was deployed). Both use the same key, so run 1 records and run 2 skips.
             skip = backoff_due(self.state, attempt_key(heads, known, None), int(time.time()))
             if skip:
                 print(f"auto-checked-merge: frontier {heads}: {skip}", flush=True)
+                return 0
+            if any(n in known and not numbered_green(known[n]) for n in heads):
+                print(f"auto-checked-merge: frontier {heads} has a red or unfinished head; nothing sent", flush=True)
+                self.record(attempt_key(heads, known, None), "red-head")
                 return 0
             # Retain only an actually observed green box record. Public history
             # is bounded to 300 rows; truncation must not erase our trust anchor.

@@ -71,6 +71,18 @@ if sys.argv[1] == 'log':
         sys.exit(1)
     if os.environ.get('REFUSE_LOG'):
         sys.exit(1)                       # answers with a refusal: no stderr signature
+    # A forked main: every id in HEADS is a landed head over the same baseline, so none
+    # covers another and `main_head()` returns them all (C31-R-statements-loop).
+    heads = os.environ.get('HEADS', '')
+    if heads:
+        rows = [dict(id=1781, deps=[], landed=True)] + [
+            dict(id=int(h), deps=[1781], landed=True) for h in heads.split(',')]
+        mv = int(os.environ.get('MOVE_AFTER', '0') or '0')
+        if mv and k > mv:
+            rows.append(dict(id=max(int(h) for h in heads.split(',')) + 1,
+                             deps=[1781], landed=True))
+        print(json.dumps({'changes': rows}))
+        sys.exit(0)
     rows = [dict(id=1781, deps=[], landed=True)]
     if at != 1781:
         rows.append(dict(id=at, deps=[1781], landed=True))
@@ -80,6 +92,15 @@ if sys.argv[1] == 'log':
         rows.append(dict(id=at + 1, deps=[at], landed=True))
     print(json.dumps({'changes': rows}))
 elif sys.argv[1:3] == ['workspace', 'new']:
+    # A deploy restarting mochid under the CHECKOUT, not just under `log`
+    # (C31-R-statements-restart).
+    wn = pathlib.Path(os.environ['LOGS'] + '.wsnew')
+    kn = int(wn.read_text()) + 1 if wn.exists() else 1
+    wn.write_text(str(kn))
+    if kn <= int(os.environ.get('FAIL_WSNEW_FIRST', '0') or '0'):
+        sys.stderr.write('error: the remote refused or could not be reached '
+                         '(curl: (7) Failed to connect to 127.0.0.1 port 7890)\n')
+        sys.exit(1)
     n = sys.argv[3]; root = pathlib.Path('ws') / n
     (root / '.mochi').mkdir(parents=True)
     b = sys.argv[sys.argv.index('--base') + 1]
@@ -117,6 +138,7 @@ def run(script, root, bindir, state, **case):
                MOCHI_LEAN=str(root / "lean"), LOGS=str(root / "logs"))
     env.update({k: str(v) for k, v in case.items()})
     (root / "logs").unlink(missing_ok=True)
+    (root / "logs.wsnew").unlink(missing_ok=True)
     return subprocess.run(["sh", str(script)], env=env, capture_output=True, text=True)
 
 
@@ -178,7 +200,11 @@ def reruns_when_the_log_moved(script, root, bindir, state):
     # A round that ends with the log moved must go round again.
     r = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0, MOVE_AFTER=3)
     out = r.stdout + r.stderr
-    assert "the log moved during round" in out, ("the run did not notice the move", out[-500:])
+    # The wording changed with C31-R-statements-loop: a round goes again only for a head it
+    # has NOT already recorded, so it reports what main GAINED. The behaviour this case
+    # exists for is unchanged and is asserted below.
+    assert "during round" in out and "checking the new head" in out, (
+        "the run did not notice the move", out[-500:])
     rows = [x for x in json.loads((root / "www/statements/mochi.json").read_text())
             if not x.get("checking")]
     checked = [x.get("at") for x in rows]
@@ -223,5 +249,23 @@ def main():
     print("PASS: 6 green-head cases")
 
 
+def restart_during_checkout_is_retried_not_failed(script, root, bindir, state):
+    """A deploy under the CHECKOUT must be waited out, not turned into a verdict.
+
+    The retry covered `mochi log` only, so a restart during `mochi workspace new` still
+    failed the run: on the box, "numbered 2022 from 2022 FAILED exit 5: mochi workspace
+    failed (exit 1)" at 06:56 and again at 07:31, each re-run by hand.
+    """
+    r = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0,
+            FAIL_WSNEW_FIRST=2)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, ("a restart under the checkout failed the run", out[-600:])
+    assert "retry:" in out and "mochi workspace new failed" in out, (
+        "the restart was not reported as a retry", out[-600:])
+    assert "FAILED exit 5" not in out, ("a restart became a FAILED verdict", out[-600:])
+
+
 if __name__ == "__main__":
+    case("a restart under the checkout is a retry, not a failed verdict",
+         restart_during_checkout_is_retried_not_failed)
     main()
