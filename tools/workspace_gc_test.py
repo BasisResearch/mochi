@@ -5,7 +5,12 @@ import os
 import shutil
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
+# tools/ is this file's own directory, so the helper imports without a path dance
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from search_path import path_for
+
 import threading
 import time
 
@@ -13,7 +18,12 @@ MOCHI = Path(__file__).resolve().parents[1] / "spec/.lake/build/bin/mochi"
 
 
 def run(root, *args, code=0, errors=False):
-    env = dict(HOME=str(root), PATH="/usr/bin:/bin", MOCHI_CACHE=str(root / "cache"),
+    # The fixture must not inherit the caller's PATH, but "/usr/bin:/bin" encodes an
+    # FHS layout and on a host without one it contains no curl at all -- which is how gc
+    # came to report "kept (status unavailable or timed out)" for a missing binary.
+    # Name what the code under test spawns instead: curl for the remote read, stat and
+    # mktemp for gc's own identity and quarantine steps.
+    env = dict(HOME=str(root), PATH=path_for("curl", "stat", "mktemp"), MOCHI_CACHE=str(root / "cache"),
                MOCHI_DISK_FLOOR="0", MOCHI_TELEMETRY="0", MOCHI_AUTO_UPGRADE="0",
                LEAN_NUM_THREADS="2", NO_PROXY="*")
     result = subprocess.run([MOCHI, *args], cwd=root, env=env, capture_output=True,

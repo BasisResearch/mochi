@@ -123,6 +123,39 @@ def history():
     return rows
 
 
+def recorded_green(number, context, base):
+    '''True when an EARLIER RUN already recorded this exact head as green.
+
+    C31-R-statements-across-runs. The argument is the one `done` already makes
+    inside a run, which does not stop at the run boundary: `number` fixes the
+    head's content, `context` is the hash of its dependency closure and both are
+    immutable once the change has landed, and `from` fixes what it was compared
+    against. So a clean verdict for the same triple IS the verdict, and checking
+    it again cannot say anything new.
+
+    It said it repeatedly. `mochi-statements@NAME.path` fires on every landing,
+    and while main is forked -- its normal state, a merge about once a minute --
+    every firing re-checked every stale head. In the 300 retained rows of
+    $WWW/statements/mochi.json on 2026-12-23: 2012 checked nine times, 2031 five,
+    2016 four, and 14,574 seconds -- four hours -- spent re-deriving greens that
+    were already published, each one also taking an agent:workspace-new slot out
+    of the three-slot plan pool (board SPEED: about 90 of the 93 minutes of
+    workspace-new is our own automation).
+
+    Only a clean tree-check counts. An exit 5 (a failed build, an unreachable
+    daemon), an exit 124 (the deadline) or an exit 4 (incomparable) says nothing
+    about the statements and must be retried, so those rows are not matched. A
+    `checking` row is a progress marker, not a verdict.
+    '''
+    if context is None:
+        return False
+    return any(row.get('schema') == 2 and row.get('checking') is not True
+               and row.get('at') == number and row.get('context') == context
+               and row.get('from') == base and row.get('exit') == 0
+               and row.get('ok') is True
+               for row in history())
+
+
 def publish(v, head, base, started, checked_at=None):
     v = dict(v)
     for k in ('meaning_changed', 'theorems_added'):
@@ -458,6 +491,18 @@ try:
             # already recorded in this run IS the verdict: re-checking cannot say
             # anything new and costs another five minutes.
             if done.get(number) == head['context']:
+                continue
+            # The same test against what EARLIER runs recorded. A green reused here
+            # must not cost green its chance to advance, and only a SOLE head can
+            # advance it (`whole` below), so reuse is confined to a forked frontier:
+            # there every head has `whole` false and the round's only effect is to
+            # republish verdicts that are already published.
+            if len(frontier['heads']) > 1 and recorded_green(
+                    number, head['context'], green['at'] if green else None):
+                done[number] = head['context']
+                print('mochi-statement-check: numbered', number, 'from',
+                      green['at'] if green else None,
+                      'is already green in a recorded verdict; not re-checking', flush=True)
                 continue
             started = time.monotonic()
             base = green['at'] if green else None

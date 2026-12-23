@@ -68,6 +68,67 @@ def a_head_added_during_a_run_is_still_checked(script, root, bindir, state):
     assert r.returncode == 0, (r.returncode, r.stderr[-400:])
 
 
+def forked_green_is_not_rechecked_across_runs(script, root, bindir, state):
+    """C31-R-statements-across-runs: `done` is per-run, and the path unit fires on
+    every landing, so the loop fix above stopped a run re-checking itself and left
+    every FIRING re-checking the whole frontier. Production's own verdict history on
+    2026-12-23 had 2012 checked nine times and 2031 five, 14,574 seconds of box time
+    spent re-deriving greens it had already published, each check also taking an
+    agent:workspace-new slot out of the three-slot plan pool."""
+    first = run(script, root, bindir, state, CASE_AT=1781, CASE_RC=0, BUILD_RC=0,
+                HEADS="2012,2015,2016")
+    assert first.returncode == 0, (first.returncode, first.stderr[-400:])
+    assert checks_per_head(root) == {2012: 1, 2015: 1, 2016: 1}, checks_per_head(root)
+    # The same frontier, the same baseline: a second firing of the path unit.
+    second = run(script, root, bindir, state, CASE_AT=1781, CASE_RC=0, BUILD_RC=0,
+                 HEADS="2012,2015,2016")
+    per = checks_per_head(root)
+    repeated = {n: k for n, k in per.items() if k > 1}
+    assert not repeated, (
+        f"REPRODUCED: an already-green head is re-checked by a later run: {per}. On the "
+        f"box that is 4-12 minutes and a workspace-new slot per head, per landing.")
+    assert "not re-checking" in second.stdout, \
+        f"the reuse was not reported, so the journal cannot show why: {second.stdout[-400:]}"
+    assert second.returncode == 0, (second.returncode, second.stderr[-400:])
+
+
+def a_head_that_failed_is_rechecked_across_runs(script, root, bindir, state):
+    """Only a clean tree-check may be reused. A failed build is an exit 5 and says
+    nothing about the statements, so the next run must do the work."""
+    first = run(script, root, bindir, state, CASE_AT=1781, CASE_RC=0, BUILD_RC=1,
+                HEADS="2012,2015,2016")
+    assert first.returncode != 0, "a failed build should have reddened the run"
+    second = run(script, root, bindir, state, CASE_AT=1781, CASE_RC=0, BUILD_RC=0,
+                 HEADS="2012,2015,2016")
+    per = checks_per_head(root)
+    assert {2012, 2015, 2016} <= set(per), (
+        f"a head whose earlier verdict was a failure was treated as settled: {per}")
+    assert second.returncode == 0, (second.returncode, second.stderr[-400:])
+
+
+def a_sole_head_still_advances_green_when_already_green(script, root, bindir, state):
+    """Reuse is confined to a FORKED frontier for a reason: only a sole head advances
+    whole-main green, and green cannot advance without the build the check does. A head
+    that went green while main was forked, and is then the only head left, must be
+    checked again -- otherwise green sticks and every later delta is measured from a
+    baseline further and further back."""
+    run(script, root, bindir, state, CASE_AT=1781, CASE_RC=0, BUILD_RC=0,
+        HEADS="2012,2015,2016")
+    assert json.loads((state / "green.json").read_text())["at"] == 1781, \
+        "a forked frontier must not advance green"
+    # The other two heads have been merged away; 2012 is now main's only head, and it
+    # is already green against this very baseline.
+    r = run(script, root, bindir, state, CASE_AT=1781, CASE_RC=0, BUILD_RC=0, HEADS="2012")
+    assert r.returncode == 0, (r.returncode, r.stderr[-400:])
+    assert json.loads((state / "green.json").read_text())["at"] == 2012, (
+        "green did not advance onto the sole head: reuse was applied where it costs "
+        "green its only chance to move")
+
+
 if __name__ == "__main__":
     case("a forked main is checked once, not in a loop", forked_main_is_checked_once)
     case("a head added during a run is still checked", a_head_added_during_a_run_is_still_checked)
+    case("a forked green is not re-checked by a later run", forked_green_is_not_rechecked_across_runs)
+    case("a head that failed is re-checked by a later run", a_head_that_failed_is_rechecked_across_runs)
+    case("a sole head still advances green when already green",
+         a_sole_head_still_advances_green_when_already_green)

@@ -15,7 +15,11 @@ Reports (JSON on stdout):
             in the last 15 s after it (median, p95)
 The handshakes are counted by the shell script (sshd's log, the link daemon's).
 """
-import json, os, subprocess, sys, threading, time
+import json, os, pathlib, subprocess, sys, threading, time
+# tools/ is this file's own directory, so the helper imports without a path dance
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from search_path import path_for
+
 
 arm, n, warm, drop, after = sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4]), float(sys.argv[5])
 remote_bin, cove_remote, shape = os.environ["STORM_REMOTE_BIN"], os.environ["STORM_COVE_REMOTE"], os.environ["STORM_SHAPE"]
@@ -30,7 +34,7 @@ def handshakes():
     if host:
         sel = f"grep '{pat}' {path} | grep -cE 'from {me}( |$)'" if me else f"grep -c '{pat}' {path}"
         r = subprocess.run(["ssh", "-o", "BatchMode=yes", host, f"{sel} || true"],
-                           capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "PATH"} | {"PATH": "/usr/bin:/bin"})
+                           capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "PATH"} | {"PATH": path_for("ssh")})
         return int((r.stdout.strip() or "0").splitlines()[-1])
     try:
         return sum(1 for l in open(path, errors="replace") if pat in l and (not me or f"from {me} " in l or l.rstrip().endswith(f"from {me}")))

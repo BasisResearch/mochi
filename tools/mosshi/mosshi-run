@@ -19,7 +19,7 @@ Exit status: CMD's own status, 124 on timeout, 255 if the initial probe fails.
 Only the default mode tries to kill the remote process tree on timeout.
 With MOSSHI_TTY=1 or --pipe, the local wait ends and remote work may continue.
 """
-import os, re, signal, subprocess, sys, tempfile, time, random, shlex
+import functools, os, re, signal, subprocess, sys, tempfile, time, random, shlex
 
 COVE = os.path.expanduser("~/Documents/code/kitty/cove")
 LINK = os.environ.get("COVE_LINK_BIN", f"{COVE}/bin/cove-link")
@@ -174,10 +174,31 @@ if cwd:
 wrapped = pre + 'exec "${SHELL:-/bin/sh}" -c "$1"'
 
 
+@functools.lru_cache(maxsize=1)
+def script_is_util_linux():
+    """Which `script` this machine has. The two take their command differently.
+
+    BSD and macOS: `script -q FILE CMD ARG...` -- the command is the remaining argv.
+    util-linux:    `script -q -c "CMD ARG..." FILE` -- the command is ONE shell string,
+                   and a bare argv after the file is parsed as more options, so the old
+                   form died with "script: unrecognized option '--host'".
+
+    macOS's script has no --version and prints usage, so anything that does not say
+    util-linux is treated as BSD: that is the form this tool has always used.
+    """
+    try:
+        r = subprocess.run(["script", "--version"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "util-linux" in (r.stdout + r.stderr)
+
+
 def run_link(sess, script_argv, out):
+    cmd = [LINK, "attach", *base, "--predict", "off", "--create", sess, "--", *script_argv]
+    argv = (["script", "-q", "-c", shlex.join(cmd), "/dev/null"] if script_is_util_linux()
+            else ["script", "-q", "/dev/null", *cmd])
     return subprocess.Popen(
-        ["script", "-q", "/dev/null", LINK, "attach", *base, "--predict", "off", "--create",
-         sess, "--", *script_argv],
+        argv,
         stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
 
 

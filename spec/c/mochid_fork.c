@@ -178,6 +178,26 @@ static uint64_t resident_rss(pid_t pid) {
    so a child that passes the screen is under the cap on the exact figure too, and a
    0 means statm was unavailable, in which case the exact probe runs as it always did
    (C31-R-speed-probe-cost). */
+/* An upper bound on `pid`'s private resident memory that is EXACT whenever it matters.
+   statm's resident total already answers the question when it is within `cap` -- private can
+   only be smaller, so the cap is not reached either way -- and the exact smaps_rollup figure
+   is paid for only when it is not. About 2 us in the common case, and the page-table walk
+   only for a process that is about to be refused.
+
+   This exists because sampling alone cannot catch a FAST child (C31-R-childcap-fast): the
+   parent's first probe is at about 0 ms, when `fork` has left every page shared copy-on-write
+   and the private total is near zero, and a plan that finishes inside the next SAMPLE_MS is
+   never looked at again. On the box (32 cores) a plan completes in about 117 ms -- one probe
+   tick -- so a 1 MB cap did not refuse it. The delivery-time check cannot save it either: by
+   then the child has exited and /proc is gone. So the CHILD measures itself, once, at the
+   moment its result is complete, and the parent enforces on that. */
+static uint64_t measured_rss(pid_t pid, uint64_t cap) {
+  uint64_t r = resident_rss(pid);
+  if (r == 0) return private_rss(pid);
+  if (cap && r <= cap) return r;
+  return private_rss(pid);
+}
+
 static int over_cap(pid_t pid, uint64_t cap, int probe_when_unknown) {
   uint64_t rss = resident_rss(pid);
   /* statm reads 0 for a child that has exited or is a zombie as well as for one
@@ -222,9 +242,13 @@ LEAN_EXPORT lean_obj_res mochid_plan_child(lean_obj_arg f, uint64_t cap, uint32_
     limit_as(cap);
     lean_object *b = lean_apply_1(f, lean_box(0));
     uint64_t n = lean_sarray_size(b);
-    uint8_t hdr[8];
+    /* Measured HERE, with the result complete and before the process goes away, which is the
+       only point at which a fast child's memory can still be seen (`measured_rss`). */
+    uint64_t used = cap ? measured_rss(getpid(), cap) : 0;
+    uint8_t hdr[16];
     for (int i = 0; i < 8; i++) hdr[i] = (uint8_t)(n >> (8 * i));
-    int rc = write_all(fds[1], hdr, 8) || write_all(fds[1], lean_sarray_cptr(b), n);
+    for (int i = 0; i < 8; i++) hdr[8 + i] = (uint8_t)(used >> (8 * i));
+    int rc = write_all(fds[1], hdr, 16) || write_all(fds[1], lean_sarray_cptr(b), n);
     _exit(rc == 0 ? 0 : 4);
   }
   close(fds[1]);
@@ -292,14 +316,21 @@ LEAN_EXPORT lean_obj_res mochid_plan_child(lean_obj_arg f, uint64_t cap, uint32_
   reap(pid, &st);
   if (timed_out) { free(buf); return result(1, lean_alloc_sarray(1, 0, 0)); }
   if (over_mem) { free(buf); return result(5, lean_alloc_sarray(1, 0, 0)); }
-  uint64_t n = 0;
-  if (len >= 8) for (int i = 0; i < 8; i++) n |= (uint64_t)buf[i] << (8 * i);
-  if (read_err || !WIFEXITED(st) || WEXITSTATUS(st) != 0 || len < 8 || n != len - 8) {
+  uint64_t n = 0, used = 0;
+  if (len >= 16) {
+    for (int i = 0; i < 8; i++) n |= (uint64_t)buf[i] << (8 * i);
+    for (int i = 0; i < 8; i++) used |= (uint64_t)buf[8 + i] << (8 * i);
+  }
+  /* The child's own measurement at completion. Checked BEFORE the result is accepted, and
+     before the short-write test below, so a plan that finished inside one sampling interval
+     is still refused as the memory cap and not mistaken for a dead child. */
+  if (cap && len >= 16 && used > cap) { free(buf); return result(5, lean_alloc_sarray(1, 0, 0)); }
+  if (read_err || !WIFEXITED(st) || WEXITSTATUS(st) != 0 || len < 16 || n != len - 16) {
     free(buf);
     return result(2, lean_alloc_sarray(1, 0, 0));
   }
   lean_object *out = lean_alloc_sarray(1, n, n);
-  memcpy(lean_sarray_cptr(out), buf + 8, n);
+  memcpy(lean_sarray_cptr(out), buf + 16, n);
   free(buf);
   return result(0, out);
 }

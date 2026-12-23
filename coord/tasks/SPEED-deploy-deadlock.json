@@ -1,0 +1,16 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-deploy-deadlock",
+  "state": "decide",
+  "owner": "lead",
+  "ord": 190301,
+  "crit": true,
+  "title": "DECIDE: the speed fixes are landed and undeployed, and the deploy needs the joined check that the forked main cannot produce",
+  "detail": "Raised by the lead, 2026-12-23, on Kiran's instruction to fix this directly. The board rule says a risk goes up as its own item the same turn, so here it is rather than only in my report.",
+  "the_situation": "Production mochid runs revision 2042. HOST's automation-lane change -- measured 3x on an agent's checkout, the single biggest lever on the SPEED board -- landed as 2048 and 2049. My statement-checker fix is SPEED-statements-across-runs. Neither is live. `deploy-from-mochi.sh` builds from Mochi's HEAD, and main is forked (head 2051, with 2049 and 2050 still open heads as of 21:06 UTC), so the deploy wants a merge; publishing that merge is refused without a clean joined-tree statement check for every current head; and until my fix is deployed the checker keeps spending its 31-minute budget re-deriving greens it already has. The fix that breaks the loop is inside the loop.",
+  "the_question": "Which way out, Kiran? (a) Run tools/checked_merge.py by hand now against a checked numbered baseline, as the refusal message suggests, accept the ~36 minutes it costs -- joined build of about 1,086 jobs, five tree-check passes, then the regression suite -- and deploy off the resulting single head; this uses only existing, gated machinery and needs no exception. (b) Deploy from a NUMBERED head instead of from the join: MOCHI_DEPLOY_REVISION=N is already how deploys are driven, so this is a flag, not a change, but it ships a binary built from one head rather than from the joined tree, which is weaker evidence than we normally accept. (c) Raise MOCHI_STATEMENTS_TIMEOUT_SEC above 1800 so the current checker can finish the forked frontier once; the cap is validated as `0 < seconds <= 1800`, so this needs a code change too and only buys one round. I recommend (a): it is the route the system already sanctions and the 36 minutes is bounded and known, where (b) trades a guarantee for speed on the one deploy whose whole point is restoring speed.",
+  "what_i_will_not_do": "I have not run the join, deployed, touched the box or changed any limit. Those are outward-facing and a deploy on Kiran's production is hers to authorise, as is any relaxation of the joined-check rule. Kiran's standing rule also requires a backup before any change on the box, with the exact commands shown, and I have not proposed any yet.",
+  "also": "Two reads worth a decision later, not now. `spec/Mochid.lean` is open as conflict F1977373 ON MAIN, so anyone landing daemon changes walks into it. And `mochi conflicts` reports 297 items of which 288 are closed landing rows and only 9 are open, recomputed on every read -- which is why a read about 9 open things costs 15 s uncontended and blows a 30 s budget on the box."
+ }
+]

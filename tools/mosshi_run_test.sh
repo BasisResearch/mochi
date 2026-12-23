@@ -27,7 +27,14 @@ cleanup() {
   pkill -f "cove-link linkd $HOST --port $PORT" 2>/dev/null
   rm -rf "$T"
 }
-PATH=/usr/bin:/bin SHELL=/bin/sh "$BIN" daemon --bind 127.0.0.1 --port "$PORT" --allow-any >> "$T/daemon.log" 2>&1 &
+# The daemon must not inherit the caller's PATH -- a session it starts has to run with
+# the minimal environment a real login gets, not a developer's. "/usr/bin:/bin" was the
+# right idea and the wrong constant: it names an FHS layout, and where there is not one
+# it contains no `script` and no `curl`, so every session failed to start at all. Name
+# what a session actually needs instead. (`sh` is what the wrapper execs, `script`
+# allocates the PTY, `env` and `id` are cove-link's own, `python3` is the probe's.)
+DPATH=$(python3 "$(dirname "$0")/search_path.py" sh env script id python3) || exit 1
+PATH=$DPATH SHELL=/bin/sh "$BIN" daemon --bind 127.0.0.1 --port "$PORT" --allow-any >> "$T/daemon.log" 2>&1 &
 daemon=$!
 trap cleanup EXIT INT TERM
 if ! "$BIN" reach --host "$HOST" --addr 127.0.0.1 --port "$PORT" --ms 3000; then

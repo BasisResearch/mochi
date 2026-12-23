@@ -35,8 +35,19 @@ for a in "$@"; do
     exit 1
   fi
 done
-exec /usr/bin/env -u PATH /run/current-system/sw/bin/chmod "$@" 2>/dev/null ||
-  exec "$REAL_CHMOD" "$@"
+# Hand off to the real chmod. `exec` REPLACES this shell, so an exec of a path that does
+# not exist ENDS THE STUB THERE and anything after `||` never runs. That is why this test
+# failed on the box: it exec'd /run/current-system/sw/bin/chmod, a NixOS path that Ubuntu
+# does not have, and the fallback was unreachable -- the stub died before chmod'ing
+# anything and `workspace new` reported a BSD-like chmod. So test before exec'ing, and use
+# the real chmod captured BEFORE PATH was changed (line 68 prefixes $T/bin for one
+# subshell only), which is absolute and so cannot resolve back into this stub.
+# `env -u PATH` stops a re-resolution for the same reason.
+if [ -n "$REAL_CHMOD" ] && [ -x "$REAL_CHMOD" ]; then
+  exec /usr/bin/env -u PATH "$REAL_CHMOD" "$@"
+fi
+echo "chmod stub: no real chmod to hand off to (REAL_CHMOD='$REAL_CHMOD')" >&2
+exit 127
 STUB
 chmod +x "$T/bin/chmod"
 REAL_CHMOD=$(command -v chmod)
