@@ -163,7 +163,15 @@ def unit_box(root):
 class Store:
     def __init__(self, root, mochi):
         self.root, self.mochi, self.evidence = root, mochi, root / "evidence"
-        self.env = dict(HOME=str(root), PATH="/usr/bin:/bin", MOCHI_CACHE=str(root / "cache"), MOCHI_DISK_FLOOR="0",
+        # Not PATH="/usr/bin:/bin": that is an FHS assumption, and where it does not hold
+        # the fixture's own checks cannot be found. On this NixOS host /usr/bin holds
+        # exactly one file (env) and /bin exactly one (sh), so `grep -q good tracked` died
+        # with "grep: command not found" and exit 127 and this test could not run at all --
+        # and because the scrubbed PATH is what the tool sees, it also blinded the tool's
+        # discovery of where the utilities really are. Use the tool's OWN search path so
+        # the two cannot drift: it still puts the FHS directories first, so on an FHS host
+        # this is byte-for-byte the old value.
+        self.env = dict(HOME=str(root), PATH=vs.default_search_path(), MOCHI_CACHE=str(root / "cache"), MOCHI_DISK_FLOOR="0",
                         MOCHI_TELEMETRY="0", MOCHI_AUTO_UPGRADE="0", LEAN_NUM_THREADS="2", NO_PROXY="*")
         (root / "src").mkdir()
         (root / "src/tracked").write_text("good\n")

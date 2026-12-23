@@ -74,6 +74,22 @@ def numbered_verdicts(path):
     return latest
 
 
+# Exits that mean the CHECK did not finish, as against a verdict on the statements:
+# 5 is the checker's own exception path (a failed `mochi log` or `workspace new` -- a
+# deploy restarting mochid under a run is the ordinary cause) and 124 is its wall-clock
+# timeout. Both say nothing about the statements, so a consumer must not read them as
+# red. A real statement verdict -- 3 from tree-check, or 4 for a comparison that is not
+# clean -- is NOT here and still counts as red (C31-R-statements-restart).
+UNFINISHED_EXITS = (5, 124)
+
+
+def unfinished(row):
+    """Did this check fail to reach a verdict, rather than return a bad one?"""
+    if not isinstance(row, dict):
+        return False
+    return row.get("checking") is True or row.get("exit") in UNFINISHED_EXITS
+
+
 def numbered_green(row):
     if not isinstance(row, dict):
         return False

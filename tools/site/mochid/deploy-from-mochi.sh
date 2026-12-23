@@ -68,6 +68,13 @@ done
 sh /srv/mochid-src/tools/site/mochid/publish-clients.sh /srv/mochid-src
 # last, so it never stops a deploy: the check of spec/'s pinned statements (builds leanfacts once)
 sh /srv/mochid-src/tools/site/mochid/install-statements.sh || echo "*** the statement check did not install: run install-statements.sh"
+# The restart above kills whatever check was running, and the checker records that as
+# FAILED exit 5 -- it cannot tell a deploy from a broken daemon. Start a fresh run under
+# the new code so the head gets a real verdict without waiting for the next landing to
+# fire the .path unit (C31-R-statements-restart: the 2028 deploy left "2028 FAILED exit
+# 5: mochi workspace failed" and it had to be restarted by hand). Never stops a deploy.
+systemctl start mochi-statements@mochi.service 2>/dev/null \
+  || echo "*** could not start mochi-statements@mochi.service: start it by hand"
 # and the nightly Lean-version check (C29-D1), also never stopping a deploy
 sh /srv/mochid-src/tools/site/mochid/install-lean-versions.sh || echo "*** the nightly Lean-version check did not install: run install-lean-versions.sh"
 # and the build-cache fill after landings (C15a-D1), also never stopping a deploy

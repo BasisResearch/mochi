@@ -94,12 +94,33 @@ private partial def scanTree (d : FilePath) (cutoff : Nat) (scan : Scan)
       if s.latest > cutoff then return s
   return s
 
+/-- The two places a coreutils program may live, newest-first: Debian and Ubuntu put it
+under `/usr/bin`, NixOS puts exactly one file there (`env`) and the rest in the system
+profile. Pure, so the property that matters is checked and not merely asserted: BOTH
+candidates are absolute. Resolving through `PATH` would let anything earlier on an
+agent's `PATH` decide which trees `workspace gc` deletes. -/
+private def candidates (name : String) : String × String :=
+  ("/usr/bin/" ++ name, "/run/current-system/sw/bin/" ++ name)
+
+#guard (candidates "stat").1.startsWith "/" && (candidates "stat").2.startsWith "/"
+#guard (candidates "mktemp").1.startsWith "/" && (candidates "mktemp").2.startsWith "/"
+#guard (candidates "stat").1 == "/usr/bin/stat"
+#guard (candidates "stat").2 == "/run/current-system/sw/bin/stat"
+
+/-- Where a coreutils program actually is on this machine. Where neither candidate
+exists the caller's spawn throws exactly as it does today, and gc keeps the workspace
+rather than guessing (1993/1994 did the same for curl in `Main.lean`). -/
+private def systemTool (name : String) : IO String := do
+  let (usr, sys) := candidates name
+  if ← (System.FilePath.mk usr).pathExists then return usr
+  return sys
+
 /-- Lean's Metadata omits device and inode. Use lstat semantics and refuse
 on unsupported systems, excessive argument lists or any missing path. -/
 private def identity (d : FilePath) (lakes : Array String) (build := false) : IO String := do
   let paths := #[d.toString, (d / ".mochi").toString, (d / ".mochi/base").toString] ++ lakes
   let flags := if System.Platform.isOSX then #["-f", "%d:%i:%c"] else #["-c", "%d:%i:%Z"]
-  let r ← IO.Process.output { cmd := "/usr/bin/stat", args := flags ++ paths }
+  let r ← IO.Process.output { cmd := ← systemTool "stat", args := flags ++ paths }
   if r.exitCode != 0 || (r.stdout.trimAscii.toString.splitOn "\n").length != paths.size then
     throw (IO.userError "cannot identify workspace")
   -- A rename changes the target's ctime and may change the workspace
@@ -158,7 +179,7 @@ result leaves the tree for recovery. Never rename back over a concurrent writer.
 private def quarantine (target : FilePath) (sameTarget : IO Bool) (verify : FilePath → IO Bool) : IO Bool := do
   let some parent := target.parent | return false
   let stem := (parent / ".mochi-gc-").toString
-  let r ← IO.Process.output { cmd := "/usr/bin/mktemp", args := #["-d", stem ++ "XXXXXXXXXX"] }
+  let r ← IO.Process.output { cmd := ← systemTool "mktemp", args := #["-d", stem ++ "XXXXXXXXXX"] }
   let name := (r.stdout.dropEnd 1).toString
   if r.exitCode != 0 || !name.startsWith stem || name.length != stem.length + 10 then
     err s!"gc: cannot create private directory beside {target}\n"

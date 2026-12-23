@@ -13,6 +13,7 @@ snapshots".
 import argparse
 import contextlib
 import fcntl
+import functools
 import hashlib
 import json
 import os
@@ -103,8 +104,50 @@ def load_policy(path):
     return policy
 
 
+# A validated snapshot must not inherit the caller's PATH, so a check runs on a fixed
+# minimal search path rather than os.environ["PATH"]. "/usr/bin:/bin" is the right idea
+# and the wrong constant: it encodes an FHS layout, and on a host that does not use one
+# the checks cannot find the utilities they name. Measured on this NixOS box, /usr/bin
+# holds exactly one file (env) and /bin exactly one (sh), with everything else under
+# /run/current-system/sw/bin -- so `grep -q good tracked` died with "grep: command not
+# found" and exit 127, and validated_snapshot_test could not run at all. (`test` passed
+# only because it is a shell builtin, which is why the failure looked selective.)
+FHS_BIN = ("/usr/bin", "/bin")
+
+# Enough to tell an FHS layout from one that only keeps the two compatibility entries.
+# `sh` and `env` exist on NixOS; `grep` is the one that exposed this.
+CORE_UTILITIES = ("sh", "env", "grep", "sed", "awk", "cat")
+
+
+@functools.lru_cache(maxsize=1)
+def default_search_path():
+    """The standard utilities' directories, FHS first.
+
+    FHS directories stay FIRST and are always present, so on an FHS host every name
+    resolves exactly as it did and no policy digest moves. A directory is appended only
+    for a core utility those two cannot supply, found once through the ambient PATH --
+    the only way to learn where this system keeps them. A policy that needs an exact
+    search path still pins env.PATH and is untouched by any of this.
+
+    This does not make the digest machine-dependent: `policy_digest` already binds each
+    resolved executable's absolute path AND its sha256, so it has always differed between
+    machines with different binaries. What changes is only that the checks can be found.
+    """
+    dirs = list(FHS_BIN)
+    for name in CORE_UTILITIES:
+        if shutil.which(name, path=os.pathsep.join(dirs)):
+            continue
+        found = shutil.which(name)
+        if found is None:
+            continue
+        folder = os.path.dirname(os.path.abspath(found))
+        if folder not in dirs:
+            dirs.append(folder)
+    return os.pathsep.join(dirs)
+
+
 def search_path(policy):
-    return policy.get("env", {}).get("PATH", "/usr/bin:/bin")
+    return policy.get("env", {}).get("PATH", default_search_path())
 
 
 def executable(policy, name):

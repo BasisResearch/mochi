@@ -230,18 +230,51 @@ def staleViaBM (inp : Input) (files : WorkspaceB) (st : FState) (r : Report) : L
     let g := parseGraph inp.imports
     -- the stale keys as paths, from the head's tree only (not the store: `landExtra_thin`)
     let src := srcWith st []
-    -- `keyPath src` reaches `Api.pathOf`, which rebuilds `Repo.files src` from the
-    -- whole tree on **every** key. Build the live-file list once and look each key
-    -- up against it: `keyPathQ_eq` says that is the same function.
-    let fo := Repo.files src
-    let qs := (r.staleBy.flatMap (·.2)).eraseDups.filterMap (keyPathQ src fo)
+    let qs := (r.staleBy.flatMap (·.2)).eraseDups.filterMap (keyPath src)
     (qs.filter fun q => !roots.contains q && !direct.contains q).filterMap
       fun q => (importChain g roots q).map (q, ·)
 
 @[csimp] theorem staleViaB_eq_M : @staleViaB = @staleViaBM := by
   funext inp files st r
   unfold staleViaBM
-  simp only [fileCache_lookup, keyPathQ_eq] <;> rfl
+  simp only [fileCache_lookup] <;> rfl
+
+/-- The same plan again with `main`'s live files built once instead of once per
+key (`staleViaBM_eq_H`).
+
+`keyPath src` reaches `Api.pathOf`, which is `(Repo.files src).bind (·.lookup f)`,
+and `Repo.files src` flattens the whole tree and rebuilds the live-file list on
+**every** key before doing a linear lookup. On change 1920 of a production clone
+that is six keys against a 13,068-op tree, six full flattens: measured
+`staleViaB` 5,377 ms against 2,520 ms here, and the `landExtra` callback that
+contains it 5,584 ms against 2,832 ms, both inside one process.
+
+`keyPathQ` already takes the live-file list as an argument and `keyPathQ_eq`
+already proves it is `keyPath`, so this needs no new lemma about paths -- only
+the equality below, beside the plan it replaces. -/
+def staleViaBH (inp : Input) (files : WorkspaceB) (st : FState) (r : Report) : List (List String × List (List String)) :=
+  if inp.imports.isEmpty || Flag.stale ∉ r.flags then [] else
+  match Base.parse inp.base with
+  | none => []
+  | some b =>
+    let v := match (baseOn st b).1 with | some n => st.changeView n | none => st.headView
+    let vc := fileCache v
+    let roots := builtRootsB vc.lookup files
+    let direct := parseReads inp.reads
+    let g := parseGraph inp.imports
+    let src := srcWith st []
+    let fo := Repo.files src
+    let qs := (r.staleBy.flatMap (·.2)).eraseDups.filterMap (keyPathQ src fo)
+    (qs.filter fun q => !roots.contains q && !direct.contains q).filterMap
+      fun q => (importChain g roots q).map (q, ·)
+
+/-- **The same stale-import chains.** -/
+theorem staleViaBM_eq_H : @staleViaBM = @staleViaBH := by
+  funext inp files st r
+  unfold staleViaBM staleViaBH
+  simp only [keyPathQ_eq]
+
+#print axioms staleViaBM_eq_H
 
 
 theorem staleViaB_eq (inp : Input) (files : WorkspaceB) (st : FState) (r : Report) :

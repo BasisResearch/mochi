@@ -160,6 +160,16 @@ os.execve(real,[real,*args],dict(os.environ))
 def case(root, mode, mapped=True):
     store, public = fixture(root, bad=mode == "red", regress_bad=mode == "regress", joined_bad=mode == "joined-red",
                             extra_reference=mode == "missing-from-ancestor")
+    if mode == "killed-check":
+        # C31-R-statements-restart: a deploy killed the run, so the checker recorded
+        # "FAILED exit 5: mochi workspace failed". That is NOT a verdict on the
+        # statements, and must not make the join back off -- the 2028 deploy held it
+        # for 14 minutes although both heads were green.
+        rows = json.loads(public.read_text())
+        rows.extend([dict(rows[0], at=3, heads=[3], checked_at=3),
+                     dict(rows[0], at=3, heads=[3], checked_at=3, ok=False, exit=5,
+                          error="mochi workspace failed (exit 1)")])
+        public.write_text(json.dumps(rows))
     if mode in ("known-red", "orphaned-red"):
         # The per-head red verdict below is genuine: compare the real changed
         # head in the separate red case. Here exercise latest-red precedence
@@ -283,7 +293,22 @@ def case(root, mode, mapped=True):
                 assert core(store) == before, "refused worker wrote a change"
                 assert heads == [3, 4]
                 if mode == "orphaned-red":
-                    assert result.returncode == 0 and "red or unfinished head" in result.stdout
+                    # Wording changed with C31-R-statements-restart: a genuine red is
+                    # now reported as a red head, separately from an unfinished one.
+                    assert result.returncode == 0 and "has a red head" in result.stdout
+                if mode == "killed-check":
+                    # The join must NOT call this red, and must NOT back off: it says so,
+                    # and it records no attempt, so the next tick tries again at once.
+                    out = result.stdout + result.stderr
+                    assert result.returncode == 0, (result.returncode, out[-2000:])
+                    assert "unfinished head" in result.stdout, out[-2000:]
+                    assert "has a red head" not in result.stdout, out[-2000:]
+                    assert "not backing off" in result.stdout, out[-2000:]
+                    state = root / "work/state.json"
+                    if state.exists():
+                        assert "red-head" not in state.read_text(), (
+                            "a killed check was recorded as a red head, which is the "
+                            "back-off that held the join for 14 minutes")
                 if mode == "red":
                     rows = numbered_verdicts(verdicts)
                     assert rows[3]["ok"] is False and rows[3]["statements_changed"] == ["Mochi.pinned"]
@@ -314,7 +339,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="mochi-auto-checked-") as tmp:
         root = Path(tmp)
         installation(root / "installation")
-        for mode in ("green", "orphaned-check", "orphaned-red", "red", "joined-red", "known-red", "no-anchor", "bootstrap", "corrupt-green",
+        for mode in ("green", "orphaned-check", "orphaned-red", "red", "joined-red", "known-red", "killed-check", "no-anchor", "bootstrap", "corrupt-green",
                      "missing-from-ancestor", "regress", "red-during-gate", "race-view", "race-publish"):
             case(root / mode, mode)
         case(root / "loaded-green", "green", mapped=False)

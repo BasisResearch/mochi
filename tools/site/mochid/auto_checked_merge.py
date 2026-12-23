@@ -15,7 +15,7 @@ import uuid
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from checked_merge import clean, numbered_green, numbered_verdicts
+from checked_merge import clean, numbered_green, numbered_verdicts, unfinished
 
 
 def atomic(path, value, mode=None):
@@ -307,9 +307,28 @@ class Worker:
             if skip:
                 print(f"auto-checked-merge: frontier {heads}: {skip}", flush=True)
                 return 0
-            if any(n in known and not numbered_green(known[n]) for n in heads):
-                print(f"auto-checked-merge: frontier {heads} has a red or unfinished head; nothing sent", flush=True)
+            # C31-R-statements-restart: a head whose check was KILLED is not a red head.
+            # The 2028 deploy killed a run and the checker recorded "2028 FAILED exit 5:
+            # mochi workspace failed"; every head that was not green counted as red, so
+            # the join backed off for 14 minutes although all heads were green. An
+            # infrastructure failure says nothing about the statements, so it is
+            # UNFINISHED: no back-off is recorded and the next timer tick tries again.
+            # The back-off stays FIRST (2028): an unfinished head records nothing, so no
+            # key ever accumulates for it and the skip above cannot suppress its retry.
+            stalled = [n for n in heads if n in known and unfinished(known[n])]
+            red = [n for n in heads if n in known
+                   and not numbered_green(known[n]) and not unfinished(known[n])]
+            if red:
+                print(f"auto-checked-merge: frontier {heads} has a red head {red}; nothing sent",
+                      flush=True)
                 self.record(attempt_key(heads, known, None), "red-head")
+                return 0
+            if stalled:
+                # Deliberately no `record`: backing off here is what held the join for
+                # 14 minutes, and the condition clears as soon as the checker reruns.
+                print(f"auto-checked-merge: frontier {heads} has an unfinished head {stalled} "
+                      f"(the check did not complete, not a statement verdict); "
+                      f"retrying on the next tick, not backing off", flush=True)
                 return 0
             # Retain only an actually observed green box record. Public history
             # is bounded to 300 rows; truncation must not erase our trust anchor.

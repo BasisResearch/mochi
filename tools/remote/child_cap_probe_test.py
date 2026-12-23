@@ -43,6 +43,26 @@ PAGE = os.sysconf('SC_PAGE_SIZE')
 SAMPLE_MS = 100
 
 
+def die_with_parent():
+    """Make the spawned daemon die if this test does, even when the test is SIGKILLed.
+
+    `reap_groups` below covers every ending this process can observe -- the normal path,
+    an exception, SIGTERM, SIGINT -- but it cannot run when the test is killed outright,
+    and that is the case that actually leaked: a mochid was left listening on port 36187
+    after a cut-off run and the lead had to trace whose it was and stop it.
+    PR_SET_PDEATHSIG is the kernel doing it for us. setsid still happens here, so the
+    process GROUP remains the unit `reap_groups` signals, which matters because part C
+    runs mochid under strace and the daemon is strace's child, not this process's. The
+    same helper is in land_connection_lost_test.py; the two gates should not differ here.
+    """
+    import ctypes
+    os.setsid()
+    PR_SET_PDEATHSIG = 1
+    ctypes.CDLL('libc.so.6', use_errno=True).prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
+    if os.getppid() == 1:        # the parent died during the fork; do not outlive it
+        os._exit(0)
+
+
 GROUPS = []
 
 
@@ -134,7 +154,7 @@ def serve(mochid, store, cap_mb, logpath, env, port, strace_to=None):
         cmd = ['strace', '-f', '-e', 'trace=openat', '-o', str(strace_to)] + cmd
     log = logpath.open('w')
     daemon = subprocess.Popen(cmd, cwd=store, env=env, stdout=log, stderr=log,
-                              start_new_session=True)
+                              preexec_fn=die_with_parent)
     GROUPS.append(daemon.pid)
     return daemon, log, f'http://127.0.0.1:{port}'
 
