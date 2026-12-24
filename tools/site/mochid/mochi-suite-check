@@ -1,0 +1,240 @@
+#!/bin/sh
+# Run the FULL regression suite on every new numbered head, and publish a per-head
+# verdict beside the statement verdict.
+#
+# WHY. The suite ran only inside the auto-merge's JOIN (checked_merge.py --regress), and
+# a single head skips the join entirely -- "no join needed". So on 2026-12-23 revision
+# 2050 was deployed with only the statement check behind it, and 2058/2059 had to be
+# gated by running run_all.sh on the box by hand. The statement check answers a DIFFERENT
+# question (did a pinned statement's meaning change?) and cannot stand in for the suite.
+#
+# PRIORITY. This is the lowest-value work on the box and must never cost an agent a
+# planning slot: the unit is Nice=19 with a low CPU and IO weight, and the checkout is
+# marked MOCHI_AUTOMATION=1 so the daemon holds it to `autoPool` of the plan pool and
+# answers it off the commit lane (board SPEED/H29, change 2048/2049).
+set -eu
+. "${MOCHI_BIN_DIR:-/srv/mochid/bin}/mochi-project-env"
+project "${1:-mochi}"
+# Board H12: a private project writes no public page, and the suite verdict is a public
+# page. Exits 0 -- the path unit fires on every landing and this is not an error.
+if is_private; then
+  echo "mochi-suite-check $NAME: private (registry); no suite page is written"
+  exit 0
+fi
+exec python3 - "$BIN" "$NAME" "$PORT" "${MOCHI_WWW:-/var/www/mochi}" \
+  "${MOCHI_SUITE_WORK:-/var/lib/mochi/suite}/$NAME" \
+  "${MOCHI_SUITE_DEADLINE_S:-5400}" <<'PY'
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+import uuid
+
+# The first argument is the BIN DIRECTORY, as it is for mochi-statement-check -- the
+# client is inside it. Treating it as the executable gave "Permission denied: .../bin".
+bin_dir, name, port, www, work, deadline_s = sys.argv[1:]
+client = str(Path(bin_dir) / 'mochi')
+deadline_s = int(deadline_s)
+w = Path(work).resolve()
+w.mkdir(parents=True, exist_ok=True)
+public = Path(www) / 'statements' / f'{name}-suite.json'
+public.parent.mkdir(parents=True, exist_ok=True)
+url = f'http://127.0.0.1:{port}'
+
+env = dict(os.environ)
+token = Path(env.get('MOCHI_TOKENS_DIR', '/etc/mochid/tokens')) / name
+if not token.is_file():
+    token = Path(env.get('MOCHI_TOKEN_FILE', '/etc/mochid/token'))
+env['MOCHI_TOKEN'] = token.read_text().strip() if token.is_file() else ''
+# One of OUR OWN jobs, never an agent: hold it to `autoPool` of the planning pool and
+# answer its checkout off the commit lane. It asks to be DEPRIORITISED and nothing else --
+# the daemon still tests the plan it is about to act on (SPEED/H29).
+env['MOCHI_AUTOMATION'] = '1'
+env['MOCHI_AUTO_UPGRADE'] = '0'
+for key in ('MOCHI_REMOTE', 'MOCHI_CHECKED_HEAD', 'MOCHI_JOINED_RECEIPT', 'MOCHI_EXPECT_LOG_FILE'):
+    env.pop(key, None)
+
+
+def atomic(path, value):
+    tmp = path.with_name(path.name + '.tmp')
+    with tmp.open('w') as f:
+        json.dump(value, f, indent=1)
+        f.write('\n')
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def history():
+    if not public.exists():
+        return []
+    rows = json.loads(public.read_text())
+    if not isinstance(rows, list):
+        raise ValueError('suite verdict history is not a list')
+    return rows
+
+
+def publish(row):
+    # Same retention as the statement page. The newest row for a revision wins; older
+    # rows are kept so a flap is visible rather than overwritten.
+    atomic(public, (history() + [row])[-300:])
+
+
+def settled():
+    """Revision -> True/False for the newest FINISHED verdict of that revision.
+
+    `running` rows are not verdicts. A revision whose newest finished row is a pass is
+    not run again: its number fixes its content, so the suite cannot say anything new.
+    A FAILURE is also final for that revision -- the tree is what it is -- but it is
+    recorded so the deploy gate and a human can both see which gates failed.
+    """
+    out = {}
+    for row in history():
+        if isinstance(row, dict) and type(row.get('at')) is int and not row.get('running'):
+            if isinstance(row.get('ok'), bool):
+                out[row['at']] = row['ok']
+    return out
+
+
+def run(args, **kw):
+    return subprocess.run(args, env=env, text=True, **kw)
+
+
+def heads():
+    p = run([client, 'log', '--json', '--remote', url], capture_output=True)
+    if p.returncode != 0:
+        raise RuntimeError(f'mochi log failed ({p.returncode}): {p.stderr.strip()[-300:]}')
+    changes = json.loads(p.stdout)['changes']
+    graph = {r['id']: r['deps'] for r in changes}
+    landed = [r['id'] for r in changes if r.get('landed')]
+    covered = set()
+    todo = [d for n in landed for d in graph[n]]
+    while todo:
+        n = todo.pop()
+        if n not in covered:
+            covered.add(n)
+            todo.extend(graph.get(n, []))
+    return sorted(set(landed) - covered)
+
+
+def checkout(number):
+    """A numbered, read-only checkout of one head."""
+    ws = 'suite-check-' + uuid.uuid4().hex
+    p = run([client, 'workspace', 'new', ws, '--base', str(number), '--json', '--remote', url],
+            cwd=w, capture_output=True)
+    if p.returncode != 0:
+        raise RuntimeError(f'workspace new {number} failed ({p.returncode}): {p.stderr.strip()[-300:]}')
+    reply = json.loads(p.stdout)
+    src = w / 'ws' / ws
+    marker = (src / '.mochi/base').read_text().strip()
+    if reply.get('base') != number or marker != str(number):
+        raise RuntimeError('numbered checkout has the wrong base')
+    if reply.get('conflicted'):
+        raise RuntimeError('numbered checkout has unresolved file/tree conflicts')
+    # Read-only by construction: nothing can be landed from this tree.
+    (src / '.mochi/base').unlink()
+    return ws, src
+
+
+# run_all.sh prints one `PASS: name.sh` or `FAIL: name.sh` per gate and a final tally.
+GATE = re.compile(r'^(PASS|FAIL|XPASS): (\S+)', re.M)
+TALLY = re.compile(r'^fuzz regressions: .*$', re.M)
+
+
+def gates_of(output):
+    """The failing gate names, and the tally line, read from run_all.sh's own output.
+
+    Reading the names rather than just the exit code is the point: a deploy refusal that
+    says "the suite failed" sends someone to re-run it by hand, which is what today's
+    manual gating already costs.
+    """
+    failed = [n for kind, n in GATE.findall(output) if kind in ('FAIL', 'XPASS')]
+    tally = TALLY.search(output)
+    return failed, (tally.group(0) if tally else '')
+
+
+def check(number):
+    started = time.monotonic()
+    publish(dict(schema=1, at=number, running=True, started=int(time.time())))
+    ws = None
+    try:
+        ws, src = checkout(number)
+        gate = src / 'tools/fuzz/regress/run_all.sh'
+        if not gate.is_file():
+            raise RuntimeError('this revision has no tools/fuzz/regress/run_all.sh')
+        p = subprocess.run(['sh', str(gate)], cwd=src, env=dict(env, HOME=str(w)),
+                           capture_output=True, text=True, timeout=deadline_s)
+        failed, tally = gates_of(p.stdout + p.stderr)
+        ok = p.returncode == 0 and not failed
+        publish(dict(schema=1, at=number, ok=ok, exit=p.returncode, failed=failed,
+                     tally=tally, secs=round(time.monotonic() - started, 1),
+                     checked=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())))
+        print(f'mochi-suite-check: numbered {number}: '
+              + ('the suite passed' if ok else f'FAILED exit {p.returncode}: {", ".join(failed) or "see the log"}')
+              + f' ({tally})', flush=True)
+        return ok
+    except subprocess.TimeoutExpired:
+        publish(dict(schema=1, at=number, ok=False, exit=124, failed=['(deadline)'],
+                     tally='', secs=round(time.monotonic() - started, 1),
+                     checked=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())))
+        print(f'mochi-suite-check: numbered {number}: the suite exceeded {deadline_s}s', flush=True)
+        return False
+    except (OSError, ValueError, RuntimeError) as error:
+        # The CHECK did not finish, which says nothing about the tree. Recorded with
+        # ok=False so the deploy gate still refuses, and `exit` says it was not a verdict.
+        publish(dict(schema=1, at=number, ok=False, exit=5, failed=['(did not run)'],
+                     error=str(error)[:300], tally='',
+                     secs=round(time.monotonic() - started, 1),
+                     checked=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())))
+        print(f'mochi-suite-check: numbered {number}: the suite could not run: {error}', flush=True)
+        return False
+    finally:
+        if ws is not None:
+            subprocess.run([client, 'workspace', 'rm', ws, '--discard-unlanded', '--remote', url],
+                           cwd=w, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def main():
+    # ONE AT A TIME, across firings as well as within one. The path unit fires on every
+    # landing and systemd does not queue a second firing while the service is active, but
+    # a hand-run or a timer could overlap: two suites at once is exactly the load this is
+    # supposed to avoid.
+    lock = (w / 'suite.lock').open('w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print('mochi-suite-check: another suite run holds the lock; leaving it to that one', flush=True)
+        return 0
+    all_ok = True
+    # The .path unit fires on the log, and a landing that arrives DURING a run would
+    # otherwise never be checked (the 1976/1977 shape the statement checker hit). So look
+    # at the log again when a round ends, and go round once more if it moved.
+    seen = set()
+    while True:
+        frontier = [n for n in heads() if n not in seen]
+        if not frontier:
+            break
+        done = settled()
+        for number in frontier:
+            seen.add(number)
+            if number in done:
+                print(f'mochi-suite-check: numbered {number}: '
+                      f'a {"passing" if done[number] else "failing"} verdict for this exact '
+                      f'revision is already published; not running it again', flush=True)
+                continue
+            if not check(number):
+                all_ok = False
+    return 0 if all_ok else 1
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        print(f'mochi-suite-check: {error}', file=sys.stderr)
+        sys.exit(5)
+PY

@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-VERSION = "mochi deploy numbered selector 2"
+VERSION = "mochi deploy numbered selector 3"
 
 
 def positive(n):
@@ -45,6 +45,33 @@ def orphaned_check(row, superseded=False):
         return checked.tzinfo is not None and checked.timestamp() + 1 < int(start[1:])
     except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired):
         return False
+
+
+def suite_verdicts(path):
+    """Revision -> the newest FINISHED suite verdict ROW for that revision.
+
+    A separate file from the statement page on purpose. `mochi.json` and
+    `mochi-heads.json` are written by the statement checker; a second writer on either
+    would need a lock and could lose rows, and the two verdicts have different cadences
+    (a suite run is tens of minutes; a statement check is minutes) and different retention
+    needs. One writer per file keeps both honest.
+
+    `running` rows are not verdicts. A row that records a check which did not FINISH
+    (exit 5, or the deadline's 124) carries ok=False, so it refuses here -- the suite has
+    not vouched for the revision, which is the only question this asks.
+    """
+    if not path.exists():
+        return {}
+    rows = json.loads(path.read_text())
+    if not isinstance(rows, list):
+        raise ValueError("suite verdict history is not a list")
+    out = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("invalid suite verdict row")
+        if positive(row.get("at")) and not row.get("running") and isinstance(row.get("ok"), bool):
+            out[row["at"]] = row
+    return out
 
 
 def choose(changes, verdicts, requested=None):
@@ -134,6 +161,11 @@ def main():
                         help="pin a landed revision; it must be the sole head or have its own green box verdict")
     parser.add_argument("--statements", type=Path,
                         default=Path(os.environ.get("MOCHI_WWW", "/var/www/mochi")) / "statements/mochi.json")
+    parser.add_argument("--suite", type=Path,
+                        default=Path(os.environ.get("MOCHI_WWW", "/var/www/mochi")) / "statements/mochi-suite.json",
+                        help="per-head regression-suite verdicts (mochi-suite-check)")
+    parser.add_argument("--force", action="store_true",
+                        help="deploy a revision with no passing suite verdict, saying so")
     args = parser.parse_args()
     env = dict(os.environ, MOCHI_AUTO_UPGRADE="0", MOCHI_NO_MIRROR="1")
     for key in ("MOCHI_REMOTE", "MOCHI_EXPECT_LOG_FILE", "MOCHI_JOINED_RECEIPT", "MOCHI_CHECKED_HEAD"):
@@ -146,6 +178,33 @@ def main():
         raise ValueError("statement verdict history is not a list")
     number, heads, reason = choose(changes, verdicts, args.revision)
     print(f"deploy revision: {number} ({reason}; actual heads {heads})", file=sys.stderr)
+    # THE SUITE GATE. The statement check answers one question -- did a pinned statement's
+    # meaning change? -- and the full regression suite answers another. Until now the
+    # suite ran only inside the auto-merge's JOIN, and a single head skips the join
+    # entirely, so a single-head revision reached production with only the statement check
+    # behind it (2050 on 2026-12-23) and the next two had to be gated by running
+    # run_all.sh on the box by hand. `mochi-suite-check` now publishes a per-head verdict
+    # and this refuses a revision that has no passing one.
+    #
+    # A MISSING verdict refuses, like a failing one: the suite has simply not vouched for
+    # this revision either way, and "no news" was exactly how 2050 got out. --force is for
+    # an operator who has decided to deploy anyway, and it SAYS SO on stderr so the
+    # journal shows the deploy was forced rather than gated.
+    suite = suite_verdicts(args.suite)
+    row = suite.get(number)
+    if row is None or row.get("ok") is not True:
+        if row is None:
+            why = "has no suite verdict"
+        else:
+            # Name the gates. A refusal that only says "the suite failed" sends someone to
+            # re-run it by hand, which is the cost this whole change exists to remove.
+            named = [g for g in row.get("failed", []) if isinstance(g, str)]
+            why = "has a FAILING suite verdict" + (f" ({', '.join(named)})" if named else "")
+        if not args.force:
+            raise ValueError(
+                f"revision {number} {why}; refusing deployment. Run the suite for it "
+                f"(systemctl start mochi-suite@mochi.service) or deploy with --force")
+        print(f"*** FORCED: revision {number} {why}, deploying anyway", file=sys.stderr)
     for row in left_out(changes, number):
         print(f"*** NOT in this deploy: landed change {row['id']}: {str(row.get('intent', ''))[:100]}",
               file=sys.stderr)

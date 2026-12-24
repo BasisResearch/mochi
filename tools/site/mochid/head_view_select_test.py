@@ -59,8 +59,15 @@ sys.exit(s.get('exit',0))
     def run_case(self,verdicts,success=True,revision=None):
         (self.root/'state').write_text(json.dumps(self.state))
         path=self.root/'verdicts';path.write_text(json.dumps(verdicts))
+        # These cases are about WHICH REVISION IS SELECTED from the statement verdicts.
+        # The deploy also requires a passing regression-suite verdict (C31-R-suite-per-head),
+        # which is a separate gate with its own cases in suite_gate_test.py and
+        # deploy_numbered_test.py; here every revision has one so it never interferes.
+        suite=self.root/'suite'
+        suite.write_text(json.dumps([dict(schema=1,at=n,ok=True,exit=0,failed=[]) for n in range(1,64)]))
         extra=[] if revision is None else ['--revision',str(revision)]
-        p=subprocess.run([sys.executable,str(SCRIPT),str(self.client),'deploy','--statements',str(path),*extra],cwd=self.root,env=self.env,capture_output=True,text=True)
+        p=subprocess.run([sys.executable,str(SCRIPT),str(self.client),'deploy','--statements',str(path),
+                          '--suite',str(suite),*extra],cwd=self.root,env=self.env,capture_output=True,text=True)
         self.assertEqual(p.returncode==0,success,(p.stdout,p.stderr))
         calls=[json.loads(s) for s in (self.root/'calls').read_text().splitlines()]
         self.assertTrue(all(c[0] in ('log','workspace') for c in calls))
@@ -201,7 +208,12 @@ sys.exit(s.get('exit',0))
         (root/'ws/b/from-b').write_text('B\n');call('land','b')
         before=[(root/'.mochi'/name).read_bytes() for name in ('objects','log')]
         path=self.root/'green';path.write_text(json.dumps([green(2)]))
-        p=subprocess.run([sys.executable,str(SCRIPT),str(MOCHI),'deploy','--statements',str(path)],cwd=root,env=env,capture_output=True,text=True)
+        # a passing suite verdict for the revision this selects: the subject here is that
+        # a two-head store checks out the green one WITHOUT appending a merge, not the
+        # suite gate (C31-R-suite-per-head, covered in suite_gate_test.py)
+        suite=self.root/'real-suite';suite.write_text(json.dumps([dict(schema=1,at=2,ok=True,exit=0,failed=[])]))
+        p=subprocess.run([sys.executable,str(SCRIPT),str(MOCHI),'deploy','--statements',str(path),
+                          '--suite',str(suite)],cwd=root,env=env,capture_output=True,text=True)
         self.assertEqual(p.returncode,0,p.stderr)
         self.assertEqual(p.stdout,'2\n')
         self.assertTrue((root/'ws/deploy/from-a').is_file())

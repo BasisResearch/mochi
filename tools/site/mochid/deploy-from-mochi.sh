@@ -18,7 +18,7 @@ B=/srv/mochi-build; M=/srv/mochid/bin/mochi; URL=http://127.0.0.1:7878
 # Install this script and its matching helper together, including when this
 # script is copied to /root. Fail before cloning rather than run an older
 # helper whose implicit head checkout could publish a merge.
-if [ "$(python3 "$DEPLOY_TOOLS/head-view.py" --version 2>/dev/null)" != "mochi deploy numbered selector 2" ]; then
+if [ "$(python3 "$DEPLOY_TOOLS/head-view.py" --version 2>/dev/null)" != "mochi deploy numbered selector 3" ]; then
   echo "deploy: install the matching tools/site/mochid/head-view.py beside this script; nothing deployed" >&2
   exit 1
 fi
@@ -29,8 +29,15 @@ set --
 if [ -n "${MOCHI_DEPLOY_REVISION:-}" ]; then
   set -- --revision "$MOCHI_DEPLOY_REVISION"
 fi
+# MOCHI_DEPLOY_FORCE=1 deploys a revision with no passing regression-suite verdict. It
+# is an operator decision and head-view.py says so on stderr, so the journal shows a
+# forced deploy rather than a gated one.
+if [ -n "${MOCHI_DEPLOY_FORCE:-}" ]; then
+  set -- "$@" --force
+fi
 build=$(cd store && python3 "$DEPLOY_TOOLS/head-view.py" "$M" "$n" \
-  --statements "${MOCHI_DEPLOY_STATEMENTS_FILE:-${MOCHI_WWW:-/var/www/mochi}/statements/mochi.json}" "$@")
+  --statements "${MOCHI_DEPLOY_STATEMENTS_FILE:-${MOCHI_WWW:-/var/www/mochi}/statements/mochi.json}" \
+  --suite "${MOCHI_DEPLOY_SUITE_FILE:-${MOCHI_WWW:-/var/www/mochi}/statements/mochi-suite.json}" "$@")
 mv store/ws/$n ws-$n && mkdir -p ws && mv ws-$n ws/$n
 [ -d $B/src/spec/.lake ] && cp -a $B/src/spec/.lake ws/$n/spec/
 # stamp the selected real revision into the clients (Mochi/BuildInfo.lean), so `mochi upgrade`
@@ -68,6 +75,8 @@ done
 sh /srv/mochid-src/tools/site/mochid/publish-clients.sh /srv/mochid-src
 # last, so it never stops a deploy: the check of spec/'s pinned statements (builds leanfacts once)
 sh /srv/mochid-src/tools/site/mochid/install-statements.sh || echo "*** the statement check did not install: run install-statements.sh"
+# The per-head regression suite, installed on the same terms: last, and never fatal.
+sh /srv/mochid-src/tools/site/mochid/install-suite.sh || echo "*** the suite check did not install: run install-suite.sh"
 # The restart above kills whatever check was running, and the checker records that as
 # FAILED exit 5 -- it cannot tell a deploy from a broken daemon. Start a fresh run under
 # the new code so the head gets a real verdict without waiting for the next landing to
@@ -75,6 +84,12 @@ sh /srv/mochid-src/tools/site/mochid/install-statements.sh || echo "*** the stat
 # 5: mochi workspace failed" and it had to be restarted by hand). Never stops a deploy.
 systemctl start mochi-statements@mochi.service 2>/dev/null \
   || echo "*** could not start mochi-statements@mochi.service: start it by hand"
+# And the suite, so this head gets a verdict without waiting for the next landing to fire
+# the .path unit -- otherwise the revision just deployed is the one that cannot be
+# redeployed, because it has no suite verdict of its own. --no-block: the suite is tens of
+# minutes and must not hold the deploy open.
+systemctl start --no-block mochi-suite@mochi.service 2>/dev/null \
+  || echo "*** could not start mochi-suite@mochi.service: start it by hand"
 # and the nightly Lean-version check (C29-D1), also never stopping a deploy
 sh /srv/mochid-src/tools/site/mochid/install-lean-versions.sh || echo "*** the nightly Lean-version check did not install: run install-lean-versions.sh"
 # and the build-cache fill after landings (C15a-D1), also never stopping a deploy

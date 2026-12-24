@@ -1,0 +1,8 @@
+[Unit]
+Description=run the full regression suite on each new numbered head of Mochi project %i
+
+[Path]
+PathChanged=/srv/projects/%i/.mochi/log
+
+[Install]
+WantedBy=multi-user.target

@@ -248,7 +248,13 @@ def local_case(root, mapped, bad):
     verdicts = root / "green-verdicts.json"
     verdicts.write_text(json.dumps([dict(schema=2, at=1, heads=[1], checked_at=1,
                                        ok=True, context="a" * 64)]))
-    selected = call([sys.executable, helper, M, "deploy-numbered", "--statements", verdicts], store)
+    # The deploy also gates on a regression-suite verdict (C31-R-suite-per-head); this
+    # case is about the refresh, so give every revision a passing one.
+    suite = root / "suite.json"
+    suite.write_text(json.dumps([dict(schema=1, at=n, ok=True, exit=0, failed=[])
+                                 for n in range(1, 64)]))
+    selected = call([sys.executable, helper, M, "deploy-numbered", "--statements", verdicts,
+                     "--suite", suite], store)
     assert selected.stdout == "1\n"
     assert (store / "ws/deploy-numbered/.mochi/base").read_text().strip() == "1"
     assert core(store) == before_view, "numbered deployment checkout published a merge"

@@ -51,6 +51,14 @@ token = Path(env.get('MOCHI_TOKENS_DIR', '/etc/mochid/tokens')) / name
 if not token.is_file():
     token = Path(env.get('MOCHI_TOKEN_FILE', '/etc/mochid/token'))
 env['MOCHI_TOKEN'] = token.read_text().strip() if token.is_file() else ''
+# One of OUR OWN automation jobs, never an agent. SPEED/H29 (2048/2049) added the marker
+# and `Main.lean` names "the statement checker" as one of the jobs it is for -- but the
+# marker is only set by `mochi-project-env`'s headws(), and this checker builds its own
+# `workspace new` call (see checkout()), so it never carried it and has gone on taking a
+# full planning slot. It asks to be DEPRIORITISED and nothing else: the daemon holds it to
+# `autoPool` of the pool, answers its checkout off the commit lane, and still TESTS the
+# plan it is about to act on, so this can only ever make the request slower.
+env['MOCHI_AUTOMATION'] = '1'
 receipt = w / 'green.json'
 
 

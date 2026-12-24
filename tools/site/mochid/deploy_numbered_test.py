@@ -65,7 +65,8 @@ else:raise SystemExit('unexpected mochi command '+str(a))
 
 def main():
     with tempfile.TemporaryDirectory(prefix='deploy-numbered-entry-') as temp:
-        cases=['good', 'failed', 'wrong-build', 'old-helper', 'red', 'pinned', 'uncertified-pin']
+        cases=['good', 'failed', 'wrong-build', 'old-helper', 'red', 'pinned', 'uncertified-pin',
+               'no-suite', 'failed-suite', 'forced-without-suite']
         for case in cases:
             root = Path(temp) / case
             commands = root / 'commands'
@@ -92,15 +93,33 @@ def main():
                            ok=case != 'red', context='a' * 64)
             history = root / 'verdicts.json'
             history.write_text(json.dumps([verdict]))
+            # The regression-suite verdict for the revision the selector will choose (2).
+            # The suite runs only inside the auto-merge's join, and a single head skips
+            # the join, which is how 2050 reached production on 2026-12-23 with only the
+            # statement check behind it -- so a deploy now needs a passing suite verdict.
+            suite = root / 'suite.json'
+            if case == 'no-suite':
+                suite.write_text(json.dumps([]))
+            elif case == 'failed-suite':
+                suite.write_text(json.dumps([dict(schema=1, at=2, ok=False, exit=1,
+                                                  failed=['wsrm_discards_unlanded.sh'])]))
+            else:
+                suite.write_text(json.dumps([dict(schema=1, at=2, ok=True, exit=0, failed=[])]))
             env = dict(os.environ, PATH=str(commands) + ':' + os.environ['PATH'],
                        DEPLOY_CASE_ROOT=str(root), DEPLOY_CASE=case,
-                       MOCHI_DEPLOY_STATEMENTS_FILE=str(history))
+                       MOCHI_DEPLOY_STATEMENTS_FILE=str(history),
+                       MOCHI_DEPLOY_SUITE_FILE=str(suite))
+            env.pop('MOCHI_DEPLOY_FORCE', None)
+            if case == 'forced-without-suite':
+                # the operator's override, which must SAY it was forced
+                suite.write_text(json.dumps([]))
+                env['MOCHI_DEPLOY_FORCE'] = '1'
             env.pop('MOCHI_DEPLOY_REVISION', None)
             if case in ('pinned','uncertified-pin'):
                 env['MOCHI_DEPLOY_REVISION']='2' if case=='pinned' else '3'
             proc = subprocess.run(['sh', str(tools / 'deploy-from-mochi.sh')], cwd=root,
                                   env=env, capture_output=True, text=True, timeout=30)
-            good = case in ('good','pinned')
+            good = case in ('good', 'pinned', 'forced-without-suite')
             assert (proc.returncode == 0) == good, (case, proc.stdout, proc.stderr)
             assert (root / 'installed').exists() == good, (case, proc.stdout, proc.stderr)
             if case == 'old-helper':
@@ -108,8 +127,18 @@ def main():
             if good:
                 assert (root / 'selected').read_text() == '2'
                 assert 'deployed Mochi revision 2' in proc.stdout
+            if case == 'no-suite':
+                assert 'has no suite verdict' in proc.stderr, (case, proc.stderr)
+            if case == 'failed-suite':
+                # the refusal NAMES the gate, so nobody re-runs the suite to find out
+                assert 'FAILING suite verdict' in proc.stderr and \
+                       'wsrm_discards_unlanded.sh' in proc.stderr, (case, proc.stderr)
+            if case == 'forced-without-suite':
+                assert 'FORCED' in proc.stderr, (case, proc.stderr)
             print(case + ': PASS')
-    print('Linux deploy entry: 7 cases, mismatches 0')
+        # computed, not a literal: the count said 7 while 10 cases ran, so adding a
+        # case left the summary quietly wrong
+        print(f'Linux deploy entry: {len(cases)} cases, mismatches 0')
 
 
 if __name__ == '__main__':

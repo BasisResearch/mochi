@@ -1,0 +1,25 @@
+[Unit]
+Description=run tools/fuzz/regress/run_all.sh on each new head of Mochi project %i and publish a per-head suite verdict
+
+[Service]
+Type=oneshot
+# The suite is the long pole: the runner's own deadline is MOCHI_SUITE_DEADLINE_S
+# (90 min by default) per head, and this is the outer cleanup guard above it.
+TimeoutStartSec=190min
+User=mochi
+Group=mochi
+Slice=fleet.slice
+# THE LOWEST-PRIORITY WORK ON THE BOX. It must never cost an agent a planning slot or a
+# core it is waiting on: production and the statement check (Nice=10) both win, and the
+# checkout is marked MOCHI_AUTOMATION=1 so the daemon holds it to one planning slot and
+# answers it off the commit lane (board SPEED/H29).
+Nice=19
+CPUWeight=1
+IOWeight=1
+# A full suite builds spec/ and starts daemons. Bounded, and killed rather than the
+# live daemon.
+MemoryMax=24G
+OOMScoreAdjust=900
+UMask=0077
+Environment=MOCHI_LEAN_THREADS=4
+ExecStart=/srv/mochid/bin/mochi-suite-check %i
