@@ -67,6 +67,50 @@ def wait_for(probe, seconds, label):
     raise AssertionError("timeout waiting for " + label)
 
 
+def _nat(b, i):
+    """BCodec.encNatB: 7 bits a byte, low group first, 0x80 continues."""
+    v = shift = 0
+    while True:
+        x = b[i]
+        i += 1
+        v |= (x & 0x7f) << shift
+        if x < 128:
+            return v, i
+        shift += 7
+
+
+def dictionary(raw):
+    """The (url, base, {path: bytes}) a .mochi/status-basis holds.
+
+    Decoding it here is deliberate: the two paths that can write this file
+    (the checkout's own bytes, and the canonical /api/cli/basis/N) agree on
+    every entry but not on their ORDER -- the canonical one is sorted by path,
+    the derived one follows the checkout. `pack`/`unpack` key on the path
+    (`PathCache.firstMap`), so order cannot be observed; the mapping can, and
+    that is what this compares. A format change makes `consumed` disagree with
+    the file's length and fails here loudly rather than silently passing.
+    """
+    ln, i = _nat(raw, 0)
+    url = raw[i:i + ln].decode("utf8", "replace")
+    i += ln
+    base, i = _nat(raw, i)
+    count, i = _nat(raw, i)
+    out = {}
+    for _ in range(count):
+        parts = []
+        nc, i = _nat(raw, i)
+        for _ in range(nc):
+            ln, i = _nat(raw, i)
+            parts.append(raw[i:i + ln].decode("utf8", "replace"))
+            i += ln
+        ln, i = _nat(raw, i)
+        out["/".join(parts)] = raw[i:i + ln]
+        i += ln
+    check(i == len(raw), "status-basis did not decode: %d of %d bytes" % (i, len(raw)))
+    check(len(out) == count, "duplicate paths in a dictionary of %d" % count)
+    return url, base, out
+
+
 class Fixture:
     def __init__(self, root, client, server):
         self.root, self.client, self.server = root, client, server
@@ -92,6 +136,9 @@ class Fixture:
 
     def log(self):
         return self.logfile.read_text(errors="replace")
+
+    def ws(self, name):
+        return self.work / "ws" / name
 
     def start(self):
         with socket.socket() as sock:
@@ -122,6 +169,14 @@ class Fixture:
         check(p.returncode == 0, (args, p.returncode, (p.stdout + p.stderr)[-400:]))
         return p.stdout + p.stderr
 
+    def land(self, ws, agent, intent):
+        """Exit 3 is a flagged (conflicted) landing, which this gate wants."""
+        p = subprocess.run([self.client, "land", "--agent", agent, "--intent", intent, ws,
+                            "--remote", self.url], cwd=self.work, env=self.env,
+                           capture_output=True, text=True, timeout=180)
+        check(p.returncode in (0, 3), (ws, p.returncode, (p.stdout + p.stderr)[-300:]))
+        return p.returncode
+
     def requests(self, kind=None):
         rows = []
         for line in self.log().splitlines():
@@ -145,6 +200,21 @@ def main():
         try:
             fx.run("workspace", "new", "w1", "--base", "head")
             rows = fx.requests("agent:workspace-new")
+            # C31-R-wsnew-basis: the checkout already carries the base, so the
+            # 11 MB /api/cli/basis/N GET must not happen at all.
+            basis_after_new = len(fx.requests("status-basis"))
+            cache = fx.ws("w1") / ".mochi/status-basis"
+            derived = cache.read_bytes() if cache.exists() else None
+            # Make the client take its old path for the same workspace and base:
+            # with no cache, status primes it from the canonical endpoint.
+            cache.unlink(missing_ok=True)
+            fx.run("workspace", "status", "w1")
+            basis_after_status = len(fx.requests("status-basis"))
+            canonical = cache.read_bytes() if cache.exists() else None
+            # And the dictionary has to be usable, not merely equal: one edit,
+            # and status must name that file and no other.
+            (fx.ws("w1") / "file3.txt").write_text("edited by the gate\n")
+            status_out = fx.run("workspace", "status", "w1")
         finally:
             fx.stop()
 
@@ -176,6 +246,77 @@ def main():
             check(rows, "no request line to read")
             check(int(rows[0]["reply_kb"]) > 0, "a checkout reply of 0 KB: %r" % rows[0])
         case("the line reports the reply size", sized)
+
+        def no_round_trip():
+            check(basis_after_new == 0,
+                  "workspace new made %d status-basis request(s); the checkout it just "
+                  "received is the base" % basis_after_new)
+        case("workspace new does not re-fetch the base it was just sent", no_round_trip)
+
+        def cached():
+            check(derived is not None, "no .mochi/status-basis after workspace new")
+            check(len(derived) > 0, "an empty status-basis cache")
+        case("the checkout leaves a status basis behind", cached)
+
+        def canonical_path_still_there():
+            check(basis_after_status > basis_after_new,
+                  "status did not prime from the canonical endpoint when the cache was gone")
+            check(canonical is not None, "the canonical path left no cache")
+        case("the canonical endpoint is still the fallback", canonical_path_still_there)
+
+        def identical():
+            check(derived is not None and canonical is not None, "a cache is missing")
+            du, dn, dd = dictionary(derived)
+            cu, cn, cd = dictionary(canonical)
+            check((du, dn) == (cu, cn), "different url or base: %r vs %r" % ((du, dn), (cu, cn)))
+            missing = sorted(set(cd) - set(dd))[:5]
+            extra = sorted(set(dd) - set(cd))[:5]
+            check(not missing and not extra,
+                  "the checkout's dictionary is not the canonical path set: missing %r, extra %r"
+                  % (missing, extra))
+            wrong = [k for k in cd if cd[k] != dd[k]]
+            check(not wrong, "%d path(s) carry different bytes, e.g. %r" % (len(wrong), wrong[:5]))
+        case("the derived dictionary is the canonical one, entry for entry", identical)
+
+        def usable():
+            check("file3.txt" in status_out, "status did not name the edited file: %r"
+                  % status_out[-300:])
+            others = [k for k in range(24) if k != 3 and ("file%d.txt" % k) in status_out]
+            check(not others, "status named files that were not edited: %r" % others)
+        case("status reads the derived dictionary and names exactly the edit", usable)
+
+    # A conflicted head is the case the derivation must refuse: the checkout writes
+    # one side's bytes at the file's own path, so those bytes are not the base's.
+    with tempfile.TemporaryDirectory(prefix="wsnew-conflict-") as tmp:
+        fx = Fixture(Path(tmp), a.mochi, a.mochid)
+        fx.start()
+        try:
+            for w in ("a", "b"):
+                fx.run("workspace", "new", w, "--base", "head")
+                (fx.ws(w) / "head.txt").write_text("side %s\n" % w)
+            fx.land("a", "a", "one side")
+            flagged = fx.land("b", "b", "the other side")
+            before = len(fx.requests("status-basis"))
+            fx.run("workspace", "new", "c", "--base", "head")
+            sides = (fx.ws("c") / ".mochi/conflicts").exists()
+            after = len(fx.requests("status-basis"))
+            cached = (fx.ws("c") / ".mochi/status-basis").exists()
+        finally:
+            fx.stop()
+
+        def conflicted_setup():
+            check(flagged == 3, "the second landing was not flagged conflicted (exit %s)" % flagged)
+            check(sides, "the checkout of a conflicted head wrote no .mochi/conflicts/")
+        case("a conflicted head checks out with its sides", conflicted_setup)
+
+        def falls_back():
+            check(after > before,
+                  "a conflicted checkout kept its own bytes as the base dictionary "
+                  "instead of asking the canonical endpoint")
+            # The canonical endpoint refuses a conflicted numbered base, so no cache is
+            # the correct outcome -- exactly what the unchanged path did.
+            check(not cached, "a dictionary was cached for a conflicted base")
+        case("a conflicted checkout takes the canonical path, not its own bytes", falls_back)
 
     if FAILED:
         print("wsnew_phase_test: %d case(s) failed: %s" % (len(FAILED), ", ".join(FAILED)))

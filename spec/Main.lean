@@ -1949,6 +1949,45 @@ private def fetchStatusBasis (url : String) (n : Nat) (deadline : Option Nat) :
   let some (k, fs) := Mochi.Remote.StatusRefs.basisB.decode b | return none
   return if k == n then some (k, fs) else none
 
+/-- The dictionary a checkout just delivered, read off the reply's own write
+actions. `workspace new` fetched the base twice: once as the checkout, and
+again as `/api/cli/basis/N`, whose answer is the same bytes -- 11 MB and 2.4 s
+of a 10.7 s command on production (2026-12-23). These bytes are still a
+canonical server read, the reply the daemon built from its own snapshot, and
+not an inference from the files on disk, a timestamp or conflict output, which
+is what `fetchStatusBasis` refuses to do and still refuses.
+
+A conflicted checkout is not this: for a file whose view has no lines it writes
+one side's bytes at the file's own path and the sides under `.mochi/conflicts/`
+(`fileActsV`), so what landed in the tree is not the base's content. Any write
+under that directory sends this back to the canonical GET, because a dictionary
+that says "unchanged" for a file whose base bytes it has wrong would make
+`workspace status` miss a real edit. -/
+def basisOfCheckout (ws : String) (msB : List Mochi.Remote.ActionB) :
+    Option Mochi.Impl.Fast.WorkspaceB :=
+  let dir := Mochi.Impl.Agent.wsDir ws
+  let under := dir ++ "/"
+  let sides := dir ++ "/.mochi/conflicts/"
+  let depth := (dir.splitOn "/").length
+  if msB.any (fun a => match a with | .write f _ => f.startsWith sides | _ => false) then none
+  else
+    let fs := msB.filterMap fun a => match a with
+      | .write f b =>
+        if f.startsWith under then
+          let parts := (f.splitOn "/").drop depth
+          if parts.isEmpty || parts.contains ".mochi" then none else some (parts, b)
+        else none
+      | _ => none
+    if fs.isEmpty then none else some fs
+
+/-- Write a dictionary the checkout already delivered, under the base the
+workspace records: the same file and the same encoding `primeStatusBasis`
+writes, without its transfer. -/
+def primeStatusBasisFrom (url ws : String) (fs : Mochi.Impl.Fast.WorkspaceB) : IO Unit := do
+  let b ← readArr (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir ws))
+  let some (.change n) := Mochi.Impl.Agent.Base.parse b.toList | return
+  writeStatusBasis url ws n fs
+
 def primeStatusBasis (url ws : String) : IO Unit := do
   let b ← readArr (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir ws))
   let some (.change n) := Mochi.Impl.Agent.Base.parse b.toList | return
@@ -2208,7 +2247,11 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
       -- A large checkout may exceed the 128 MiB dictionary limit. Skip
       -- speculative transfer. Status still has its usual uncached path.
       if let .wsNew ws .. := cmd then
-        if b.size ≤ 128 * 1024 * 1024 then primeStatusBasis url ws
+        if b.size ≤ 128 * 1024 * 1024 then
+          -- the bytes just delivered, or the canonical GET when they are not the base's
+          match basisOfCheckout ws msB with
+          | some fs => primeStatusBasisFrom url ws fs
+          | none => primeStatusBasis url ws
       -- C27-R-modes: the bits and symlinks the checkout could only write down
       match cmd with
       | .wsNew ws .. | .wsView ws _ | .refresh ws .. =>
