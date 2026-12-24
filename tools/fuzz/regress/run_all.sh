@@ -85,6 +85,39 @@ if [ ! -x "$RG_M" ] || [ ! -x "$RG_D" ]; then
   exit 1
 fi
 
+# PER-GATE CHECKPOINTING, keyed by the CONTENT HASH of the tree under test.
+#
+# The auto-merge's join runs this whole suite on the joined tree, and on 2026-12-24 it was
+# KILLED at its 30 min TimeoutStartSec partway through -- 31 min of CPU and a complete set
+# of finished gates, thrown away, and the retry started again from nothing. With a
+# checkpoint a kill costs only the gate that was in flight.
+#
+# Keyed by CONTENT, not by (baseline, heads): a verdict carried over to a tree that is not
+# byte-identical would certify something that was never tested. Any difference in the
+# tree -- a different merge resolution, a regenerated file -- gives a different key and
+# the checkpoint is simply ignored. .lake and .mochi are excluded: build output and store
+# metadata are not what the gates test, and including them would change the key on every
+# rebuild and make the checkpoint useless.
+#
+# Opt-in: without MOCHI_REGRESS_CHECKPOINT nothing is read or written and this behaves
+# exactly as it did. checked_merge.py sets it for the join, which is where kills happen.
+RG_CKPT=${MOCHI_REGRESS_CHECKPOINT:-}
+RG_TREE=
+if [ -n "$RG_CKPT" ]; then
+  RG_TREE=$(cd "$RG_ROOT" && find . -type f \
+      ! -path './spec/.lake/*' ! -path './.mochi/*' ! -path '*/__pycache__/*' \
+      -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+  if [ -z "$RG_TREE" ]; then
+    echo 'FAIL: could not hash the tree for the checkpoint; refusing to reuse anything' >&2
+    exit 1
+  fi
+  if [ -f "$RG_CKPT" ] && [ "$(head -1 "$RG_CKPT" 2>/dev/null)" = "tree $RG_TREE" ]; then
+    echo "fuzz regressions: resuming from $RG_CKPT ($(grep -cE '^(done|xfail) ' "$RG_CKPT" 2>/dev/null) gate(s) already finished on this exact tree)"
+  else
+    printf 'tree %s\n' "$RG_TREE" > "$RG_CKPT"
+    echo "fuzz regressions: checkpointing to $RG_CKPT (tree ${RG_TREE%"${RG_TREE#??????????}"}...)"
+  fi
+fi
 RG_PASS=0; RG_EXPECTED=0; RG_FAIL=0; RG_TOTAL=0
 for RG_SCRIPT in "$RG_DIR"/*.sh; do
   [ -f "$RG_SCRIPT" ] || continue
@@ -92,13 +125,36 @@ for RG_SCRIPT in "$RG_DIR"/*.sh; do
   [ "$RG_NAME" != run_all.sh ] || continue
   RG_TOTAL=$((RG_TOTAL + 1))
   RG_BUG=$(awk -v script="$RG_NAME" '$1 == script { print $2 }' "$RG_WORK/known")
+  # Already finished on this exact tree: nothing it could say would be new. A pass and a
+  # registered reproduction are recorded SEPARATELY and replayed into their own branch --
+  # counting an expected failure as a pass would both miscount the tally and hide an XPASS,
+  # which this suite treats as red.
+  if [ -n "$RG_CKPT" ] && grep -qx "done $RG_NAME" "$RG_CKPT" 2>/dev/null; then
+    echo "PASS: $RG_NAME (checkpointed)"
+    RG_PASS=$((RG_PASS + 1))
+    continue
+  fi
+  if [ -n "$RG_CKPT" ] && grep -qx "xfail $RG_NAME" "$RG_CKPT" 2>/dev/null; then
+    echo "still failing as expected: $RG_NAME ($RG_BUG) (checkpointed)"
+    RG_EXPECTED=$((RG_EXPECTED + 1))
+    continue
+  fi
   RG_CODE=0
+  # Time every gate. The suite grew past the auto-merge's 30 min TimeoutStartSec on
+  # 2026-12-24 and the join was KILLED partway through, throwing away a complete run --
+  # and nothing recorded where the time went, so the first question (which gates cost it?)
+  # could not be answered from any existing output.
+  RG_T0=$(date +%s)
   # Never inherit a production remote, token or automatic upgrade into fixtures.
   (unset MOCHI_REMOTE MOCHI_TOKEN MOCHI_AUTO_UPGRADE MOCHI_UPGRADED MOCHI_MAPPED MOCHI_FOOTPRINT MOCHID_FOOTPRINT
    sh "$RG_SCRIPT" "$RG_M" "$RG_D") >"$RG_WORK/case.log" 2>&1 || RG_CODE=$?
+  RG_SECS=$(( $(date +%s) - RG_T0 ))
+  printf '%s %s\n' "$RG_SECS" "$RG_NAME" >> "$RG_WORK/times"
   if [ -n "$RG_BUG" ]; then
     if [ "$RG_CODE" = 1 ] && grep -q '^REPRODUCED:' "$RG_WORK/case.log"; then
-      echo "still failing as expected: $RG_NAME ($RG_BUG)"
+      echo "still failing as expected: $RG_NAME ($RG_BUG) (${RG_SECS}s)"
+      # Also final for this tree: it reproduced the bug it is registered for.
+      [ -n "$RG_CKPT" ] && printf 'xfail %s\n' "$RG_NAME" >> "$RG_CKPT"
       RG_EXPECTED=$((RG_EXPECTED + 1))
       continue
     fi
@@ -108,7 +164,8 @@ for RG_SCRIPT in "$RG_DIR"/*.sh; do
       echo "FAIL: known regression did not reproduce its bug: $RG_NAME ($RG_BUG), exit $RG_CODE" >&2
     fi
   elif [ "$RG_CODE" = 0 ]; then
-    echo "PASS: $RG_NAME"
+    echo "PASS: $RG_NAME (${RG_SECS}s)"
+    [ -n "$RG_CKPT" ] && printf 'done %s\n' "$RG_NAME" >> "$RG_CKPT"
     RG_PASS=$((RG_PASS + 1))
     continue
   else
@@ -117,6 +174,12 @@ for RG_SCRIPT in "$RG_DIR"/*.sh; do
   cat "$RG_WORK/case.log" >&2
   RG_FAIL=$((RG_FAIL + 1))
 done
+if [ -s "$RG_WORK/times" ]; then
+  echo "fuzz regressions: total $(awk '{s+=$1} END {print s}' "$RG_WORK/times")s; slowest gates:"
+  sort -rn "$RG_WORK/times" | head -10 | while read -r RG_S RG_N; do
+    printf '  %6ss  %s\n' "$RG_S" "$RG_N"
+  done
+fi
 if [ "$RG_TOTAL" = 0 ]; then
   echo 'FAIL: no regression scripts found' >&2
   exit 1

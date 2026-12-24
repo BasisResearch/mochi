@@ -94,6 +94,39 @@ systemctl start --no-block mochi-suite@mochi.service 2>/dev/null \
 sh /srv/mochid-src/tools/site/mochid/install-lean-versions.sh || echo "*** the nightly Lean-version check did not install: run install-lean-versions.sh"
 # and the build-cache fill after landings (C15a-D1), also never stopping a deploy
 sh /srv/mochid-src/tools/site/mochid/install-build-cache.sh || echo "*** the build-cache fill did not install: run install-build-cache.sh"
+# REFRESH THE OPERATOR'S OWN COPY OF THESE TOOLS FROM THE TREE JUST DEPLOYED.
+#
+# The box deploys with /root/deploy-tools/deploy-from-mochi.sh, not the tree's copy, and
+# nothing kept the two in step: on 2026-12-24 the box's pair was still Dec 17's, so the
+# regression-suite gate added to the tree (C31-R-suite-per-head) had no effect on the 2066
+# deploy at all -- no --suite, no install-suite, no mochi-suite unit. The version check at
+# the top of this script does NOT catch that: it compares this script with the helper
+# BESIDE IT, so a stale pair agrees with itself and passes.
+#
+# Replaced by install+mv, which swaps the directory entry rather than rewriting the file,
+# so the shell executing this very script keeps reading the bytes it opened. The new copy
+# therefore takes effect on the NEXT deploy, which is also why this says plainly what it
+# changed: a gate added to the tree is one deploy behind until that happens.
+refresh_tools() {
+  rt_src=$1; rt_dst=$DEPLOY_TOOLS; rt_said=0
+  [ -d "$rt_dst" ] || return 0
+  for rt_f in deploy-from-mochi.sh head-view.py; do
+    [ -f "$rt_src/$rt_f" ] || continue
+    if ! cmp -s "$rt_src/$rt_f" "$rt_dst/$rt_f"; then
+      install -m 755 "$rt_src/$rt_f" "$rt_dst/$rt_f.new" && mv "$rt_dst/$rt_f.new" "$rt_dst/$rt_f" || {
+        echo "*** could not refresh $rt_dst/$rt_f from the deployed tree; do it by hand" >&2; continue; }
+      cmp -s "$rt_src/$rt_f" "$rt_dst/$rt_f" || {
+        echo "*** $rt_dst/$rt_f is not the file in the tree after copying it" >&2; continue; }
+      echo "*** refreshed $rt_dst/$rt_f from the deployed tree (it was stale)"
+      rt_said=1
+    fi
+  done
+  [ "$rt_said" = 1 ] && echo "*** the refreshed deploy tools take effect on the NEXT deploy, not this one"
+  return 0
+}
+# $B.new is gone by here (line 62): the checkout was moved to $B/src, which is what
+# /srv/mochid-src links to and what install-statements.sh and install-suite.sh read.
+refresh_tools "$B/src/tools/site/mochid"
 echo "deployed Mochi revision $build (numbered checkout $n; no merge published)"
 if [ "$vold" != "$vnew" ]; then
   echo "*** THE WIRE PROTOCOL CHANGED (version ${vold:-?} -> ${vnew:-?}): old clients are refused with"

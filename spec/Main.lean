@@ -1490,14 +1490,26 @@ def forgeGet (url : String) (limit : Array String := #[]) : IO (Except String By
       unreachableHint err text)
   catch e => return .error s!"error: {e}\n"
 
+/-- A server's identity for as long as this process runs (C31-R-wsnew-span). A
+`workspace new` asked for it twice -- once to guard the command against the wrong
+project, once to record which project served the URL -- and each ask is a fresh
+HTTPS connection: 0.42 s for a reply the daemon spends 4 ms on, nearly all of it
+DNS, TCP and TLS. An identity does not change under a running command, so the
+second ask is the same answer. Only an answer is kept: a failure may be transient
+and is asked again, exactly as before. -/
+initialize projectIdSeen : IO.Ref (List (String × String)) ← IO.mkRef []
+
 /-- C27-R-project-id: ask a server for its own identity (`URL/api/project`). `none` from a
 server too old to answer, which is why `ProjectGuard.mismatch` falls back to the URL. -/
 def projectIdOf (url : String) (limit : Array String := #[]) : IO (Option String) := do
+  if let some v := (← projectIdSeen.get).lookup url then return some v
   match ← forgeGet s!"{url}/api/project" limit with
   | .ok b =>
     let t := (String.fromUTF8? b).getD ""
     let t := t.trimAscii.toString
-    return if t.isEmpty then none else some t
+    if t.isEmpty then return none
+    projectIdSeen.modify fun m => (url, t) :: m
+    return some t
   | .error _ => return none
 
 /-- The CLI read endpoints can return arbitrary file bytes. Keep stdout binary;

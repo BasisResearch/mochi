@@ -433,7 +433,10 @@ def main (args : List String) : IO Unit := do
       let (s, rows) ← IO.ofExcept (loadRowsB o l)
       let lh := l.foldl (fun r a => mixHash r (hash a)) 7
       let body := String.join (rows.map fun (n, fs) => s!"{n} {String.join (fs.map fun f => match f with | .clean => "k" | .conflicted => "c" | .stale => "s")}\n")
-      IO.FS.writeFile (args.getD 4 "/tmp/c27-land-whole.flags") (s!"mochi-flags 1 {l.size} {lh} {s.main.size}\n"++body)
+      -- `landcost DIR TARGET flags [OUT]`: OUT is argument 3, not 4. It was read at
+      -- index 4, so a path given as `landcost DIR TARGET flags /path` was ignored and
+      -- the table went to /tmp silently.
+      IO.FS.writeFile (args.getD 3 "/tmp/c27-land-whole.flags") (s!"mochi-flags 1 {l.size} {lh} {s.main.size}\n"++body)
       IO.println s!"main={s.main.size} rows={rows.length}"
     return
   let st ← timed "load (setup)" fun _ => do

@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-join-frontier-churn",
+  "title": "A join cannot converge while landings continue: the frontier moved four times during one join, and every prep landing it needs creates another head",
+  "owner": "mem",
+  "state": "open",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "a join of N heads can be prepared and published without the frontier moving under it, either because the checker tolerates a head that arrives mid-run or because there is a declared way to hold the frontier; and preparing a join does not require one landing per head.",
+  "detail": "mem 2026-12-23, from owning the 2028/2031/2032 join that finally published as 2041. || WHAT HAPPENED. The frontier moved under the join four times: [2012,2016,2017] when I cut my first workspace, then [2028,2031,2032] when the lead assigned the join, then [2031,2032,2033], [2031,2033,2034], [2031,2033,2034,2035] and finally [2037,2038,2039,2040]. One join attempt costs a joined Lean build plus five tree-check passes plus the regression suite -- 60 to 110 minutes on this box -- so the frontier changes faster than a join can be prepared. The join only published after the lead FROZE landings fleet-wide. || WHY FREEZING WAS NECESSARY AND NOT SUFFICIENT. checked_merge.py:218-233 checks the joined tree against the baseline AND EVERY PARENT HEAD, and requires an exact empty delta from each. Two parents that disagree about a certified function's meaning therefore make the join unpublishable by any file resolution: resolve to one side and the delta is non-empty against the other. The only route is to make the parents AGREE first, which costs one landing per head -- and each of those landings creates a NEW head, so the join must then name a frontier that did not exist when it was planned. Converging four heads cost SEVEN landings (2033, 2034, 2036, 2037, 2038, 2039, 2040) before the join itself. || AND A HEAD THAT BRANCHED EARLIER RE-OPENS IT. 2035 (p6c) branched from 2032 AFTER my 2034 fix landed but BEFORE it, in lineage terms: it inherited 2025's hoisted staleViaBM and so disagreed with 2031/2033/2034 even though it never touched that file. Its own verdict was green. A green per-head verdict is NOT sufficient for the join, because the join additionally requires an empty delta between the joined tree and each parent, and 2035 was the one parent still carrying the old meaning. That cost a third prep landing (2036) and a second join attempt. || WHAT I WOULD CHANGE. (a) The frontier the join targets should be readable and holdable for the duration of one attempt, or the checker should accept a head that arrives mid-run by re-checking only that head. (b) Converging heads should not need a landing per head: landing identical bytes on N heads is what produced the N-way identical-content conflicts filed as C31-R-identical-sides-conflict. (c) The refusal should name WHICH parent is non-empty in the reply, not only in the log -- I found 2028, then 2035, only by reading the checker's stdout. || MEASUREMENT CAVEAT. All timings here are from a box shared with other fleet agents at load 5 to 21, so the 60-110 minute range is a span, not a mean.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "~/mem-work/join.log, join2.log (refused at parent 2028, then 2035), join5.log (published, EXIT=0, frontier [2037,2038,2039,2040]); joined-check2.json and joined-check3.json show meaning_changed [staleViaB_eq_M] then [] once every parent agreed. Prep landings 2033, 2034, 2036, 2037-2040; join 2041; conflict collapse 2042.",
+  "ord": 190310
+ }
+]

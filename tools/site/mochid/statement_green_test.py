@@ -149,7 +149,12 @@ def run(script, root, bindir, state, **case):
                MOCHI_BIN_DIR=str(bindir), MOCHI_STATEMENTS_DIR=str(state),
                MOCHI_WWW=str(root / "www"), MOCHI_BUILD_CACHE=str(root / "cache"),
                MOCHI_LEAN=str(root / "lean"), LOGS=str(root / "logs"),
-               RERUNS=str(root / "reruns"))
+               RERUNS=str(root / "reruns"),
+               # The settle that closes C31-R-statements-trigger-race waits for the
+               # daemon's view to catch up with the log, and the log here has ALWAYS just
+               # moved, so every run would pay it. Off by default so the cases stay fast;
+               # the one case that is about the race turns it on explicitly.
+               MOCHI_STATEMENTS_SETTLE_TRIES="0")
     env.update({k: str(v) for k, v in case.items()})
     (root / "logs").unlink(missing_ok=True)
     (root / "logs.wsnew").unlink(missing_ok=True)

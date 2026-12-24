@@ -1667,8 +1667,16 @@ def retryBounded (d : Daemon) (P : Pub) (job : Job) (aid start : Nat) : IO Cand 
       match ← d.rowsAt.get with
       | some (g,rows) => pure (if g == P.gen then rows else none)
       | none => pure none
-  if d.prov && usesRows job.req && rows.isNone then
-    logD s!"retry kind={reqKind job.req} ws={reqWs job.req} flags not ready; refused without replay"
+  -- C31-R-conflicts-phases (2): refuse in milliseconds rather than replay. The
+  -- guard used to require `d.prov` (`--hot`), so a daemon without it fell through
+  -- to the replay instead. Measured on a clone at 1,933 changes with no usable
+  -- table, that replay cost 119-123 s and exceeded a 24,000 MB child cap: it does
+  -- not answer, it only takes two minutes to fail. `usesRows` is true for exactly
+  -- `conflicts`, `resolve` and `refresh`. Behaviour change worth stating: where
+  -- rows are unreachable these now fail FAST instead of slowly, a latency win and
+  -- not a capability loss, because the slow path was measured to fail too.
+  if usesRows job.req && rows.isNone then
+    logD s!"retry kind={reqKind job.req} ws={reqWs job.req} flags not ready; refused without replay (prov={d.prov})"
     return .capped "preparation (flags not ready; retry)"
   let memo ← job.memo.get
   let left := Mochi.Remote.ReplanDeadline.remaining start budget (← IO.monoMsNow)
@@ -4900,13 +4908,26 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
   | .error (code,msg) => refuse d c "http" h.target (headReason code) code msg (since := t0)
   | .ok cls =>
     let cls := if compact then Class.read else cls
+    -- C31-R-conflicts-phases: the pre-handler path had no log points, so a
+    -- conflicts request that spent 12.8 s and grew 2.9 GB before its handler
+    -- (whose own stages each measured 0 ms) named no phase, and on the box named
+    -- none at all between arrival and a 120 s refusal. These bracket admission,
+    -- body and publication: everything between the head and the dispatch. The
+    -- socket write is named separately by C31-R-wsnew-span's `send_ms`, but only
+    -- on the `sendAnswer` path -- `serveFootWire`, which conflicts uses, writes
+    -- with `sendCloseB` and is still unnamed.
+    let tSlot ← IO.monoMsNow
     let ran ← withSlot d cls do
+      logD s!"foot: pre {h.target} slot waited ms={(← IO.monoMsNow)-tSlot} cls={reprStr cls}"
       let now ← IO.monoMsNow
       let hard := now+d.L.bodyGraceMs+h.contentLength*1000/d.L.bodyRate
       let some body ← readBodyOr d c h.target h.contentLength d.L.bodyIdleMs hard
           (acc.extract n acc.size) t0
         | pure ()                       -- readBodyOr has answered and journalled it
+      logD s!"foot: pre {h.target} body bytes={body.size} ms={(← IO.monoMsNow)-now}"
+      let tPub ← IO.monoMsNow
       let some P ← f.pub.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
+      logD s!"foot: pre {h.target} publication gen={P.gen} rows={P.rows.isSome} ms={(← IO.monoMsNow)-tPub} since_head_ms={(← IO.monoMsNow)-t0}"
       if h.method == "GET" && h.target == "/api/checked-merge" then
         sendClose c (Http.render (Http.text 200 "mochi checked merge 2\n") (.fail ""))
         return
@@ -5013,11 +5034,26 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
                 endReq d rid h.target "answered"
                 return
         if let .agent (.conflicts json) _ := reqB then
+          -- Each stage is forced and timed in IO, not left in the wire closure: a
+          -- `let` in a compiled do-block is strict, so forcing here is what makes
+          -- the timing attributable. Measured on a 1,933-change clone every stage
+          -- below is 0 ms while the request is 12.8 s, which is how we know the
+          -- cost is past the handler, in the wire/send path.
+          let t0c ← IO.monoMsNow
+          logD s!"foot: conflicts entry rows={P.rows.isSome} rd={(match P.snapshot.rd with | .ok _ => true | .error _ => false)} flat={P.flat.isSome} gen={P.gen}"
           if let (some rows, .ok D) := (P.rows, P.snapshot.rd) then
-            serveFootWire d rid c (fun _ => renderB rt
-              (Mochi.Foot.ConflictsDrops.plan f.keys.get D.reads rows json).reply)
+            let keys := f.keys.get
+            logD s!"foot: conflicts keys forced ms={(← IO.monoMsNow)-t0c}"
+            let t1c ← IO.monoMsNow
+            let reads := D.reads
+            logD s!"foot: conflicts reads forced rows={rows.length} ms={(← IO.monoMsNow)-t1c}"
+            let t2c ← IO.monoMsNow
+            let wire := renderB rt (Mochi.Foot.ConflictsDrops.plan keys reads rows json).reply
+            logD s!"foot: conflicts plan+render bytes={wire.size} ms={(← IO.monoMsNow)-t2c} total_ms={(← IO.monoMsNow)-t0c}"
+            serveFootWire d rid c (fun _ => wire)
             endReq d rid h.target "answered"
             return
+          logD s!"foot: conflicts falls through to the planner (rows or rd absent) ms={(← IO.monoMsNow)-t0c}"
         match reqB with
         | .other (.pull n hash log) =>
           servePullRangesFoot d rid f P.snapshot c rt n hash log

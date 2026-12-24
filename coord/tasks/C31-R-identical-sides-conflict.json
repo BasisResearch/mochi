@@ -1,0 +1,20 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-identical-sides-conflict",
+  "title": "A merge records a conflict when every side is byte-identical: four sides, one md5, three files on the 2041 join",
+  "owner": "mem",
+  "state": "open",
+  "blocked_on": "",
+  "dep": [
+   "C31-R-join-frontier-churn"
+  ],
+  "crit": false,
+  "done_when": "a merge whose sides for a path are byte-identical records no conflict for that path, so converging heads by landing the same content on each does not leave conflicts behind; with a regression that lands identical bytes on two heads, joins them, and asserts the path is clean.",
+  "detail": "mem 2026-12-23, found on the 2041 join and cleaned up in 2042. || WHAT HAPPENED. Converging four heads required landing IDENTICAL bytes on each of them (the only route the checker leaves, see C31-R-join-frontier-churn). The join then recorded a four-way conflict on each of the three files, although nothing disagreed. Measured in a fresh workspace on 2041, every side of every file is the same object: spec/Mochi/Hot/LandHB.lean sides .2031 .2034 .2036 .2038 all md5 24c238ed3913; spec/Mochi/Shell/Disk.lean sides .2037 .2038 .2039 .2040 all d7d68a397dc0; tools/site/mochid/auto_checked_merge.py sides .2037 .2038 .2039 .2040 all 61758f276edd. Disk.lean was CLEAN before the prep landings and conflicted after, purely because four heads each wrote the same bytes to it. || CONSEQUENCE. `mochi show PATH` answers `is conflicted on main` for a path whose content is not in doubt, so the file cannot be read by the documented means, and a view workspace reports `this workspace has its first side only`. The deploy was held on it. Clearing it cost an extra change (2042) that adjudicated nothing -- all three resolutions chose content already identical on every side. || WHY IT MATTERS BEYOND MY MISHAP. The prep route is currently the ONLY way to make two heads agree about a certified function's meaning, because the joined-tree check demands an exact empty delta against every parent. So any agent converging heads will land identical bytes on several of them and will hit this. The fix is in the merge: sides that are byte-identical are not a conflict. || NOT THE SAME AS THE TREE-CONFLICT CASE. This is a line/content conflict on ONE inode (the tree showed a single entry per path, `clean: false`), not two inodes at one place, so TreeGate and the C31-R-tree-gate-early work are unrelated.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "ws/mem-fix41/.mochi/conflicts/ at base 2041: twelve side files, three distinct md5s, one per path. Tree walk of /api/forge/tree over all 4,386 files: dirty=3 before 2042, dirty=0 after. Join log ~/mem-work/join5.log lines 22605-22610 ('this workspace has its first side only ... C31-G11').",
+  "ord": 190330
+ }
+]

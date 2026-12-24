@@ -49,18 +49,32 @@ if cmd == 'mochi':
         base = {'view': s.get('marker', s['heads'])} if b == 'head' else s.get('numbered_marker', at)
         (root / '.mochi/base').write_text('view' + ''.join(' ' + str(i) for i in base['view']) if isinstance(base, dict) else str(base))
         (root / 'spec/Mochi').mkdir(parents=True)
-        (root / 'spec/Mochi.lean').write_text('-- test')
+        # The nodes this double produces are `model.json`, so the MODEL must live in the
+        # .lean tree as well: the real `tree-nodes` derives its output from the .lean
+        # sources, and a double whose output depends on a file outside them cannot stand
+        # in for it once a caller reasons about which files the nodes depend on
+        # (C31-R-statements-unchanged-lean). Same bytes, now also where they belong.
+        (root / 'spec/Mochi.lean').write_text('-- test\n-- ' + json.dumps(data))
         (root / 'spec/lean-toolchain').write_text('test:lean')
         (root / 'spec/model.json').write_text(json.dumps(data))
         os.utime(root / 'spec/model.json', (10, 10))
         (root / 'spec/pinned').write_text('\n'.join('approve ' + x for x in s.get('approve', [])))
+        # `move_on_build` is this double's CLOCK for "a landing arrived during the run",
+        # and it ticked only on `lake`. A run that reuses the baseline's nodes never
+        # builds, so the clock never ticked and the scenario could not be reached at all
+        # (C31-R-statements-unchanged-lean). The checkout happens on every path, so tick
+        # here too; writing the same state twice is idempotent.
+        if s.get('move_on_build'):
+            (p / 'state.json').write_text(json.dumps(s['move_on_build']))
         print(json.dumps(dict(ok=True, base=base, conflicted=s.get('conflicted', []))))
     sys.exit(0)
 if cmd == 'lake':
+    with (p / 'builds').open('a') as f: f.write('lake\n')
     if s.get('move_on_build'):
         (p / 'state.json').write_text(json.dumps(s['move_on_build']))
     sys.exit(s.get('build_exit', 0))
 if a[0] == 'tree-nodes':
+    with (p / 'extractions').open('a') as f: f.write('tree-nodes\n')
     src = pathlib.Path(a[1]); out = pathlib.Path(a[3])
     out.write_text((src / 'model.json').read_text())
     pathlib.Path(str(out) + '.decls').write_text('written declarations')
@@ -226,6 +240,52 @@ class StatementCheck(unittest.TestCase):
         self.assertFalse((self.work / 'green.json').exists())
         self.assertEqual(self.run_check()['at'], 2)
         self.assertEqual(self.green()['at'], 2)
+
+    def counts(self):
+        """How much Lean work the run did: builds and nodes extractions."""
+        def n(name):
+            f = self.root / name
+            return len(f.read_text().splitlines()) if f.exists() else 0
+        return n('builds'), n('extractions')
+
+    def test_unchanged_lean_tree_reuses_nodes_instead_of_extracting_them(self):
+        """C31-R-statements-unchanged-lean: a head whose Lean tree is byte-identical to
+        green's gets green's nodes, without a build or an extraction.
+
+        Six of the eight landings 2061-2068 changed no `.lean` at all -- board items,
+        docs, the box scripts -- and each paid for a full extraction. Measured on a
+        current build of the real tree: `leanfacts tree-nodes` is 59.1 s for 70,225
+        constants and a 195 MB nodes file, against 0.6 s for an already-warm
+        `lake build`. So the extraction IS the cost, and it was being paid to re-derive
+        bytes the baseline already held."""
+        self.state(1781, {'T': 'same'})
+        self.run_check()
+        self.assertEqual(self.green()['at'], 1781)
+        before = self.counts()
+        # A later head with the SAME Lean tree: a docs-only or board-only landing.
+        self.state(1784, {'T': 'same'})
+        v = self.run_check()
+        self.assertEqual(v['at'], 1784)
+        self.assertTrue(v['ok'], v)
+        self.assertTrue(v.get('unchanged_lean'), v)
+        self.assertEqual(self.counts(), before,
+                         'the run built or extracted nodes for a tree identical to green')
+        self.assertEqual(self.green()['at'], 1784, 'green must still advance onto it')
+
+    def test_changed_lean_tree_is_still_extracted(self):
+        """The converse, so the skip cannot be vacuous: a head whose tree differs does
+        the work. Without this, a bug that always skipped would pass the case above."""
+        self.state(1781, {'T': 'first'})
+        self.run_check()
+        before = self.counts()
+        # A different tree is a different nodes file, which this double's comparator
+        # reports as a changed statement set -- red, exit 1. What matters here is only
+        # that the extraction HAPPENED.
+        self.state(1784, {'T': 'second'})
+        v = self.run_check(False)
+        self.assertFalse(v.get('unchanged_lean'), v)
+        self.assertGreater(self.counts()[1], before[1],
+                           'a changed Lean tree must still be extracted')
 
     def test_head_moves_while_building(self):
         self.state(1781, {'T': 'original'}); self.run_check()

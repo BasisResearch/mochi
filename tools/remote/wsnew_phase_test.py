@@ -15,6 +15,7 @@ Cases report every failure and run every case, rather than aborting at the
 first (C31-R-statements-across-runs).
 """
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -24,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / "spec/.lake/build/bin"
@@ -35,6 +37,8 @@ PHASES = ("queue_ms", "dispatch_ms", "plan_ms", "wait_ms", "replan_ms", "commit_
 # store that remainder is about 1 ms, so this is 50x headroom and still tight
 # enough that dropping a phase from the line fails here.
 SLACK_MS = 50
+# What the dispatch of a workspace new may spend on a production-sized audit log.
+DISPATCH_BUDGET_MS = 600
 
 FAILED = []
 
@@ -169,6 +173,13 @@ class Fixture:
         check(p.returncode == 0, (args, p.returncode, (p.stdout + p.stderr)[-400:]))
         return p.stdout + p.stderr
 
+    def project_id(self):
+        """What the daemon says its project is, asked directly."""
+        req = urllib.request.Request(self.url + "/api/project",
+                                     headers={"Authorization": "Bearer " + self.env["MOCHI_TOKEN"]})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.read().decode("utf8", "replace").strip()
+
     def land(self, ws, agent, intent):
         """Exit 3 is a flagged (conflicted) landing, which this gate wants."""
         p = subprocess.run([self.client, "land", "--agent", agent, "--intent", intent, ws,
@@ -188,6 +199,16 @@ class Fixture:
         return rows
 
 
+def audit_log(pairs, pad):
+    """An audit log of production's shape: ~2.2 KB a line, a new and an rm each."""
+    out = []
+    for i in range(pairs):
+        for event in ("workspace_new", "workspace_rm"):
+            out.append(json.dumps({"ts": 1000 + i, "event": event, "workspace": "old%d" % i,
+                                   "note": "x" * pad}, separators=(",", ":")))
+    return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mochi", default=os.environ.get("MOCHI", str(BIN / "mochi")))
@@ -203,6 +224,12 @@ def main():
             # C31-R-wsnew-basis: the checkout already carries the base, so the
             # 11 MB /api/cli/basis/N GET must not happen at all.
             basis_after_new = len(fx.requests("status-basis"))
+            # C31-R-wsnew-span: the server's identity was asked for twice, once to
+            # guard the command and once to record it, each a fresh HTTPS connection.
+            projects_after_new = len(fx.requests("project"))
+            recorded = (fx.ws("w1") / ".mochi/project").read_text().strip() \
+                if (fx.ws("w1") / ".mochi/project").exists() else None
+            served = fx.project_id()
             cache = fx.ws("w1") / ".mochi/status-basis"
             derived = cache.read_bytes() if cache.exists() else None
             # Make the client take its old path for the same workspace and base:
@@ -246,6 +273,18 @@ def main():
             check(rows, "no request line to read")
             check(int(rows[0]["reply_kb"]) > 0, "a checkout reply of 0 KB: %r" % rows[0])
         case("the line reports the reply size", sized)
+
+        def asked_once():
+            check(projects_after_new == 1,
+                  "the server's identity was asked for %d times in one command; it cannot "
+                  "change under a running command" % projects_after_new)
+        case("one command asks the server's identity once", asked_once)
+
+        def still_recorded():
+            check(recorded is not None, "the workspace recorded no project")
+            check(recorded == served,
+                  "the workspace recorded %r but the server serves %r" % (recorded, served))
+        case("the workspace still records which project served it", still_recorded)
 
         def no_round_trip():
             check(basis_after_new == 0,
@@ -317,6 +356,34 @@ def main():
             # the correct outcome -- exactly what the unchanged path did.
             check(not cached, "a dictionary was cached for a conflicted base")
         case("a conflicted checkout takes the canonical path, not its own bytes", falls_back)
+
+    # The name-reservation check reads and parses the whole audit log on the
+    # dispatch of every workspace new. On production's 13 MB, 6,021-line log that
+    # was 746 ms (p50) of a budget of 5 s, because every line was parsed twice.
+    with tempfile.TemporaryDirectory(prefix="wsnew-guard-") as tmp:
+        fx = Fixture(Path(tmp), a.mochi, a.mochid)
+        (fx.store / ".mochi/events.jsonl").write_text(audit_log(3000, 2100))
+        log_mb = (fx.store / ".mochi/events.jsonl").stat().st_size / 1048576
+        fx.start()
+        try:
+            for w in ("g1", "g2", "g3"):
+                fx.run("workspace", "new", w, "--base", "head")
+            guard_rows = fx.requests("agent:workspace-new")
+        finally:
+            fx.stop()
+
+        def guard_budget():
+            check(len(guard_rows) == 3, "want three checkouts, got %d" % len(guard_rows))
+            worst = max(int(r["dispatch_ms"]) for r in guard_rows)
+            # Parsing each line once: 394-403 ms here for 12.4 MB. Parsing them
+            # twice, as before, was 782-805 ms, so this catches that regression.
+            # The headroom is 1.5x, which is thin for a slower machine; raise the
+            # budget rather than the parse count if it ever trips.
+            check(worst <= DISPATCH_BUDGET_MS,
+                  "dispatch spent %d ms on a %.1f MB audit log (budget %d ms); the "
+                  "reservation check is reading it more than once"
+                  % (worst, log_mb, DISPATCH_BUDGET_MS))
+        case("the name-reservation check reads the audit log once", guard_budget)
 
     if FAILED:
         print("wsnew_phase_test: %d case(s) failed: %s" % (len(FAILED), ", ".join(FAILED)))

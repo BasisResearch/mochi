@@ -17,6 +17,47 @@ def registry (log : String) : Option (List Workspaces.Row) :=
   if (log.splitOn "\n").all (fun l => l.trimAscii.isEmpty || (parse l.toList).isSome)
   then some (Workspaces.rows log) else none
 
+/-- `registry` parses every line of the log twice -- once to decide the log is
+well formed, once to build the rows -- and each `parse l.toList` materialises the
+line as a list of characters. On production's 13 MB, 6,021-line event log that
+cost 746 ms (p50) on the dispatch of every `workspace new`, which is what
+`dispatch_ms` measures and the only thing in that span that costs anything:
+with an empty log the same dispatch is 0 ms, with a 13.0 MB one 782-805 ms.
+One pass over the lines decides both. -/
+def registryGo : List String → List Workspaces.Row → Option (List Workspaces.Row)
+  | [], rs => some rs
+  | l :: ls, rs =>
+    match Forge.Json.parse l.toList with
+    | some e => registryGo ls (Workspaces.step rs e)
+    | none => if l.trimAscii.isEmpty then registryGo ls rs else none
+
+def registryOnce (log : String) : Option (List Workspaces.Row) :=
+  registryGo (log.splitOn "\n") []
+
+theorem registryGo_eq (ls : List String) (rs : List Workspaces.Row) :
+    registryGo ls rs =
+      if ls.all (fun l => l.trimAscii.isEmpty || (Forge.Json.parse l.toList).isSome)
+      then some ((ls.filterMap (fun l => Forge.Json.parse l.toList)).foldl Workspaces.step rs)
+      else none := by
+  induction ls generalizing rs with
+  | nil => simp [registryGo]
+  | cons l ls ih =>
+    simp only [registryGo, List.all_cons, List.filterMap_cons]
+    split
+    · next e hp => simp [hp, ih]
+    · next hp =>
+      by_cases hb : l.trimAscii.isEmpty = true
+      · simp [hp, hb, ih]
+      · simp [hp, hb]
+
+/-- The same registry, one parse a line. -/
+@[csimp] theorem registry_eq_registryOnce : @registry = @registryOnce := by
+  funext log
+  unfold registryOnce
+  rw [registryGo_eq]
+  unfold registry Workspaces.rows
+  rfl
+
 def message (ws : String) : String :=
   s!"workspace {ws} is already reserved in this store by an existing holder; choose a different name, or use --adopt (or --from WS) to reuse it explicitly"
 
@@ -109,6 +150,10 @@ def adoptsTarget (target : String) : Bool :=
 #guard !adoptsTarget "/api/v1"
 #guard !adoptsTarget "/api/v1?mochi-adopt=0"
 #guard registry "not-json\n" == none
+#guard registryOnce "not-json\n" == none
+#guard registryOnce "" == registry ""
+#guard registryOnce "{\"event\":\"workspace_new\",\"workspace\":\"x\"}\n"
+  == registry "{\"event\":\"workspace_new\",\"workspace\":\"x\"}\n"
 #guard ((registry "{\"event\":\"workspace_new\",\"workspace\":\"x\"}\n").map
   (active · "x")) == some true
 
@@ -120,4 +165,6 @@ def adoptsTarget (target : String) : Bool :=
 #print axioms runOn_fresh_eq
 #print axioms registered_active
 #print axioms removed_inactive
+#print axioms registryGo_eq
+#print axioms registry_eq_registryOnce
 end Mochi.Impl.Agent.WsNewGuard

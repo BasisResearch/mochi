@@ -21,6 +21,7 @@ import fcntl
 import hashlib
 import json
 import os
+import shutil
 import signal
 from pathlib import Path
 import subprocess
@@ -233,6 +234,19 @@ def while_restarting(attempt, what):
             time.sleep(delay)
 
 
+def log_state():
+    """The store log's (size, mtime_ns), or None if it cannot be read.
+
+    The path unit fires on this FILE, but the frontier comes from the DAEMON, and the two
+    are not in step: the file is appended before the daemon's published view catches up.
+    """
+    try:
+        s = (Path(store) / '.mochi/log').stat()
+        return (s.st_size, s.st_mtime_ns)
+    except OSError:
+        return None
+
+
 def log_changes():
     '''`mochi log`, retried while the daemon is restarting (see `while_restarting`).'''
     return while_restarting(lambda: remote(['log']), 'mochi log failed')
@@ -370,7 +384,43 @@ def digest(path):
     return h.hexdigest()
 
 
-def save_green(head, out):
+
+def lean_digest(src):
+    """A hash of everything `leanfacts tree-nodes` reads out of a checkout.
+
+    C31-R-statements-unchanged-lean. Six of the eight landings 2061-2068 touched no
+    `.lean` file at all -- board items, docs, these box scripts -- and each one still
+    paid a full statement check. The build is cache-assisted and cheap; `tree-nodes`
+    is not, because it ELABORATES the tree (266 modules, and the C17 note measures
+    7m48s for a cold pass), and that is what 70 to 92 seconds a landing was buying for
+    a change that cannot alter a statement. On a box where the statement check, the
+    build-cache fill and the forge rebuild all fire on every landing, that is the load
+    agents are queued behind.
+
+    `tree-nodes` reads the `.lean` sources and nothing else about the tree, so an
+    identical set of (path, contents) gives an identical nodes file. `pinned`,
+    `lean-toolchain` and `lake-manifest.json` are folded in too: the first is the
+    policy `tree-check` applies and the other two fix the elaborator, so a change to
+    any of them must NOT be treated as an unchanged tree. `.lake` is excluded -- it is
+    build output, not input.
+
+    The digest is a claim about INPUTS. The empty delta follows from them being
+    identical, not from asking `tree-check` again: handed a copy of the baseline's own
+    nodes file it could only answer clean, so it would verify nothing. See the call site.
+    """
+    h = hashlib.sha256()
+    for p in sorted(q for q in src.rglob('*.lean') if '.lake' not in q.parts):
+        h.update(str(p.relative_to(src)).encode())
+        h.update(b'\0')
+        h.update(hashlib.sha256(p.read_bytes()).digest())
+    for name in ('lean-toolchain', 'lake-manifest.json', 'pinned'):
+        q = src / name
+        h.update(name.encode())
+        h.update(b'\0')
+        h.update(hashlib.sha256(q.read_bytes()).digest() if q.is_file() else b'\0' * 32)
+    return h.hexdigest()
+
+def save_green(head, out, tree_sha=None):
     # Never replace either half of the current pair. Only green.json commits it.
     stem = 'green-' + str(head['at']) + '-' + uuid.uuid4().hex
     new = w / (stem + '.nodes')
@@ -379,6 +429,7 @@ def save_green(head, out):
     decls = Path(str(new) + '.decls')
     os.replace(Path(str(out) + '.decls'), decls)
     g = dict(head, schema=2, nodes=new.name, nodes_sha256=digest(new),
+             **({} if tree_sha is None else dict(lean_sha256=tree_sha)),
              decls_sha256=digest(decls))
     atomic(receipt, g)
     compact(public_green, dict(at=head['at'], heads=head['heads'], context=head['context'],
@@ -435,8 +486,9 @@ def baseline():
     with tempfile.TemporaryDirectory(prefix='mochi-statements-') as tmp:
         src = checkout(Path(tmp), numbered=green)
         out = nodes(src, 'recovered')
+        tree_sha = lean_digest(src)
     # Preserve the legacy provenance explicitly; future baselines require a still-sole snapshot.
-    return save_green(dict(past, recovered_from='legacy-connected-green-verdicts'), out)
+    return save_green(dict(past, recovered_from='legacy-connected-green-verdicts'), out, tree_sha)
 
 
 started = time.monotonic()
@@ -469,6 +521,18 @@ try:
     done = settled_contexts()
     all_ok = True
     rounds = 0
+    # C31-R-statements-trigger-race, above: what the log looked like when this run began,
+    # and how long we are willing to wait for the daemon's view to catch up with it.
+    # Every head this run has ATTEMPTED, passed or failed. `done` holds only the ones
+    # that produced a verdict to reuse, so a head whose check FAILED is not in it and
+    # looks fresh on every later look -- which, once the settle below started looking
+    # again, re-checked and re-published the same failing head every few seconds.
+    attempted = set()
+    start_log = seen_log = log_state()
+    started_wall = time.time()
+    settle_window = int(env.get('MOCHI_STATEMENTS_SETTLE_WINDOW_S', '120') or '120')
+    settles = int(env.get('MOCHI_STATEMENTS_SETTLE_TRIES', '4') or '4')
+    settle_wait = int(env.get('MOCHI_STATEMENTS_SETTLE_WAIT_S', '5') or '5')
     while True:
         rounds += 1
         head = main_head()
@@ -481,6 +545,13 @@ try:
             raise RuntimeError('forked main needs an existing verified baseline; refusing self-baselines')
         checked_this_round = list(frontier['heads'])
         for number in frontier['heads']:
+            # A head number fixes its content, so checking it twice in ONE run can never
+            # say anything new. This matters now that the settle below sends the loop
+            # round again: `continue` re-enters here with the same frontier, and without
+            # this the same head was re-checked and re-published every few seconds.
+            if number in attempted:
+                continue
+            attempted.add(number)
             head = dict(at=number, heads=[number], context=None)
             head = main_head(numbered=number)
             # Its number fixes its content and `context` fixes its closure, so a verdict
@@ -515,8 +586,41 @@ try:
             try:
                 with tempfile.TemporaryDirectory(prefix='mochi-statements-') as tmp:
                     src = checkout(Path(tmp), numbered=number)
-                    out = nodes(src, 'new')
-                    if green:
+                    # C31-R-statements-unchanged-lean: a head whose Lean tree is
+                    # byte-identical to the baseline's has, by construction, the
+                    # baseline's `tree-nodes` output, so the delta is the empty one and
+                    # there is nothing for `tree-check` to find. Six of the eight
+                    # landings 2061-2068 changed no `.lean` at all -- board items, docs,
+                    # these box scripts -- and each paid 70-92 s to re-elaborate 266
+                    # modules and re-derive the same bytes, on a box where the statement
+                    # check, the build-cache fill and the forge rebuild all fire on every
+                    # landing and agents queue behind the lot.
+                    #
+                    # `tree-check` is NOT run here, and that is deliberate rather than a
+                    # corner cut: it would be handed a copy of the baseline's own nodes
+                    # file and could only answer clean, so it would verify nothing while
+                    # reading a `build/pinned` that this run never wrote. The claim the
+                    # skip rests on is about INPUTS -- `lean_digest` covers every `.lean`
+                    # plus `pinned`, `lean-toolchain` and `lake-manifest.json` -- and the
+                    # verdict follows from them being identical, not from asking again.
+                    #
+                    # Only ever taken against a baseline that recorded its own digest, so
+                    # a green from before this change builds exactly as it did.
+                    tree_sha = lean_digest(src)
+                    if green and green.get('lean_sha256') == tree_sha:
+                        print('mochi-statement-check: numbered %d has the same Lean tree as '
+                              'green %s (%s); reusing its nodes, not elaborating them'
+                              % (number, green['at'], tree_sha[:12]), flush=True)
+                        out = w / 'unchanged.nodes'
+                        shutil.copyfile(w / green['nodes'], out)
+                        shutil.copyfile(Path(str(w / green['nodes']) + '.decls'),
+                                        Path(str(out) + '.decls'))
+                        verdict = dict(ok=True, unchanged_lean=True, meaning_exact=True,
+                                       statements_changed=[], spec_defs_changed=[],
+                                       approved_changed=[], meaning_changed=[])
+                        rc = 0
+                    elif green:
+                        out = nodes(src, 'new')
                         with (w / 'check.err').open('w') as err:
                             p = run([lf, 'tree-check', str(w / green['nodes']), str(out),
                                      str(w / 'build/pinned')], stdout=subprocess.PIPE, stderr=err,
@@ -529,6 +633,7 @@ try:
                         if rc == 4:
                             verdict['incomparable'] = (w / 'check.err').read_text()[-500:]
                     else:
+                        out = nodes(src, 'new')
                         verdict, rc = dict(ok=True, baseline=True), 0
                     # POLICY-A: a meaning change may be justified by a proved equality to
                     # the stock definition. Asked ONLY when nothing else is wrong -- a changed
@@ -577,7 +682,7 @@ try:
                     # Separate head greens do not attest the joined tree. Only a
                     # checked, still-sole numbered snapshot advances whole-main green.
                     if verdict['ok'] and whole:
-                        green = save_green(head, out)
+                        green = save_green(head, out, tree_sha)
                     publish(verdict, head, base, started, number)
                     done[number] = head['context']
                     all_ok = all_ok and verdict['ok']
@@ -609,8 +714,38 @@ try:
         # Compare the SET of heads, and go round again only for one this run has not
         # recorded. Comparing `at` as well -- as this did -- reruns on ANY landing,
         # including one already covered, which is what looped for ever.
-        fresh = [n for n in moved['heads'] if n not in done]
+        fresh = [n for n in moved['heads'] if n not in done and n not in attempted]
         if not fresh:
+            # C31-R-statements-trigger-race: the run TRIGGERED BY a landing can read a
+            # frontier that does not yet contain it, and the path unit will not fire again
+            # for a change it has already seen. On 2026-12-23 the log moved at 02:36:31,
+            # the unit fired at 02:36:34, and the run printed only 'not re-checking 2064'
+            # and finished -- both of its log reads got the daemon's older view, because a
+            # run that checks nothing makes only two of them and is over in a second. 2066
+            # then had no verdict until the service was started by hand at 03:33.
+            #
+            # So an empty re-read is not proof there is nothing to do. Two things reopen it:
+            #   * the log FILE moved since the frontier was read -- free to detect, and
+            #     conclusive; or
+            #   * the file was already moving when this run began, i.e. we plausibly raced
+            #     the very landing that triggered us. Then wait a little and look again,
+            #     a bounded number of times.
+            now = log_state()
+            if now is not None and now != seen_log:
+                seen_log = now
+                print('mochi-statement-check: the store log moved during round %d; '
+                      'reading the frontier again' % rounds, flush=True)
+                continue
+            raced = (now is not None and start_log is not None
+                     and now[1] >= start_log[1] - settle_window * 1_000_000_000)
+            if settles > 0 and raced:
+                settles -= 1
+                print('mochi-statement-check: the frontier has nothing new, but this run '
+                      'began %.1fs after the log last moved, so it may have raced the '
+                      'landing that triggered it; waiting %ss and looking again (%d left)'
+                      % ((started_wall - now[1] / 1e9), settle_wait, settles), flush=True)
+                time.sleep(settle_wait)
+                continue
             break
         print('mochi-statement-check: main gained %s during round %d (checked %s); '
               'checking the new head(s)' % (fresh, rounds, checked_this_round), flush=True)

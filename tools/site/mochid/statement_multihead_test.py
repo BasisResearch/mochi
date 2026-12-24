@@ -125,6 +125,36 @@ def a_sole_head_still_advances_green_when_already_green(script, root, bindir, st
         "green its only chance to move")
 
 
+def a_landing_the_trigger_raced_is_still_checked(script, root, bindir, state):
+    """C31-R-statements-trigger-race: the run a landing TRIGGERS can read a frontier that
+    does not yet contain it, and the path unit will not fire again for a change it has
+    already seen.
+
+    On 2026-12-23 the store log moved at 02:36:31, the unit fired at 02:36:34, and the run
+    printed only "not re-checking 2064 ... green is already here" and finished -- a run
+    that checks nothing makes only two log calls and is over in a second, and both got the
+    daemon's older view. 2066 then had no verdict until the service was started by hand an
+    hour later.
+
+    MOVE_AFTER=3 is exactly that shape: the new head appears only on the FOURTH log call. An
+    unfixed run makes three (the frontier, the per-head read, the one re-read) and stops."""
+    first = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0)
+    assert first.returncode == 0, (first.returncode, first.stderr[-400:])
+    assert checks_per_head(root) == {1786: 1}, checks_per_head(root)
+    # The second firing reuses 1786 (green is already on it) and so does NO work at all --
+    # and main has meanwhile gained 1787, which the daemon only admits on the third read.
+    second = run(script, root, bindir, state, CASE_AT=1786, CASE_RC=0, BUILD_RC=0,
+                 MOVE_AFTER=3, MOCHI_STATEMENTS_SETTLE_TRIES='2',
+                 MOCHI_STATEMENTS_SETTLE_WAIT_S='0')
+    per = checks_per_head(root)
+    assert 1787 in per, (
+        f"REPRODUCED: the landing that triggered this run was never checked: {per}. The "
+        f"path unit does not fire twice for one change, so that head keeps its verdict "
+        f"only if someone starts the service by hand.")
+    assert per[1787] == 1, f"the raced head was checked more than once: {per}"
+    assert second.returncode == 0, (second.returncode, second.stderr[-400:])
+
+
 if __name__ == "__main__":
     case("a forked main is checked once, not in a loop", forked_main_is_checked_once)
     case("a head added during a run is still checked", a_head_added_during_a_run_is_still_checked)
@@ -132,4 +162,6 @@ if __name__ == "__main__":
     case("a head that failed is re-checked by a later run", a_head_that_failed_is_rechecked_across_runs)
     case("a sole head still advances green when already green",
          a_sole_head_still_advances_green_when_already_green)
-    sys.exit(report("statement_multihead_test", 5))
+    case("a landing the trigger raced is still checked",
+         a_landing_the_trigger_raced_is_still_checked)
+    sys.exit(report("statement_multihead_test", 6))

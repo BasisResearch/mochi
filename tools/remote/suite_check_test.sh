@@ -48,7 +48,8 @@ done
 
 run() {
   MOCHI_BIN_DIR="$T/bin" MOCHI_PROJECTS="$T/reg" MOCHI_WWW="$T/www" \
-  MOCHI_SUITE_WORK="$T/work" MOCHI_TOKEN_FILE="$T/token" \
+  MOCHI_SUITE_WORK="$T/work" MOCHI_TOKEN_FILE="$T/token" MOCHI_SUITE_STORE="$T/store" \
+  MOCHI_SUITE_SETTLE_TRIES="${SETTLE:-1}" MOCHI_SUITE_SETTLE_WAIT_S=0 \
   MOCHI_SUITE_TEST_FAIL="${1:-/nonexistent}" \
   sh "$T/bin/mochi-suite-check" demo
 }
@@ -87,7 +88,23 @@ assert 'wsrm_discards_unlanded.sh' in rows[-1]['failed'], rows[-1]
 PY
 ok "a failing suite is published as a failure, naming the gate"
 
-# 4. a private project writes nothing at all (board H12)
+# 4. C31-R-statements-trigger-race: a run must not conclude from ONE empty frontier that
+#    there is nothing to do. The log FILE is appended before the daemon's published view
+#    catches up, and the path unit never fires twice for one change -- that is how the
+#    statement checker lost 2066 on 2026-12-24 (log 02:36:31, unit 02:36:34, frontier
+#    still the older one, no verdict until the service was started by hand an hour later).
+#    The settle shows in the FIRST run too: once its head is done the frontier is empty.
+grep -q 'may have raced the landing that triggered it' "$T/out1" \
+  || fail "the run exited on the first empty frontier instead of looking again: $(tail -3 "$T/out1")"
+ok "an empty frontier makes the run look again, not exit (the 2066 race)"
+
+# and with the settle disabled it exits at once -- the behaviour that lost 2066
+rm -f "$page"
+SETTLE=0 run > "$T/out5" 2>&1 || fail "the no-settle run exited nonzero"
+grep -q 'may have raced' "$T/out5" && fail "the settle ran although it was disabled"
+ok "and with the settle disabled it exits at once, as it did when 2066 was missed"
+
+# 5. a private project writes nothing at all (board H12)
 { printf 'mochi 7901 kirancodes/mochi main\n'; printf 'demo %s private/repo main private\n' "$PORT"; } > "$T/reg"
 rm -f "$page"
 run > "$T/out4" 2>&1 || fail "the private case should exit 0"

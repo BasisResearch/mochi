@@ -23,7 +23,7 @@ if is_private; then
 fi
 exec python3 - "$BIN" "$NAME" "$PORT" "${MOCHI_WWW:-/var/www/mochi}" \
   "${MOCHI_SUITE_WORK:-/var/lib/mochi/suite}/$NAME" \
-  "${MOCHI_SUITE_DEADLINE_S:-5400}" <<'PY'
+  "${MOCHI_SUITE_DEADLINE_S:-5400}" "${MOCHI_SUITE_STORE:-$STORE}" <<'PY'
 import fcntl
 import json
 import os
@@ -36,7 +36,7 @@ import uuid
 
 # The first argument is the BIN DIRECTORY, as it is for mochi-statement-check -- the
 # client is inside it. Treating it as the executable gave "Permission denied: .../bin".
-bin_dir, name, port, www, work, deadline_s = sys.argv[1:]
+bin_dir, name, port, www, work, deadline_s, store = sys.argv[1:]
 client = str(Path(bin_dir) / 'mochi')
 deadline_s = int(deadline_s)
 w = Path(work).resolve()
@@ -57,6 +57,19 @@ env['MOCHI_AUTOMATION'] = '1'
 env['MOCHI_AUTO_UPGRADE'] = '0'
 for key in ('MOCHI_REMOTE', 'MOCHI_CHECKED_HEAD', 'MOCHI_JOINED_RECEIPT', 'MOCHI_EXPECT_LOG_FILE'):
     env.pop(key, None)
+
+
+def log_state():
+    """The store log's (size, mtime_ns), or None if it cannot be read.
+
+    The path unit fires on this FILE; the frontier comes from the DAEMON, and the two are
+    not in step -- see the settle in main().
+    """
+    try:
+        s = (Path(store) / '.mochi/log').stat()
+        return (s.st_size, s.st_mtime_ns)
+    except OSError:
+        return None
 
 
 def atomic(path, value):
@@ -214,9 +227,38 @@ def main():
     # otherwise never be checked (the 1976/1977 shape the statement checker hit). So look
     # at the log again when a round ends, and go round once more if it moved.
     seen = set()
+    # C31-R-statements-trigger-race, the same race as the statement checker's: the run a
+    # landing TRIGGERS can read a frontier that does not yet contain it, because the log
+    # FILE is appended before the daemon's published view catches up -- and the path unit
+    # never fires twice for one change. The statement checker lost 2066 to this on
+    # 2026-12-24 (log 02:36:31, unit 02:36:34, frontier still the older one) and it had no
+    # verdict until the service was started by hand an hour later. A suite run that finds
+    # every head already verdicted is over in a second, so it is at least as exposed.
+    start_log = seen_log = log_state()
+    started_wall = time.time()
+    settle_window = int(env.get('MOCHI_SUITE_SETTLE_WINDOW_S', '120') or '120')
+    settles = int(env.get('MOCHI_SUITE_SETTLE_TRIES', '4') or '4')
+    settle_wait = int(env.get('MOCHI_SUITE_SETTLE_WAIT_S', '5') or '5')
     while True:
         frontier = [n for n in heads() if n not in seen]
         if not frontier:
+            # An empty frontier is not proof there is nothing to do.
+            now = log_state()
+            if now is not None and now != seen_log:
+                seen_log = now
+                print('mochi-suite-check: the store log moved during this run; '
+                      'reading the frontier again', flush=True)
+                continue
+            raced = (now is not None and start_log is not None
+                     and now[1] >= start_log[1] - settle_window * 1_000_000_000)
+            if settles > 0 and raced:
+                settles -= 1
+                print('mochi-suite-check: nothing new in the frontier, but this run began '
+                      '%.1fs after the log last moved, so it may have raced the landing '
+                      'that triggered it; waiting %ss and looking again (%d left)'
+                      % (started_wall - now[1] / 1e9, settle_wait, settles), flush=True)
+                time.sleep(settle_wait)
+                continue
             break
         done = settled()
         for number in frontier:

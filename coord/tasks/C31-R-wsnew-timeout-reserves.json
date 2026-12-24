@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-wsnew-timeout-reserves",
+  "title": "A client timeout on `workspace new` leaves the name reserved server-side, so the retry of the same command is refused",
+  "owner": "mem",
+  "state": "open",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "a `workspace new NAME` whose client gave up can be retried with the same command and succeed, without the caller having to invent a new name or reach for --adopt by hand, and without weakening the guard that stops one agent reusing another agent's live workspace. With a regression test that kills the client mid-request and then retries.",
+  "detail": "mem 2026-12-23, hit while preparing the 2041 join; the lead asked for it as an item. || WHAT HAPPENS. `mochi workspace new mem-res --base 2034 --remote URL` exceeded the client's time limit and created NOTHING locally -- no ws/mem-res directory, no .mochi/base. The server had nevertheless already registered the name. The identical retry was refused with `workspace mem-res is already reserved in this store by an existing holder; choose a different name, or use --adopt (or --from WS) to reuse it explicitly`. So a client-side timeout leaves a reservation that blocks its own retry, and the agent cannot tell that refusal apart from the real case the guard exists for -- another agent holding the name. || WHY THE GUARD IS RIGHT AND MUST NOT JUST BE LOOSENED. spec/Mochi/Impl/Agent/WsNewGuard.lean reserves every live workspace id in the store's registry until workspace_rm, deliberately: there is no authenticated client identity in the protocol, so without it one agent can silently reuse another's workspace. `refusal` also treats an unreadable or malformed registry as NOT empty, which is the right fail-closed choice. Auto-adopting any retry would hand that protection away, so the fix must not be 'adopt when the name is live'. || THE SHAPE I PROPOSE, to be confirmed against the code before building. The CLIENT records its own intent locally before it sends -- name, base, store id -- and on a retry adds --adopt itself ONLY when that local marker proves the same client made an interrupted attempt for the same name, base and store. The evidence is then the caller's own local state, not a claim about the registry, so the cross-agent guard is untouched: another agent retrying the same name has no such marker and is still refused. An alternative the lead also offered -- have the timeout RELEASE the reservation -- is worse: the server may have completed the creation successfully after the client gave up (the client's own hint says a landing has been answered 25 minutes late on a loaded box), and releasing would then delete a good workspace. || GATE. A regression that starts `workspace new` against a daemon, kills the client before it answers, asserts the retry currently FAILS with the reserved-name refusal (reproducing the bug), then asserts it succeeds after the fix and that the resulting workspace has the requested base and file count. The negative half matters as much: a DIFFERENT client retrying the same name, with no local marker, must still be refused.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "~/mem-work/res.log (EXIT=1, the reserved-name refusal after the first attempt timed out with no local workspace created) and res2.log (the same command under the name mem-res2 succeeded immediately, base 2034, 4386 files), 2026-12-23.",
+  "ord": 190320
+ }
+]

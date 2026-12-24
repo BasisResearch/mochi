@@ -291,7 +291,23 @@ def main():
                 gate = view / "tools/fuzz/regress/run_all.sh"
                 if not gate.is_file():
                     raise RuntimeError("joined tree has no regression gate; no publisher sent")
-                run(["sh", gate], cwd=view, env=env, stdout=sys.stderr)
+                # PER-GATE CHECKPOINT, keyed by the joined tree's CONTENT HASH.
+                #
+                # This runs the whole suite on the joined tree, and on 2026-12-24 systemd
+                # killed it at the 30 min TimeoutStartSec partway through: 31 minutes of
+                # CPU and every finished gate discarded, and the retry began again from
+                # nothing with the same timeout ahead of it. run_all.sh records each
+                # finished gate against the hash of the tree it tested, so a retry on the
+                # same joined tree skips what is done and only the gate that was in flight
+                # is lost. The hash is of the CONTENT: a join that resolves differently,
+                # or any regenerated file, is a different tree and the checkpoint is
+                # ignored rather than certifying something that was never tested.
+                #
+                # The file lives beside the other artefacts of this attempt, so it
+                # survives a kill and is thrown away with the attempt.
+                ckpt = report.with_suffix(report.suffix + ".regress-checkpoint")
+                run(["sh", gate], cwd=view,
+                    env=dict(env, MOCHI_REGRESS_CHECKPOINT=str(ckpt)), stdout=sys.stderr)
             if opts.box_verdicts:
                 # A red verdict published during the build/test window wins.
                 box_green(heads, baseline, opts.box_verdicts, opts.box_history, opts.box_baseline)
