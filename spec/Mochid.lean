@@ -2400,6 +2400,18 @@ bytes `Http.render` renders), with no list of them (C27-R). -/
 def sendCloseB (c : TCP.Socket.Client) (b : ByteArray) : IO Unit := do
   try (c.send b).block; (c.shutdown).block catch _ => pure ()
 
+/-- Send a finished answer and name the socket write (C31-R-wsnew-span). For a
+checkout reply of several megabytes this write is the largest part of the
+request that no phase covered: a production `workspace new` left about 1.8 s of
+its 4.8 s under no name at all, and there was no way to tell it from daemon
+work. `endJob` reads the phase after this returns, so the name is on the line. -/
+def sendAnswer (c : TCP.Socket.Client) (job : Job) (body : ByteArray) : IO Unit := do
+  let from_ ← IO.monoMsNow
+  sendCloseB c body
+  let to_ ← IO.monoMsNow
+  job.phase.modify fun t => t ++ s!" send_ms={to_ - from_}"
+
+
 /-- Send a checkpoint stream frame by frame: the head with the total the frames come to,
 then each frame built, sent and dropped. Neither the daemon nor the client holds the whole
 reply -- `streamOn` folds it into one array and cost the daemon about a gigabyte a request.
@@ -2972,7 +2984,7 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
                   logD s!"a planning attempt ({reqKind job.req}) failed ({e}); it is planned on the commit lane instead"
                   cand.resolve .unplanned
               let _ ← d.jobs.send (← journalQueued d job)
-            sendCloseB c (← IO.wait p.result!)
+            sendAnswer c job (← IO.wait p.result!)
           endJob d rid (← pathRef.get) job
         | _, _ =>
           let rid ← beginReq d (reqKind req) true (reqWs req)
@@ -4426,7 +4438,14 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
 ")))
       workerFoot d f F s none
     | .ok (.ws server bytes) =>
+      -- C31-R-wsnew-span: a `workspace new` left about 1.8 s of its request line
+      -- under no phase at all, so there was no way to tell the daemon's own
+      -- post-plan work from the socket write of a multi-megabyte reply. Name both:
+      -- `acts_ms` here, `send_ms` where the bytes go out.
+      let actsFrom ← IO.monoMsNow
       discard <| performAll server
+      let actsTo ← IO.monoMsNow
+      job.phase.modify fun s => s ++ s!" acts_ms={actsTo - actsFrom} reply_kb={bytes.size / 1024}"
       job.answer.resolve bytes
       workerFoot d f F s none
     | .ok (.plan req p) =>
@@ -5019,12 +5038,12 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
                 try prepareFoot d f P job
                 catch _ => stopFootJob job "preparation" "Planning failed before submission. Nothing written.\n"
               try
-                sendCloseB c (← IO.wait job.answer.result!)
+                sendAnswer c job (← IO.wait job.answer.result!)
                 endJob d rid h.target job
               finally discard <| IO.wait prep
             else
               submitFoot d f P job
-              sendCloseB c (← IO.wait job.answer.result!)
+              sendAnswer c job (← IO.wait job.answer.result!)
               endJob d rid h.target job
             return
           else
