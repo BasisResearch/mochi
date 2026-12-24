@@ -51,6 +51,20 @@ while :; do
     n=0; while [ "$STORE/.mochi-flags" -ot "$STORE/.mochi/log" ] && [ $n -lt 20 ]; do sleep 1; n=$((n + 1)); done
   fi
   S=$(mktemp -d); snapshot "$S"
+  # C31-R-forge-raws-memory: the raw file bytes come from a NUMBERED CHECKOUT, not from
+  # `mochi forge raws`. That query encodes every byte of every live file as its own list
+  # element and holds the whole tree at once: measured on a clone of the live store, 39.9
+  # MB across 4,412 files peaks at 12,055 MB, against 64 MB and 645 ms to read the same
+  # bytes off a checkout -- 188x. The `--daemon` route was meant to avoid the local load
+  # and does not: on this box `forge:raws` is refused at the 120 s read cap, so the build
+  # fell back to the local path on EVERY landing (12 min CPU, 14 G peak per rebuild).
+  # `headws` is the same numbered, read-only checkout every other job here uses, and
+  # forge_site.py falls back to `forge raws` unless the directory holds every live path.
+  RAWFROM=
+  RT=$(mktemp -d)
+  if headws "$RT" raws; then RAWFROM="--raw-from $NAME=$RT/ws/raws"; else
+    echo "mochi-after-land $NAME: no checkout for raw bytes; forge_site.py will read them from \`forge raws\`" >&2
+  fi
   # the index lists every project in registry order: this one built, the others from their summaries
   # Only PUBLIC projects are named on the index: a private project's existence is not
   # published either (board H12). The seventh field is public|private; an older mochid
@@ -62,7 +76,7 @@ while :; do
   # each mochi call capped below the unit's MemoryMax (24G), so one that outgrows it fails alone
   if (cd "$S" && MOCHI_BIN=$SITEBIN MOCHI_CALL_CAP=${MOCHI_CALL_CAP:-20G} python3 "$SRC/tools/forge_site.py" "$B" $specs \
       --title "Mochi forge" --clone "$NAME=$URL" --api "$NAME=$URL" --changes $CAP \
-      --daemon "$NAME=http://127.0.0.1:$PORT" $CACHE $DISK >/dev/null); then
+      --daemon "$NAME=http://127.0.0.1:$PORT" $RAWFROM $CACHE $DISK >/dev/null); then
     if [ "$NAME" = mochi ]; then cat > "$B/forge.html" <<'HTML'
 <!doctype html>
 <meta charset="utf-8">
@@ -83,6 +97,8 @@ HTML
   else
     echo "mochi-after-land $NAME: forge_site.py failed" >&2
   fi
-  rm -rf "$B" "$S"
+  # $RT holds the numbered checkout the raw bytes came from: about 40 MB, removed every
+  # round so it cannot accumulate one tree per landing.
+  rm -rf "$B" "$S" "$RT"
   [ "$(stamp)" = "$before" ] && break
 done

@@ -50,6 +50,10 @@ Usage:
     --api URL          tell the page a live forge serves this base (C18 mochid)
     --api NAME=URL     a project's own live forge (its change pages load a file's hidden
                        lines from URL/api/forge/file-at/C/F to expand a diff's context)
+    --raw-from NAME=DIR  read the project's raw file bytes from a numbered checkout at DIR
+                       instead of `mochi forge raws`, which encodes every byte as a list
+                       element and peaks at 12 GB on a 40 MB tree; falls back to `forge
+                       raws` unless DIR holds every live path
     --daemon NAME=URL  read raws and histories from a project's running mochid (URL without
                        /api) when it is at the snapshot's state; otherwise from `mochi forge`
     --cache NAME=FILE  keep each landed change's diff lines in FILE between builds
@@ -201,6 +205,44 @@ def daemon_reads(url, changes, qs):
     return got
 
 
+def raw_from_tree(tree, paths):
+    """Every live file's bytes read from a NUMBERED CHECKOUT, not from `forge raws`.
+
+    C31-R-forge-raws-memory. `raws` encodes each byte of each live file as its own list
+    element (`Forge/Api.lean`'s `bytesOut : List Nat`, over a `Bytes` that is already a
+    cons list), and the whole tree in one answer. Measured on a clone of the live store:
+    39.9 MB of file content across 4,412 files becomes a 12,055 MB peak -- about 302
+    bytes of heap per source byte -- and all of it exists only so these bytes can be
+    written to `out/raw/<path>`. The daemon route this function replaces is supposed to
+    avoid the local load, but on the box it does not: `forge:raws` there is refused at the
+    120 s read cap (`kind=forge:raws ms=120025 outcome=refused:soft-time`), `fetch`
+    returns None, and the build falls back to the local 14 GB path on EVERY landing
+    (`mochi-mirror@mochi.service: 12min 19s CPU, 14G memory peak`).
+
+    A checkout of the same change holds exactly those bytes, on disk, for about 40 MB.
+    The caller passes the directory and the live paths the bundle names; this returns
+    their bytes, or None if any one of them is missing, so a mismatched or partial tree
+    falls back to the old path rather than publishing a hole. Being NUMBERED is what
+    makes it safe: the change is immutable, where the daemon's live state moves under
+    the build, which is why its own check fails so often.
+    """
+    if not tree or not os.path.isdir(tree):
+        return None
+    out = {}
+    for path in paths:
+        f = os.path.join(tree, path)
+        # Refuse anything that is not a plain file inside the tree: a path that escapes
+        # the checkout, or a symlink pointing out of it, is not this file's bytes.
+        if not os.path.isfile(f) or not os.path.realpath(f).startswith(os.path.realpath(tree) + os.sep):
+            return None
+        try:
+            with open(f, "rb") as fh:
+                out[path] = fh.read()
+        except OSError:
+            return None
+    return out
+
+
 def path_str(p):
     return "/".join(p) if isinstance(p, list) else p
 
@@ -296,7 +338,7 @@ def site_answer(repo, flags, cache, tmp, disk=False):
 
 @contextlib.contextmanager
 def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=None, cache=None,
-           replay=False, disk=False):
+           replay=False, disk=False, raw_tree=None):
     """Every answer one project needs, and a note of anything skipped, as a context manager.
 
     The answer's diff lines stay in a temp file the caller reads one at a time (`Diffs`), so
@@ -308,12 +350,13 @@ def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=Non
     _hold_tmp(tmp)
     try:
         yield _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache,
-                      replay, disk)
+                      replay, disk, raw_tree)
     finally:
         _drop_tmp(tmp)
 
 
-def _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache, replay, disk):
+def _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache, replay, disk,
+            raw_tree=None):
     """gather's answers, with the diff lines left in the file `tmp` its caller owns."""
     notes = []
     # The landings' flags come from mochid's kept table (.mochi-flags) when it is for all of
@@ -351,8 +394,24 @@ def _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache, re
         blame = {}
     raw = {}
     if keep_raw:
-        raw = {path_str(r["path"]): r["raw"] for r in ask("raws")["raws"]
-               if r["raw"] is not None}
+        # EXACTLY the paths `raws` returns bytes for: `filesOut` marks each file clean
+        # (`FileInfo.clean`, i.e. `(src.doc f).isSome`) and `raws` gives `None` for the
+        # rest, so a conflicted file must not pick up a checkout's first side here.
+        # `isinstance` because an answer whose shape we do not recognise must fall back,
+        # not raise: `raw_from_tree` then sees an incomplete path set and returns None.
+        live = [path_str(x["path"]) for x in (b.get("files") or [])
+                if isinstance(x, dict) and x.get("clean") is True]
+        from_tree = raw_from_tree(raw_tree, live) if raw_tree else None
+        if from_tree is not None:
+            raw = from_tree
+            notes.append(f"raw bytes read from the checkout {raw_tree} ({len(raw)} file(s)), "
+                         f"not from `forge raws`")
+        else:
+            if raw_tree:
+                notes.append(f"{raw_tree}: not a complete checkout of this change; "
+                             f"raw bytes read from `forge raws`")
+            raw = {path_str(r["path"]): r["raw"] for r in ask("raws")["raws"]
+                   if r["raw"] is not None}
     else:
         notes.append("--no-raw: no raw files, so README images will not load")
     # with --disk and no daemon at the snapshot's state, from the mapped tables too
@@ -417,7 +476,8 @@ def write_files(out_dir, got):
     bytes, and the whole bundle."""
     stats = {"raw": 0, "hl": 0, "plain": 0, "bundle": 0, "coloured": []}
     for path, nums in got["raw"].items():
-        data = bytes(nums)
+        # `forge raws` gives a list of byte values; a checkout gives the bytes themselves.
+        data = nums if isinstance(nums, (bytes, bytearray)) else bytes(nums)
         stats["raw"] += write_bytes(os.path.join(out_dir, "raw", path), data)
         lines = forge_hl.tokenize(path, data)
         # a Markdown file also carries its fenced code blocks, coloured by the
@@ -488,6 +548,7 @@ def main(argv):
     out_dir, specs, title, descs, api = None, [], "Mochi forge", {}, None
     change_cap, keep_blame, keep_raw, clone, replay = -1, True, True, None, False
     clones, front, daemons, caches, apis, disks = {}, "mochi", {}, {}, {}, set()
+    raw_trees = {}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -514,6 +575,9 @@ def main(argv):
             i += 2
         elif a == "--listed":
             specs.append(("listed",) + tuple(argv[i + 1].split("=", 1))); i += 2
+        elif a == "--raw-from":
+            k, _, v = argv[i + 1].partition("=")
+            raw_trees[k] = v; i += 2
         elif a == "--daemon":
             k, _, v = argv[i + 1].partition("=")
             daemons[k] = v; i += 2
@@ -558,7 +622,8 @@ def main(argv):
         # the diff lines are read inside the block and the file removed when it ends; what the
         # rest of this loop reads from `got` (including the diffs' count) is in memory
         with gather(repo, name, change_cap, keep_blame, keep_raw, daemons.get(name),
-                    caches.get(name), replay, name in disks) as got:
+                    caches.get(name), replay, name in disks,
+                    raw_tree=raw_trees.get(name)) as got:
             here = os.path.join(out_dir, name)
             stats = write_files(here, got)
         # every workspace the store knows and which are stale (docs/disk.md): the
