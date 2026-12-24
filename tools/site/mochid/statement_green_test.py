@@ -27,6 +27,7 @@ from pathlib import Path
 import time
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -156,13 +157,43 @@ def run(script, root, bindir, state, **case):
     return subprocess.run(["sh", str(script)], env=env, capture_output=True, text=True)
 
 
+# Collected, not raised: these cases are INDEPENDENT (each gets a fresh fixture root), and
+# aborting at the first one hides every later fault. That is not hypothetical -- on the box
+# the across-runs reuse had two faults, the first was case 3 of 5, and "52 passed, 1 failed"
+# was read as "the sole-head case passed" when it had never run. Fixing fault 1 made case 5
+# fail for the first time, which is how the green-sticks bug surfaced at all.
+FAILED = []
+
+
+def _why(error):
+    """One line of a failure, so a run's summary stays readable."""
+    text = " ".join(str(error).split())
+    return (text[:300] + "...") if len(text) > 300 else text
+
+
 def case(name, fn):
     script = Path(__file__).resolve().with_name("mochi-statement-check")
-    with tempfile.TemporaryDirectory(prefix="mochi-statement-green-") as tmp:
-        root = Path(tmp).resolve()
-        bindir, state = fixture(root)
-        fn(script, root, bindir, state)
+    try:
+        with tempfile.TemporaryDirectory(prefix="mochi-statement-green-") as tmp:
+            root = Path(tmp).resolve()
+            bindir, state = fixture(root)
+            fn(script, root, bindir, state)
+    except Exception as error:
+        FAILED.append((name, error))
+        print("FAIL:", name, "--", type(error).__name__ + ":", _why(error), flush=True)
+        return False
     print("ok:", name)
+    return True
+
+
+def report(label, total=None):
+    """The verdict for a whole run, after every case has had its turn."""
+    if FAILED:
+        print("%s: %d case(s) FAILED: %s"
+              % (label, len(FAILED), "; ".join(n for n, _ in FAILED)), flush=True)
+        return 1
+    print("%s: ok%s" % (label, "" if total is None else " (%d cases)" % total), flush=True)
+    return 0
 
 
 def published_green(script, root, bindir, state):
@@ -260,7 +291,6 @@ def main():
     case("a run reruns when the log moved during it", reruns_when_the_log_moved)
     case("an unconfirmable head stays green and does not advance it", unconfirmed_is_not_red)
     case("a failing head is named with its reason", failing_head_is_named)
-    print("PASS: 6 green-head cases")
 
 
 def restart_during_checkout_is_retried_not_failed(script, root, bindir, state):
@@ -321,3 +351,4 @@ if __name__ == "__main__":
     case("a restart under the checkout is a retry, not a failed verdict",
          restart_during_checkout_is_retried_not_failed)
     main()
+    sys.exit(report("statement_green_test", 9))

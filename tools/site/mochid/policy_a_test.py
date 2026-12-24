@@ -27,9 +27,16 @@ def verdict(**over):
     return base
 
 
+# Collected, not raised: every case gets its turn, so one run names every fault.
+FAILED = []
+
+
 def check(name, v, expected):
     got = cm.clean(v)
-    assert got is expected, f"{name}: clean() = {got}, expected {expected}: {v}"
+    if got is not expected:
+        FAILED.append(name)
+        print(f"  FAIL  {name}: clean() = {got}, expected {expected}: {v}")
+        return
     print(f"  ok  {name}")
 
 
@@ -96,13 +103,22 @@ def main():
                        meaning_certified=[dict(name="Mochi.f", stock="Mochi.f_stock",
                                                theorem="Mochi.f_eq", axioms=["propext"])]),
                schema=2, at=7, heads=[7], checked_at=7, exit=0, context="a" * 64)
-    assert cm.numbered_green(row) is True, ("a certified head must be green to the auto-merge", row)
-    print("  ok  a certified head is green to numbered_green")
+    if cm.numbered_green(row) is not True:
+        FAILED.append("a certified head is green to numbered_green")
+        print("  FAIL  a certified head is NOT green to the auto-merge:", row)
+    else:
+        print("  ok  a certified head is green to numbered_green")
     bad = dict(row); bad.pop("meaning_certified")
-    assert cm.numbered_green(bad) is False, ("an uncertified head must not be green", bad)
-    print("  ok  an uncertified head is not green to numbered_green")
+    if cm.numbered_green(bad) is not False:
+        FAILED.append("an uncertified head is not green to numbered_green")
+        print("  FAIL  an uncertified head IS green to the auto-merge:", bad)
+    else:
+        print("  ok  an uncertified head is not green to numbered_green")
 
-    print("policy_a_test: ok")
+    if FAILED:
+        print("policy_a_test: %d case(s) FAILED: %s" % (len(FAILED), "; ".join(FAILED)))
+        return 1
+    print("policy_a_test: ok (16 cases)")
     return 0
 
 

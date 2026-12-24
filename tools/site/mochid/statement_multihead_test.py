@@ -24,7 +24,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from statement_green_test import case, fixture, run          # noqa: E402
+from statement_green_test import case, fixture, report, run          # noqa: E402
 
 
 def checks_per_head(root):
@@ -132,3 +132,4 @@ if __name__ == "__main__":
     case("a head that failed is re-checked by a later run", a_head_that_failed_is_rechecked_across_runs)
     case("a sole head still advances green when already green",
          a_sole_head_still_advances_green_when_already_green)
+    sys.exit(report("statement_multihead_test", 5))
