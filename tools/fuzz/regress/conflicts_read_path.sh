@@ -26,14 +26,18 @@
 # because an answered conflicts returns before the planner's log point and the
 # read-path branch had no log of its own. This asserts they exist.
 #
-# Usage: tools/fuzz/regress/conflicts_read_path.sh [MOCHI] [MOCHID] [LANDCOST]
+# The table is written by `mochid flags-table`, the daemon's own subcommand, NOT by
+# landcost: run_all.sh builds only mochi, mochid, leanfacts and the libraries, so a gate
+# that reached for landcost passed on a machine with an older build lying around and
+# failed on the box with "setup: no landcost" (exit 2). Using mochid also tests the
+# production writer rather than a development profiler's copy of the format.
+# Usage: tools/fuzz/regress/conflicts_read_path.sh [MOCHI] [MOCHID]
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 R=$(cd "$(dirname "$0")/../../.." && pwd)
-M=${1:-$B/mochi}; D=${2:-$B/mochid}; L=${3:-$B/landcost}
+M=${1:-$B/mochi}; D=${2:-$B/mochid}
 [ -x "$M" ] || { echo "setup: no mochi at $M"; exit 2; }
 [ -x "$D" ] || { echo "setup: no mochid at $D"; exit 2; }
-[ -x "$L" ] || { echo "setup: no landcost at $L"; exit 2; }
 T=$(mktemp -d); DPID=
 trap 'if [ -n "$DPID" ]; then kill "$DPID" 2>/dev/null; wait "$DPID" 2>/dev/null; fi; rm -rf "$T"' EXIT
 unset MOCHI_REMOTE MOCHI_AUTO_UPGRADE MOCHI_UPGRADED MOCHI_MAPPED MOCHI_FOOTPRINT MOCHID_FOOTPRINT
@@ -52,12 +56,10 @@ while [ $n -lt 3 ]; do
   $M snapshot --agent a --intent "edit $n" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot $n failed"; exit 2; }
 done
 
-# The table, written by landcost's own writer (the format the daemon parses).
-# NOTE: the OUT path is argument 3; it used to be read at index 4, so a path given
-# here was ignored and the table went to /tmp. Fixed in the same change as this gate.
-$L "$T/S" 1 flags "$T/S/.mochi-flags" >"$T/flags.log" 2>&1 || {
-  echo "setup: landcost flags failed"; tail -3 "$T/flags.log"; exit 2; }
-[ -s "$T/S/.mochi-flags" ] || { echo "setup: landcost wrote no table to the path it was given"; exit 2; }
+# The table, written by the daemon's own `flags-table` subcommand next to the store.
+(cd "$T/S" && "$D" flags-table) >"$T/flags.log" 2>&1 || {
+  echo "setup: mochid flags-table failed"; tail -3 "$T/flags.log"; exit 2; }
+[ -s "$T/S/.mochi-flags" ] || { echo "setup: mochid flags-table wrote no table"; tail -3 "$T/flags.log"; exit 2; }
 head -1 "$T/S/.mochi-flags" | grep -q '^mochi-flags ' || { echo "setup: table has no mochi-flags header"; exit 2; }
 
 serve() { # serve [extra mochid flags...]
