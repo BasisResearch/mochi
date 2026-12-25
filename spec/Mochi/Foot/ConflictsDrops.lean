@@ -40,10 +40,26 @@ theorem items_eq (cache : KeyCache) (R : Rd) (hc : cache.Valid R) (rows : List (
   simp only [items,ConflictsPaths.items,dropped_eq cache R hc,ConflictLazyReads.landing_eq,Thunk.get]
   rfl
 
+/-- The items of one publication, which is what the whole reply is a rendering of.
+A daemon computes this once per generation (`Daemon.confAt`) and renders both the
+text and the JSON reply from it: the tables under `items` are a function of the
+store alone, so recomputing them per request cost 7 s and 3 GB on production's
+2,118 changes while the rows themselves cost the other half. -/
+def itemsOf (cache : KeyCache) (R : Rd) (rows : List (ChangeId × List Flag)) :
+    Except String (List Item) :=
+  items cache (ResolveRoots.memoRoot {} R) rows
+
+/-- `plan` as a rendering of `itemsOf`, so a memo of the items answers both modes. -/
+def planWith (its : Except String (List Item)) (json : Bool) : Plan :=
+  ConflictsRd.finish json (itemsActs json its)
+
 @[noinline] def plan (cache : KeyCache) (R : Rd) (rows : List (ChangeId × List Flag))
     (json : Bool) : Plan :=
   let Q := ResolveRoots.memoRoot {} R
   ConflictsRd.finish json (itemsActs json (items cache Q rows))
+
+theorem planWith_itemsOf (cache : KeyCache) (R : Rd) (rows : List (ChangeId × List Flag))
+    (json : Bool) : planWith (itemsOf cache R rows) json = plan cache R rows json := rfl
 
 theorem plan_eq (cache : KeyCache) (R : Rd) (hc : cache.Valid R) (rows : List (ChangeId × List Flag)) (json : Bool) :
     plan cache R rows json = ConflictsPaths.plan cache R rows json := by
@@ -56,6 +72,7 @@ theorem plan_eq_stream (cache : KeyCache) {R : Rd} {st : FState}
   rw [plan_eq cache R hc]
   exact ConflictsPaths.plan_eq_stream cache hR I hc rows json
 
+#print axioms planWith_itemsOf
 #print axioms dropped_eq
 #print axioms items_eq
 #print axioms plan_eq

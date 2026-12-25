@@ -1,0 +1,15 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-conflicts-open-default",
+  "state": "decide",
+  "owner": "kiran",
+  "ord": 190303,
+  "crit": false,
+  "title": "Should a plain `mochi conflicts` list only what is OPEN, with the settled landing rows behind --all?",
+  "detail": "perf1 2026-12-25, carried out of SPEED-conflicts-read, where the lead first raised it. Today the SERVER sends every flagged landing ever -- on production 332 rows, of which 5 are open -- and the CLIENT hides the settled ones and prints '327 resolved flag(s) hidden; `mochi conflicts --all` shows them' (`Main.hideResolved`). So the default output an agent sees is already open-only; what is at stake is the 825 KB reply, 98% of which is thrown away, and the render.",
+  "what_it_would_and_would_not_buy": "It would NOT make the answer cheap: `open` for a row is `staleOpen || confOpen`, and `staleOpen` needs `resolved`, which is the per-row reachability search. The server has to decide openness before it can hide a row. It WOULD cut the wire from 825 KB to about 20 KB and the render with it. Since 2026-12-25 the items are memoised per generation, so the render is 25 ms of a 180 ms request -- the saving is real but no longer urgent.",
+  "why_it_is_kiran_s": "It changes what `--json` carries, which is a protocol-visible default, and the settled rows are the record of who settled what. A client-side hide can be undone with a flag; a server that never sent them cannot.",
+  "recommendation": "perf1: leave it. The latency it was raised to fix is gone, and the rows are evidence. Revisit if the reply size itself starts to hurt."
+ }
+]

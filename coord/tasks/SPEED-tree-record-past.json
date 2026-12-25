@@ -1,0 +1,17 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-tree-record-past",
+  "state": "task",
+  "owner": "perf1",
+  "ord": 190304,
+  "crit": true,
+  "title": "Reading the TREE head record costs 2.8 GB and 2.2 s, and it is why a daemon on production sits at 3.4 GB resident",
+  "detail": "perf1 2026-12-25, isolated while fixing SPEED-conflicts-read. `ReplyRd.src R []` builds `(R.head treePath).treeOps.toList`, and `Tree.Op.past : List OpId` carries, per op, the ops it saw. That is quadratic in the number of tree ops. It is the single biggest memory item on the read side and it is paid by every path that needs a head source.",
+  "measured": "A clone of production's store (2,118 changes, 4,440 live files) under `MOCHID_CONFLICTS_PHASES`, each phase forced with a branch before the clock is read: `src (ReplyRd.src R [])` 2,188 ms, resident 556 MB -> 3,315 MB. Everything after it in the same request is cheap by comparison (`Repo.files` 226 ms, `treeConflicts` 343 ms). A freshly booted daemon is 490 MB resident; after one read that needs the head source it is 3.4 GB and stays there, which is exactly what production's `mochid` shows (`Memory: 3.3G, peak 6.9G`).",
+  "why_it_matters_beyond_conflicts": "`mochi conflicts` no longer pays it per request (it is memoised per generation), but `workspace status` 10 s, `obligations` 7.7 s and `workspace view` 13.8 s on production all still go through a head source, and the memory is the fleet's: the box runs one daemon per project, and vibux has already filled /home once with agent daemons at this size.",
+  "where_to_look": "`Mochi/Tree/Basic.lean` (`Op.past`), `Mochi/Foot/ReplyRead.lean` (`src`), and the existing flat prefix table `f.flat : TabI`, which already holds each live file's line ids for the published change and is built at boot from `.mochi/footprint`. `refreshPhases` has a phase called 'that tree record's total tids (the quadratic part)', so this was already named; what is new here is the number and that it is on the ordinary read path, not only refresh.",
+  "two_shapes_to_weigh": "(a) Serve the head's files from the published table instead of from the tree record where the caller only needs live files and their paths -- `refreshPhases` already has the contrast line for `Repo.files {src with doc := HeadDocs.doc tab R}`. (b) Represent `past` compactly (a watermark plus exceptions): with ids descending, most pasts are an initial segment. (b) is the real fix and touches a spec datatype every tree proof mentions, so it wants a plan and the lead's word before anyone starts; (a) is per-caller and can be done incrementally.",
+  "do_not": "Do not 'fix' this by caching the tree record per generation: that keeps the 2.8 GB resident on purpose instead of transiently. Memoising the conflicts ITEMS is safe because the items are strings; memoising the record is not."
+ }
+]

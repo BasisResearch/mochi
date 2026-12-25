@@ -26,3 +26,4 @@
 - 2026-12-07 (Kiran) Mochi should be the source of truth served at mochi.kirancodes.me, GitHub the mirror; C18 mochid + remote assigned to a new MBP agent m1-mochid
 - 2026-12-07 (m1-mochid) C18: mochid live at mochi.kirancodes.me/api (remote land/conflicts/resolve/workspace, clone, pull; remote_eq_local, wire round trip, reply_survives proved); canonical store /srv/mochi at git main 9a1a50f; GitHub push awaits deploy key (C18-B1)
 - 2026-12-07 (m1-mochid) C18: retried landings are idempotent (land_twice: same request on the store after the landing appends nothing, returns the original change id; content key agent+intent+base+workspace; crash test retries, no duplicates)
+edit

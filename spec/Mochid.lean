@@ -629,6 +629,19 @@ structure Daemon where
   rowsAt : IO.Ref (Option (Nat × Option (List (ChangeId × List Flag))))
   /-- held while a table is being computed, so only one attempt replays -/
   rowsM : Std.Mutex Unit
+  /-- C31-R-conflicts-gen: the items `mochi conflicts` lists, for one bundle.
+  `ConflictsDrops.itemsOf` is a function of the publication alone -- the key
+  tables, the head source, the conflicted and dropped files, and the flag rows
+  pinned with it -- so every request recomputed the same answer: 7 s of tables
+  and 3 GB of churn before a single row was looked at, on production's 2,118
+  changes. Generation ↦ those items; `planWith_itemsOf` renders either mode
+  from them, so the bytes are the ones `plan` would have produced. -/
+  confAt : IO.Ref (Option (Nat × Except String (List Mochi.Impl.Agent.Item)))
+  /-- Held while those items are being built. Its own mutex and not `rowsM`:
+  a build runs for seconds in the background after a landing, and the commit
+  lane takes `rowsM` for every batch it delivers. Sharing one would have put
+  this behind a landing's flag table and a landing behind this. -/
+  confM : Std.Mutex Unit
   /-- ids for planning attempts, kept apart from `nextId` so the journal's request
   ids still count requests -/
   nextAttempt : IO.Ref Nat
@@ -4001,13 +4014,56 @@ def rowsFoot (d : Daemon) (S : FootSnapshot) (cache : Thunk Mochi.Foot.KeyCache 
     logD s!"flags table: recovered {next.m} landings ({next.rows.length} flagged) from compact reads in {(← IO.monoMsNow)-t0} ms"
     return some next.rows
 
+-- C31-R-conflicts-gen: build and keep one generation's conflicts items. Under the
+-- rows mutex, so a warmup and a request that races it pay for the list once. The
+-- list is forced inside the lock: a memo holding a thunk is not a memo.
+open Mochi Mochi.Impl.Agent Mochi.Foot in
+def warmConfItems (d : Daemon) (P : FootPublication) (keys : Mochi.Foot.KeyCache)
+    (R : Mochi.Foot.Rd) (rows : List (Mochi.ChangeId × List Mochi.Flag)) :
+    IO (Except String (List Item)) := do
+  if let some (g,its) := ← d.confAt.get then
+    if g == P.gen then return its
+  d.confM.atomically (m := IO) (β := Except String (List Item)) do
+    if let some (g,its) := ← d.confAt.get then
+      if g == P.gen then return its
+    let t0 ← IO.monoMsNow
+    let its := Mochi.Foot.ConflictsDrops.itemsOf keys R rows
+    let n ← match its with
+      | .ok l => if l.length > 0 then pure l.length else pure 0
+      | .error _ => pure 0
+    -- A background build of an older generation must not replace a newer entry.
+    d.confAt.modify fun cur => match cur with
+      | some (g,_) => if P.gen < g then cur else some (P.gen,its)
+      | none => some (P.gen,its)
+    logD s!"conflicts items: built gen={P.gen} rows={rows.length} items={n} ms={(← IO.monoMsNow)-t0} rss_mb={(((← residentBytes).getD 0) / 1048576)}"
+    return its
+
+-- Build a generation's conflicts items off the request path. Called at every
+-- publication: a landing moves the generation, and without this the next
+-- `mochi conflicts` paid the whole rebuild (13 s on production's store) while an
+-- agent waited for it. Background, so a landing's reply does not wait either.
+def startConfItems (d : Daemon) (f : FootRuntime) (P : FootPublication) : IO Unit := do
+  unless d.prov do return
+  let some rows := P.rows | return
+  let .ok D := P.snapshot.rd | return
+  discard <| IO.asTask (prio := .dedicated) do
+    try discard <| warmConfItems d P f.keys.get D.reads rows
+    catch e => logD s!"conflicts items: gen={P.gen} build failed: {e}"
+
 /-- Run after readiness. The worker and warmup serialize flags-file writes;
 only a matching publication generation receives the computed rows. A newer
 certified prefix in the worker always wins over an older warmup result. -/
 def warmRowsFoot (d : Daemon) (f : FootRuntime) : IO Unit := do
   unless d.prov do return
   let some P ← f.pub.get | return
-  if P.rows.isSome then return
+  if let some rows := P.rows then
+    -- Rows came with the publication (the kept flags table read back), so there is
+    -- nothing to warm here -- but the conflicts items still cost seconds cold, and
+    -- this is the one task that runs after readiness with nothing else to do.
+    if let .ok D := P.snapshot.rd then
+      try discard <| warmConfItems d P f.keys.get D.reads rows
+      catch e => logD s!"conflicts items: warmup failed: {e}"
+    return
   let before ← loadKept P.snapshot.l
   let t0 ← IO.monoMsNow
   logD s!"flags table: warming publication gen={P.gen} after ready"
@@ -4022,6 +4078,14 @@ def warmRowsFoot (d : Daemon) (f : FootRuntime) : IO Unit := do
         saveKept next
     pure installed
   logD s!"flags table: warmup gen={P.gen} installed={installed} landings={next.m} wall_ms={(← IO.monoMsNow)-t0}"
+  -- C31-R-conflicts-gen: build this generation's conflicts items here rather than
+  -- on the first request that asks for them. They are a function of the publication
+  -- and the rows just installed, so the work is the same; doing it here is what
+  -- keeps a `mochi conflicts` off the seventeen seconds the tables cost cold.
+  if installed then
+    if let .ok D := P.snapshot.rd then
+      try discard <| warmConfItems d P f.keys.get D.reads next.rows
+      catch e => logD s!"conflicts items: warmup failed: {e}"
 
 
 inductive FootCandidate where
@@ -4159,6 +4223,39 @@ def refreshMem (keys : Mochi.Foot.KeyCache) (tab : Option Mochi.Impl.Fast.TabI)
     (SnapshotArrays.snapshot (some tn) R {} (mkWorkspaceB inp.files) (some n) (wsId ws) "refresh" []).edits.length
   memN "the whole flat tryPlanTab" fun _ =>
     if (RefreshRetreat.tryPlanTab tab keys R rs now ws j inp).isSome then 1 else 0
+
+-- `mochi conflicts` phase breakdown, behind `MOCHID_CONFLICTS_PHASES`. The row
+-- loop is only part of the cost: every table under `ConflictsDrops.items` is
+-- rebuilt per request, so this times each one on its own. Not on any path.
+open Mochi Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Foot in
+def conflictsPhases (keys : Mochi.Foot.KeyCache) (R0 : Rd)
+    (rows : List (Mochi.ChangeId × List Mochi.Flag)) : IO Unit := do
+  let tN : String → (Unit → Nat) → IO Unit := fun label f => do
+    let t0 ← IO.monoMsNow
+    let r ← IO.mkRef (f ())
+    let v ← r.get
+    logD s!"conflicts phase: {label} {(← IO.monoMsNow) - t0} ms ({v}) rss_mb={(((← residentBytes).getD 0) / 1048576)}"
+  tN "memoRoot" fun _ => (ResolveRoots.memoRoot {} R0).main.size
+  let R := ResolveRoots.memoRoot {} R0
+  tN "src (ReplyRd.src R [])" fun _ => (ReplyRd.src R []).main.length
+  let src := ReplyRd.src R []
+  tN "Repo.files src" fun _ => (Mochi.Forge.Repo.files src).elim 0 List.length
+  let fo := Mochi.Forge.Repo.files src
+  tN "labelsKeys" fun _ => (ConflictsMeta.labelsKeys keys R).length
+  let L := ConflictsMeta.labelsKeys keys R
+  tN "conflictFiles" fun _ => (ConflictsBound.conflictFiles R).length
+  tN "dropped" fun _ => (ConflictsDrops.dropped keys R).length
+  tN "treeConflicts" fun _ => (treeConflicts src.tree).length
+  tN "edgesKeys" fun _ => (ConflictsMeta.edgesKeys keys R).length
+  let es := ConflictsMeta.edgesKeys keys R
+  tN "adjOf" fun _ => (adjOf es).size
+  tN "writesKeys" fun _ => (ConflictsMeta.writesKeys keys R).length
+  tN "ConflictReadPaths.reads" fun _ => (ConflictReadPaths.reads R src fo).length
+  tN "items (whole, with rows)" fun _ =>
+    (ConflictsDrops.items keys R rows).toOption.elim 0 List.length
+  tN "items (common only, rows = [])" fun _ =>
+    (ConflictsDrops.items keys R []).toOption.elim 0 List.length
+  logD s!"conflicts phase: labels={L.length} edges={es.length} rows={rows.length}"
 
 def timedN (label : String) (f : Unit → Nat) : IO Unit := do
   let t0 ← IO.monoMsNow
@@ -4679,7 +4776,9 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
       | .error _ => pure previous
     let saved ← f.saved.get
     let gen ← d.nextGen.modifyGet fun n => (n,n+1)
-    f.pub.set (some ⟨gen,S,rows,flat,saved⟩)
+    let P : FootPublication := ⟨gen,S,rows,flat,saved⟩
+    f.pub.set (some P)
+    startConfItems d f P
     workerFoot d f F k cur
   | .deliver p S k =>
     journalStage d "deliver"
@@ -4697,7 +4796,9 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
           | .error _ => pure previous
         let saved ← f.saved.get
         let gen ← d.nextGen.modifyGet fun n => (n,n+1)
-        f.pub.set (some ⟨gen,S,rows,flat,saved⟩)
+        let P : FootPublication := ⟨gen,S,rows,flat,saved⟩
+        f.pub.set (some P)
+        startConfItems d f P
         pure flags
       else pure actions
     if let some job := cur then
@@ -5340,9 +5441,22 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
             let t1c ← IO.monoMsNow
             let reads := D.reads
             logD s!"foot: conflicts reads forced rows={rows.length} ms={(← IO.monoMsNow)-t1c}"
+            if (← IO.getEnv "MOCHID_CONFLICTS_PHASES").isSome then
+              conflictsPhases keys reads rows
             let t2c ← IO.monoMsNow
-            let wire := renderB rt (Mochi.Foot.ConflictsDrops.plan keys reads rows json).reply
-            logD s!"foot: conflicts plan+render bytes={wire.size} ms={(← IO.monoMsNow)-t2c} total_ms={(← IO.monoMsNow)-t0c}"
+            -- C31-R-conflicts-gen: the items are a function of the publication, so
+            -- the generation's memo answers; a miss computes them once and keeps them.
+            let its ← warmConfItems d P keys reads rows
+            let t2d ← IO.monoMsNow
+            let wire := renderB rt (Mochi.Foot.ConflictsDrops.planWith its json).reply
+            -- Force the bytes with a branch BEFORE the clock is read. A `let` whose
+            -- only strict use sits inside the log's interpolation is paid after that
+            -- string's own `←` lifts, which is why this stage read 0 ms while the
+            -- request took ten seconds, and why the cost was recorded as the send
+            -- path's. It is not: it is the plan's.
+            let sz ← if wire.size > 0 then pure wire.size else pure 0
+            let t3c ← IO.monoMsNow
+            logD s!"foot: conflicts plan+render bytes={sz} items_ms={t2d-t2c} render_ms={t3c-t2d} total_ms={t3c-t0c}"
             serveFootWire d rid c (fun _ => wire)
             endReq d rid h.target "answered"
             return
@@ -5427,6 +5541,8 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let nextGen ← IO.mkRef 0
   let rowsAt ← IO.mkRef (none : Option (Nat × Option (List (ChangeId × List Flag))))
   let rowsM ← Std.Mutex.new ()
+  let confAt ← IO.mkRef (none : Option (Nat × Except String (List Mochi.Impl.Agent.Item)))
+  let confM ← Std.Mutex.new ()
   let nextAttempt ← IO.mkRef 0
   let running ← Std.Mutex.new 0
   let reading ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
@@ -5473,7 +5589,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   -- C31-R-one-serve: the replan memo is always kept; `--no-replan-reuse` only made plans
   -- slower.
   let keepMemo := true
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, writerWatch, restartPending, mappedQ, mappedWake, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, writerWatch, restartPending, mappedQ, mappedWake, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, confAt, confM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 
 /-- Opt-in mapped daemon. Recovery precedes every mapping, and the store
