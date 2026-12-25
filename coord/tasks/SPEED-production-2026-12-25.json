@@ -1,0 +1,14 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-production-2026-12-25",
+  "state": "done",
+  "owner": "perf1",
+  "ord": 190300,
+  "crit": true,
+  "title": "Production, 2026-12-25: what the day moved, measured the same way before and after",
+  "detail": "perf1. The box served build 2115 from 2026-12-18 until 15:30 CET today, because the suite gate every deploy needs had never once passed (SPEED-suite-gate-never-passed). Revisions 2138 and 2140 are the first two green per-head verdicts the box has produced, and both were deployed without --force. The planning pool went back to the lead's own 6000/8 after a week at 14000/3 (SPEED-pool-stuck-at-three).",
+  "measured_before_and_after": "Same client, same commands, production, warm. `mochi conflicts` 10,311 ms -> 1,397 ms (45 ms in the daemon; grow_mb 258 -> 22). `mochi obligations` 8,456 ms -> 921 ms (daemon ms=0). `mochi workspace status` 10,684 ms -> 1,705 ms. `mochi workspace new` 17,130 ms -> 2,909-5,566 ms. `mochi refresh` 138 s from one change behind -> 49.6 s from ten behind, and a refusal while main is forked 170 s -> about 2 s. The worst landing in the hour before the deploy was 251,682 ms; change 2139's landing, carrying the same 863-file read set the memory cap was raised for, took 33,052 ms with concurrent=4. `mochi log` 493 ms -> 564 ms, unchanged within noise. Fifteen minutes of fleet traffic after the pool restart: 63 agent requests, no refusal, no stall, no daemon exit.",
+  "what_is_still_slow": "A landing's plan (SPEED-land-plan-12s: about half of it is reading the bytes of all 4,440 live files to find which one changed), the first `workspace status` after each landing (SPEED-status-basis-warm, about 12 s), and the 2.8 GB the head source costs (SPEED-tree-record-past, which is one line in `submit` and wants the lead's word because it moves a spec definition). Those three are the next of this, in that order."
+ }
+]
