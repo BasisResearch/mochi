@@ -4444,6 +4444,17 @@ def stopFootJob (job : Job) (why msg : String) : IO Unit := do
 /-- One pool reservation per preparation. Expiry and lack of capacity
 are terminal. A moved generation is handled at writer dispatch. -/
 def submitFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) : IO Unit := do
+  -- C31-R-cheap-lane-journal: record the pool ceiling on THIS path too. `attemptOn` logs
+  -- `attempt kind=... pool=...` for the loaded path, and that line is the only place the
+  -- daemon ever states which ceiling a request was given -- `cheap_lane.sh` reads it rather
+  -- than timing anything, because nothing on a test store is expensive enough for a timing
+  -- differential to show. Since a plain `mochid serve` stopped taking the loaded reader the
+  -- line disappeared for every request, so the gate saw `pool=''` and no `attempt kind=`
+  -- lines at all. Reserved requests make it worse: `attemptOn` logs before deciding, but on
+  -- this path a reserved one skips `poolTake` entirely (`usePool && !reserved`), so the
+  -- cheap requests the lane exists for were exactly the ones recording nothing. Logged here,
+  -- at the one reservation per preparation, so it covers both branches below.
+  logD s!"attempt kind={reqKind job.req} ws={reqWs job.req} pool={(poolUseOf job).name} gen={P.gen} where=foot"
   -- The mapped path, which is what production runs. Same rule as the loaded one: an
   -- agent's read-only command, or one of our own automation checkouts whose only server
   -- action is the audit event (board SPEED).
@@ -5032,10 +5043,19 @@ Answered only from the rows this daemon has already published and advances
 (`publishFlatIn`), which is what makes it cheap -- `flat prefix publication`
 is 153 ms when extended from the previous rows. Any other change is refused
 rather than answered by building a tree this read would otherwise pay for, and
-a main with an open conflict is refused too: a conflicted file's checkout
-carries one side's bytes, which are not the base's content, so its rows must
-not be offered as one. Both refusals are 409 with the reason, so a client can
-fall back to the whole checkout. -/
+A conflicted file needs no refusal here, and the refusal this used to carry was
+wrong in scope (C31-R-rows-per-file): `P.rows` are per-CHANGE flags, so "any
+change on main is flagged conflicted" refused the manifest for every base and
+every agent -- a single board-file conflict from 300 changes back disabled the
+delta fleet-wide. The property that matters is per file, and the rows carry it
+already: a row's ids are `flatFileRd R c f = flatOf st i f`, and `flattenOrd`
+answers `none` exactly when the graph is a zombie, has no total order, or fails
+its rank and chain checks, which is what a line conflict IS. So a line-conflicted
+file's row carries no ids, and `heldPaths` holds a path only when the row carries
+`some ids`, so such a file can never be held. A file that is tree-conflicted but
+still linearises takes the ordinary arm, where skipping an item and filtering it
+agree. Refusals here are 409 with the reason, so a client can fall back to the
+whole checkout. -/
 def serveRowsFoot (d : Daemon) (rid : Nat) (P : FootPublication)
     (c : TCP.Socket.Client) (n : Nat) : IO Unit := do
   let refuseRows (why : String) : IO Unit := do
@@ -5049,9 +5069,6 @@ def serveRowsFoot (d : Daemon) (rid : Nat) (P : FootPublication)
     | none => refuseRows "this daemon has published no rows yet"
     | some (cn, rs) =>
       if cn != n then refuseRows s!"the published rows are at change {cn}, not change {n}" else
-      if (P.rows.getD []).any (fun r => r.2.contains .conflicted) then
-        refuseRows s!"change {n} has an open conflict, so its rows are not one side's content"
-      else
         sendCloseB c (responseB 200 "application/octet-stream"
           (Mochi.Remote.StatusRefs.encode Mochi.Remote.StatusRefs.rowsB (n, rs)))
 

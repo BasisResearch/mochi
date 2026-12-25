@@ -221,6 +221,38 @@ def tree_of(root):
     return out
 
 
+def rows_entries(raw):
+    """Every row in a manifest as path -> whether it carries text ids.
+
+    A row is (inode, path components, Option ids); `Option` is a tag byte, 0 for
+    none and 1 followed by the payload. The ids are what decide whether a path
+    can be held: `heldPaths` requires `some ids` on this base's side, and a
+    line-conflicted file's row carries none, because its ids are
+    `flatFileRd R c f` and `flattenOrd` answers none for a zombie graph, for one
+    with no total order, and for one that fails its rank and chain checks.
+    """
+    base, i = _nat(raw, 0)
+    count, i = _nat(raw, i)
+    out = {}
+    for _ in range(count):
+        _inode, i = _nat(raw, i)          # the row leads with its inode
+        nc, i = _nat(raw, i)
+        parts = []
+        for _ in range(nc):
+            ln, i = _nat(raw, i)
+            parts.append(raw[i:i + ln].decode("utf8", "replace"))
+            i += ln
+        tag = raw[i]
+        i += 1
+        if tag == 1:
+            n, i = _nat(raw, i)
+            for _ in range(n):
+                _, i = _nat(raw, i)
+        out["/".join(parts)] = (tag == 1)
+    check(i == len(raw), "rows did not decode: %d of %d bytes" % (i, len(raw)))
+    return base, out
+
+
 def rows_header(raw):
     """A rows packet's change number and row count, without its ids."""
     base, i = _nat(raw, 0)
@@ -418,12 +450,28 @@ def main():
             check(sides, "the checkout of a conflicted head wrote no .mochi/conflicts/")
         case("a conflicted head checks out with its sides", conflicted_setup)
 
-        def manifest_refuses_conflicted():
-            check(crows_code == 409,
-                  "a main with an open conflict served a manifest (%d); one side's bytes "
-                  "are not the base's content" % crows_code)
-            check(b"conflict" in crows_body, crows_body[:160])
-        case("a main with an open conflict refuses the manifest", manifest_refuses_conflicted)
+        def manifest_serves_conflicted():
+            # C31-R-rows-per-file: a conflict no longer refuses the whole manifest.
+            # The old guard read `P.rows`, which is per CHANGE, so one conflicted
+            # board file from 300 changes back disabled the delta for every base
+            # and every agent.
+            check(crows_code == 200,
+                  "a main with one conflicted file refused the whole manifest (%d %r); the "
+                  "property is per file, not per store" % (crows_code, crows_body[:120]))
+        case("one conflicted file does not refuse the whole manifest", manifest_serves_conflicted)
+
+        def conflicted_row_has_no_ids():
+            check(crows_code == 200, "no manifest to inspect")
+            _, entries = rows_entries(crows_body)
+            check("head.txt" in entries,
+                  "the conflicted path is not in the manifest: %r" % sorted(entries)[:6])
+            check(entries["head.txt"] is False,
+                  "the conflicted file's row carries ids, so heldPaths could hold it and a "
+                  "delta would skip sending bytes the client does not have")
+            clean = [p for p, has in entries.items() if has]
+            check(clean, "no row in the manifest carries ids at all: %r" % sorted(entries)[:6])
+        case("a conflicted file's row carries no ids, so it can never be held",
+             conflicted_row_has_no_ids)
 
         def falls_back():
             check(after > before,
