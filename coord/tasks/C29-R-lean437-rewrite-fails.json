@@ -1,0 +1,15 @@
+[
+ {
+  "group": "Hardening",
+  "id": "C29-R-lean437-rewrite-fails",
+  "state": "decide",
+  "owner": "lead",
+  "ord": 190315,
+  "crit": false,
+  "title": "Mochi's spec does not build on Lean v4.37.0-rc1: two `rewrite` tactics in LinesOrderCache fail",
+  "detail": "perf1 2026-12-25, recovered from the journal. The nightly check FOUND this and could not say so: it reported 'lean_versions_check: 1/2 toolchains passed' at change 2111 and then failed writing its board item, because the workspace it writes from asked for `--base head` while main was forked (SPEED-automation-base-head, fixed). So this result has been on the box since 2026-12-25 03:26 and on no board.",
+  "what_it_says": "leanprover/lean4:v4.34.1 (the pin): ok, 441 s, 12,373 deprecation warnings. leanprover/lean4:v4.37.0-rc1: FAIL after 66 s, with `Mochi/Impl/Fast/LinesOrderCache.lean:214:21: Tactic 'rewrite' failed: Did not find an occurrence of the pattern` and the same at 248:19, then `error: build failed`. Full logs on the box at /var/lib/mochi/lean-versions/last/leanprover_lean4_v4.37.0-rc1/build.log.",
+  "why_it_is_a_decision": "It is the next toolchain, not the pin, so nothing is broken today -- but C29's whole point is to know before a bump, and two failing rewrites in one file is the cheap end of that. Whether to fix them now or at the bump is the lead's call. The deprecation count on the PIN (12,373) is worth a glance too: it is the same question one release earlier.",
+  "note": "The nightly will report this itself from now on -- the write path is fixed -- so this item is the backlog of one night, not a standing duty."
+ }
+]

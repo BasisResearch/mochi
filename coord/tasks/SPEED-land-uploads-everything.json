@@ -1,0 +1,15 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-land-uploads-everything",
+  "state": "task",
+  "owner": "perf1",
+  "ord": 190313,
+  "crit": true,
+  "title": "Every landing uploads the whole workspace: 43 MB on the wire for a one-line change, and the planner then reads all 4,440 base files to find it",
+  "detail": "perf1 2026-12-25, from the daemon's own pre-handler line on production: `foot: pre /api/v1 body bytes=42,958,858` and 42,962,046 and 42,927,835 and 42,960,607 for four consecutive landings, against `body bytes=66` for a read. That is `inp.files` -- the entire workspace, 4,440 files -- sent on EVERY land, whatever changed. One of those four landings changed a single line.",
+  "the_other_half": "And the planner then does the symmetric work: `MOCHID_PLAN_PHASES` on a clone shows `base view 5451 ms (4440 files) rss_mb=6347` -- the BYTES of every live file in the base view -- which is about half of a one-line landing's 12.2 s plan (SPEED-land-plan-12s). The server reads 4,440 files to diff against the 4,440 it was just sent. Both halves are the same missing idea: neither side tells the other what actually differs.",
+  "why_this_is_the_next_one": "It is the largest remaining agent-visible cost and the only one left that is a protocol shape rather than a representation problem. SPEED-tree-record-past is the other big one and it needs a spec definition moved; this needs no statement to change -- the client already knows its base and can diff locally, and `C31-R-wsnew-delta` (change 2099, 'rowsSkipping builds only the checkout items it will send, instead of building all 4,411 and filtering') is the same idea already built for the CHECKOUT direction, with the manifest handshake (`StatusRefs.checkoutB`, `reuseHeld`) already on the wire. This is its mirror.",
+  "what_to_be_careful_about": "A landing's read set and its conflict detection are defined over what the workspace HOLDS, not over what it changed, so sending less must not change what is detected: `no_silent_drop`, `settles_sound` and the tree gate all read the supplied files. The honest shape is probably that the client sends a manifest plus the differing bytes and the server reconstructs the rest from the base it already has -- the same trick the checkout direction uses -- so the PLAN sees exactly the files it sees today. Prove that equality before anything else; a delta that changes which landings are flagged would be far worse than 43 MB."
+ }
+]

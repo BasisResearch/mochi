@@ -1,0 +1,14 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-automation-base-head",
+  "state": "review",
+  "owner": "perf1",
+  "ord": 190314,
+  "crit": false,
+  "title": "The nightly Lean-version check threw away 37 minutes of CPU because it asked for `--base head` while main was forked",
+  "detail": "perf1 2026-12-25, from `systemctl --failed` on the box. mochi-lean-versions@mochi had already done its work -- 'lean_versions_check: 1/2 toolchains passed' -- and then failed at 03:26 with 'no board workspace', because the workspace it creates to WRITE that verdict asked for `--base head`, main had several heads at that moment, and publishing the implied merge needs a clean joined-tree statement check. 'Consumed 37min 8.036s CPU time over 8min 33.725s wall clock time, 6.5G memory peak' -- all discarded, and the board never heard that a toolchain is failing.",
+  "the_fix": "A NUMBERED base never merges, so it cannot be refused for that. mochi-lean-versions now uses `--base \"$at\"`, the change `headws` already checked the spec out at, which is also the revision the verdict is about. `sync-from-git.sh` had the same raw `--base head` and now reads main's newest change first. Those were the only two in tools/site/mochid and tools/box: `headws`, which every other automation job goes through, already used a numbered base -- these two bypassed it, and mochi-lean-versions bypassed it only for its BOARD workspace while using headws for its source checkout, which is why it looked fine.",
+  "the_general_point": "Any automation that asks for `--base head` can lose a night's work to a transient fork, and the loss is silent except for a failed unit nobody is watching. The rule worth keeping: automation takes a numbered base, always. `headws` encodes that, and the two places that did not use it are exactly the two that broke. docs/agent-workflow.md now has a section on this refusal for agents, which says the same thing."
+ }
+]

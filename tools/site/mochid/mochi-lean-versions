@@ -64,7 +64,14 @@ TOK=/etc/mochid/tokens/$NAME; [ -r "$TOK" ] || TOK=/etc/mochid/token
 B=$(mktemp -d "$W/board.XXXXXX"); trap 'rm -rf "$S" "$B"' EXIT
 export MOCHI_TOKEN; MOCHI_TOKEN=$(cat "$TOK")
 cd "$B" || exit 1
-HOME=$W $BIN/mochi workspace new lv --base head --remote "$URL" >/dev/null || { echo "mochi-lean-versions: no board workspace" >&2; exit 1; }
+# A NUMBERED base, not `head`. `--base head` lands a merge change when main has several
+# heads, and on a pinned tree that merge needs a clean joined-tree statement check, so this
+# was refused -- and the refusal threw away the whole night's work: on 2026-12-25 the run
+# had already reported "1/2 toolchains passed" and spent 37 min 8 s of CPU when it failed
+# with "no board workspace" at 03:26 because main happened to be forked at that moment. A
+# numbered base never merges, so it cannot be refused for that, and `$at` is the change
+# `headws` already checked the spec out at, which is the revision this verdict is about.
+HOME=$W $BIN/mochi workspace new lv --base "$at" --remote "$URL" >/dev/null || { echo "mochi-lean-versions: no board workspace" >&2; exit 1; }
 python3 - "$B/ws/lv/coord/tasks.json" "$state" "$at" "$out" "$(date -u +%Y-%m-%d)" <<'PY' || exit 1
 import json, sys
 p, state, at, out, day = sys.argv[1:6]

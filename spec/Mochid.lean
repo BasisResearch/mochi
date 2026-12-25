@@ -637,6 +637,15 @@ structure Daemon where
   changes. Generation ↦ those items; `planWith_itemsOf` renders either mode
   from them, so the bytes are the ones `plan` would have produced. -/
   confAt : IO.Ref (Option (Nat × Except String (List Mochi.Impl.Agent.Item)))
+  /-- C31-R-status-basis-warm: the base whose status basis to build next, and a wake.
+  `f.bases` holds a basis per BASE CHANGE -- a basis for change n is immutable, which is
+  why that cache survives a landing -- so the FIRST `workspace status` at a new head
+  produces it in a child while an agent waits, and every one after is a hash lookup:
+  12,456 ms then 1,624 ms on production. The publish site cannot call
+  `statusBasisInFoot` (it is defined much later in this file), so it leaves the head here
+  and wakes the loop that can. -/
+  basisWant : IO.Ref (Option Nat)
+  basisWake : Std.CloseableChannel Unit
   /-- Held while those items are being built. Its own mutex and not `rowsM`:
   a build runs for seconds in the background after a landing, and the commit
   lane takes `rowsM` for every batch it delivers. Sharing one would have put
@@ -4060,6 +4069,16 @@ def warmConfItems (d : Daemon) (P : FootPublication) (keys : Mochi.Foot.KeyCache
 -- publication: a landing moves the generation, and without this the next
 -- `mochi conflicts` paid the whole rebuild (13 s on production's store) while an
 -- agent waited for it. Background, so a landing's reply does not wait either.
+-- Ask for this publication's head basis. Non-blocking, and deliberately only a WANT: the
+-- loop that can build it starts later, and a want replaced before the loop reaches it is
+-- simply dropped, because the newer head is the one a reader will ask for.
+def wantStatusBasis (d : Daemon) (P : FootPublication) : IO Unit := do
+  unless d.prov do return
+  let .ok D := P.snapshot.rd | return
+  let some n := D.reads.main.back? | return
+  d.basisWant.set (some n)
+  discard <| d.basisWake.send ()
+
 def startConfItems (d : Daemon) (f : FootRuntime) (P : FootPublication) : IO Unit := do
   unless d.prov do return
   let some rows := P.rows | return
@@ -4076,6 +4095,11 @@ def startConfItems (d : Daemon) (f : FootRuntime) (P : FootPublication) : IO Uni
         else logD s!"conflicts items: gen={P.gen} superseded by gen={Q.gen} before its build; skipped"
       | none => pure ()
     catch e => logD s!"conflicts items: gen={P.gen} build failed: {e}"
+    -- ONLY NOW ask for the status basis. The two warms starve each other if they run
+    -- together: the basis warm's bounded child was still unfinished at 30 s beside the
+    -- items build, where the same warm on a quiet daemon takes 3.6 s. Asking here, at the
+    -- end of the items task, orders them for every publication without a lock.
+    wantStatusBasis d P
 
 /-- Run after readiness. The worker and warmup serialize flags-file writes;
 only a matching publication generation receives the computed rows. A newer
@@ -4090,6 +4114,7 @@ def warmRowsFoot (d : Daemon) (f : FootRuntime) : IO Unit := do
     if let .ok D := P.snapshot.rd then
       try discard <| warmConfItems d P f.keys.get D.reads rows
       catch e => logD s!"conflicts items: warmup failed: {e}"
+    wantStatusBasis d P
     return
   let before ← loadKept P.snapshot.l
   let t0 ← IO.monoMsNow
@@ -4113,6 +4138,8 @@ def warmRowsFoot (d : Daemon) (f : FootRuntime) : IO Unit := do
     if let .ok D := P.snapshot.rd then
       try discard <| warmConfItems d P f.keys.get D.reads next.rows
       catch e => logD s!"conflicts items: warmup failed: {e}"
+  -- Last, so the basis warm's bounded child does not run beside the items build.
+  wantStatusBasis d P
 
 
 inductive FootCandidate where
@@ -5180,6 +5207,63 @@ def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat
   f.bases.modify (Mochi.Foot.BasisSharing.keepN size cap n d.statusBases fs)
   return .ok (some fs)
 
+/-- C31-R-status-basis-warm: build the published head's status basis off the request path,
+and NEVER at an agent's expense.
+
+`f.bases` holds a basis per base change, so the first `workspace status` at a new head pays
+for it in a child while an agent waits and every later one is a hash lookup -- 12,456 ms then
+1,624 ms on production with 2140. This does that work once per head instead.
+
+TWO THINGS THE FIRST ATTEMPT GOT WRONG, both found by measuring and both guarded here.
+
+It must use the PUBLICATION's tables, not the boot runtime's: `f.paths` is `none` at boot and
+`EverydayBasis.produce` with it yields no basis at all, silently, as `.ok none`. The request
+path substitutes exactly `{f with flat := P.flat, paths := P.saved}`.
+
+And it must not compete for the planning pool. `statusBasisInFoot` goes through `wireFoot`,
+which takes a pool slot and SPINS for one until `readHardMs`: the first attempt refused after
+120 s with reason `time`, holding nothing useful and burning the want. So this looks first --
+it starts only when a slot is free beyond the cheap reservation, the same ceiling an ordinary
+plan is held to -- and then gives itself a short deadline instead of the read cap, so a warm
+that loses the race costs nothing and the next publication asks again. A warm that can make an
+agent wait is worse than no warm. -/
+partial def basisWarmLoop (d : Daemon) (f : FootRuntime) : IO Unit := do
+  let some _ ← IO.wait (← d.basisWake.recv) | return
+  let want ← d.basisWant.modifyGet fun w => (w,none)
+  if let some n := want then
+    if ((← f.bases.get).find? (·.1 == n)).isNone then
+      -- IDLE ONLY, and this is the condition that matters. A free planning slot is not
+      -- enough: `wsnew_phase_budget.sh` measures a workspace new's dispatch against a
+      -- 600 ms budget on a 12.4 MB audit log, and with the warm firing on a free slot it
+      -- read 745-950 ms where the same tree without the warm reads 649 ms at worst. The
+      -- warm's bounded child is a fork of a multi-gigabyte parent and it costs the
+      -- requests beside it, which is the whole thing this must not do. So: nothing in
+      -- flight, no planning attempt, and a slot spare beyond an ordinary plan's ceiling.
+      -- One 2 s grace for a passing burst, then the want is re-armed for the next
+      -- publication to wake rather than spun on.
+      let idle : IO Bool := do
+        let cap := poolCapFor (← d.pool.get) .agentPlan
+        let busy ← d.running.atomically (m := IO) (β := Nat) get
+        return busy + 1 < cap && (← d.active.get).isEmpty && (← d.attempts.get).isEmpty
+      let mut ok ← idle
+      unless ok do
+        IO.sleep 2000
+        ok ← idle
+      unless ok do
+        d.basisWant.modify fun w => w.orElse (fun _ => some n)
+        logD s!"status basis: warm of base={n} deferred, the daemon is busy"
+      if ok then
+        if let some P ← f.pub.get then
+          let t0 ← IO.monoMsNow
+          try
+            match ← statusBasisInFoot d {f with flat := P.flat, paths := P.saved} P.snapshot n
+                (some (t0 + 30000)) (optionalBasis := true) with
+            | .ok (some _) => logD s!"status basis: warmed base={n} wall_ms={(← IO.monoMsNow)-t0}"
+            | .ok none => logD s!"status basis: warm of base={n} produced none"
+            | .error why => logD s!"status basis: warm of base={n} gave up: {why}"
+          catch e => logD s!"status basis: warm of base={n} failed: {e}"
+  basisWarmLoop d f
+
 /-- `statusRefsReply` over mapped reads: the same envelope, the same
 `StatusBasis.plan`, the same persistent dictionary. -/
 def statusRefsReplyFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (body : ByteArray)
@@ -5647,6 +5731,8 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let rowsAt ← IO.mkRef (none : Option (Nat × Option (List (ChangeId × List Flag))))
   let rowsM ← Std.Mutex.new ()
   let confAt ← IO.mkRef (none : Option (Nat × Except String (List Mochi.Impl.Agent.Item)))
+  let basisWant ← IO.mkRef (none : Option Nat)
+  let basisWake ← Std.CloseableChannel.new (α := Unit)
   let confM ← Std.Mutex.new ()
   let oblAt ← IO.mkRef (none : Option (Nat × List ((Bool × Bytes × Bool) × ByteArray)))
   let nextAttempt ← IO.mkRef 0
@@ -5695,7 +5781,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   -- C31-R-one-serve: the replan memo is always kept; `--no-replan-reuse` only made plans
   -- slower.
   let keepMemo := true
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, writerWatch, restartPending, mappedQ, mappedWake, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, confAt, confM, oblAt, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, writerWatch, restartPending, mappedQ, mappedWake, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, confAt, confM, oblAt, basisWant, basisWake, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 
 /-- Opt-in mapped daemon. Recovery precedes every mapping, and the store
@@ -5776,6 +5862,13 @@ def serveFoot (args : List String) : IO UInt32 := do
     server.listen 1024
     logD s!"ready on 127.0.0.1:{parsePort args} (footprint; boot {(← IO.monoMsNow)-t0} ms; parent {mb parentRss} MB; pool {← d.pool.get}; {if d.priv then "PRIVATE: every request needs the token" else "public"}; commit serial)"
     discard <| IO.asTask (prio := .dedicated) (warmRowsFoot d f)
+    -- C31-R-status-basis-warm: here, the first point where `statusBasisInFoot` and `f`
+    -- both exist and the pool has been sized. The publish site only leaves a want, and
+    -- the boot want is asked for at the END of warmRowsFoot rather than here: the two
+    -- boot warms starve each other otherwise, and the basis warm is the one that loses
+    -- -- its bounded child was still unfinished at 30 s while the conflicts items were
+    -- being built beside it, where the same warm after a landing takes 3.6 s.
+    discard <| IO.asTask (prio := .dedicated) (basisWarmLoop d f)
     acceptFoot d f server
     return 0
   catch e => logD s!"footprint startup: {e}"; return 1
