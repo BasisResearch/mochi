@@ -1,0 +1,18 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-suite-gate-never-passed",
+  "state": "review",
+  "owner": "perf1",
+  "ord": 190305,
+  "crit": true,
+  "title": "The deploy's suite gate could never pass on the box, so nothing landed since 2115 reached production",
+  "detail": "perf1 2026-12-25, found while trying to deploy a read-path fix. `head-view.py` refuses a revision with no passing regression-suite verdict, and there were NO verdicts of any revision: /var/www/mochi/statements/mochi-suite.json did not exist. Two faults, one of operation and one in the runner.",
+  "fault_1_not_installed": "`mochi-suite@.path`/`.service` were in the source tree but had never been installed on the box: /etc/systemd/system held neither, and `systemctl status mochi-suite@mochi` answered 'Unit could not be found'. `tools/site/mochid/install-suite.sh` exists and is idempotent; `deploy-from-mochi.sh` installs the STATEMENT check and the Lean-version check and the build-cache fill at the end of every deploy, but not this one. Run by hand on 2026-12-25 10:51 CET.",
+  "fault_2_the_runner_could_not_build": "With the units installed the gate still failed in 12 seconds, every time: `mochi-suite-check` ran `sh run_all.sh` with the inherited environment, and run_all.sh builds with `lake`. The box has NO elan and no lake on any PATH -- its toolchains are directories under /opt/mochi-lean (C29-D2 keeps them away from root's elan), which is exactly why `mochi-statement-check` reads a checkout's spec/lean-toolchain and maps it to /opt/mochi-lean/<toolchain>/bin itself. Verified directly: the same checkout that failed builds `lake build mochi` to completion as user mochi once /opt/mochi-lean/leanprover--lean4---v4.34.1/bin is on PATH. Fixed in `mochi-suite-check` (`suite_env`), with the refusal case kept explicit: a pin whose toolchain is not installed and no reachable lake REFUSES rather than building with whatever is on PATH, because a verdict built with another toolchain is not a verdict about that tree. A revision that pins nothing (the stubbed fixture store) keeps the inherited PATH, which is what suite_check.sh exercises.",
+  "fault_3_the_failure_was_invisible": "The published verdict named no failing gate and the journal said 'FAILED exit 1: regression (fuzz regressions: building current mochi...)', because `gates_of` only matches PASS/FAIL lines and a run that dies in the build emits none. A verdict now carries `why`: the last lines of the run's own output.",
+  "gate": "tools/site/mochid/suite_gate_test.py (in tools/fuzz/regress/suite_gate.sh) exercises the real `suite_env` pulled out of the runner, for all three cases, and reports a clean FAIL -- not a traceback -- if the function is removed. It fails against the 2118 script and passes against this one. suite_check.sh end to end still passes.",
+  "what_is_still_true": "A suite run is tens of minutes and the path unit fires on every landing, so on a busy day the verdict will trail head. head-view.py already deploys the newest GREEN numbered revision rather than head, so trailing is survivable; a day where it never catches up is not, and that is worth watching before anyone makes the suite a hard gate for anything else.",
+  "for_the_lead": "deploy-from-mochi.sh should install the suite gate the way it installs the statement check, or this recurs the next time the box is rebuilt. I have not changed the deploy script in this change -- that is the lead's file and a deploy-time change wants the lead's eyes."
+ }
+]

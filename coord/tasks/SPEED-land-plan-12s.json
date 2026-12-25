@@ -1,0 +1,16 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-land-plan-12s",
+  "state": "task",
+  "owner": "perf1",
+  "ord": 190306,
+  "crit": true,
+  "title": "A one-line landing spends 12.2 s in the planning child, and a workspace new 8.3 s, almost all of it building the head view",
+  "detail": "perf1 2026-12-25, measured on a clone of production's store (2,118 changes, 4,440 files) with the child's own phase markers timestamped to the millisecond. This is what is left on an agent's loop once `mochi conflicts` is memoised and the box is up to date.",
+  "measured": "`mochi land` of a one-line edit from head: request 14,930 ms, of which plan_ms=12,351 and rows_ms=2,411. Inside the child, `store read ok=true` to `planned` is 12.2 s and `planned` to `encoded` is 1 ms, so it is the plan and not the encoding. `mochi workspace new --base head` is 8.3 s in its child on the same store. A refresh from nine changes back is 10.2 s, of which 9.1 s is the same child phase. The three share a fixed cost, not a per-edit one: the edit here is one line of one file.",
+  "where_it_goes": "`MOCHID_PLAN_PHASES` on the same store: `base tree 0 ms (13429 tree ops)` then `base view 5451 ms (4440 files)` taking resident memory to 6.3 GB. So about half of the 12 s is constructing the head view over 4,440 files and 13,429 tree ops -- the same work SPEED-tree-record-past measures from the conflicts side, and the same 2.8 GB. The remainder is inside `MappedLand.prepared` -> `MappedRefreshQueries.plan`; `ready` (PublicationIndex.complete) is NOT it, it is 2,118 hash lookups that all hit, and `stale` returns none for a land from head.",
+  "next_step": "Split `CheckoutMergePacked.current` into timed phases WITHOUT touching spec/Mochi, as change 2119's report sets out: a `currentTraced` in Mochid.lean with a chain-collapse equality to `current`, modelled on the existing `current_ws`. 2119 and 2120 are the record of what happens if the markers go inside spec/Mochi instead -- the statement verdict moves and the change has to be undone, twice.",
+  "do_not": "Do not read the `refreshPhases` numbers as the plan's. That diagnostic times a SUPERSET of the planner's work: it reports `readItems 33,936 ms` on a refresh whose real request took 10.2 s, so most of what it times is not on the path."
+ }
+]

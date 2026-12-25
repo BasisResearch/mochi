@@ -115,6 +115,95 @@ def main():
               'LOCK_EX | fcntl.LOCK_NB' in script, True)
         check('a private project writes no public page (board H12)',
               'if is_private; then' in script, True)
+
+        # --- what a FAILING run publishes ---------------------------------------
+        # run_all.sh prints a failure as "FAIL: unexpected regression failure: NAME.sh,
+        # exit N", so a bare token after the colon captured the word "unexpected": the
+        # 2128 verdict named its five failing gates as ['unexpected'] five times, which
+        # is precisely what `gates_of` exists to prevent. And the FIRST "fuzz
+        # regressions:" line is the build banner, not the tally, so `search` published
+        # the banner on every run.
+        body0 = script.split("<<'PY'", 1)[1]
+        if 'def gates_of(' not in body0:
+            check('the runner reads run_all.sh output (gates_of is gone)', 'absent', 'present')
+            return 1 if FAILED else 0
+        g0 = body0.index('GATE = re.compile')
+        g1 = body0.index('\ndef suite_env(', g0)
+        gns = {'re': __import__('re')}
+        exec(compile(body0[g0:g1], 'gates_of', 'exec'), gns)
+        sample = '\n'.join([
+            'fuzz regressions: building current mochi, mochid, leanfacts and the libraries (6 Lean threads)',
+            'PASS: auto_lane.sh (1s)',
+            'FAIL: unexpected regression failure: child_cap_probe_cost.sh, exit 1',
+            'XPASS: known_bug.sh unexpectedly passed',
+            'fuzz regressions: 63 passed, 2 still failing as expected, 3 failed',
+        ])
+        got_failed, got_tally = gns['gates_of'](sample)
+        check('a failing gate is named by its SCRIPT, not by the word "unexpected"',
+              got_failed, ['child_cap_probe_cost.sh', 'known_bug.sh'])
+        check('the tally is the tally, not the build banner',
+              got_tally, 'fuzz regressions: 63 passed, 2 still failing as expected, 3 failed')
+        check('a run with nothing wrong names no gate', gns['gates_of'](
+            'PASS: a.sh (1s)\nfuzz regressions: 1 passed, 0 still failing as expected, 0 failed')[0],
+              [])
+        check('the run keeps its own log, so a failing verdict is diagnosable',
+              "write_text(p.stdout + p.stderr)" in script, True)
+
+        # --- the toolchain the suite builds with --------------------------------
+        # `run_all.sh` builds with `lake`, and the box has no elan: the toolchains are
+        # directories under /opt/mochi-lean (C29-D2). Until 2026-12-25 the runner passed
+        # the inherited PATH straight through, so the build failed within seconds of every
+        # run, NO revision ever had a suite verdict, and head-view.py refused every
+        # deployment for want of one -- the box sat on build 2115 while main reached 2125.
+        # Exercise the runner's own `suite_env`, pulled out of its heredoc, rather than
+        # trusting a string match.
+        body = script.split("<<'PY'", 1)[1]
+        if 'def suite_env(' not in body:
+            check('the runner builds with the pinned toolchain (suite_env is gone)',
+                  'absent', 'present')
+            return 1 if FAILED else 0
+        start = body.index('def suite_env(')
+        end = body.index('\ndef check(', start)
+        import shutil as _shutil
+        ns = {'Path': Path, 'shutil': _shutil}
+        leanroot = Path(tmp) / 'mochi-lean'
+        src = Path(tmp) / 'checkout'
+        (src / 'spec').mkdir(parents=True, exist_ok=True)
+        (src / 'spec/lean-toolchain').write_text('leanprover/lean4:v4.34.1\n')
+        (leanroot / 'leanprover--lean4---v4.34.1/bin').mkdir(parents=True, exist_ok=True)
+        ns.update(lean=str(leanroot), env={'PATH': '/usr/bin:/bin'}, w=Path(tmp))
+        exec(compile(body[start:end], 'suite_env', 'exec'), ns)
+        got = ns['suite_env'](src)
+        check('the pinned toolchain is on the PATH the suite builds with',
+              got['PATH'].split(':')[0],
+              str(leanroot / 'leanprover--lean4---v4.34.1/bin'))
+        check('and the inherited PATH is kept after it',
+              got['PATH'].endswith(':/usr/bin:/bin'), True)
+        check('HOME is still the work directory', got['HOME'], str(Path(tmp)))
+        # A pin with no installed toolchain and no lake anywhere must SAY SO, not build
+        # with whatever is on PATH and call the verdict the tree's.
+        (src / 'spec/lean-toolchain').write_text('leanprover/lean4:v9.99.9\n')
+        ns['env'] = {'PATH': str(Path(tmp) / 'empty')}
+        try:
+            ns['suite_env'](src)
+            check('an uninstalled pin refuses rather than guessing', 'accepted', 'refused')
+        except RuntimeError as e:
+            check('an uninstalled pin refuses rather than guessing',
+                  'no Lean toolchain' in str(e), True)
+        # ... but a machine that HAS a lake (a developer with elan) still runs.
+        fakebin = Path(tmp) / 'fakebin'
+        fakebin.mkdir(exist_ok=True)
+        (fakebin / 'lake').write_text('#!/bin/sh\n')
+        (fakebin / 'lake').chmod(0o755)
+        ns['env'] = {'PATH': str(fakebin)}
+        check('an uninstalled pin still runs where a lake is reachable',
+              ns['suite_env'](src)['PATH'], str(fakebin))
+        # A revision that pins nothing (the stubbed fixture store) keeps its PATH.
+        (src / 'spec/lean-toolchain').unlink()
+        check('a revision with no pin keeps the inherited PATH',
+              ns['suite_env'](src)['PATH'], str(fakebin))
+        (src / 'spec/lean-toolchain').write_text('leanprover/lean4:v4.34.1\n')
+        ns['env'] = {'PATH': '/usr/bin:/bin'}
         unit = (D / 'mochi-suite@.service').read_text()
         check('the unit is the lowest priority on the box', 'Nice=19' in unit, True)
         check('and yields CPU and IO to everything else',

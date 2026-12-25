@@ -23,12 +23,14 @@ if is_private; then
 fi
 exec python3 - "$BIN" "$NAME" "$PORT" "${MOCHI_WWW:-/var/www/mochi}" \
   "${MOCHI_SUITE_WORK:-/var/lib/mochi/suite}/$NAME" \
-  "${MOCHI_SUITE_DEADLINE_S:-5400}" "${MOCHI_SUITE_STORE:-$STORE}" <<'PY'
+  "${MOCHI_SUITE_DEADLINE_S:-5400}" "${MOCHI_SUITE_STORE:-$STORE}" \
+  "${MOCHI_LEAN:-/opt/mochi-lean}" <<'PY'
 import fcntl
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -36,7 +38,7 @@ import uuid
 
 # The first argument is the BIN DIRECTORY, as it is for mochi-statement-check -- the
 # client is inside it. Treating it as the executable gave "Permission denied: .../bin".
-bin_dir, name, port, www, work, deadline_s, store = sys.argv[1:]
+bin_dir, name, port, www, work, deadline_s, store, lean = sys.argv[1:]
 client = str(Path(bin_dir) / 'mochi')
 deadline_s = int(deadline_s)
 w = Path(work).resolve()
@@ -153,8 +155,16 @@ def checkout(number):
     return ws, src
 
 
-# run_all.sh prints one `PASS: name.sh` or `FAIL: name.sh` per gate and a final tally.
-GATE = re.compile(r'^(PASS|FAIL|XPASS): (\S+)', re.M)
+# run_all.sh prints `PASS: name.sh` per passing gate, but a FAILING one is
+# `FAIL: unexpected regression failure: name.sh, exit N` and an unexpected pass is
+# `XPASS: ...`. A bare `(\S+)` after the colon therefore captured the word
+# "unexpected" for every failure, so the 2128 verdict named its five failing gates as
+# ['unexpected'] x 5 -- which is exactly the "sends someone to re-run it by hand" this
+# function exists to prevent. Take the first token that looks like a gate script.
+GATE = re.compile(r'^(PASS|FAIL|XPASS):\s*(.*)$', re.M)
+SCRIPT = re.compile(r'([A-Za-z0-9_][A-Za-z0-9_.-]*\.sh)')
+# The FIRST "fuzz regressions:" line is the build banner; the LAST is the tally. `search`
+# published the banner as the tally on every run, failing and passing alike.
 TALLY = re.compile(r'^fuzz regressions: .*$', re.M)
 
 
@@ -165,9 +175,45 @@ def gates_of(output):
     says "the suite failed" sends someone to re-run it by hand, which is what today's
     manual gating already costs.
     """
-    failed = [n for kind, n in GATE.findall(output) if kind in ('FAIL', 'XPASS')]
-    tally = TALLY.search(output)
-    return failed, (tally.group(0) if tally else '')
+    failed = []
+    for kind, rest in GATE.findall(output):
+        if kind not in ('FAIL', 'XPASS'):
+            continue
+        name = SCRIPT.search(rest)
+        failed.append(name.group(1) if name else rest.strip().split(',')[0] or kind)
+    tallies = TALLY.findall(output)
+    return failed, (tallies[-1] if tallies else '')
+
+
+def suite_env(src):
+    """`run_all.sh` builds with `lake`, and nothing on the box puts one on PATH.
+
+    The toolchains live in /opt/mochi-lean, one directory per pinned version, with no
+    elan (C29-D2 keeps them apart from root's); `mochi-statement-check` already reads a
+    checkout's `lean-toolchain` and maps it to a directory the same way. Without this the
+    suite could never pass here: the build failed within seconds of every run, which is
+    why no revision ever had a suite verdict and `head-view.py` refused every deployment
+    for want of one -- the box sat on build 2115 while main reached 2125.
+
+    Three cases, and the third is the one that must not be silent:
+    - the pinned toolchain is installed: it goes first on PATH;
+    - the revision pins none (a fixture store with only the gate script): nothing to
+      resolve, so the inherited PATH stands;
+    - it pins one that is NOT installed and no `lake` is reachable either: refuse. A
+      verdict built with some other toolchain is not a verdict about this tree.
+    """
+    base = env.get('PATH', '/usr/bin:/bin')
+    pin = src / 'spec/lean-toolchain'
+    if not pin.is_file():
+        return dict(env, HOME=str(w), PATH=base)
+    tc = pin.read_text().strip().replace('/', '--').replace(':', '---')
+    binpath = Path(lean) / tc / 'bin'
+    if binpath.is_dir():
+        return dict(env, HOME=str(w), PATH=f'{binpath}:{base}')
+    if shutil.which('lake', path=base):
+        return dict(env, HOME=str(w), PATH=base)
+    raise RuntimeError(f'no Lean toolchain for {tc} under {lean} and no lake on PATH; '
+                       f'the suite cannot build this revision (expected {binpath})')
 
 
 def check(number):
@@ -179,15 +225,27 @@ def check(number):
         gate = src / 'tools/fuzz/regress/run_all.sh'
         if not gate.is_file():
             raise RuntimeError('this revision has no tools/fuzz/regress/run_all.sh')
-        p = subprocess.run(['sh', str(gate)], cwd=src, env=dict(env, HOME=str(w)),
+        p = subprocess.run(['sh', str(gate)], cwd=src, env=suite_env(src),
                            capture_output=True, text=True, timeout=deadline_s)
+        # The run's own output, kept. A verdict that says a gate failed and leaves no log
+        # sends an operator to re-run a 26-minute suite to find out what it said.
+        try:
+            (w / f'run-{number}.log').write_text(p.stdout + p.stderr)
+        except OSError as e:
+            print(f'mochi-suite-check: could not keep the run log: {e}', flush=True)
         failed, tally = gates_of(p.stdout + p.stderr)
         ok = p.returncode == 0 and not failed
+        # A run that fails BEFORE any gate names nothing in `failed`, and a verdict that
+        # says only "see the log" sent an operator to a log the unit does not keep. Carry
+        # the last lines of the run's own output instead.
+        why = '' if ok or failed else ' | '.join(
+            (p.stdout + p.stderr).strip().splitlines()[-6:])[:1000]
         publish(dict(schema=1, at=number, ok=ok, exit=p.returncode, failed=failed,
-                     tally=tally, secs=round(time.monotonic() - started, 1),
+                     tally=tally, why=why, secs=round(time.monotonic() - started, 1),
                      checked=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())))
         print(f'mochi-suite-check: numbered {number}: '
-              + ('the suite passed' if ok else f'FAILED exit {p.returncode}: {", ".join(failed) or "see the log"}')
+              + ('the suite passed' if ok
+                 else f'FAILED exit {p.returncode}: {", ".join(failed) or why or "see the log"}')
               + f' ({tally})', flush=True)
         return ok
     except subprocess.TimeoutExpired:

@@ -444,21 +444,76 @@ partial def certifiesEq (nm stock : Name) : Expr → Nat → Bool
       || (appliedToBinders stock k lhs && appliedToBinders nm k rhs)
   | _, _ => false
 
+/-- The module a declaration is written in, by the namespace convention this tree follows:
+`Mochi.Foot.EverydayIndexed.plan` is written in `Mochi/Foot/EverydayIndexed.lean`. Tries the
+longest prefix first, so a declaration in `Mochi/Foot/Check/P1.lean` is not mistaken for one in
+`Mochi/Foot/Check.lean`. Returns the file's path components, to be matched against `src`.
+
+Deliberately NOT read from the oleans: `Olean.repoWritten` would give the exact answer but needs
+every module's olean to exist, which is the very thing this avoids requiring. -/
+def declModule (src : List SrcFile) (nm : String) : Option (List String) := Id.run do
+  let parts := nm.splitOn "."
+  -- drop the declaration's own last component first, then widen
+  let mut k := parts.length - 1
+  while k > 0 do
+    let cand := (parts.take k).dropLast ++ [(parts.take k).getLast! ++ ".lean"]
+    if src.any (fun f => f.1 == cand) then return some cand
+    k := k - 1
+  return none
+
 /-- `certify BUILT NAME...`: for every NAME, the stock definition `NAME_stock` and a theorem of
 BUILT proving them equal, with its axioms. JSON on stdout; exit 0 only when every NAME is
 certified, 3 when one is not, 4 when the tree cannot be read. -/
 unsafe def certify (built : System.FilePath) (names : List String) : IO UInt32 := do
   let src := (← walkWs built []).filter fun f => f.1.head? == some "Mochi" || f.1 == ["Mochi.lean"]
   if src.isEmpty then IO.eprintln s!"leanfacts: no Mochi modules in {built}"; return 4
-  if !(← freshModules built (src.map fun f => ".".intercalate (Facts.modName f.1))) then
-    IO.eprintln s!"leanfacts: the build in {built} is not current (lake build --no-build)"; return 4
+  -- The tree's toolchain has to be the one running, or `importModules` dies on the first
+  -- `Init.olean` with "incompatible header" and says nothing about why. elan picks the
+  -- toolchain from the WORKING DIRECTORY, so running this from the repo root instead of the
+  -- tree selects the default one. Name the mismatch rather than let the reader puzzle it out.
+  let tc := built / "lean-toolchain"
+  if ← tc.pathExists then
+    let want := (← IO.FS.readFile tc).trim
+    -- Compare the tree's toolchain against the SYSROOT IN USE, not against
+    -- `Lean.versionString`: that is leanfacts' own compile-time version, which always matches
+    -- a tree it was built in, so comparing it detects nothing. elan picks the toolchain from
+    -- the WORKING DIRECTORY, so the mismatch to catch is "this binary is reading oleans from
+    -- another toolchain's lib", which otherwise surfaces only as "Init.olean, incompatible
+    -- header" and names neither the tree nor the toolchain.
+    let root := (← sysroot).toString
+    let ver := (want.splitOn ":").getLast!
+    unless ver.isEmpty || (root.splitOn ver).length > 1 do
+      IO.eprintln s!"leanfacts: {built} asks for {want} but leanfacts is running against the sysroot {root}; run it from {built} so elan selects the tree's toolchain"
+      return 4
+  -- Import ONLY the modules that declare the requested names: `importModules` pulls their
+  -- transitive imports, which is enough to see each `_stock` twin and the theorem stating the
+  -- equality (both live beside the definition). Importing the whole tree CANNOT work -- many
+  -- modules declare `main` (Mochi/Foot/Check/P1, P2, P3, P5, P6, MergedView, Mochi/Disk/Reads,
+  -- ...) and the second one in fails with "environment already contains 'main'". Scoping the
+  -- import also means only these modules have to be built, instead of all 1,086.
+  let mut want : List SrcFile := []
+  let mut missing : List String := []
+  for raw in names do
+    match declModule src raw with
+    | some path =>
+      unless want.any (fun f => f.1 == path) do
+        match src.find? (fun f => f.1 == path) with
+        | some f => want := want ++ [f]
+        | none => pure ()
+    | none => missing := missing ++ [raw]
+  unless missing.isEmpty do
+    IO.eprintln s!"leanfacts: no module of {built} is named by {missing}; a name must be written in the module its namespace names (Mochi.Foot.X.y in Mochi/Foot/X.lean)"
+    return 4
+  if want.isEmpty then IO.eprintln "leanfacts: certify needs at least one name"; return 4
+  if !(← freshModules built (want.map fun f => ".".intercalate (Facts.modName f.1))) then
+    IO.eprintln s!"leanfacts: the build in {built} is not current for {want.map fun f => ".".intercalate (Facts.modName f.1)} (lake build --no-build)"; return 4
   -- `importModules` resolves by search path, unlike the olean readers `tree-nodes` uses,
   -- so the tree's own library has to be on it or every module is "unknown module prefix".
   let lib := built / ".lake" / "build" / "lib" / "lean"
   let sp ← Lean.searchPathRef.get
   unless sp.contains lib do Lean.searchPathRef.set (lib :: sp)
   enableInitializersExecution
-  let mods := (src.toArray.map fun f =>
+  let mods := (want.toArray.map fun f =>
     ({ module := (Facts.modName f.1).foldl (fun a p => Name.mkStr a p) Name.anonymous } : Import))
   let env ← importModules mods {} (loadExts := true)
   let thms := env.constants.map₁.fold (fun acc n ci =>
@@ -468,6 +523,13 @@ unsafe def certify (built : System.FilePath) (names : List String) : IO UInt32 :
   for raw in names do
     let nm := raw.splitOn "." |>.foldl (fun a p => Name.mkStr a p) Name.anonymous
     let stock := Name.mkStr nm.getPrefix ((nm.getString!) ++ "_stock")
+    -- A name whose module was matched only by a shorter prefix (`Mochi.lean` catches any
+    -- `Mochi.*`) is not actually declared there. Say that, rather than blame a missing stock.
+    if !(env.constants.contains nm) then
+      uncertified := uncertified ++ [Json.mkObj [("name", raw),
+        ("reason", s!"no declaration {nameStr nm} in the modules imported for it; check the \
+name, or that it is written in the module its namespace names")]]
+      continue
     if !(env.constants.contains stock) then
       uncertified := uncertified ++ [Json.mkObj [("name", raw),
         ("reason", s!"no stock definition {nameStr stock}: POLICY-A needs the baseline kept \

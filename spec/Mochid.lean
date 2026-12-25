@@ -4047,7 +4047,16 @@ def startConfItems (d : Daemon) (f : FootRuntime) (P : FootPublication) : IO Uni
   let some rows := P.rows | return
   let .ok D := P.snapshot.rd | return
   discard <| IO.asTask (prio := .dedicated) do
-    try discard <| warmConfItems d P f.keys.get D.reads rows
+    try
+      -- A burst of landings queues one of these per publication, each waiting on the
+      -- same mutex for the one before it. Nobody will ever ask for a generation that
+      -- has already been replaced, so do not spend thirteen seconds building it: check
+      -- again after the wait, not only before it.
+      match ← f.pub.get with
+      | some Q =>
+        if Q.gen == P.gen then discard <| warmConfItems d P f.keys.get D.reads rows
+        else logD s!"conflicts items: gen={P.gen} superseded by gen={Q.gen} before its build; skipped"
+      | none => pure ()
     catch e => logD s!"conflicts items: gen={P.gen} build failed: {e}"
 
 /-- Run after readiness. The worker and warmup serialize flags-file writes;

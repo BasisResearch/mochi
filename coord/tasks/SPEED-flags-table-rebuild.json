@@ -1,0 +1,18 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-flags-table-rebuild",
+  "state": "note",
+  "owner": "lead",
+  "ord": 190313,
+  "crit": false,
+  "title": "The flags table CAN be rebuilt on a large store: 14.3 s via the warmup, 79 s via mochid flags-table. The old \">24 GB, cannot be rebuilt\" figure is withdrawn",
+  "detail": "Measured by MEM on 2026-12-25 at the lead's request, on a fresh clone of production's own store (2,110 landings, .mochi-flags removed first), with RSS sampled from outside the process every second rather than taken from the tool's own report.",
+  "withdrawn": "MEM's standing note said \"the table cannot be rebuilt on a large store: >24 GB measured\". That is WRONG now and should not be planned around. It predates 2084 (forge raws) and 2109 (the footprint tail), both of which changed the memory picture underneath it, and it may well have come from a self-reported figure taken at the wrong moment -- see the reporting fault below.",
+  "measured": "Both routes succeed and produce a BYTE-IDENTICAL 2,255-byte table. (a) In-daemon warmup, `mochid serve --hot --footprint`: `flags table: warming publication gen=0 after ready` at +0 s and `flags table: warmup gen=0 installed=true landings=2110 wall_ms=14309` at +14 s; peak RSS 3,317 MB for the WHOLE daemon including boot. Repeat runs: 14,309 / 14,698 / 16,472 ms. (b) Standalone `mochid flags-table`: rc=0 in 79 s, peak RSS 8,055 MB, log line `flags table: loaded 2110 landings (329 flagged) into .mochi-flags ms=77770 rss_mb=1064`.",
+  "the_warmup_is_the_better_route": "5.4x faster and about 2.4x lighter than the standalone writer for the same output. If the box ever needs .mochi-flags regenerated, boot a daemon with --hot --footprint and wait about 15 s rather than running `mochid flags-table` for 79 s. The likely reason for the gap is that the standalone writer loads the store itself instead of going through the footprint tables, which is the same reloadPlan-shaped cost as everywhere else; not confirmed, and worth a look only if the 79 s ever matters.",
+  "a_reporting_fault_worth_fixing": "`mochid flags-table` reports `rss_mb=1064` for a run whose externally sampled peak was 8,055 MB -- it reads RSS at the END, after the big allocation is freed, so it understates the peak about eightfold. That is the same wrong-moment error as `endJob`'s `peak_mb`, which measures the parent while the child spends the memory (its own comment says so). A rebuild that reports 1 GB and actually needs 8 GB is how a box gets OOM-killed by a tool that looked safe. The fix is to report the peak rather than the tail; MEM has not made it, since the lead asked only for the numbers.",
+  "how_to_reproduce": "scratchpad/flagsrebuild.sh in MEM's session runs both routes against a copy of a store with .mochi-flags removed, sampling /proc/<pid>/status every second. Nothing in it touches production.",
+  "related": "The warmup timing is also why `mochi conflicts` used to 503: a request arriving inside that ~15 s window fell through to the land planner, which ran past 570 s and never answered. Fixed in C31-R-conflicts-boot-window, which waits for the warmup instead and is gated by tools/fuzz/regress/conflicts_boot_window.sh."
+ }
+]
