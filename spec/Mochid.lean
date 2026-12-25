@@ -4028,6 +4028,22 @@ inductive FootCandidate where
   | ws (server : List Action) (bytes : ByteArray)
   | plan (req : ReqB) (p : Mochi.Remote.PlanReplyB.Packed)
 
+/-- Wait, bounded, for the post-boot warmup to install the publication's rows.
+
+`warmRowsFoot` fills `P.rows` after readiness; measured on a clone of production's store
+with 2,110 landings it installs at 14.7 s (`flags table: warmup gen=0 installed=true
+landings=2110 wall_ms=14698`), and a clone boots in 34 s. A rows-using read that arrives
+inside that window has only bad options without this: falling through to the land planner
+cost over 570 s in a child at 3.2 GB on the same store and never answered, which is the 503
+production returns for `mochi conflicts`. Waiting is bounded so a daemon whose warmup failed
+refuses promptly instead of hanging; `installed=` in the journal says which happened. -/
+partial def awaitFootRows (f : FootRuntime) (deadline : Nat) : IO (Option FootPublication) := do
+  let some P ← f.pub.get | return none
+  if P.rows.isSome then return (some P)
+  if (← IO.monoMsNow) >= deadline then return (some P)
+  IO.sleep 250
+  awaitFootRows f deadline
+
 /-- The existing bounded transport, with a proved native checkout envelope. -/
 def wsFootAttempt (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (job : Job) (onChildEnd : IO Unit := pure ()) :
     IO (Except String (Option (List Action × ByteArray))) := do
@@ -5299,6 +5315,22 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
           -- cost is past the handler, in the wire/send path.
           let t0c ← IO.monoMsNow
           logD s!"foot: conflicts entry rows={P.rows.isSome} rd={(match P.snapshot.rd with | .ok _ => true | .error _ => false)} flat={P.flat.isSome} gen={P.gen}"
+          -- C31-R-conflicts-boot-window: the rows come from the warmup, not from boot. The
+          -- initial publication calls `rowsFoot` with recovery OFF (`!initial`), so a fresh
+          -- daemon starts with `rows=none` and only `warmRowsFoot` fills them. Measured on a
+          -- clone of production's store: warmup installs at 14.7 s, after which this handler
+          -- answers in 13 s with `rows=true`; before it, the same request fell through to the
+          -- land planner and ran past 570 s without answering. So wait for the warmup rather
+          -- than start a replay that is known not to finish.
+          -- Only a provenance-verified daemon can ever obtain rows: `rowsFoot` returns
+          -- `none` at once `unless d.prov`, so without `--hot` the warmup can never install
+          -- them and waiting would be pure latency before the same fall-through. Wait only
+          -- where the wait can succeed.
+          let P ← if P.rows.isSome || !d.prov then pure P else do
+            let Q ← awaitFootRows f ((← IO.monoMsNow) + 60000)
+            let got := (Q.map (·.rows.isSome)).getD false
+            logD s!"foot: conflicts waited {(← IO.monoMsNow)-t0c} ms for the rows warmup; rows={got}"
+            pure (Q.getD P)
           if let (some rows, .ok D) := (P.rows, P.snapshot.rd) then
             let keys := f.keys.get
             logD s!"foot: conflicts keys forced ms={(← IO.monoMsNow)-t0c}"
@@ -5311,7 +5343,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
             serveFootWire d rid c (fun _ => wire)
             endReq d rid h.target "answered"
             return
-          logD s!"foot: conflicts falls through to the planner (rows or rd absent) ms={(← IO.monoMsNow)-t0c}"
+          logD s!"foot: conflicts falls through to the planner (rows or rd absent even after waiting) ms={(← IO.monoMsNow)-t0c}"
         match reqB with
         | .other (.pull n hash log) =>
           servePullRangesFoot d rid f P.snapshot c rt n hash log
