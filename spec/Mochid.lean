@@ -602,7 +602,7 @@ structure Daemon where
   (C27-R-concurrency: "per-attempt accounting"). An attempt in a child has its own
   caps (`planChild`), so the watchdog does not stop the daemon for it. -/
   attempts : IO.Ref (Std.HashMap Nat (Nat × Option Nat × Job × Bool × Nat × Option String))
-  /-- plan in a child (default; `--plan-in-process` turns it off) -/
+  /-- plan in a child; always true since C31-R-one-serve -/
   child : Bool
   /-- C31-R-status-nonhead-base: the biggest status basis this daemon will keep,
   in bytes (`--status-basis-mb`, default 96 MB -- the constant that was written
@@ -4295,12 +4295,15 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
     -- C27-R-mapped-refresh: `RefreshRetreat.plan_eq` proves the two planners equal for
     -- every argument, so this switch cannot change an answer; it is how the two are
     -- measured against each other on one box and one store.
-    let flatRefresh := (← IO.getEnv "MOCHID_REFRESH_FLAT") != some "0"
-    let compactRefresh := (← IO.getEnv "MOCHID_REFRESH_SNAPSHOTS") != some "0"
-    let strategy := if flatRefresh && compactRefresh then "queries"
-      else if flatRefresh then "tree" else "indexed"
+    -- C31-R-one-serve: the refresh planner is the queries one, full stop. These were two
+    -- environment OFF-switches: unset they both read true and chose "queries", so the only
+    -- thing they could do was select "tree" or "indexed" instead -- a slower planner, on a
+    -- production daemon, by an environment variable. `RefreshRetreat.plan_eq` proves the
+    -- planners equal for every argument, so nothing is lost by fixing the choice.
+    let flatRefresh := true
+    let compactRefresh := true
     match req with
-    | .agent (.refresh ..) _ => logD s!"foot: refresh planner={strategy} flat={repr (f.flat.map (·.c))}"
+    | .agent (.refresh ..) _ => logD s!"foot: refresh planner=queries flat={repr (f.flat.map (·.c))}"
     | _ => pure ()
     -- Complete compact metadata only for land attempts. For merge
     -- checkout the bounded child encodes packed file payloads directly.
@@ -5443,7 +5446,9 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let priv := args.contains "--private"
   -- C31-R-one-serve: the write lane is not optional either (C27-R-writelane).
   let writeLane := true
-  let child := !args.contains "--plan-in-process"
+  -- C31-R-one-serve: planning always runs in a child. `--plan-in-process` existed only to
+  -- turn off the memory cap and the watchdog that the child exists to carry.
+  let child := true
   -- C27-R-planlane: planning attempts allowed at once. A child is a fork of a
   -- multi-gigabyte process, so this, not `Limits.lands`, is what bounds planning
   -- memory; the head ticket's retry may run beside them, so the most at once is
@@ -5465,7 +5470,9 @@ def newFootDaemon (args : List String) : IO Daemon := do
     (Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
       (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
         (Mochi.Remote.ResolveAtomic.guardB req r.1)), r.2)
-  let keepMemo := !args.contains "--no-replan-reuse"
+  -- C31-R-one-serve: the replan memo is always kept; `--no-replan-reuse` only made plans
+  -- slower.
+  let keepMemo := true
   let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, writerWatch, restartPending, mappedQ, mappedWake, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 

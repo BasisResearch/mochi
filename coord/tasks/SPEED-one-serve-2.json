@@ -1,0 +1,17 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-one-serve-2",
+  "state": "review",
+  "owner": "lead",
+  "ord": 190309,
+  "crit": false,
+  "title": "The four switches that could turn the fast daemon paths OFF are gone too",
+  "detail": "Follow-on to SPEED-one-serve (2110), same instruction from Kiran: make the best one the only option.",
+  "what_they_were": "Unlike the mapped/hot selectors, these defaulted to the FAST behaviour -- so the only thing they could do was make a production daemon slower. MOCHID_REFRESH_FLAT and MOCHID_REFRESH_SNAPSHOTS: unset they both read true and chose the 'queries' refresh planner, so setting either to 0 selected the 'tree' or 'indexed' planner instead, by environment variable, on a running box. `--plan-in-process`: planning normally runs in a child, which is what carries the memory cap and the watchdog; the flag turned that off. `--no-replan-reuse`: dropped the replan memo, making plans recompute what they already had.",
+  "the_change": "flatRefresh and compactRefresh are `true`, the three-way `strategy` selection is gone and the journal line says `refresh planner=queries` because that is the only one. `child := true`, `keepMemo := true`. `RefreshRetreat.plan_eq` proves the refresh planners equal for every argument, so fixing the choice loses no behaviour -- only the ability to pick the slow one.",
+  "gate": "tools/remote/auto_lane_test.sh (7 checks) and tools/remote/wsnew_phase_test.py (9 cases) both pass; mochid and mochi build. Both gates start the daemon with a bare `serve`, which since 2110 is the fast path.",
+  "left_alone_on_purpose": "The CLIENT's `--no-mapped` / `--mapped` / `MOCHI_MAPPED` stay. `mappedLocal` is a size rule -- the mapped tables cost a pass over `.mochi/objects` to write, which below 16 MB is slower than just loading the store -- so it is a real decision from the data rather than a flag nobody sets. More importantly `tools/site/mochid/head-view.py` passes `--no-mapped` deliberately: 'Keep this checkout loaded until the cold mapped workspace-new path is fixed (K8g).' Removing the flag would break every deploy until K8g is fixed. So this one is a live workaround, not accretion, and it goes when K8g does.",
+  "still_open": "The diagnostics MOCHID_PLAN_PHASES, MOCHID_PLAN_PHASES_DEEP, MOCHID_REFRESH_PHASES and MOCHID_REFRESH_MEM remain and should: they add instrumentation rather than choosing an implementation, and MOCHID_PLAN_PHASES is what attributed the plan phases on 2026-12-24. Worth knowing that it re-runs the planner's gates IN PROCESS, so a request under it took 630 s and is not a latency measurement."
+ }
+]
