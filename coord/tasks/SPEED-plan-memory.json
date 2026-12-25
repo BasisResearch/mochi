@@ -1,0 +1,17 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-plan-memory",
+  "state": "review",
+  "owner": "lead",
+  "ord": 190306,
+  "crit": true,
+  "title": "One plan phase takes 6.2 GB: why 'planning is 89-99% of a request' and 'memory is the binding constraint' are the same problem",
+  "detail": "Measured by the lead on 2026-12-24 against a clone of the live store (2,076 changes, 4,415 files) on a production-shaped daemon, using the daemon's own MOCHID_PLAN_PHASES instrumentation. No code changed to get these.",
+  "the_phases": "A workspace-new plan, phase by phase: `readGate` 0 ms; `early` 1,014 ms; `base tree` 0 ms over 13,381 tree ops; `base view` 5,814 ms for 4,415 files, and that phase alone takes the process to rss_mb=6228. The next phase, `base flat tab` (`buildFlatTab`, the index a refresh would build once), did not finish in TEN MINUTES and I stopped it.",
+  "why_it_matters": "These two findings were separate until now and they are one. Planning is 89-99% of every writer request, measured at the start of this work. Memory is what makes concurrency catastrophic: a 4.8 s read becomes a 120 s refusal at four in flight while the load average sits at 4.68. The link is that A SINGLE PLAN PHASE COSTS 6.2 GB. mochid runs planning in children under `--land-mem-mb 14000` with `--plan-pool 3`, so planning alone may claim up to 42 GB of a 125 GB box -- before the forge rebuild's 14 GB, before the statement check's Lean builds, and before the 27.8 GB llama-server that is not ours. Plans are not slow because the CPU is busy; they are slow because each one wants gigabytes and several want them at once.",
+  "what_follows": "The target is the plan's ALLOCATION, not its instruction count. `base view` is `RefreshRd.viewFilesAnyB`, one pass that materialises every live file of the base view; `buildFlatTab` is a second structure over the same line ids and is far worse. Both are per-request, and both are the kind of thing an index built once per publication would replace -- which is exactly what SPEED.md asked MEM for (`incremental plans, cached publications`) and what `buildFlatTab` was an attempt at. The attempt is currently slower than what it replaces, by a wide margin, and that is worth knowing before anyone builds on it.",
+  "honesty": "MOCHID_PLAN_PHASES re-runs the planner's gates in process rather than in a child, so the WALL TIMES above are that diagnostic's, not a production request's, and the whole probe request sat at 630 s. What the numbers are good for is the SHAPE -- which phase is expensive and how much memory it wants -- not as production latencies. A production land's plan on the same store, uncontended and in a child, is 16,710 ms end to end. I have not attributed that 16.7 s phase by phase; the mapped path emits no per-phase line (the `attempt kind=... gate_ms=... rows_ms=... prep_ms=... plan_ms=...` line exists only on the loaded path, and production runs the mapped one). Adding that line to the mapped path is the obvious next step and is measurement only.",
+  "not_done": "Nothing is fixed here. This is an attribution, and it is the seventh thing I measured rather than the first thing I guessed -- the six guesses before it are recorded in SPEED-writer-dispatch and SPEED-conflicts-read."
+ }
+]

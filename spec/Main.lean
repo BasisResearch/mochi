@@ -1992,6 +1992,57 @@ def basisOfCheckout (ws : String) (msB : List Mochi.Remote.ActionB) :
       | _ => none
     if fs.isEmpty then none else some fs
 
+/-- Keep the manifest of this workspace's base (C31-R-wsnew-delta): the paths and
+text ids it holds, so a later checkout made from it can say what it already has
+and be answered with only the files that differ. Absent against a server that
+does not serve rows, or whose rows are for another change, which leaves the
+ordinary whole-tree checkout exactly as it was. -/
+def rowsFile (ws : String) : System.FilePath :=
+  (Mochi.Impl.Agent.wsDir ws : System.FilePath) / mochiDir / "rows"
+
+def primeRows (url ws : String) : IO Unit := do
+  let b ← readArr (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir ws))
+  let some (.change n) := Mochi.Impl.Agent.Base.parse b.toList | return
+  let base := if url.endsWith "/" then (url.dropEnd 1).toString else url
+  let .ok raw ← forgeGetB s!"{base}/api/cli/rows/{n}" | return
+  let some (k, rs) := Mochi.Remote.StatusRefs.rowsB.decode raw | return
+  if k != n then return
+  -- kept as the server sent it, so the change it is for is kept with it
+  try Mochi.Shell.Cas.writeAtomic (rowsFile ws) raw
+  catch _ => pure () -- an optional helper; failure keeps the whole-tree checkout
+
+/-- The manifest a workspace kept, with the change it is for. -/
+def readRows (ws : String) : IO (Option (Nat × Mochi.Remote.StatusRefs.Held)) := do
+  try
+    let raw ← IO.FS.readBinFile (rowsFile ws)
+    let some (n, rs) := Mochi.Remote.StatusRefs.rowsB.decode raw | return none
+    return some (n, rs.map fun r => (r.2.1, r.2.2))
+  catch _ => return none
+
+/-- Materialise a checkout from what a local workspace already holds
+(C31-R-wsnew-delta): its base's dictionary, which is that base's canonical
+content and NOT that workspace's working tree, so an agent's own edits can
+never leak into a fresh checkout. Returns the manifest to send, so the reply
+carries only the files whose text ids differ from it. Any mismatch -- no
+manifest, no dictionary, a manifest for another change, an existing directory
+-- returns `none` and leaves the ordinary whole-tree checkout. -/
+def reuseFrom (url old new : String) : IO (Option Mochi.Remote.StatusRefs.Held) := do
+  let some (rn, held) ← readRows old | return none
+  let some (bn, fs) ← readStatusBasis url old | return none
+  if rn != bn || fs.isEmpty || held.isEmpty then return none
+  let dir := Mochi.Impl.Agent.wsDir new
+  if ← pathExistsR dir then return none
+  try
+    for pb in fs do
+      let f : System.FilePath := Mochi.Impl.Agent.underDir dir pb.1
+      if let some d := f.parent then IO.FS.createDirAll d
+      IO.FS.writeBinFile f pb.2
+    return some held
+  catch _ =>
+    -- a half-written tree is worse than none: take it back and use the whole checkout
+    try IO.FS.removeDirAll dir catch _ => pure ()
+    return none
+
 /-- Write a dictionary the checkout already delivered, under the base the
 workspace records: the same file and the same encoding `primeStatusBasis`
 writes, without its transfer. -/
@@ -2055,6 +2106,13 @@ the snapshot that lands it is the ordinary proved one against the base it names.
 def takeFrom : List String → Option String × List String
   | "--from" :: ws :: rest => (some ws, rest)
   | a :: rest => let (f, r) := takeFrom rest; (f, a :: r)
+  | [] => (none, [])
+
+/-- `--reuse WS`: materialise this checkout from a copy of WS rather than from
+the whole tree over the wire (C31-R-wsnew-delta). Taken out before `parseA`. -/
+def takeReuse : List String → Option String × List String
+  | "--reuse" :: ws :: rest => (some ws, rest)
+  | a :: rest => let (f, r) := takeReuse rest; (f, a :: r)
   | [] => (none, [])
 
 /-! ## `--base green` (K-green-head)
@@ -2174,7 +2232,8 @@ theorem typedFollowUpB_eq (url cmd inp ms code) :
   case land _ _ _ _ j => cases j <;> rfl
 
 def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false)
-    (adoptWorkspace : Bool := false) (projectOverride : Bool := false) : IO UInt32 := do
+    (adoptWorkspace : Bool := false) (projectOverride : Bool := false)
+    (reuseWs : Option String := none) : IO UInt32 := do
   reportRemote.set (some url)
   if Mochi.Foot.RequiredMerge.publisher cmd then
     unless ← joinedServer url do
@@ -2205,6 +2264,18 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
   let inp ← match cmd with
     | .status ws _ => statusInputB ws
     | _ => agentInputB cmd
+  -- C31-R-wsnew-delta: the input is read first -- a fresh checkout sends an
+  -- empty one, and `agentInputB` reads the workspace directory, so staging the
+  -- tree before this would make the daemon answer "workspace already exists"
+  -- from our own staged files.
+  let reuseHeld ← match cmd, reuseWs with
+    | .wsNew nm _ _, some old => reuseFrom url old nm
+    | _, _ => pure none
+  let unstage : IO Unit := do
+    if let (some _, .wsNew nm _ _) := (reuseHeld, cmd) then
+      -- refused or unanswered: take back the tree this run laid down, rather
+      -- than leaving a directory that looks like a checkout and is not one
+      try IO.FS.removeDirAll (Mochi.Impl.Agent.wsDir nm) catch _ => pure ()
   let compact ← match cmd with
     | .status ws j => postStatusRefs url ws j inp deadline
     | _ => pure none
@@ -2229,11 +2300,22 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
       let endpoint := Mochi.Remote.endpoint url ++
         (if qs.isEmpty then "" else "?" ++ "&".intercalate qs)
       let body := Mochi.Remote.encodeAgentB cmd inp
-      httpPost endpoint body (← statusLimit deadline)
+      match reuseHeld with
+      | some held =>
+        -- C31-R-wsnew-delta: the same request with the manifest of what this
+        -- client already holds beside it. The daemon plans, reserves and audits
+        -- the inner request exactly as `/api/v1` does and subtracts the files
+        -- whose text ids match, so the query (adoption, automation, the lease,
+        -- the checked-head witness) travels with it unchanged.
+        let site := if url.endsWith "/" then (url.dropEnd 1).toString else url
+        httpPost (site ++ "/api/cli/checkout" ++ (if qs.isEmpty then "" else "?" ++ "&".intercalate qs))
+          (Mochi.Remote.StatusRefs.encode Mochi.Remote.StatusRefs.checkoutB (held, body))
+          (← statusLimit deadline)
+      | none => httpPost endpoint body (← statusLimit deadline)
   if let some endMs := deadline then
     if (← IO.monoMsNow) >= endMs then return 1
   match reply with
-  | .error e => (← IO.getStderr).putStr e; return 1
+  | .error e => unstage; (← IO.getStderr).putStr e; return 1
   | .ok b =>
     if let some c ← refusedOld url b then return c
     if let some m := Mochi.Remote.versionErrorB b then (← IO.getStderr).putStr ("error: " ++ m); return 1
@@ -2264,6 +2346,9 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
           match basisOfCheckout ws msB with
           | some fs => primeStatusBasisFrom url ws fs
           | none => primeStatusBasis url ws
+        -- and the manifest of this base, so a checkout made from this workspace
+        -- can say what it already holds
+        primeRows url ws
       -- C27-R-modes: the bits and symlinks the checkout could only write down
       match cmd with
       | .wsNew ws .. | .wsView ws _ | .refresh ws .. =>
@@ -3025,6 +3110,7 @@ def run (args : List String) : IO UInt32 := do
   -- (C27-R-land-on-conflicted-base, option D). Taken out here so that `parseA`
   -- sees the command it already knows.
   let (fromWs, args) := takeFrom args
+  let (reuseWs, args) := takeReuse args
   -- `--base green`: the green revision is a served read, resolved to its change
   -- number here so that everything after this point is an ordinary `--base N`.
   let args ← if !wantsGreen args then pure args else
@@ -3210,7 +3296,10 @@ def run (args : List String) : IO UInt32 := do
   if let (some url, rest) := Mochi.Remote.takeRemote args then
     let some cmd := Mochi.Impl.Agent.parseA rest | do
       (← IO.getStderr).putStr Mochi.Impl.Agent.usageA; return 2
-    let code ← remoteAgent url cmd showAll adoptWorkspace projectOverride
+    -- C31-R-wsnew-delta: lay the new checkout down from what a local workspace
+    -- already holds, and tell the daemon so, so the reply carries only what
+    -- differs. Any mismatch leaves `reuseHeld` none and the whole-tree checkout.
+    let code ← remoteAgent url cmd showAll adoptWorkspace projectOverride reuseWs
     -- a workspace remembers its remote, so later commands need no --remote
     if let .wsNew n .. := cmd then
       let d : System.FilePath := (Mochi.Impl.Agent.wsDir n : System.FilePath) / mochiDir

@@ -84,6 +84,67 @@ def digest(path):
 BACKOFF_MINUTES = [15, 30, 60, 120, 240, 360]
 
 
+def settled_heads(file):
+    """(head, context, baseline) -> the verdict already published for that exact triple.
+
+    THE LIVELOCK (lead, 2026-12-24). Certifying one head takes about 7 minutes -- 2080
+    438 s, 2085 438 s, 2086 442 s -- and a run that finishes its heads only to find
+    `self.heads(temp)[0] != heads` ends with "main moved during head checks; no publisher
+    sent" and throws ALL of it away. With landings every 10-20 minutes a frontier of three
+    or more heads may never finish, and while it does not, agents land onto the fork --
+    which is how 2072's conflicts happened. Main sat forked on [2085, 2086, 2087+] for
+    about an hour.
+
+    A head's verdict does not depend on what else landed: `at` fixes its content,
+    `context` fixes its dependency closure and `from` fixes what it was compared against.
+    So a completed verdict for that triple is still the verdict after main moves, and the
+    next round need only check the heads it has not seen.
+
+    NARROWED TO SUCCESSES, following the statement checker's `settled_contexts`, for its
+    reason: a red verdict can legitimately change when the CHECKER moves, and the checker
+    is not part of `context`. Re-checking a red head is also where fresh information is
+    actually wanted; the cost this removes was re-deriving greens.
+    """
+    rows = json.loads(file.read_text()) if file.exists() else []
+    if not isinstance(rows, list):
+        raise ValueError("numbered-head verdict history is not a list")
+    out = {}
+    for row in rows:
+        if not isinstance(row, dict) or row.get("schema") != 2:
+            continue
+        at, context = row.get("at"), row.get("context")
+        if (type(at) is int and at > 0 and row.get("heads") == [at]
+                and row.get("checked_at") == at and isinstance(context, str)
+                and len(context) == 64):
+            key = (at, context, row.get("from"))
+            if row.get("ok") is True and row.get("exit") == 0:
+                out[key] = True
+            else:
+                out.pop(key, None)
+    return out
+
+
+class Unavailable(RuntimeError):
+    """The check could not be CARRIED OUT, as against a head being red.
+
+    On 2026-12-24 the daemon refused two numbered checkouts while it was busy -- 2080
+    after 141.9 s and 2081 after 0.046 s -- and `certify` recorded both heads as RED with
+    exit 5, because its row is built red-by-default and the exception branch only added
+    the exception's class name. Both heads were in fact fine: re-run by hand on the box
+    they checked out clean, conflicted=[], 2080 in about 4.5 minutes. The frontier then
+    sat on "same heads and verdicts ... red:2080,2081" and would have gone on calling
+    green heads red until something cleared it.
+
+    A refusal is not a verdict. Anything raised as this publishes NO row, so the head
+    stays unknown and the next firing tries again. `code` is the CLI's outcome code,
+    carried so the log can name it -- authentication output is still never echoed.
+    """
+
+    def __init__(self, what, code=None):
+        super().__init__(what if code is None else f"{what} (outcome {code})")
+        self.code = code
+
+
 def attempt_key(heads, verdicts, base):
     """What an attempt's outcome depends on: the frontier, the verdicts it reads for
     those heads, and the baseline it would use. If none of that has moved, neither will
@@ -165,8 +226,10 @@ class Worker:
         result = subprocess.run([str(self.args.mochi), *command, *self.remote, "--json"],
                                 cwd=cwd, env=self.env, text=True, capture_output=True)
         if result.returncode:
-            # Authentication output is deliberately not echoed.
-            raise RuntimeError(f"mochi {command[0]} failed ({result.returncode}); no retry")
+            # Authentication output is deliberately not echoed. The OUTCOME CODE is, so
+            # the next refusal is legible: a busy daemon refusing on time or admission
+            # looked identical to a red head before this.
+            raise Unavailable(f"mochi {command[0]} was refused", result.returncode)
         return json.loads(result.stdout)
 
     def heads(self, cwd):
@@ -178,7 +241,9 @@ class Worker:
         root = cwd / "ws" / name
         if (reply.get("base") != number or reply.get("conflicted")
                 or (root / ".mochi/base").read_text().strip() != str(number)):
-            raise RuntimeError("numbered head checkout has the wrong provenance or conflicts")
+            # Also NOT a verdict on the statements: a checkout that came back wrong is a
+            # reason to look again, not a reason to call the head red.
+            raise Unavailable("numbered head checkout has the wrong provenance or conflicts")
         # These checkouts can never be landed from.
         (root / ".mochi/base").unlink()
         return root / "spec"
@@ -206,6 +271,14 @@ class Worker:
     def certify(self, number, baseline, base_nodes, cwd, ancestors):
         started = time.monotonic()
         context = hashlib.sha256(json.dumps(sorted(ancestors(number))).encode()).hexdigest()
+        # Already established for this exact (head, context, baseline): main moving does
+        # not unmake it, and re-deriving it is the ~7 minutes a head that made a forked
+        # frontier never finish (see `settled_heads`).
+        if settled_heads(self.args.head_verdicts).get((number, context, baseline)):
+            print(f"auto-checked-merge: head {number} from {baseline} is already green in a "
+                  f"published verdict for this exact revision; not checking it again",
+                  flush=True)
+            return True
         row = dict(schema=2, at=number, heads=[number], checked_at=number,
                    context=context, **{"from": baseline},
                    producer="mochi-auto-checked-merge", ok=False, exit=5)
@@ -218,7 +291,14 @@ class Worker:
             verdict = json.loads(result.stdout)
             row.update(verdict, ok=result.returncode == 0 and clean(verdict),
                        exit=result.returncode if result.returncode else (0 if clean(verdict) else 4))
-        except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        except Unavailable as error:
+            # The check could not be carried out. Publishing the red-by-default row here
+            # is what called two healthy heads RED on 2026-12-24 and stalled the frontier.
+            print(f"auto-checked-merge: head {number} from {baseline} could not be checked "
+                  f"({error}); recording nothing, so it stays unknown and is retried",
+                  flush=True)
+            raise
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
             # No command arguments, authentication output or unbounded diagnostics.
             row.update(error=type(error).__name__)
         row.update(secs=round(time.monotonic() - started, 3),
@@ -387,7 +467,15 @@ class Worker:
             if skip:
                 print(f"auto-checked-merge: frontier {heads} against {base}: {skip}", flush=True)
                 return 0
-            green = [self.certify(n, base, base_nodes, temp, ancestors) for n in heads]
+            try:
+                green = [self.certify(n, base, base_nodes, temp, ancestors) for n in heads]
+            except Unavailable as error:
+                # Not recorded as a fruitless attempt: nothing was learned, so the next
+                # firing must go at once rather than wait out a backoff on a frontier
+                # whose heads are still unknown.
+                print(f"auto-checked-merge: frontier {heads} could not be checked "
+                      f"({error}); nothing recorded, the next firing retries", flush=True)
+                return 0
             if not all(green):
                 reds = [n for n, ok in zip(heads, green) if not ok]
                 print(f"auto-checked-merge: numbered head(s) {reds} RED against {base}; no publisher sent", flush=True)

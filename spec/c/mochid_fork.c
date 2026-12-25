@@ -4,7 +4,8 @@
    mochid_plan_child(f, cap, ms): fork. The child limits its address space to
    its size now plus `cap` bytes (Linux: RLIMIT_AS; elsewhere no limit, the
    time cap only), applies the Lean closure `f : Unit -> ByteArray` (pure: the
-   plan's encoding), writes the bytes to a pipe and ends with _exit (no atexit
+   plan's encoding), writes the bytes to a pipe, flushes its own stdio so that output
+   from inside the child is not lost, and ends with _exit (no atexit
    handlers, nothing of the parent's flushed twice). The parent reads them
    until the child closes the pipe, at most `ms` milliseconds, then kills the
    child if it is still running and reaps it.
@@ -249,6 +250,17 @@ LEAN_EXPORT lean_obj_res mochid_plan_child(lean_obj_arg f, uint64_t cap, uint32_
     for (int i = 0; i < 8; i++) hdr[i] = (uint8_t)(n >> (8 * i));
     for (int i = 0; i < 8; i++) hdr[8 + i] = (uint8_t)(used >> (8 * i));
     int rc = write_all(fds[1], hdr, 16) || write_all(fds[1], lean_sarray_cptr(b), n);
+    /* _exit runs no atexit handler and flushes no stdio, so ANYTHING the child printed
+       through a buffered stream was discarded -- and stdout IS block-buffered whenever
+       the daemon's output is redirected to a file, which is how it runs under systemd.
+       That is why child-side phase logging produced nothing on Linux (MEM's
+       child_plan_phases.sh, 2097/2098): the lines were written and then thrown away, not
+       never written. Flush here, after the result is on the pipe, so the diagnosis is
+       available to anyone instrumenting inside the child. Safe against duplication: the
+       parent does fflush(NULL) BEFORE fork, so the child inherits nothing buffered and
+       can only be flushing what it produced itself. The pipe write above is write(2) and
+       is unaffected either way. */
+    fflush(NULL);
     _exit(rc == 0 ? 0 : 4);
   }
   close(fds[1]);

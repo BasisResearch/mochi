@@ -1,0 +1,18 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-forge-site-cache",
+  "state": "review",
+  "owner": "lead",
+  "ord": 190307,
+  "crit": true,
+  "title": "The forge's incremental diff cache shipped switched OFF: every rebuild recomputed all 2,087 changes' diffs, up to 1h 5min of CPU per landing, because nothing ever created its directory",
+  "detail": "Found by the lead on 2026-12-24 while profiling what competes with agents' reads on the box.",
+  "the_cause": "`mochi-after-land` offers forge_site.py's `--cache`, which keeps each landed change's diff lines between builds so a build computes only the new ones (C16-R-scale). It was opt-in by the directory merely EXISTING: `CDIR=${MOCHI_SITE_CACHE:-/var/cache/mochi-site}; CACHE=; [ -d \"$CDIR\" ] && [ -w \"$CDIR\" ] && CACHE=--cache ...`. On the box `/var/cache/mochi-site` did not exist, so `CACHE` was empty and `--cache` was never passed. Nothing in the tree creates that directory -- not install.sh, not deploy-from-mochi.sh, not the unit -- so the feature shipped off and stayed off for as long as the box has been running.",
+  "what_it_cost": "A full recomputation of every change's diffs after EVERY landing, at CAP=-1 (all 2,087 change pages). From `mochi-mirror@mochi.service` in one day: 10min 10s, 12min 9s, 12min 20s, 23min 38s, 33min 24s, 38min 35s, 47min 50s and finally 1h 4min 58s of CPU, each with a 13.9-14.7 GB peak, and `mochi forge site --no-flags --lines` holding a full core and 13.1 GB while it runs. That spread was unexplained and I had been treating it as noise; it is the cache being absent and the work growing with the change count. This is the single largest thing competing with agents' requests on the box, and it is ours.",
+  "the_change": "`mkdir -p \"$CDIR\"` before the test, so the cache is on by default. The writable test stays, so a read-only or full filesystem still degrades to a full build rather than failing. Also created on the box now, so the next rebuild starts populating it without waiting for a deploy.",
+  "honesty": "The before numbers are the journal's own; the after number is not in yet. The rebuild that finished at 21:05:56 started before I created the directory, so it is NOT the after figure and I am not quoting it as one. What the cache can do is bounded by what it was built for -- diff lines per change -- so the parts of the build that are not per-change diffs will not move.",
+  "found_how": "By profiling rather than reading. `perf record` on the production planning child during a refused `status` gave BCodec decoding and allocator churn, which sent me to the wrong place twice; what actually mattered was asking what else held a core while agents waited, and that was this.",
+  "not_done": "The after measurement, and a check of whether `install.sh` should create the directory too so a fresh box gets it before the first landing rather than on the first `mochi-after-land`."
+ }
+]

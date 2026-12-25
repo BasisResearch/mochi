@@ -25,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,6 +40,8 @@ PHASES = ("queue_ms", "dispatch_ms", "plan_ms", "wait_ms", "replan_ms", "commit_
 SLACK_MS = 50
 # What the dispatch of a workspace new may spend on a production-sized audit log.
 DISPATCH_BUDGET_MS = 600
+# What serving the manifest may cost: it is the rows the daemon already holds.
+ROWS_BUDGET_MS = 400
 
 FAILED = []
 
@@ -173,6 +176,16 @@ class Fixture:
         check(p.returncode == 0, (args, p.returncode, (p.stdout + p.stderr)[-400:]))
         return p.stdout + p.stderr
 
+    def get(self, path):
+        """A raw authenticated GET, for routes the client does not drive yet."""
+        req = urllib.request.Request(self.url + path,
+                                     headers={"Authorization": "Bearer " + self.env["MOCHI_TOKEN"]})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+
     def project_id(self):
         """What the daemon says its project is, asked directly."""
         req = urllib.request.Request(self.url + "/api/project",
@@ -199,6 +212,22 @@ class Fixture:
         return rows
 
 
+def tree_of(root):
+    """Every tracked file's bytes, so two checkouts can be compared exactly."""
+    out = {}
+    for q in sorted(root.rglob("*")):
+        if q.is_file() and ".mochi" not in q.relative_to(root).parts:
+            out[str(q.relative_to(root))] = q.read_bytes()
+    return out
+
+
+def rows_header(raw):
+    """A rows packet's change number and row count, without its ids."""
+    base, i = _nat(raw, 0)
+    count, i = _nat(raw, i)
+    return base, count
+
+
 def audit_log(pairs, pad):
     """An audit log of production's shape: ~2.2 KB a line, a new and an rm each."""
     out = []
@@ -219,7 +248,7 @@ def main():
         fx = Fixture(Path(tmp), a.mochi, a.mochid)
         fx.start()
         try:
-            fx.run("workspace", "new", "w1", "--base", "head")
+            first_out = fx.run("workspace", "new", "w1", "--base", "head")
             rows = fx.requests("agent:workspace-new")
             # C31-R-wsnew-basis: the checkout already carries the base, so the
             # 11 MB /api/cli/basis/N GET must not happen at all.
@@ -227,6 +256,11 @@ def main():
             # C31-R-wsnew-span: the server's identity was asked for twice, once to
             # guard the command and once to record it, each a fresh HTTPS connection.
             projects_after_new = len(fx.requests("project"))
+            # C31-R-wsnew-delta: the manifest a client diffs against, for the base
+            # this checkout is on.
+            at = int((fx.ws("w1") / ".mochi/base").read_text().strip())
+            rows_code, rows_body = fx.get("/api/cli/rows/%d" % at)
+            absent_code, absent_body = fx.get("/api/cli/rows/99")
             recorded = (fx.ws("w1") / ".mochi/project").read_text().strip() \
                 if (fx.ws("w1") / ".mochi/project").exists() else None
             served = fx.project_id()
@@ -242,6 +276,7 @@ def main():
             # and status must name that file and no other.
             (fx.ws("w1") / "file3.txt").write_text("edited by the gate\n")
             status_out = fx.run("workspace", "status", "w1")
+            fx_rows_requests = fx.requests("rows")
         finally:
             fx.stop()
 
@@ -285,6 +320,39 @@ def main():
             check(recorded == served,
                   "the workspace recorded %r but the server serves %r" % (recorded, served))
         case("the workspace still records which project served it", still_recorded)
+
+        def manifest_served():
+            check(rows_code == 200, "rows for the checkout's own base: %d %r"
+                  % (rows_code, rows_body[:160]))
+            base, count = rows_header(rows_body)
+            check(base == at, "rows are for change %d, not %d" % (base, at))
+            files = int(re.search(r"with (\d+) files", first_out).group(1))
+            check(count == files, "the manifest has %d rows for a checkout of %d files"
+                  % (count, files))
+        case("the manifest covers exactly the base's live files", manifest_served)
+
+        def manifest_is_smaller():
+            check(rows_code == 200 and rows, "no manifest or no request line")
+            reply = int(rows[0]["reply_kb"]) * 1024
+            check(len(rows_body) * 4 < reply,
+                  "the manifest is %d B against a %d B checkout; it is meant to be the "
+                  "small thing a client diffs against" % (len(rows_body), reply))
+        case("the manifest is far smaller than the checkout it replaces", manifest_is_smaller)
+
+        def manifest_budget():
+            served = [r for r in fx_rows_requests if r.get("outcome") == "answered"]
+            check(served, "no answered rows request")
+            worst = max(int(r["ms"]) for r in served)
+            check(worst <= ROWS_BUDGET_MS,
+                  "serving the manifest took %d ms (budget %d); it is answered from the "
+                  "rows the daemon already publishes" % (worst, ROWS_BUDGET_MS))
+        case("the manifest is served from the published rows, not rebuilt", manifest_budget)
+
+        def manifest_refuses_absent():
+            check(absent_code == 409, "a change that is not on main: %d %r"
+                  % (absent_code, absent_body[:160]))
+            check(b"not on main" in absent_body, absent_body[:160])
+        case("a change that is not on main is refused, not answered", manifest_refuses_absent)
 
         def no_round_trip():
             check(basis_after_new == 0,
@@ -338,6 +406,8 @@ def main():
             before = len(fx.requests("status-basis"))
             fx.run("workspace", "new", "c", "--base", "head")
             sides = (fx.ws("c") / ".mochi/conflicts").exists()
+            at_c = int((fx.ws("c") / ".mochi/base").read_text().strip())
+            crows_code, crows_body = fx.get("/api/cli/rows/%d" % at_c)
             after = len(fx.requests("status-basis"))
             cached = (fx.ws("c") / ".mochi/status-basis").exists()
         finally:
@@ -348,6 +418,13 @@ def main():
             check(sides, "the checkout of a conflicted head wrote no .mochi/conflicts/")
         case("a conflicted head checks out with its sides", conflicted_setup)
 
+        def manifest_refuses_conflicted():
+            check(crows_code == 409,
+                  "a main with an open conflict served a manifest (%d); one side's bytes "
+                  "are not the base's content" % crows_code)
+            check(b"conflict" in crows_body, crows_body[:160])
+        case("a main with an open conflict refuses the manifest", manifest_refuses_conflicted)
+
         def falls_back():
             check(after > before,
                   "a conflicted checkout kept its own bytes as the base dictionary "
@@ -356,6 +433,54 @@ def main():
             # the correct outcome -- exactly what the unchanged path did.
             check(not cached, "a dictionary was cached for a conflicted base")
         case("a conflicted checkout takes the canonical path, not its own bytes", falls_back)
+
+    # C31-R-wsnew-delta: a checkout made from what a local workspace already
+    # holds must be the same tree, and must cost only what differs.
+    with tempfile.TemporaryDirectory(prefix="wsnew-delta-") as tmp:
+        fx = Fixture(Path(tmp), a.mochi, a.mochid)
+        fx.start()
+        try:
+            fx.run("workspace", "new", "src", "--base", "head")
+            kept = (fx.ws("src") / ".mochi/rows").exists()
+            # move the head, so a delta has something in it
+            (fx.ws("src") / "head.txt").write_text("moved by the gate\n")
+            fx.land("src", "gate", "move the head")
+            fx.run("workspace", "new", "plain", "--base", "head")
+            fx.run("workspace", "new", "reused", "--base", "head", "--reuse", "src")
+            # a reuse with nothing to reuse from must fall back, not fail
+            fx.run("workspace", "new", "nofrom", "--base", "head", "--reuse", "absent")
+            delta_rows = {r["ws"]: r for r in fx.requests("agent:workspace-new")}
+            plain_tree = tree_of(fx.ws("plain"))
+            reused_tree = tree_of(fx.ws("reused"))
+            nofrom_tree = tree_of(fx.ws("nofrom"))
+        finally:
+            fx.stop()
+
+        def kept_manifest():
+            check(kept, "a checkout kept no .mochi/rows to diff against later")
+        case("a checkout keeps the manifest of its base", kept_manifest)
+
+        def same_tree():
+            check(reused_tree == plain_tree,
+                  "a reused checkout is not the tree an ordinary one gives: %d files vs %d, "
+                  "differing %r" % (len(reused_tree), len(plain_tree),
+                                    [k for k in plain_tree
+                                     if plain_tree.get(k) != reused_tree.get(k)][:5]))
+        case("a reused checkout is byte-identical to an ordinary one", same_tree)
+
+        def smaller_reply():
+            check("reused" in delta_rows and "plain" in delta_rows, sorted(delta_rows))
+            small = int(delta_rows["reused"]["reply_kb"])
+            full = int(delta_rows["plain"]["reply_kb"])
+            check(small * 2 < full,
+                  "the delta reply was %d KB against a full checkout's %d KB; it is meant "
+                  "to carry only what differs" % (small, full))
+        case("a reused checkout is answered with only what differs", smaller_reply)
+
+        def falls_back():
+            check(nofrom_tree == plain_tree,
+                  "a reuse with no manifest to reuse did not fall back to the whole tree")
+        case("a reuse with nothing to reuse from falls back to the whole tree", falls_back)
 
     # The name-reservation check reads and parses the whole audit log on the
     # dispatch of every workspace new. On production's 13 MB, 6,021-line log that

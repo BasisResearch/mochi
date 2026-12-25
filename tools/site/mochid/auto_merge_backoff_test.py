@@ -16,8 +16,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from auto_checked_merge import (BACKOFF_MINUTES, attempt_key, backoff_due, next_state,
-                                select_baseline)
+from auto_checked_merge import (BACKOFF_MINUTES, Unavailable, attempt_key, backoff_due,
+                                next_state, select_baseline, settled_heads, Worker)
 
 fails = []
 
@@ -128,6 +128,120 @@ check("a red verdict at the last common change is not selected",
                       {2005: green_at(2005), 2011: dict(green_at(2011), ok=False)}), 2005)
 check("the last common change of that frontier is 2011",
       max(set.intersection(*(ancestors(n) for n in heads)) & main), 2011)
+
+
+# --- an infrastructure failure is NOT a verdict (2026-12-24) ------------------------
+#
+# certify() built its row red-by-default and published it from the exception branch, so a
+# daemon that REFUSED a checkout while busy made the head RED with exit 5. On 2026-12-24
+# that called 2080 (141.9 s) and 2081 (0.046 s) red; both checked out clean by hand, and
+# the frontier then sat on "same heads and verdicts ... red:2080,2081" and would have gone
+# on calling green heads red.
+import hashlib
+import json
+import tempfile
+import types
+
+
+def certify_with(checkout, tmp):
+    """certify() with its CHECKOUT stubbed and nothing else faked."""
+    w = object.__new__(Worker)
+    w.args = types.SimpleNamespace(head_verdicts=Path(tmp) / "mochi-heads.json",
+                                   leanfacts=Path("/nonexistent/leanfacts"))
+    w.env = {}
+    w.checkout = checkout
+    return w
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    page = Path(tmp) / "mochi-heads.json"
+
+    def refuse(number, cwd):
+        raise Unavailable("mochi workspace was refused", 1)
+
+    w = certify_with(refuse, tmp)
+    raised = None
+    try:
+        w.certify(2080, 2073, Path("/nonexistent/nodes"), Path(tmp), lambda n: {n})
+    except Unavailable as error:
+        raised = error
+    check("a refused checkout raises Unavailable rather than returning a verdict",
+          type(raised).__name__, "Unavailable")
+    check("and the outcome code is carried so the log can name it", raised.code, 1)
+    check("and NO verdict row is written, so the head stays unknown",
+          page.exists() and json.loads(page.read_text()) or [], [])
+
+    # the provenance failure takes the same route
+    def wrong_provenance(number, cwd):
+        raise Unavailable("numbered head checkout has the wrong provenance or conflicts")
+
+    w = certify_with(wrong_provenance, tmp)
+    raised = None
+    try:
+        w.certify(2081, 2073, Path("/nonexistent/nodes"), Path(tmp), lambda n: {n})
+    except Unavailable as error:
+        raised = error
+    check("a wrong-provenance checkout is also unknown, not RED",
+          type(raised).__name__, "Unavailable")
+    check("and it too writes no row", page.exists() and json.loads(page.read_text()) or [], [])
+
+
+# --- a head's verdict survives main moving (2026-12-24 livelock) --------------------
+#
+# Certifying a head takes about 7 min (2080 438 s, 2085 438 s, 2086 442 s). A run that
+# finished its heads and then saw main move ended "main moved during head checks; no
+# publisher sent" and threw ALL of it away, so with landings every 10-20 min a frontier of
+# three heads never finished -- main sat forked on [2085, 2086, 2087+] for an hour while
+# agents landed onto the fork.
+CTX = "c" * 64
+
+
+def page(tmp, rows):
+    p = Path(tmp) / f"heads-{len(list(Path(tmp).glob('heads-*')))}.json"
+    p.write_text(json.dumps(rows))
+    return p
+
+
+def verdict_row(at, ok=True, context=CTX, frm=2073, exit_code=0):
+    return dict(schema=2, at=at, heads=[at], checked_at=at, context=context,
+                **{"from": frm}, ok=ok, exit=exit_code)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    p = page(tmp, [verdict_row(2085)])
+    check("an established green is found by (head, context, baseline)",
+          settled_heads(p).get((2085, CTX, 2073)), True)
+    check("a different baseline is NOT reused -- the comparison was against another tree",
+          settled_heads(p).get((2085, CTX, 2077)), None)
+    check("a different context is not reused either",
+          settled_heads(p).get((2085, "d" * 64, 2073)), None)
+    # Narrowed to successes, as the statement checker's settled_contexts is: a red verdict
+    # can change when the CHECKER moves, and the checker is not part of the context.
+    p = page(tmp, [verdict_row(2085, ok=False, exit_code=4)])
+    check("a RED verdict is not reused, so a red head is checked again",
+          settled_heads(p).get((2085, CTX, 2073)), None)
+    p = page(tmp, [verdict_row(2085), verdict_row(2085, ok=False, exit_code=4)])
+    check("and a later red supersedes an earlier green for the same triple",
+          settled_heads(p).get((2085, CTX, 2073)), None)
+    p = page(tmp, [verdict_row(2085, ok=False, exit_code=4), verdict_row(2085)])
+    check("while a later green supersedes an earlier red",
+          settled_heads(p).get((2085, CTX, 2073)), True)
+
+    # the behaviour: certify() must not even attempt a checkout for an established head
+    def explode(number, cwd):
+        raise AssertionError(f"certify re-checked head {number} although its verdict stood")
+
+    # the context certify() will COMPUTE for this ancestor set, not a placeholder: the
+    # lookup key is built inside certify from sha256(sorted(ancestors(head)))
+    real_ctx = hashlib.sha256(json.dumps(sorted({2085})).encode()).hexdigest()
+    established = page(tmp, [verdict_row(2085, context=real_ctx)])
+    w = object.__new__(Worker)
+    w.args = types.SimpleNamespace(head_verdicts=established,
+                                   leanfacts=Path("/nonexistent/leanfacts"))
+    w.env = {}
+    w.checkout = explode
+    check("certify reuses it without checking, so main moving costs nothing",
+          w.certify(2085, 2073, Path("/nonexistent"), Path(tmp), lambda n: {n}), True)
 
 print("auto_merge_backoff_test: ok" if not fails
       else f"auto_merge_backoff_test: FAILED ({len(fails)})")

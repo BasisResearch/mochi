@@ -1,3 +1,4 @@
+import Mochi.Foot.CheckoutDelta
 import Mochi.Shell.CoordIO
 import Mochi.Remote.ResolveRefusalPacked
 import Mochi.Remote.ResolveReplyEffectPacked
@@ -411,6 +412,10 @@ inductive Cand where
   | ws (gen : Nat) (srv : List Action) (bytes : ByteArray)
   | plan (gen : Nat) (req : ReqB) (p : Plan)
   | capped (what : String)
+  /-- SPEED/writer-dispatch: handed off to be re-planned OFF the lane and requeued. The
+  lane must neither answer it nor plan it -- it simply moves on, and the job comes back
+  with a fresh ticket (`replanOffLane`). -/
+  | offLane
   | unplanned
 
 instance : Nonempty Cand := ⟨.unplanned⟩
@@ -420,6 +425,7 @@ def Cand.name : Cand → String
   | .ws .. => "ws"
   | .plan .. => "plan"
   | .capped what => "capped-" ++ what
+  | .offLane => "off-lane"
   | .unplanned => "none"
 
 def Cand.gen? : Cand → Option Nat
@@ -530,6 +536,25 @@ structure Job where
   /-- Only a first mapped refresh can wake its handler for replacement.
   The payload is time in the first queue. No plan is sent back. -/
   mappedRetry : Option (IO.Promise Nat) := none
+  /-- C31-R-wsnew-delta: the manifest a compact checkout sent, the paths and
+  text ids the client already holds. A checkout carrying one is answered with
+  only the files whose ids differ here; without one the plan is the one that
+  was there before, which `PlainCheckout.wsDelta_all` is about. -/
+  clientRows : Option (List (List String × Option (List Nat))) := none
+  /-- SPEED/writer-dispatch: set when this job has ALREADY been re-planned off the lane
+  once, with (plan_ms, queue_ms) of the attempt before it -- the same role `hotPrior`
+  plays for a hot refresh, kept separate so that path is untouched.
+
+  A candidate whose generation no longer matches the installed bundle used to be planned
+  again INSIDE the writer turn, so every request whose bundle moved while it queued paid
+  a full plan on the serial lane: on the box to 2026-12-24, plans of about 155 s with
+  queue_ms of 139-274 s behind them, and one resolve holding the lane 742 s for a write of
+  0 ms. It is now re-planned off the lane and requeued, as a hot refresh is. Bounded twice
+  over: at most ONE hand-off per request, PROVED by `HotRefresh.retry_once` and
+  `retry_budget`, with `moved_again` for what follows; and the budget is
+  `HotRefresh.remaining limit job.adm`, measured against the ORIGINAL admission, so a
+  requeued job's remaining time only shrinks and it cannot cycle. -/
+  offLanePrior : Option (Nat × Nat) := none
 
 /-- A request in flight, for its journal line (C27): its kind, when it started
 (monotonic ms), resident memory then and the most seen since (bytes, sampled
@@ -1407,22 +1432,111 @@ own `flock` (`mochi-build-cache-fill`, `mochi-statement-check`), so there is nev
 than one of a kind in flight to be held back. -/
 def autoPool : Nat := 1
 
-/-- Take a slot of the planning pool, waiting for one. `auto` marks one of our own
-automation jobs, which is held to `autoPool` of the pool rather than all of it. -/
-partial def poolTake (d : Daemon) (auto : Bool := false) : IO Unit := do
+/-- Slots held back for requests whose plan is known to be CHEAP (board SPEED).
+
+In production's hour to 2026-12-24, `agent:workspace-rm` waited 1,224 s and 861 s IN THE
+QUEUE for plans of 0.43 s and 0.48 s, behind land and resolve plans of 400-580 s in the
+three-slot pool. The waiting was the whole cost: the work itself was half a second. A
+reservation is what makes that impossible -- an expensive plan may not occupy the last
+slot, so a cheap request waits at most for another cheap one. -/
+def cheapReserve : Nat := 1
+
+/-- What a request is allowed to do to the planning pool. -/
+inductive PoolUse where
+  /-- An ordinary agent plan: land, resolve, refresh, workspace-new. -/
+  | agentPlan
+  /-- One of OUR OWN automation jobs (SPEED/H29): capped, never reserved for. -/
+  | automation
+  /-- A plan known to be cheap by its COMMAND: workspace-rm and the read-only
+  commands. Not by a measured time, which is not known until the plan is made. -/
+  | cheap
+  deriving DecidableEq, Repr
+
+/-- The name used in the journal, so a gate can assert the DECISION rather than race a
+clock. A timing test cannot show this on a small store -- nothing there is expensive
+enough to hold a slot -- and the same lesson was learned on the automation lane, where
+the gate asserts the lane decision and not the client's wall time. -/
+def PoolUse.name : PoolUse → String
+  | .agentPlan => "agent"
+  | .automation => "auto"
+  | .cheap => "cheap"
+
+#guard PoolUse.name .cheap == "cheap"
+#guard PoolUse.name .agentPlan == "agent"
+#guard PoolUse.name .automation == "auto"
+
+/-- The ceiling on the shared `running` counter for each use.
+
+`agentPlan` keeps `cheapReserve` slots free so a cheap request never queues behind a
+long land -- but never below one slot, or a daemon run with `--plan-pool 1` could admit
+no agent plan at all and would deadlock instead of merely queueing. -/
+def poolCapFor (cap : Nat) : PoolUse → Nat
+  | .automation => min cap autoPool
+  | .agentPlan  => max 1 (cap - cheapReserve)
+  | .cheap      => cap
+
+-- the production pool: two of the three slots for ordinary plans, all three reachable
+-- by a cheap request, one by automation
+#guard poolCapFor 3 .agentPlan == 2
+#guard poolCapFor 3 .cheap == 3
+#guard poolCapFor 3 .automation == 1
+-- a one-slot pool cannot reserve anything, and must not deadlock trying
+#guard poolCapFor 1 .agentPlan == 1
+#guard poolCapFor 1 .cheap == 1
+#guard poolCapFor 2 .agentPlan == 1
+
+/-- The agent commands whose plan is their reply and nothing else. `conflictsActs`,
+`obligationsActs` and `statusActs` are `outJ`/`say` and an exit code: no batch, no
+`event`, no file written, nothing appended. They are `ReadLane.ReadOnly`.
+
+`workspace new` is deliberately **not** here even though it has no batch: it appends
+an audit event (`event ... "workspace_new"`, an `appendAfter`), so where it sits in
+the order is observable, and 671's acceptance includes the ordered event log. It
+keeps its ticket; it no longer waits behind a `conflicts`, which is what mattered. -/
+def readOnlyCmd : Req → Bool
+  | .agent (.conflicts ..) _ | .agent (.obligations ..) _ | .agent (.status ..) _ => true
+  | _ => false
+
+/-- Requests whose plan is known to be CHEAP from the command alone (board SPEED).
+
+`workspace rm` plans a removal -- 0.43 s and 0.48 s in the production hour where two of
+them waited 1,224 s and 861 s for a slot -- and the read-only commands answer from the
+bundle they pinned. Classified by COMMAND and not by a measured time, because the time is
+not known until the plan has been made, which is the thing being queued for.
+
+A misclassification is bounded in the direction that matters: a "cheap" plan that turns
+out expensive occupies the reserved slot and makes other CHEAP requests queue behind it,
+which is today's behaviour for that class. It can never starve an expensive plan, because
+the reservation is one slot of three. -/
+def cheapCmd : Req → Bool
+  | .agent (.wsRm ..) _ => true
+  | r => readOnlyCmd r
+
+/-- Which pool ceiling a job is held to. Automation is tested FIRST: one of our own
+checkouts is not cheap however it is spelled, and holding it to `autoPool` is the
+stronger guarantee (SPEED/H29). -/
+def poolUseOf (job : Job) : PoolUse :=
+  if job.auto then .automation
+  else if cheapCmd job.req then .cheap
+  else .agentPlan
+
+/-- Take a slot of the planning pool, waiting for one. -/
+partial def poolTake (d : Daemon) (use : PoolUse := .agentPlan) : IO Unit := do
   let cap ← d.pool.get
-  -- `running` is one counter for everybody, so holding automation to `autoPool` is a
-  -- lower ceiling on the SAME counter: an automation job is admitted only while fewer
-  -- than `autoPool` slots are in use at all. That is deliberately conservative -- it can
-  -- make a second automation job wait on an idle pool -- and is what guarantees the
-  -- property asked for, that automation can never hold the pool against an agent.
-  let cap := if auto then min cap autoPool else cap
+  -- `running` is one counter for everybody, so both the automation ceiling and the cheap
+  -- reservation are expressed as a ceiling on the SAME counter: automation is admitted
+  -- only while fewer than `autoPool` slots are in use at all, and an ordinary plan only
+  -- while fewer than `cap - cheapReserve` are. That is deliberately conservative -- it
+  -- can make a second automation job wait on an idle pool -- and is what guarantees both
+  -- properties: automation can never hold the pool against an agent, and an agent's
+  -- expensive plan can never hold the last slot against a cheap request.
+  let cap := poolCapFor cap use
   let got ← d.running.atomically (m := IO) (β := Bool) do
     let n ← get
     if n < cap then set (n + 1); pure true else pure false
   if got then return
   IO.sleep 5
-  poolTake d auto
+  poolTake d use
 
 def poolDrop (d : Daemon) : IO Unit :=
   d.running.atomically (m := IO) (β := Unit) (modify fun n => n - 1)
@@ -1754,7 +1868,7 @@ def attemptOn (d : Daemon) (P : Pub) (job : Job) (aid start : Nat) : IO Cand := 
   let branch := match r with
     | .plan _ _ p => if reqKind job.req == "agent:refresh" then Mochi.Remote.refreshBranch p else "-"
     | _ => "-"
-  logD s!"attempt kind={reqKind job.req} ws={reqWs job.req} gen={P.gen} gate_ms={a1 - a0} rows_ms={a2 - a1} prep_ms={a3 - a2} plan_ms={a4 - a3} branch={branch} memo_in={memo.old.align.length} memo_out={memoOut.old.align.length} memo_common_keys={memoHits} tree_keys_in={memo.old.trees.length} tree_keys_out={memoOut.old.trees.length} tree_common_keys={treeCommon} view_keys_in={memo.views.length} view_keys_out={memoOut.views.length} view_common_keys={viewCommon} where={if d.child then "child" else "process"}"
+  logD s!"attempt kind={reqKind job.req} ws={reqWs job.req} pool={(poolUseOf job).name} gen={P.gen} gate_ms={a1 - a0} rows_ms={a2 - a1} prep_ms={a3 - a2} plan_ms={a4 - a3} branch={branch} memo_in={memo.old.align.length} memo_out={memoOut.old.align.length} memo_common_keys={memoHits} tree_keys_in={memo.old.trees.length} tree_keys_out={memoOut.old.trees.length} tree_common_keys={treeCommon} view_keys_in={memo.views.length} view_keys_out={memoOut.views.length} view_common_keys={viewCommon} where={if d.child then "child" else "process"}"
   return r
 
 /-- `attemptOn` with its row in `d.attempts`, so the watchdog's time and memory caps
@@ -1762,7 +1876,7 @@ apply to it, and (unless it is the head ticket's retry, which must run) a slot o
 the planning pool. Returns the candidate and how long the attempt took. -/
 def attemptIn (d : Daemon) (P : Pub) (job : Job) (usePool : Bool)
     (reserved : Bool := false) : IO (Cand × Nat) := do
-  if usePool && !reserved then poolTake d job.auto
+  if usePool && !reserved then poolTake d (poolUseOf job)
   let aid ← d.nextAttempt.modifyGet fun n => (n, n + 1)
   let t0 ← IO.monoMsNow
   let budget :=
@@ -1829,6 +1943,66 @@ def scheduleHotRefresh (d : Daemon) (job : Job) : IO Unit := do
   discard <| IO.asTask (prio := .dedicated) do
     try prepareHotRefresh d job
     catch _ => refuseRefresh job "preparation" "Refresh planning failed. Nothing written.\n"
+
+/-- SPEED/writer-dispatch: re-plan a stale candidate OFF the lane and requeue it.
+
+The stale branch used to call `attemptIn d P job false` inside the writer turn, so a
+request whose bundle moved while it queued paid a full plan serially, with everything
+behind it waiting: on the box to 2026-12-24, plans of about 155 s with queue_ms of
+139-274 s, and one resolve holding the lane 742 s for a write of 0 ms.
+
+This is `prepareHotRefresh`'s shape for the general case: take a planner slot, plan on the
+bundle installed NOW, and send the job back through `journalQueued` for a fresh turn. The
+lane is free the moment this is scheduled. Two bounds make the requeue safe:
+
+* at most ONE hand-off per request, and that is PROVED, not assumed:
+  `HotRefresh.retry_once` says a `.retry` implies the job had not been handed off before
+  and had budget left, `retry_budget` says that after one hand-off no later state routes
+  to `.retry` again (`∀ fresh, route true fresh limit t later ≠ .retry`), and
+  `moved_again` says a still-stale candidate is then `.expired` or `.stale`. So the lane
+  plans a request at most once however often its bundle moves; and
+* the budget is `HotRefresh.remaining limit job.adm`, measured against the ORIGINAL
+  admission, and `retry_budget` also gives `(later - t) + use ≤ limit` -- so a requeued
+  job's remaining time only shrinks and it cannot cycle. That was the livelock risk worth
+  checking before writing any of this, and it was already answered.
+
+A refusal here is the ordinary one, not the refresh wording: this path serves every
+command, and `capRefusal` already says what the cap was. -/
+def replanOffLane (d : Daemon) (job : Job) (planMs queueMs : Nat) : IO Unit := do
+  discard <| IO.asTask (prio := .dedicated) do
+    try
+      let some P ← d.pub.get
+        | do job.noteRefusal "unavailable"
+             job.answer.resolve (renderB job.rt (.fail "no snapshot to plan on; nothing written; retry\n"))
+      unless ← reservePlanner d do
+        job.noteRefusal "pool-full"
+        return ← job.answer.resolve
+          (renderB job.rt (.fail "the planning pool is busy; nothing written; retry\n"))
+      let (cv, ms) ← try
+          let left := HotRefresh.remaining d.L.landHardMs job.adm (← IO.monoMsNow)
+          if left == 0 then pure (Cand.capped "time", 0)
+          else do
+            logD s!"replan-off-lane kind={reqKind job.req} ws={reqWs job.req} gen={P.gen} \
+budget_ms={left} request_id={job.journalTicket.2}"
+            attemptIn d P job true true
+        finally poolDrop d
+      job.planMs.set ms
+      job.phase.set s!" plan_ms={planMs} replan_ms={ms} queue_ms={queueMs} off_lane=true"
+      match cv with
+      | .plan .. =>
+        job.cand.resolve cv
+        let _ ← d.jobs.send (← journalQueued d { job with offLanePrior := some (planMs, queueMs) })
+        pure ()
+      | .capped why =>
+        logD (plannedEndLine (reqKind job.req) why)
+        job.noteRefusal why
+        job.answer.resolve (renderB job.rt (.fail (capRefusal job.req why ++ "(the server kept running)\n")))
+      | _ =>
+        job.noteRefusal "invalid-plan"
+        job.answer.resolve (renderB job.rt (.fail "no valid plan off the lane; nothing written; retry\n"))
+    catch _ =>
+      job.noteRefusal "replan"
+      job.answer.resolve (renderB job.rt (.fail "planning failed; nothing written; retry\n"))
 
 /-- Install the bundle every plan is computed on (C27-R-planlane), after the machine
 has published snapshot `S` and the lane has brought `tab` and the flags table to it.
@@ -2149,9 +2323,21 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
       | _ =>
         if fresh then pure (cand0, 0)
         else match here, agrees with
-          -- the retry plans on the bundle the machine agrees with. Nothing can move
-          -- it meanwhile: the commit lane is `d.pub`'s only writer and it is here.
-          | some P, true => attemptIn d P job false
+          -- SPEED/writer-dispatch: the bundle moved under this candidate. Planning it
+          -- again HERE is what held the lane -- 155 s plans with 139-274 s of queue
+          -- behind them, and a 742 s resolve whose write was 0 ms. Hand it off the lane
+          -- and let the next request have its turn; `route` allows this ONCE per request
+          -- (`.stale` afterwards, proved by `retry_budget`), and the budget is measured
+          -- against the original admission, so a requeued job cannot cycle.
+          | some P, true =>
+            match HotRefresh.route job.offLanePrior.isSome false d.L.landHardMs job.adm
+                    (← IO.monoMsNow) with
+            | .retry =>
+              replanOffLane d job planMs (job.adm - job.now)
+              pure (Cand.offLane, 0)
+            -- already handed off once, or the deadline is gone: the old behaviour, which
+            -- is bounded because it then happens at most once per request
+            | _ => attemptIn d P job false
           -- no bundle, or one that does not describe this state: the serial path
           | _, _ => pure (Cand.unplanned, 0)
     let tookMs := if fresh then planMs else replanMs
@@ -2166,6 +2352,9 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     else
       job.phase.set s!" queue_ms={turn - job.adm} plan_ms={planMs} wait_ms={waitMs} replan_ms={replanMs} replanned={if fresh || !had then 0 else 1} cand={cand0.name}"
     match cand with
+    | .offLane =>
+      -- handed off: the lane is free now and this job returns with its own ticket
+      worker d s none pend
     | .capped what =>
       logD (plannedEndLine (reqKind job.req) what)
       job.noteRefusal what
@@ -2735,18 +2924,6 @@ def autoCheckout : Req → Bool
   | .agent (.wsNew ..) _ | .agent (.wsView ..) _ => true
   | _ => false
 
-/-- The agent commands whose plan is their reply and nothing else. `conflictsActs`,
-`obligationsActs` and `statusActs` are `outJ`/`say` and an exit code: no batch, no
-`event`, no file written, nothing appended. They are `ReadLane.ReadOnly`.
-
-`workspace new` is deliberately **not** here even though it has no batch: it appends
-an audit event (`event ... "workspace_new"`, an `appendAfter`), so where it sits in
-the order is observable, and 671's acceptance includes the ordered event log. It
-keeps its ticket; it no longer waits behind a `conflicts`, which is what mattered. -/
-def readOnlyCmd : Req → Bool
-  | .agent (.conflicts ..) _ | .agent (.obligations ..) _ | .agent (.status ..) _ => true
-  | _ => false
-
 /-- Answer a read-only request off the commit lane, from the bundle published when it
 was admitted. Returns false when it could not be answered that way, and the caller
 then gives it a ticket as before: no bundle yet, no child to plan in, or — the check
@@ -2956,7 +3133,9 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           let memo ← IO.mkRef Mochi.Remote.ReplanViews.empty
           let job : Job := ⟨autoOf h, ← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase, memo,
             Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target, ← IO.mkRef none, checkedHead,
-            ← IO.mkRef none, Mochi.Coord.targetToken h.target, (0,rid), ← IO.mkRef false, none, none, none⟩
+            ← IO.mkRef none, Mochi.Coord.targetToken h.target, (0,rid), ← IO.mkRef false, none, none, none, none,
+            -- offLanePrior: not yet re-planned off the lane (SPEED/writer-dispatch)
+            none⟩
           -- C27-R-readlane: a request that writes nothing commutes with the commit
           -- order (`ReadLane.readOnly_outside_commit`), so it is answered from the
           -- bundle it pinned and never takes a ticket. This is what stops a
@@ -3557,6 +3736,26 @@ rebuilds instead: the reads of those changes go through the mapped index one
 change at a time, so the base is rewritten once the tail is this long. -/
 def footDeltaMax : Nat := 4096
 
+/-- How many changes past the stamped base a reuse may carry before the tables
+are written again (C31-R-foot-tail). `footDeltaMax` is the bound the reuse is
+*correct* under; this is the bound it is *worth* using under, and they are four
+orders of magnitude apart.
+
+Measured on a copy of production (2,100 changes, production's flags, the same
+binary and machine): a forked plan costs about 1.15 s for every change in the
+delta -- 246.5 s with a 267-change delta, 18.1 s with none -- while writing the
+tables again costs 5.8 s once, at boot, off every request path. Break-even is
+therefore about five changes, and production was carrying 267: its tables were
+last written on 2026-12-17 and the daemon had accepted their tail at all 17
+boots since, because 267 is far below 4096. Each boot logged exactly that --
+"kept the stamped base of 1836 change(s), 248 in the delta" -- while the delta
+grew 248, 251, 255, 260, 264, 267.
+
+The accept path is what let them go stale: it rewrites only `index` and
+re-opens `kb`/`kc`/`wi`/`wc`, extending the owners rows and the text order over
+the tail in memory. Only `prepareFootprint` writes those four and the stamp. -/
+def footTailMax : Nat := 5
+
 /-- **Keep the tables a previous boot wrote** (C31-G7). The stamp beside them
 says which files they were written from; the store files only grow, so when its
 lengths and hashes are still a prefix of these ones, and the index's first
@@ -3582,6 +3781,12 @@ def reuseFootprint (ob lb : ByteArray) (scanLocs : List (Mochi.Impl.Cli.Hash × 
     if order.length < st.base then return none
     if order.length - st.base > footDeltaMax then
       logD s!"footprint tables: {order.length - st.base} changes past their base, over {footDeltaMax}; rebuilding"
+      return none
+    if order.length - st.base > footTailMax then
+      -- C31-R-foot-tail: worth writing again rather than carrying. Every forked
+      -- plan on this boot would otherwise fold this tail itself, at about 1.15 s
+      -- a change; writing the tables costs 5.8 s once, here, before serving.
+      logD s!"footprint tables: {order.length - st.base} changes past their base, over {footTailMax}; writing them again"
       return none
     let (locs, ix) ← footprintIndex ob lb scanLocs
     unless (logHash (Mochi.Disk.encIx (ix.take st.base))).toNat == st.ixH do
@@ -3945,11 +4150,28 @@ def wsFootAttempt (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (job : Job) 
   let saved ← f.saved.get
   let compute := fun (_ : Unit) => match S.rd with
     | .ok D =>
-      -- `MergedCached.ws_sound`: the same no-batch loaded plan, from per-key
-      -- reads. Keep it inside this existing bounded attempt and retirement.
-      match Mochi.Foot.MergedCached.ws f.keys.get job.now job.rt job.reqB.toReq D.reads with
-      | some answer => some answer
-      | none => Mochi.Foot.PlainCheckout.ws saved f.flat f.keys.get job.now job.rt job.reqB.toReq D.reads
+      -- C31-R-wsnew-delta: a checkout that sent a manifest is answered with only
+      -- the files whose text ids differ from the ones it already holds. The rows
+      -- compared against must be THIS base's: `items` uses the published rows
+      -- when their change is the planned one, and ids from any other change must
+      -- never decide that a file is unchanged. Without a manifest, or with rows
+      -- for another change, the plan is exactly the one that was there before.
+      let plain := fun (_ : Unit) =>
+        -- `MergedCached.ws_sound`: the same no-batch loaded plan, from per-key
+        -- reads. Keep it inside this existing bounded attempt and retirement.
+        match Mochi.Foot.MergedCached.ws f.keys.get job.now job.rt job.reqB.toReq D.reads with
+        | some answer => some answer
+        | none => Mochi.Foot.PlainCheckout.ws saved f.flat f.keys.get job.now job.rt job.reqB.toReq D.reads
+      match job.clientRows, saved, job.req with
+      | some mine, some (cn, rs), .agent (.wsNew name _ _) _ =>
+        if some cn == D.reads.main.back? then
+          Mochi.Foot.PlainCheckout.wsDelta
+            (Mochi.Foot.PlainCheckout.keepHeld
+              (Mochi.Foot.PlainCheckout.heldPaths (Mochi.Impl.Agent.wsDir name) mine rs))
+            (Mochi.Foot.PlainCheckout.goneItems (Mochi.Impl.Agent.wsDir name) mine rs)
+            saved f.flat f.keys.get job.now job.rt job.reqB.toReq D.reads
+        else plain ()
+      | _, _, _ => plain ()
     | .error _ => none
   if d.child then
     let (code,bytes) ← planChildRaw (fun _ => Mochi.Foot.wsEncode (compute ()))
@@ -4184,8 +4406,47 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
     -- checkout the bounded child encodes packed file payloads directly.
     let plan := fun (_ : Unit) => Mochi.Foot.CheckoutMergePacked.current
       flatRefresh compactRefresh f.flat f.keys.get d.prov rows job.now req S
-    let packet := fun (_ : Unit) => Mochi.Foot.CheckoutMergePacked.packet
-      flatRefresh compactRefresh f.flat f.keys.get d.prov rows job.now req S
+    -- C31-R-child-phases: the plan runs in a FORKED CHILD whose closure is pure
+    -- (`planChildRaw` takes `Unit -> ByteArray`), so it cannot call `logD`, cannot
+    -- read `/proc`, and -- when the cap kills it -- returns no bytes and no
+    -- measurement at all: `mochid_fork.c` takes the child's own `used` figure only
+    -- AFTER the closure returns, which a killed child never does. So a resolve
+    -- refused at 14,000 MB reported which request died and nothing about where.
+    -- `dbg_trace` is legal in pure code and writes to the stderr the child inherits,
+    -- which is the daemon's journal, and journald timestamps every line. That is the
+    -- one instrument this closure can carry, and it is enough: THE LAST MARKER
+    -- BEFORE THE KILL NAMES THE PHASE THAT REACHED THE CAP.
+    --
+    -- Each marker forces the phase before it through its own interpolation
+    -- (`ok=`, `acts=`, `bytes=`), so the order is fixed by data dependency rather
+    -- than by `let` being strict -- the mistake that made an earlier split of this
+    -- same function report a phase cost that was really the next phase's.
+    --
+    -- Only the non-wsNew shapes are decomposed. By `CheckoutMergePacked.packet`'s
+    -- own definition every other request already evaluates to its `fallback`,
+    -- `planEnc (current ...)`, so splitting it here changes nothing -- and wsNew
+    -- keeps the `multi` branch it exists for, which `packet_eq` proves equal but
+    -- which is there to be cheaper, not to be equal.
+    let kind := reqKind job.req
+    let packet := fun (_ : Unit) =>
+      match req with
+      | .agent (.wsNew ..) _ =>
+        Mochi.Foot.CheckoutMergePacked.packet
+          flatRefresh compactRefresh f.flat f.keys.get d.prov rows job.now req S
+      | _ =>
+        dbg_trace s!"mochid: child phase: begin kind={kind}"
+        -- The store read itself. `S.rd` is the whole store as the child sees it;
+        -- forcing the `Except` forces the read that produces it.
+        let okRd := match S.rd with | .ok _ => true | .error _ => false
+        dbg_trace s!"mochid: child phase: store read ok={okRd} kind={kind}"
+        let p := Mochi.Foot.CheckoutMergePacked.current
+          flatRefresh compactRefresh f.flat f.keys.get d.prov rows job.now req S
+        -- Forces the action list's spine, which is the plan proper: for a resolve
+        -- this is where the conflict sides are materialised.
+        dbg_trace s!"mochid: child phase: planned acts={p.server.length} kind={kind}"
+        let b := Mochi.Remote.ReplanPacketB.planEnc p ByteArray.empty
+        dbg_trace s!"mochid: child phase: encoded bytes={b.size} kind={kind}"
+        b
     if (← IO.getEnv "MOCHID_REFRESH_PHASES").isSome then
       refreshPhases f.keys.get f.flat rows job.now (Mochi.Foot.AttemptMemo.snapshot S) req
     if (← IO.getEnv "MOCHID_REFRESH_MEM").isSome then
@@ -4240,9 +4501,22 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
     let left := Mochi.Remote.ReplanDeadline.remaining t0 d.L.landHardMs (← IO.monoMsNow)
     if left == 0 then return .error "time"
     let short := { d with L := { d.L with landHardMs := left } }
+    -- C31-R-plan-phases: `plan_ms` was one opaque total spanning parent-side
+    -- preparation, the fork, and the child's whole plan, so a 153-157 s cold plan
+    -- or a 288-312 s resolve refusal named no phase. Split it at the fork, which
+    -- costs nothing: everything before it is the parent's, everything after is the
+    -- child's. Measured on a clone the moment this went in: parent prep 11 ms,
+    -- fork+child 22,760 ms -- so there is nothing to win in parent preparation.
+    -- `rrPlan`/`rrActions` are deliberately NOT probed here. They sit behind
+    -- MOCHID_PLAN_PHASES_DEEP because evaluating them in the PARENT would grow the
+    -- long-lived process that `poolFor` subtracts, and a resolve that needs over
+    -- 14 GB inside a capped child must never be run in the uncapped parent.
+    let tFork ← IO.monoMsNow
+    logD s!"foot plan phase: parent prep {tFork-t0} ms kind={reqKind job.req} ws={reqWs job.req} rows={rows.isSome} prov={d.prov} child={d.child} rss_mb={mb ((← residentBytes).getD 0)}"
     let found ← if d.child then
         inPlanningChild d aid (planPacketInWith short packet (planningParent d aid))
       else pure none
+    logD s!"foot plan phase: fork+child {(← IO.monoMsNow)-tFork} ms kind={reqKind job.req} answered={found.isSome} rss_mb={mb ((← residentBytes).getD 0)}"
     let result ← match found with
       | some r => pure r
       | none => do
@@ -4290,7 +4564,7 @@ def submitFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) 
   -- agent's read-only command, or one of our own automation checkouts whose only server
   -- action is the audit event (board SPEED).
   if readOnlyCmd job.req || (job.auto && autoCheckout job.req) then
-    poolTake d job.auto
+    poolTake d (poolUseOf job)
     let attempt ← try planFoot d {f with flat := P.flat} P.snapshot P.rows job finally poolDrop d
     let result := match ← job.refused.get with
       | some why => Except.error why
@@ -4382,7 +4656,18 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
               job.answer.resolve (renderB job.rt r)
               return ← workerFoot d f F s none
     if let .agent (.resolve ..) _ := job.reqB then
+      let tCoord ← IO.monoMsNow
       let rows := (← f.pub.get).bind (·.rows)
+      -- C31-R-dispatch-phases: THIS GATE RUNS FOR RESOLVE ALONE, which is the first
+      -- thing to suspect in a `dispatch_ms` of 158,151 ms for a resolve against
+      -- almost none for a land on the same store (box, 2095). Two costs sit in it,
+      -- both in the PARENT, which is why the parent's peak stays under 1 GB while
+      -- the request takes twelve minutes: it forces `f.keys.get`, which the
+      -- admission gate above is written specifically to keep out of the parent, and
+      -- with no certified rows it falls back to `ConflictsCold.cold` over the whole
+      -- reads -- the same cold conflicts scan that cost 119-123 s on a 1,933-change
+      -- clone. `rows=` says which of the two ran, so one journal line decides it.
+      logD s!"foot dispatch phase: resolve coordination entry rows={rows.isSome} ws={reqWs job.req} prov={d.prov} rss_mb={mb ((← residentBytes).getD 0)}"
       if ← coordinationCheck d job (fun q intent inp state now events => Id.run do
           let some S := Mochi.Remote.DaemonReplyB.planSnap s |
             return some (Mochi.Coord.failure q "no coordination snapshot")
@@ -4391,7 +4676,10 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
           let some rs := rows.orElse (fun _ => Mochi.Foot.ConflictsCold.cold keys D.reads) |
             return some (Mochi.Coord.failure q "uncertified conflict rows")
           return Mochi.Coord.decideOn q intent inp D.reads keys rs state now events) then
+        logD s!"foot dispatch phase: resolve coordination {(← IO.monoMsNow)-tCoord} ms rows={rows.isSome} decided=true rss_mb={mb ((← residentBytes).getD 0)}"
         return ← workerFoot d f F s none
+      logD s!"foot dispatch phase: resolve coordination {(← IO.monoMsNow)-tCoord} ms rows={rows.isSome} decided=false rss_mb={mb ((← residentBytes).getD 0)}"
+    let tHead ← IO.monoMsNow
     if job.checkedHead.isSome then
       let actual := (Mochi.Remote.DaemonReplyB.planSnap s).bind fun S => match S.rd with
         | .ok D => some (Mochi.Foot.LandAdmission.frontier f.packed D.reads)
@@ -4410,6 +4698,11 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let rows := if usesRows job.req then pub.bind (·.rows) else none
     let current := {f with flat := (pub.map (·.flat)).getD f.flat}
     let start ← IO.monoMsNow
+    -- C31-R-dispatch-phases: `dispatch_ms` is `start - turn`, this whole span, and
+    -- it was one number. Everything in it is parent-side; a resolve that is refused
+    -- for memory in its child still spent 158 s here first. This closes the span, so
+    -- the gates above account for it and nothing is left unattributed.
+    logD s!"foot dispatch phase: head+guard {start-tHead} ms; dispatch total {start-turn} ms kind={reqKind job.req} ws={reqWs job.req} rss_mb={mb ((← residentBytes).getD 0)}"
     let decision := MappedRetry.route job.reqB (pub.map (·.gen)) job.mappedPlan
       job.hotPrior.isSome d.L.landHardMs job.adm start
     let result : Except String FootCandidate ←
@@ -4684,13 +4977,16 @@ def servePullRangesFoot (d : Daemon) (rid : Nat) (f : FootRuntime) (S : FootSnap
 
 def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false)
     (checkedHead : Option (List Nat) := none) (lease : Option Nat := none)
-    (rid : Nat := 0) (auto : Bool := false) : IO Job := do
+    (rid : Nat := 0) (auto : Bool := false)
+    (clientRows : Option (List (List String × Option (List Nat))) := none) : IO Job := do
   let answer ← IO.Promise.new
   let cand ← IO.Promise.new
   cand.resolve .unplanned
   return ⟨auto, ← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
     ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty,
-    adoptWorkspace, ← IO.mkRef none, checkedHead, ← IO.mkRef none, lease, (0,rid), ← IO.mkRef false, none, none, none⟩
+    adoptWorkspace, ← IO.mkRef none, checkedHead, ← IO.mkRef none, lease, (0,rid), ← IO.mkRef false, none, none, none, clientRows,
+    -- offLanePrior: not yet re-planned off the lane (SPEED/writer-dispatch)
+    none⟩
 
 
 /-- C31-R-tree-gate-early: refuse a duplicate-path landing BEFORE it is queued.
@@ -4842,6 +5138,39 @@ def statusRefsReplyFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (body 
     | .ok bytes => return .ok bytes
     | .error why => return .error why
 
+/-- `GET /api/cli/rows/N` (C31-R-wsnew-delta): the manifest for base N, so a
+client that kept the rows of its own base can name exactly the paths whose
+contents it needs. A row is (inode, path, the file's text ids), and equal id
+lists mean equal bytes because `fileTextsTab` resolves a file as
+`ids.mapM R.text`; nothing here reads the client's tree.
+
+Answered only from the rows this daemon has already published and advances
+(`publishFlatIn`), which is what makes it cheap -- `flat prefix publication`
+is 153 ms when extended from the previous rows. Any other change is refused
+rather than answered by building a tree this read would otherwise pay for, and
+a main with an open conflict is refused too: a conflicted file's checkout
+carries one side's bytes, which are not the base's content, so its rows must
+not be offered as one. Both refusals are 409 with the reason, so a client can
+fall back to the whole checkout. -/
+def serveRowsFoot (d : Daemon) (rid : Nat) (P : FootPublication)
+    (c : TCP.Socket.Client) (n : Nat) : IO Unit := do
+  let refuseRows (why : String) : IO Unit := do
+    noteReadFailure d rid "rows"
+    sendCloseB c (responseB 409 "text/plain" (why ++ "\n").toUTF8)
+  match P.snapshot.rd with
+  | .error _ => refuseRows "the store is not readable"
+  | .ok D =>
+    if !D.reads.main.contains n then refuseRows s!"change {n} is not on main" else
+    match P.saved with
+    | none => refuseRows "this daemon has published no rows yet"
+    | some (cn, rs) =>
+      if cn != n then refuseRows s!"the published rows are at change {cn}, not change {n}" else
+      if (P.rows.getD []).any (fun r => r.2.contains .conflicted) then
+        refuseRows s!"change {n} has an open conflict, so its rows are not one side's content"
+      else
+        sendCloseB c (responseB 200 "application/octet-stream"
+          (Mochi.Remote.StatusRefs.encode Mochi.Remote.StatusRefs.rowsB (n, rs)))
+
 /-- Cold reconstruction and reply rendering share one read deadline and the
 bounded pool. Only explicitly in-process mode enters the parent watchdog. -/
 def serveStatusRefsFoot (d : Daemon) (rid : Nat) (f : FootRuntime) (S : FootSnapshot)
@@ -4904,7 +5233,21 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
   -- The compact status route keeps the agent authentication and body cap of its
   -- original target, then takes a read slot, exactly as the loaded shell does.
   let compact := h.method == "POST" && h.target == "/api/cli/status"
-  match checkHeadP d.L d.tok d.priv (if compact then { h with target := "/api/v1" } else h) with
+  -- C31-R-wsnew-delta: a checkout that carries the manifest of what the client
+  -- already holds. Authenticated, classed, planned, reserved and audited as the
+  -- ordinary checkout it wraps; the manifest only subtracts files from its reply.
+  -- The query survives the rewrite: adoption, automation, the lease and the
+  -- checked-head witness are all read from it, and dropping them would quietly
+  -- turn an adopting or checked checkout into a plain one.
+  let asV1 : String → String := fun t =>
+    match t.splitOn "?" with
+    | _ :: rest => "/api/v1" ++ (if rest.isEmpty then "" else "?" ++ "?".intercalate rest)
+    | [] => "/api/v1"
+  let deltaCheckout := h.method == "POST" &&
+    (h.target == "/api/cli/checkout" || h.target.startsWith "/api/cli/checkout?")
+  match checkHeadP d.L d.tok d.priv
+      (if compact then { h with target := "/api/v1" }
+       else if deltaCheckout then { h with target := asV1 h.target } else h) with
   | .error (code,msg) => refuse d c "http" h.target (headReason code) code msg (since := t0)
   | .ok cls =>
     let cls := if compact then Class.read else cls
@@ -4951,6 +5294,15 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
             (Http.text 404 "this store has no landed change to identify it by\n") (.fail ""))
         endReq d rid "/api/project" "answered"
         return
+      if let some rowsAt := (if h.method == "GET" then
+            match Mochi.Impl.Cli.splitPath h.target with
+            | ["api", "cli", "rows", nn] => nn.toNat?
+            | _ => none
+          else none) then
+        let rid ← beginReq d "rows" true
+        serveRowsFoot d rid P c rowsAt
+        endReq d rid h.target "answered"
+        return
       if compact || basis.isSome then
         -- Attribution reads only the name prefix, not the complete file payload.
         let ws := (Mochi.Impl.BCodec.string.dec (body.extract 0 (min body.size 4096)) 0).map (·.1) |>.getD ""
@@ -4980,6 +5332,11 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
         serveFootWire d rid c (fun _ => specialFootReplyBounded h P.snapshot)
         endReq d rid h.target "answered"
         return
+      let (h, body, held) := if deltaCheckout then
+          match Mochi.Remote.StatusRefs.checkoutB.decode body with
+          | some (hd, inner) => ({ h with target := asV1 h.target }, inner, some hd)
+          | none => (h, body, none)
+        else (h, body, none)
       let rt := routeB h body
       match reqOfB h body with
       | none =>
@@ -5066,7 +5423,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
               endReq d rid h.target "refused:tree"
               return
             | none => pure ()
-            let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) checkedHead (Mochi.Coord.targetToken h.target) rid (autoOf h)
+            let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) checkedHead (Mochi.Coord.targetToken h.target) rid (autoOf h) held
             -- A watchdog may resolve the promise while a parent-side
             -- preparation is still running. Keep admission until retirement.
             if MappedWriter.offLane reqB || readOnlyCmd job.req then

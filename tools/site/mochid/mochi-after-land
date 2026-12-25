@@ -30,8 +30,18 @@ SRC=${MOCHI_SITE_SRC:-/srv/mochi-site-src}; WWW=${MOCHI_WWW:-/var/www/mochi}
 SITEBIN=$SRC/spec/.lake/build/bin/mochi  # the site build: main, ahead of the running mochid
 URL=https://mochi.kirancodes.me; [ "$NAME" = mochi ] || URL=$URL/$NAME
 # each landed change's diff lines, kept between builds so a build computes only the new ones
-# (forge_site.py --cache, C16-R-scale); used only if the directory exists and is writable
+# (forge_site.py --cache, C16-R-scale).
+#
+# C31-R-forge-site-cache: this was opt-in by the directory merely EXISTING, and on the box
+# it did not exist, so `--cache` was never passed and every rebuild recomputed all 2,087
+# changes' diffs. That is what the forge rebuild cost after EVERY landing: `mochi forge site
+# --no-flags --lines` holding 13.1 GB and a full core, and `mochi-mirror@mochi.service`
+# reporting 12min 9s to 47min 50s of CPU per build, a spread nobody could explain. Nothing
+# in the tree ever created the directory -- not install.sh, not the deploy -- so the feature
+# shipped switched off and stayed off. Create it, and keep the writable test so a read-only
+# or full filesystem still degrades to a full build instead of failing.
 CDIR=${MOCHI_SITE_CACHE:-/var/cache/mochi-site}; CACHE=
+mkdir -p "$CDIR" 2>/dev/null || true
 [ -d "$CDIR" ] && [ -w "$CDIR" ] && CACHE="--cache $NAME=$CDIR/$NAME.json"
 # mochi's page carries every change file; a big imported history (cove: 16,900 changes) the last 500
 CAP=-1; [ "$NAME" = mochi ] || CAP=500
