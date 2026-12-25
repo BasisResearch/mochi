@@ -3469,7 +3469,16 @@ def flagsTable : IO UInt32 := do
   | .ok (st, rows) =>
     let M := mainOf st
     saveKept ⟨lb.size, logHash lb, M.length, rows⟩
-    logD s!"flags table: loaded {M.length} landings ({rows.length} flagged) into {flagsFile} ms={(← IO.monoMsNow) - t0} rss_mb={mb ((← residentBytes).getD 0)}"
+    -- C31-R-flags-peak: report the kernel's high-water mark, not the resident set at the end.
+    -- `residentBytes` here read AFTER the rebuild freed its working set, so this line said
+    -- rss_mb=1064 for a run whose externally sampled peak was 8,055 MB -- an eightfold
+    -- understatement, and the same wrong-moment error as `endJob`'s `peak_mb` measuring the
+    -- parent while the child spends the memory. A rebuild that reports 1 GB and needs 8 GB is
+    -- how a box is OOM-killed by a tool that looked safe. `peakBytes` is VmHWM, which the
+    -- kernel maintains for the process's whole life, and `flagsTable` is a short-lived command,
+    -- so for this run it IS the rebuild's peak. The final figure is kept beside it, named for
+    -- what it is, because the gap between the two is the thing worth seeing.
+    logD s!"flags table: loaded {M.length} landings ({rows.length} flagged) into {flagsFile} ms={(← IO.monoMsNow) - t0} peak_mb={mb ((← peakBytes).getD 0)} rss_end_mb={mb ((← residentBytes).getD 0)}"
     unlockStore lock
     return 0
 
