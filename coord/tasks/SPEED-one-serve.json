@@ -1,0 +1,18 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-one-serve",
+  "state": "review",
+  "owner": "lead",
+  "ord": 190308,
+  "crit": true,
+  "title": "One server, no flags: a plain `mochid serve` used to take the SLOW reader with the hot paths off, and two dead selectors with six theorems documented the choice",
+  "detail": "Kiran, 2026-12-25: 'remove all these flags and just make the best one the ONLY option too' -- 'we'll run into slop issues with old agents using the old invocations and not using the fast features'. She is right and the file proved it.",
+  "what_was_there": "TWO mapped/loaded selectors with OPPOSITE defaults. `mappedServe [] none = true` chose the mapped parent; it was superseded by `mappedServeOptIn [] none = false`, which chose the LOADED one and turned every fast path into an opt-in flag -- and the older selector was left beside it, referenced by nothing but its own four theorems, under a doc comment that said to 'keep the former selector and its proofs intact'. So `mochid serve` with no flags -- what every older script and every agent that does not know the flags writes -- got the loaded reader, which announces 'boot cache locator/index: disabled (loaded mode)' on the way up, with `prov` false so provenance was unverified and the hot read paths off, and the write lane disabled unless asked for.",
+  "the_change": "`| \"serve\" :: rest => serveFoot rest`. One server. `prov := true` and `writeLane := true` in it, so the hot paths and the write lane are not optional. Both selectors and all six of their theorems deleted (31 lines), and the loaded `serve` itself deleted (121 lines) now that nothing calls it. `--footprint`, `--no-mapped`, `--hot`, `--no-write-lane` and `MOCHID_FOOTPRINT` no longer select anything; the remaining flags are ports, caps, timeouts and diagnostics, which tune one path rather than choosing between two.",
+  "theorems_lost_on_purpose": "mappedServe_default, mappedServe_escape, mappedServe_envOptOut, mappedServe_optIn, mappedServeOptIn_eq, mappedServeOptIn_default. Every one of them states something about a selector that no longer exists; they are not lost coverage, they are the coverage of the choice being removed. Declaring it here rather than letting the gate find it.",
+  "gate": "Both existing gates pass on the collapsed tree, and they are the right ones because BOTH start the daemon with a bare `serve`: tools/remote/auto_lane_test.sh (7 checks) and tools/remote/wsnew_phase_test.py (9 cases). Before this change those runs exercised the LOADED path; now the same invocation exercises the mapped one, which is exactly the behaviour change being asked for. mochid and mochi build.",
+  "why_it_matters_beyond_tidiness": "This is not only about shape. Agents and scripts that do not pass the flags were silently served by a slower implementation, and no test caught it because the tests did not pass the flags either -- so the suite was green against the path production does not run. That is the shape of every other finding in this board: a fast route behind an opt-in that the default never takes (forge --cache needing a directory nobody created; raw bytes behind --raw-from; three status fast paths keyed on one change).",
+  "not_done": "The same collapse for the refresh planner, which still picks between 'queries', 'tree' and 'indexed' on MOCHID_REFRESH_FLAT and MOCHID_REFRESH_SNAPSHOTS, and for `--plan-in-process` and `--no-replan-reuse`. And the client side: `mochi --no-mapped` still exists."
+ }
+]

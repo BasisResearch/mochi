@@ -3397,126 +3397,10 @@ def bootRowsFromFiles (hot : Bool) (maxLandings : Nat) : IO (Option DStateT × O
     logD "boot: protocol recovery"
     return (none, none)
 
-def serve (args : List String) : IO UInt32 := do
-  logD "boot cache locator/index: disabled (loaded mode)"
-  logD "boot cache text index: disabled (loaded mode)"
-  unless ← (mochiDir : System.FilePath).isDir do logD "no .mochi here"; return 1
-  let some lock ← lockStore | logD "the store is locked by another process"; return 1
-  let tok ← match tokenFile args with
-    | some f => pure (some (← IO.FS.readFile f).trimAscii.toString)
-    | none => pure none
-  let repairRefusals ← IO.mkRef ({} : Std.HashMap String Nat)
-  let load ← Std.Mutex.new ({} : Load)
-  let snap ← IO.mkRef (none : Option SnapT)
-  let jobs ← Std.CloseableChannel.new (α := Job)
-  let writerWatch ← IO.mkRef ({} : WriterWatch)
-  let restartPending ← Std.Mutex.new false
-  let mappedQ ← Std.Mutex.new ({} : MappedWriter.Queue Job)
-  let mappedWake ← Std.CloseableChannel.new (α := Unit)
-  let attempts ← IO.mkRef ({} : Std.HashMap Nat (Nat × Option Nat × Job × Bool × Nat × Option String))
-  let pub ← IO.mkRef (none : Option Pub)
-  let nextGen ← IO.mkRef 0
-  let rowsAt ← IO.mkRef (none : Option (Nat × Option (List (ChangeId × List Flag))))
-  let rowsM ← Std.Mutex.new ()
-  let nextAttempt ← IO.mkRef 0
-  let running ← Std.Mutex.new 0
-  let reading ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
-  let nextId ← IO.mkRef 0
-  let active ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
-  let rix ← IO.mkRef (none : Option Rix.Rix)
-  let flat ← IO.mkRef (none : Option Flat.Flat)
-  let ckpt ← IO.mkRef (none : Option CkptClone.Parts)
-  let ckptWrote ← IO.mkRef ([] : List Mochi.Path)
-  let bix ← IO.mkRef (none : Option Flat.Bix)
-  let bixg ← IO.mkRef (none : Option Flat.BixG)
-  let flags ← IO.mkRef (none : Option FlagsKept)
-  let kept ← IO.mkRef (none : Option PreK)
-  let tab ← IO.mkRef (none : Option Mochi.Impl.Fast.TabI)
-  let prov := args.contains "--hot"
-  let priv := args.contains "--private"
-  let writeLane := !args.contains "--no-write-lane"
-  let child := !args.contains "--plan-in-process"
-  -- C27-R-planlane: planning attempts allowed at once. A child is a fork of a
-  -- multi-gigabyte process, so this, not `Limits.lands`, is what bounds planning
-  -- memory; the head ticket's retry may run beside them, so the most at once is
-  -- `pool + 1`.
-  --
-  -- `--plan-pool N` fixes it. Without one it is sized from the machine after boot
-  -- (`sizePool`, below the boot wait), because the box is temporary and because the
-  -- parent's resident size -- the largest term -- is only known once the store has
-  -- loaded.
-  let fixedPool := flagNat args "--plan-pool"
-  let pool ← IO.mkRef (max 1 (fixedPool.getD 1))
-  let plan := fun rows kept tab now req S =>
-    Mochi.Remote.ResolveRefusalGuard.guardB req <|
-    Mochi.Remote.ResolveSides.addB req (Thunk.mk fun _ => S.st)
-      (Mochi.Remote.ResolveSeen.loaded req (Thunk.mk fun _ => S.st)
-        (Mochi.Remote.ResolveAtomic.guardB req (Mochi.Remote.RepairGate.guardB req S (Mochi.Foot.QueueBytes.plan prov rows kept tab now req S))))
-  let planMemo := Mochi.Remote.LandTransport.wrapped prov
-  let planMemoBytes := ⟨Mochi.Remote.LandTransport.encode prov,
-    Mochi.Remote.LandTransport.encode_eq prov⟩
-  let keepMemo := !args.contains "--no-replan-reuse"
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, writerWatch, restartPending, mappedQ, mappedWake, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, nextAttempt, pool, running, plan, planMemo, planMemoBytes, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
-  let bootStart ← IO.monoMsNow
-  let _ ← IO.asTask (prio := .dedicated) do
-    -- LoadedReplay.fast_eq preserves the complete old clean-boot machine.
-    -- Replay state once, then reuse saved flags or derive them once from that
-    -- state. The compatibility row-seeded/recovery functions remain available.
-    let (initial, rows) ←
-      if (flagNat args "--boot-rows-max").isSome then
-        bootRowsFromFiles d.prov (bootRowsMax args)
-      else
-        bootArraysFromFiles.map (fun initial => (initial, none))
-    -- Preserve explicit row-budget diagnostics; the default uses state replay.
-    installBootRows d rows
-    -- Complete cold flags before listen without constructing a second FState
-    -- (LoadedFlags.fromState_eq_bootRows).
-    if d.prov then
-      match initial with
-      | some (.pub S _) =>
-        let start ← IO.monoMsNow
-        let rss0 := (← residentBytes).getD 0
-        let ready ← rowsFor d S true
-        logD s!"boot flags: complete={ready.isSome} wall_ms={(← IO.monoMsNow)-start} rss_start_kB={rss0 / 1024} rss_kB={(← residentBytes).getD 0 / 1024}"
-      | _ => pure ()
-    worker d (initial.getD dInitT) none
-  -- boot (recovery) runs on the worker; serve once the first snapshot is published
-  -- *and* its bundle is installed. `d.snap` is set a little earlier in the same
-  -- `.publish` step, before `setTab` and the flags table, so waiting on `d.snap`
-  -- alone would admit requests with no bundle to plan on; they would be correct
-  -- (the lane plans them itself) but would lose the point of the change.
-  while (← d.pub.get).isNone do
-    IO.sleep 20
-  let bootMs := (← IO.monoMsNow) - bootStart
-  -- The store is loaded, so the parent's resident size is known: size the planning
-  -- pool from this machine (`poolFor`) unless `--plan-pool` fixed it. Every input is
-  -- logged, so the "ready on" line says where the number came from.
-  let parentRss := (← residentBytes).getD 0
-  let (cpus, cpuSrc) ← cpuCount
-  let budget ← memBudget
-  let poolWhy ← match fixedPool with
-    | some n => pure s!"{max 1 n} (--plan-pool)"
-    | none =>
-      match budget with
-      | some (mem, memSrc) =>
-        let n := poolFor cpus mem parentRss
-        d.pool.set n
-        pure s!"{n} (sized: {cpus} cpus from {cpuSrc}, {mb mem} MB from {memSrc}, parent {mb parentRss} MB, {planMemPct}% of it for planning, {mb planChildBytes} MB per child)"
-      | none =>
-        -- nothing to size against: one attempt, which is the request's own plan
-        pure s!"1 (sized: no memory budget readable, {cpus} cpus from {cpuSrc})"
-  -- Size admission only after the effective pool is known. The worker keeps its
-  -- original limits: only `lands` differs, which is consumed by the accept loop.
-  let d := { d with L := limitsForPool args (← d.pool.get) }
-  let _ ← IO.asTask (prio := .dedicated) (watchdog d)
-  let srv ← TCP.Socket.Server.mk
-  srv.bind (.v4 ⟨IPv4Addr.ofParts 127 0 0 1, (parsePort args).toUInt16⟩)
-  srv.listen 1024
-  logD s!"ready on 127.0.0.1:{parsePort args} (boot {bootMs} ms; {if d.priv then "PRIVATE: every request needs the token" else "public"}; hot paths {if d.prov then "on behind the runtime checkers (--hot)" else "off: provenance not verified"}; planning {if d.child then "in children" else "in process"}, pool {poolWhy}, lands {d.L.lands}, commit serial{if d.writeLane then ", a ready batchless candidate may commit ahead of requests still planning (C27-R-writelane)" else ", strict admission order (--no-write-lane)"})"
-  let paths ← IO.mkRef none
-  acceptLoop d paths srv
-  unlockStore lock
-  return 0
+-- C31-R-one-serve: the loaded `serve` lived here, 121 lines of a second server that
+-- announced "boot cache locator/index: disabled (loaded mode)" on every boot. Nothing
+-- calls it now that `mochid serve` routes to `serveFoot`, so it is deleted rather than
+-- left to rot as the path a flagless invocation used to fall into.
 
 /-- `mochid projects check|list|caddy|route FILE [PATH]`: the registry, checked
 (`Projects.parse`, `parse_valid`), for the box's scripts (install.sh, the per-project
@@ -5505,9 +5389,11 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let flags ← IO.mkRef (none : Option FlagsKept)
   let kept ← IO.mkRef (none : Option PreK)
   let tab ← IO.mkRef (none : Option Mochi.Impl.Fast.TabI)
-  let prov := args.contains "--hot"
+  -- C31-R-one-serve: always on; `--hot` made provenance verification opt-in.
+  let prov := true
   let priv := args.contains "--private"
-  let writeLane := !args.contains "--no-write-lane"
+  -- C31-R-one-serve: the write lane is not optional either (C27-R-writelane).
+  let writeLane := true
   let child := !args.contains "--plan-in-process"
   -- C27-R-planlane: planning attempts allowed at once. A child is a fork of a
   -- multi-gigabyte process, so this, not `Limits.lands`, is what bounds planning
@@ -5617,45 +5503,10 @@ def serveFoot (args : List String) : IO UInt32 := do
   catch e => logD s!"footprint startup: {e}"; return 1
   finally unlockStore lock
 
-/-- Select the mapped parent by default. The explicit loaded escape wins even
-over an inherited opt-in; the old positive flag still overrides an environment
-opt-out. Only the exact environment value `0` opts out. -/
-def mappedServe (args : List String) (footprintEnv : Option String) : Bool :=
-  !args.contains "--no-mapped" &&
-    (args.contains "--footprint" || footprintEnv != some "0")
-
-theorem mappedServe_default : mappedServe [] none = true := rfl
-
-theorem mappedServe_escape (args : List String) (env : Option String)
-    (h : args.contains "--no-mapped" = true) : mappedServe args env = false := by
-  simp only [mappedServe, h, Bool.not_true, Bool.false_and]
-
-theorem mappedServe_envOptOut (args : List String)
-    (h : args.contains "--footprint" = false) : mappedServe args (some "0") = false := by
-  simp only [mappedServe, h, Bool.false_or]
-  simp
-
-theorem mappedServe_legacyOptIn (args : List String) (env : Option String)
-    (escape : args.contains "--no-mapped" = false)
-    (optIn : (args.contains "--footprint" || env == some "1") = true) :
-    mappedServe args env = true := by
-  simp only [Bool.or_eq_true] at optIn
-  rcases optIn with flag | envOne
-  · simp only [mappedServe, escape, flag, Bool.not_false, Bool.true_or, Bool.true_and]
-  · have h : env = some "1" := by simpa only [beq_iff_eq] using envOne
-    simp only [mappedServe, escape, h]
-    simp
-
-/-- Deployment policy while mapped request latency is being improved. Keep the
-former selector and its proofs intact; require an explicit opt-in at startup. -/
-def mappedServeOptIn (args : List String) (env : Option String) : Bool :=
-  !args.contains "--no-mapped" && (args.contains "--footprint" || env == some "1")
-
-theorem mappedServeOptIn_eq (args : List String) (env : Option String) :
-    mappedServeOptIn args env =
-      (!args.contains "--no-mapped" && (args.contains "--footprint" || env == some "1")) := rfl
-
-theorem mappedServeOptIn_default : mappedServeOptIn [] none = false := rfl
+-- C31-R-one-serve: both mapped/loaded selectors and their six theorems are gone with the
+-- choice they made. `mappedServe` defaulted to the mapped parent; `mappedServeOptIn`
+-- replaced it defaulting to the LOADED one, turning every fast path into an opt-in flag,
+-- and the older selector stayed beside it referenced only by its own proofs.
 
 namespace ResolveDiskProfile
 open Mochi Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Foot
@@ -5763,9 +5614,14 @@ end ResolveDiskProfile
 
 def main (args : List String) : IO UInt32 := do
   match args with
-  | "serve" :: rest =>
-    if mappedServeOptIn rest (← IO.getEnv "MOCHID_FOOTPRINT") then serveFoot rest
-    else serve rest
+  -- C31-R-one-serve: ONE server. The mapped reader and the hot read paths used to be
+  -- opt-in, so a plain `mochid serve` -- what every older script and every agent that does
+  -- not know the flags writes -- took the SLOW loaded reader with the hot paths off. Two
+  -- selectors encoded that choice with opposite defaults: `mappedServe [] none = true`
+  -- (mapped) was replaced by `mappedServeOptIn [] none = false` (loaded) and kept beside it
+  -- "intact", referenced by nothing but its own proofs. Production has served mapped and
+  -- hot since 2026-12-17, so the choice only ever selected a path nobody wanted.
+  | "serve" :: rest => serveFoot rest
   | ["profile-resolve", request, out] => ResolveDiskProfile.run request out
   | ["profile-resolve-roots", request, out] => ResolveDiskProfile.run request out none true
   | ["profile-resolve-admission", request, reply] => ResolveDiskProfile.run request "" (some reply)
