@@ -29,6 +29,22 @@ R=$(cd "$(dirname "$0")/../../.." && pwd)
 M=${1:-$B/mochi}; D=${2:-$B/mochid}
 [ -x "$M" ] || { echo "setup: no mochi at $M"; exit 2; }
 [ -x "$D" ] || { echo "setup: no mochid at $D"; exit 2; }
+# A gate for an instrument cannot test a binary that does not carry it. Both the
+# parent's `logD` lines and the child's `dbg_trace` markers are string literals in
+# the executable, so this tells a tree built WITHOUT the change (a stale build
+# cache, or a numbered checkout whose spec/Mochid.lean is conflicted) apart from a
+# real regression -- the first reports `setup:` and exits 2, the second FAILs. On
+# the box this gate once reported six assertion failures at once, including a
+# missing PARENT line, which no amount of child-side stderr trouble can explain:
+# the daemon simply had no instrument in it.
+for lit in "child phase: begin kind=" "foot dispatch phase: head+guard"; do
+  grep -qa "$lit" "$D" || {
+    echo "setup: this mochid has no phase instrument in it (missing \"$lit\")."
+    echo "setup: the binary was built from a tree without C31-R-child-phases --"
+    echo "setup: a stale build cache, or a checkout whose spec/Mochid.lean is conflicted."
+    exit 2; }
+done
+
 T=$(mktemp -d); DPID=
 trap 'if [ -n "$DPID" ]; then kill "$DPID" 2>/dev/null; wait "$DPID" 2>/dev/null; fi; rm -rf "$T"' EXIT
 unset MOCHI_REMOTE MOCHI_AUTO_UPGRADE MOCHI_UPGRADED MOCHI_MAPPED MOCHI_FOOTPRINT MOCHID_FOOTPRINT
