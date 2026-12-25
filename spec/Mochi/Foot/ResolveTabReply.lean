@@ -95,8 +95,13 @@ def checked (tab : Option TabI) (cache : KeyCache) (R : Rd) (inp : Input) (json 
   let yr := frames ([Record.submit (objHash (cobjC.enc o)),Record.land o.id].map (Record.codec Codec.bytes).enc)
   if xs == xr && ys == yr then
     dbg_trace "mochid: resolve checked: frames match"
-    if !(PreviewRd.modeOpsRd A inp).isEmpty then
-      dbg_trace s!"mochid: resolve checked: none -- the preview has {(PreviewRd.modeOpsRd A inp).length} mode op(s); modes_sent={inp.modes.isSome}"
+    -- Bound once and used in both the test and the marker: computing `modeOpsRd` walks the
+    -- live files, and it is part of the 17 s this function spends before declining, so it
+    -- must not be evaluated twice. A `let` is zeta-reducible, so the equality to the stock
+    -- body is unaffected.
+    let mops := PreviewRd.modeOpsRd A inp
+    if !mops.isEmpty then
+      dbg_trace s!"mochid: resolve checked: none -- {mops.length} mode op(s) modes_sent={inp.modes.isSome} requested=[{String.intercalate ", " (mops.map fun o => s!"{o.2.2.1}->{repr o.2.2.2}")}]"
       none
     else
     if StrictRetryTab.find post added A ag it b files == some (some o.id) then
