@@ -1,0 +1,14 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-read-watchdog-untested",
+  "state": "task",
+  "owner": "perf1",
+  "ord": 190309,
+  "crit": false,
+  "title": "The parent's hard-read-time watchdog is live for pull, forge and search reads and is now covered by no gate",
+  "detail": "perf1 2026-12-25. `tools/remote/read_cap_test.py` had a second fixture that started the daemon with `--plan-in-process` and checked the watchdog's exit and its journal line -- 'a read exceeded the hard time cap; exiting request id=N kind=diff-basis ws= elapsed_ms=M budget_ms=250' -- naming the REAL request rather than a second anonymous watchdog id. Change 2118 removed that flag, so the mode the fixture explicitly requested stopped existing and the assertion could never hold; it has been removed with the reason written where it stood.",
+  "why_it_still_matters": "The watchdog is untouched and reachable. `serveFootWire` registers a read in `d.reading` only `unless d.child`, and planning is always in a child since 2118, so footprint agent reads are bounded by their own soft timer instead (which the surviving half of that gate does cover: a 503 naming the time cap, parent alive, next request served, store bytes unchanged). But the pull, forge and search paths register unconditionally, so for those the hard cap and its exit are live production behaviour with no test behind them.",
+  "what_a_gate_would_look_like": "Stall a forge or pull read the way the surviving half stalls a basis child -- a receiver that stops draining a large reply -- and assert the exit code and that the line names that request's id, kind and ws. It does not need `--plan-in-process`, which is the point: the removed fixture reached the watchdog through a switch rather than through a path production uses."
+ }
+]

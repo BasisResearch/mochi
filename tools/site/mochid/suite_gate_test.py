@@ -180,6 +180,16 @@ def main():
         check('and the inherited PATH is kept after it',
               got['PATH'].endswith(':/usr/bin:/bin'), True)
         check('HOME is still the work directory', got['HOME'], str(Path(tmp)))
+        # The runner's own client settings must not reach the gates: three of them are
+        # about automation-lane behaviour and fail if their client is an automation client.
+        ns['env'] = {'PATH': '/usr/bin:/bin', 'MOCHI_AUTOMATION': '1',
+                     'MOCHI_TOKEN': 'production-token', 'MOCHI_AUTO_UPGRADE': '0',
+                     'KEEP': 'yes'}
+        handed = ns['suite_env'](src)
+        for leak in ('MOCHI_AUTOMATION', 'MOCHI_TOKEN', 'MOCHI_AUTO_UPGRADE'):
+            check(f'{leak} does not reach the gates', leak in handed, False)
+        check('an unrelated variable is still passed through', handed.get('KEEP'), 'yes')
+        ns['env'] = {'PATH': '/usr/bin:/bin'}
         # A pin with no installed toolchain and no lake anywhere must SAY SO, not build
         # with whatever is on PATH and call the verdict the tree's.
         (src / 'spec/lean-toolchain').write_text('leanprover/lean4:v9.99.9\n')

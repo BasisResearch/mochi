@@ -11,7 +11,10 @@ cleanup() { if [ -n "$SPID" ]; then kill "$SPID" 2>/dev/null || :; wait "$SPID" 
 trap cleanup EXIT
 fail() { echo "FAIL: $*"; exit 1; }
 export MOCHI_DISK_FLOOR=0 MOCHI_TOKEN=tok MOCHI_CACHE="$T/cache"
-unset MOCHI_REMOTE MOCHI_AUTO_UPGRADE MOCHI_UPGRADED MOCHI_MAPPED MOCHI_FOOTPRINT MOCHID_FOOTPRINT
+# MOCHI_AUTOMATION with them: `mochi-suite-check` sets it for its own checkout, an
+# automation `workspace rm` is the case this gate distinguishes from the default one,
+# and inherited it made this read as failing on the box for every revision 2130-2136.
+unset MOCHI_REMOTE MOCHI_AUTO_UPGRADE MOCHI_UPGRADED MOCHI_MAPPED MOCHI_FOOTPRINT MOCHID_FOOTPRINT MOCHI_AUTOMATION
 mkdir -p "$T/L/src" "$T/S/src" "$T/A"
 for s in L S; do
   printf 'base\n' > "$T/$s/src/g.txt"

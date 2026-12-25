@@ -1,0 +1,15 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-background-jobs-unyielding",
+  "state": "review",
+  "owner": "perf1",
+  "ord": 190310,
+  "crit": true,
+  "title": "The forge rebuild runs 8.5 minutes of FULL-priority CPU and 13 GB after every landing, and the GitHub mirror had no priority or memory bound at all",
+  "detail": "perf1 2026-12-25, from the box's own cgroup accounting rather than from a reading of the units. `mochi-mirror@mochi` -- the forge page rebuild, triggered by the store log, so after EVERY landing -- 'Consumed 8min 30.825s CPU time over 8min 56.317s wall clock time, 13.2G memory peak', with Nice unset, no CPUWeight, no IOWeight and no OOMScoreAdjust. `mochi-github-sync@mochi` -- hourly -- '4min 34.091s CPU, 13.1G memory peak', with NONE of those and no MemoryMax either: the only heavy unit on the box with no bound of any kind.",
+  "why_it_matters": "In the same hour, one landing spent plan_ms=242,412 in its planning child with concurrent=4 against a pool of three slots (SPEED-pool-stuck-at-three). An agent waiting on a landing was competing for cores with a page build nobody was waiting on. The units written with this in mind all yield -- statements Nice=10, build-cache Nice=15, suite Nice=19 -- and the two most expensive did not.",
+  "done": "Both now carry Nice=15, CPUWeight=10, IOWeight=10, OOMScoreAdjust=500, and the mirror gains MemoryHigh/MemoryMax. `install.sh` already installs both, so a deploy applies them. A DRIFT FOUND ON THE WAY: `mochi-statements@` had CPUWeight=10 and IOWeight=10 only as a hand-made drop-in on the box (`mochi-statements@.service.d/priority.conf`) that the source did not carry, so a box rebuilt from source would have lost them without a word. They are in the unit now. GATE: tools/fuzz/regress/unit_priority.sh asserts, per unit, that every heavy background job yields CPU and IO, has a memory ceiling and is the kernel's first choice under pressure -- and that `mochid` itself is NOT nice'd, since it is the thing they all yield to. It is what found the statements drift.",
+  "not_done": "The forge rebuild's 8.5 minutes and 13 GB are themselves worth attacking -- it rebuilds pages after every landing -- but that is SPEED-forge-site-cache's ground, and change 2104 ('the forge's incremental diff cache shipped switched off') suggests the cache that would cut it is already written. Yielding is the part that needed no design."
+ }
+]

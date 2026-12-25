@@ -5022,6 +5022,34 @@ def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false)
     none⟩
 
 
+-- C31-R-merge-gate-early: a request that will be refused for want of a clean
+-- joined-tree statement check refuses NOW, not after its plan.
+--
+-- `RequiredMerge.guard need fr evidence p` takes the plan as an argument, and a `let` in
+-- compiled Lean is strict, so the plan is paid in full before the refusal replaces it.
+-- Measured against production on 2026-12-25 while main had two heads: `mochi refresh`
+-- answered "refused: publishing this merge needs a clean joined-tree statement check" in
+-- 2 min 50 s, twice, and `mochi resolve` took 2 min 59 s. An agent that cannot refresh
+-- cannot resolve anything either, so this is three minutes to be told to go away.
+--
+-- `queryRefusal` is the same decision over the publication's reader and key cache --
+-- `queryRefusal_eq` proves it is `readRefusal`, and `readRefusal_eq` that that is the
+-- `stateRefusal` the planner applies -- and it is the directory-query reader, so it does
+-- not build the quadratic raw tree predecessor lists to reach a verdict. The frontier is
+-- `cachedFrontier`, which `cachedFrontier_eq` proves is `readFrontier` for a valid cache.
+-- Nothing is given up by refusing here: `mayPublish` is false for every command the gate
+-- does not apply to, and `requiredAt` is false unless main really has several heads and
+-- the tree really is pinned.
+open Mochi Mochi.Impl.Agent Mochi.Foot in
+def earlyMergeRefusal (f : FootRuntime) (P : FootPublication) (reqB : ReqB) :
+    IO (Option Mochi.Remote.Resp) := do
+  let .agent cmd inp := reqB | return none
+  unless Mochi.Foot.RequiredMerge.mayPublish cmd do return none
+  let .ok D := P.snapshot.rd | return none
+  let keys := f.keys.get
+  let fr := Mochi.Foot.cachedFrontier keys D.reads
+  return Mochi.Foot.RequiredMerge.queryRefusal keys D.reads cmd inp.base.toList fr inp.wsFacts
+
 /-- C31-R-tree-gate-early: refuse a duplicate-path landing BEFORE it is queued.
 
 `TreeGate.guard` is the real check and is unchanged, but it is defined on the plan's
@@ -5484,6 +5512,15 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
           servePullRangesFoot d rid f P.snapshot c rt n hash log
         | _ =>
           if cls == .land then
+            -- C31-R-merge-gate-early: the cheapest refusal first.
+            let t0m ← IO.monoMsNow
+            match ← earlyMergeRefusal f P reqB with
+            | some r =>
+              logD s!"foot: merge gate REFUSED before planning in {(← IO.monoMsNow)-t0m} ms path={h.target}"
+              sendCloseB c (renderB rt r)
+              endReq d rid h.target "refused:merge"
+              return
+            | none => pure ()
             -- C31-R-tree-gate-early: before anything is planned or queued.
             match ← earlyTreeRefusal d f P reqB with
             | some msg =>

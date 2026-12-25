@@ -10,3 +10,13 @@ ExecStart=/srv/mochid/bin/mochi-after-land %i
 # kernel's OOM killer could pick a daemon (board C16-R-mem). Mochi's own build peaked at 13 GB.
 MemoryHigh=20G
 MemoryMax=24G
+# AND IT MUST YIELD TO AGENTS. This runs after EVERY landing and measured 8 min 31 s of CPU
+# and 13.2 GB on the box on 2026-12-25, at normal priority with no CPU or IO weight, while a
+# landing in the same hour spent 242 s in its planning child with four requests contending
+# for three slots. Every other heavy job here already yields -- mochi-statements@ Nice=10 with
+# CPUWeight/IOWeight 10, mochi-build-cache@ Nice=15, mochi-suite@ Nice=19 -- and this, the
+# most frequent of them, did not. The pages are never what an agent is waiting for.
+Nice=15
+CPUWeight=10
+IOWeight=10
+OOMScoreAdjust=500

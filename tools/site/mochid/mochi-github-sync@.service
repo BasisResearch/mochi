@@ -6,3 +6,13 @@ User=mochi
 Group=mochi
 TimeoutStartSec=30min
 ExecStart=/srv/mochid/bin/mochi-github-sync %i
+# Measured on the box on 2026-12-25: 4 min 34 s of CPU and 13.1 GB for one hourly run, with
+# NO priority and NO memory bound of any kind -- the only heavy unit on the box with neither.
+# A mirror nobody is waiting on must not take a core or a planning slot's worth of memory
+# from an agent, and must fail alone rather than let the kernel's OOM killer choose a daemon.
+Nice=15
+CPUWeight=10
+IOWeight=10
+MemoryHigh=20G
+MemoryMax=24G
+OOMScoreAdjust=500

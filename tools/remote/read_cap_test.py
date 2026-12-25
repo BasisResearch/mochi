@@ -113,34 +113,26 @@ def main():
             try: daemon.wait(timeout=5)
             except subprocess.TimeoutExpired: daemon.kill(); daemon.wait()
 
-        # The explicitly requested in-process mode still has the parent's
-        # safety watchdog. A receiver that stops draining its large reply
-        # keeps that tracked read live; verify its exit identifies the actual
-        # request, rather than allocating a second anonymous watchdog id.
-        with logpath.open('wb') as log:
-            daemon = subprocess.Popen([str(a.mochid.resolve()), 'serve', '--hot',
-                '--footprint', '--plan-in-process', '--port', str(port),
-                '--read-hard-ms', '250'], cwd=store, env=env, stdout=log, stderr=log)
-        try:
-            deadline = time.monotonic()+30
-            while 'ready' not in logpath.read_text():
-                assert daemon.poll() is None and time.monotonic() < deadline, logpath.read_text()
-                time.sleep(.01)
-            with socket.socket() as blocked:
-                blocked.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
-                blocked.connect(('127.0.0.1', port))
-                blocked.sendall(b'GET /api/cli/diff-basis/1 HTTP/1.1\r\nHost: localhost\r\n\r\n')
-                deadline = time.monotonic()+5
-                while daemon.poll() is None and time.monotonic() < deadline:
-                    time.sleep(.01)
-                assert daemon.poll() == 75, ('parent diagnostic fixture did not hit cap', logpath.read_text())
-            assert re.search(r'a read exceeded the hard time cap; exiting request id=\d+ '
-                             r'kind=diff-basis ws= elapsed_ms=\d+ budget_ms=250', logpath.read_text()), logpath.read_text()
-            print('parent watchdog diagnostic: real request id, kind and ws present')
-        finally:
-            daemon.terminate()
-            try: daemon.wait(timeout=5)
-            except subprocess.TimeoutExpired: daemon.kill(); daemon.wait()
+        # WHAT WAS HERE, and why it is gone. A second fixture started the daemon with
+        # `--plan-in-process` and checked that when a receiver stops draining a large
+        # reply, the PARENT's hard-read-time watchdog exits 75 and its journal line names
+        # the real request ("a read exceeded the hard time cap; exiting request id=N
+        # kind=diff-basis ws= elapsed_ms=M budget_ms=250") rather than allocating a second
+        # anonymous watchdog id. Change 2118 removed `--plan-in-process` -- one of the four
+        # switches that could turn the fast daemon paths off -- so the mode it explicitly
+        # requested no longer exists and the fixture could never hit the cap again. It
+        # asserted exactly that and so had been RED on main from 2118 until 2026-12-25,
+        # unnoticed because the per-head suite could not run (SPEED-suite-gate-never-passed).
+        # Verified by bisection: this file PASSES at 2117 and FAILS at 2118.
+        #
+        # The watchdog itself is untouched and is still reachable: the pull, forge and
+        # search read paths register in `d.reading` unconditionally, while `serveFootWire`
+        # registers only `unless d.child` and planning is now always in a child. So the LINE
+        # is live for those reads and is no longer covered by any gate. That gap is on the
+        # board as SPEED-read-watchdog-untested rather than left in a comment nobody reads.
+        # The half above is the C31-R-checkout-job-caps case and is unaffected: a stalled
+        # basis child is refused with a 503 naming the time cap, the parent survives, the
+        # next request is served and the store's bytes are unchanged.
 
 
 if __name__ == '__main__':

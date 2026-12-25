@@ -1,0 +1,14 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-ancient-stale-flags",
+  "state": "decide",
+  "owner": "lead",
+  "ord": 190308,
+  "crit": false,
+  "title": "Four stale flags from changes 387 to 1090 are still open, and nobody can close them on the evidence",
+  "detail": "perf1 2026-12-25. After F1965869/L1820 was resolved (change 2132), `mochi conflicts` lists exactly four open items and all four are STALE flags, not conflicts: L387 (mochid2, C27-P3-D), L699 (s4p7b-head), L1076 and L1090 (textnote). Their witnesses are changes 378-383, 690-697 and 1068-1082. Main is past 2130, so every file any of them read has moved many times over.",
+  "why_it_is_a_decision": "A stale flag says 'something you read changed on main since your base'. Closing one asserts that nothing was lost by that, and `resolvedBy_sound` closes it by reading the file now at its path -- which for a change from 2026-12-11 is a file rewritten a thousand changes later. The agent who could judge that is gone: these workspaces no longer exist. So this is not work an agent can do honestly; it is the lead saying either 'these predate the current tree, close them' or 'they stay as the record'.",
+  "what_it_costs_to_leave_them": "Not much, now. They are four lines of a reply that is memoised per generation since change 2121, and `mochi conflicts` hides the 329 settled rows by default. The reason to settle them is that an agent reading `mochi conflicts` cannot tell a flag that needs work from one that is a museum piece, and four of four being museum pieces teaches the wrong lesson about the list."
+ }
+]

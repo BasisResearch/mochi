@@ -146,7 +146,12 @@ for RG_SCRIPT in "$RG_DIR"/*.sh; do
   # could not be answered from any existing output.
   RG_T0=$(date +%s)
   # Never inherit a production remote, token or automatic upgrade into fixtures.
-  (unset MOCHI_REMOTE MOCHI_TOKEN MOCHI_AUTO_UPGRADE MOCHI_UPGRADED MOCHI_MAPPED MOCHI_FOOTPRINT MOCHID_FOOTPRINT
+  # MOCHI_AUTOMATION joined the list on 2026-12-25: `mochi-suite-check` sets it for its OWN
+  # checkout, so every gate the per-head suite ran inherited it, and auto_lane.sh,
+  # wsnew_adopts_id.sh and wsrm_discards_unlanded.sh are about exactly that marker -- each
+  # PASSES on its own and FAILS with MOCHI_AUTOMATION=1 set. cheap_lane_test.sh already
+  # unset it by hand, which is the sign it should always have been here.
+  (unset MOCHI_REMOTE MOCHI_TOKEN MOCHI_AUTO_UPGRADE MOCHI_UPGRADED MOCHI_MAPPED MOCHI_FOOTPRINT MOCHID_FOOTPRINT MOCHI_AUTOMATION
    sh "$RG_SCRIPT" "$RG_M" "$RG_D") >"$RG_WORK/case.log" 2>&1 || RG_CODE=$?
   RG_SECS=$(( $(date +%s) - RG_T0 ))
   printf '%s %s\n' "$RG_SECS" "$RG_NAME" >> "$RG_WORK/times"

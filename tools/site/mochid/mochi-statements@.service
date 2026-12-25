@@ -8,6 +8,11 @@ TimeoutStartSec=31min
 User=mochi
 Group=mochi
 Nice=10
+# The box carried these as a HAND-MADE drop-in (mochi-statements@.service.d/priority.conf,
+# CPUWeight=10 IOWeight=10) that this file did not, so a box rebuilt from source would have
+# lost them silently. They belong here.
+CPUWeight=10
+IOWeight=10
 # a build of spec/ beside the live daemon: bounded, and killed rather than the daemon
 MemoryMax=24G
 OOMScoreAdjust=500

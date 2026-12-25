@@ -14,7 +14,12 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 M, D = (str(Path(p).resolve()) for p in sys.argv[1:3])
-ENV = dict(os.environ, MOCHI_DISK_FLOOR="0", PYTHONDONTWRITEBYTECODE="1", LEAN_NUM_THREADS="6")
+# MOCHI_AUTOMATION must not arrive from the caller: `mochi-suite-check` sets it for its
+# own checkout, and an automation checkout is answered off the commit lane, which is
+# exactly the path this case is about. Inherited, it made this gate read as failing on
+# the box for every revision from 2130 to 2136.
+ENV = {k: v for k, v in os.environ.items() if k != "MOCHI_AUTOMATION"}
+ENV = dict(ENV, MOCHI_DISK_FLOOR="0", PYTHONDONTWRITEBYTECODE="1", LEAN_NUM_THREADS="6")
 for key in ("MOCHI_REMOTE", "MOCHI_TOKEN", "MOCHI_AUTO_UPGRADE", "MOCHI_UPGRADED",
             "MOCHI_MAPPED", "MOCHI_FOOTPRINT", "MOCHID_FOOTPRINT", "MOCHI_LEANFACTS"):
     ENV.pop(key, None)

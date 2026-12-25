@@ -202,16 +202,28 @@ def suite_env(src):
     - it pins one that is NOT installed and no `lake` is reachable either: refuse. A
       verdict built with some other toolchain is not a verdict about this tree.
     """
-    base = env.get('PATH', '/usr/bin:/bin')
+    # THE RUNNER'S OWN CLIENT SETTINGS MUST NOT REACH THE GATES. `MOCHI_AUTOMATION=1`
+    # exists so that THIS script's `workspace new` is held to `autoPool` and answered off
+    # the commit lane; handing it to run_all.sh made every gate's client an automation
+    # client, and three of them are about exactly that behaviour. Measured on 2026-12-25:
+    # auto_lane.sh, wsnew_adopts_id.sh and wsrm_discards_unlanded.sh each PASS on their own
+    # and FAIL with MOCHI_AUTOMATION=1 in the environment -- which is three of the five
+    # failures the box reported on every revision from 2130 to 2134, and why no revision
+    # could ever be green. MOCHI_TOKEN goes for the same reason: a gate builds its own
+    # store with its own token, and the box's production token in the environment is a 401
+    # waiting for a gate that does not set its own.
+    clean = {k: v for k, v in env.items()
+             if k not in ('MOCHI_AUTOMATION', 'MOCHI_TOKEN', 'MOCHI_AUTO_UPGRADE')}
+    base = clean.get('PATH', '/usr/bin:/bin')
     pin = src / 'spec/lean-toolchain'
     if not pin.is_file():
-        return dict(env, HOME=str(w), PATH=base)
+        return dict(clean, HOME=str(w), PATH=base)
     tc = pin.read_text().strip().replace('/', '--').replace(':', '---')
     binpath = Path(lean) / tc / 'bin'
     if binpath.is_dir():
-        return dict(env, HOME=str(w), PATH=f'{binpath}:{base}')
+        return dict(clean, HOME=str(w), PATH=f'{binpath}:{base}')
     if shutil.which('lake', path=base):
-        return dict(env, HOME=str(w), PATH=base)
+        return dict(clean, HOME=str(w), PATH=base)
     raise RuntimeError(f'no Lean toolchain for {tc} under {lean} and no lake on PATH; '
                        f'the suite cannot build this revision (expected {binpath})')
 

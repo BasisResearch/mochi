@@ -38,6 +38,11 @@ pids="$pids $!"
 n=0; while [ $n -lt 800 ]; do grep -q "^mochid: ready on" "$T/d.log" 2>/dev/null && break; n=$((n+1)); sleep 0.25; done
 grep -q "^mochid: ready on" "$T/d.log" || { echo "auto_lane_test: daemon did not come up" >&2; tail -5 "$T/d.log" >&2; exit 1; }
 
+# The marker this case is ABOUT must not arrive from the caller: mochi-suite-check sets
+# MOCHI_AUTOMATION=1 for its own checkout, and with it inherited both checkouts here are
+# automation, so neither records an audit event and both take the read lane -- which is
+# how this gate read as failing on the box for every revision from 2130 to 2136.
+unset MOCHI_AUTOMATION
 export MOCHI_TOKEN=auto-lane-token
 URL="http://127.0.0.1:$PORT"
 mkdir -p "$T/w"; cd "$T/w"
