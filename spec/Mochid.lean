@@ -642,6 +642,15 @@ structure Daemon where
   lane takes `rowsM` for every batch it delivers. Sharing one would have put
   this behind a landing's flag table and a landing behind this. -/
   confM : Std.Mutex Unit
+  /-- C31-R-obligations-gen: one publication's `mochi obligations` reply, as the bytes
+  that publication's request renders to. `obligationsActs json st = queueActs json
+  (queue st)` is a function of the state alone -- the open `sorry` obligations of the
+  head view with their holders -- and it is `ReadLane.ReadOnly`: no batch, no event,
+  nothing written, and it does not read `now`. An agent request's render target is
+  `Http.Route.proto req write`, so the request bytes ARE part of what the reply renders
+  from; keying on them with the generation is exact rather than approximate. On
+  production this read cost 7,678 ms in the daemon and forked a planning child for it. -/
+  oblAt : IO.Ref (Option (Nat × List ((Bool × Bytes × Bool) × ByteArray)))
   /-- ids for planning attempts, kept apart from `nextId` so the journal's request
   ids still count requests -/
   nextAttempt : IO.Ref Nat
@@ -5528,6 +5537,34 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
               endReq d rid h.target "refused:tree"
               return
             | none => pure ()
+            -- C31-R-obligations-gen: the same request of the same publication renders the
+            -- same bytes, so answer the second and later ones from the memo instead of
+            -- forking a child to recompute them. Only `obligations`: `conflicts` has its
+            -- own items memo, and `status` depends on the workspace tree the request
+            -- carries, so a key that was exact would be megabytes and would never hit.
+            -- WHAT THE KEY IS, after two wrong tries that the measurements caught.
+            -- Not `rt`'s bytes: `routeB` keeps only the body's FIRST BYTE ("the body kept
+            -- as its first byte"), which is the same for `obligations` and
+            -- `obligations --json`, so with the memo warm from one the other was answered
+            -- in the first one's format. Not the whole request body either: two identical
+            -- invocations do not send identical bytes, so that key never matched and every
+            -- call paid the full 8 s.
+            -- It is the JSON FLAG, which is all the reply depends on besides the state:
+            -- `obligationsActs json st = queueActs json (queue st)`, and `queue` is a
+            -- function of the state alone. The route's first byte (the protocol version
+            -- `renderB` writes) and its `write` flag go in too, since the same command can
+            -- arrive at /api/v1 or /api/v1/read.
+            let oblBody : Option (Bool × Bytes × Bool) := match reqB, rt with
+              | .agent (.obligations j) _, .proto v w => some (j,v,w)
+              | _, _ => none
+            if let some body := oblBody then
+              if let some (g,rows) := ← d.oblAt.get then
+                if g == P.gen then
+                  if let some (_,bytes) := rows.find? (·.1 == body) then
+                    logD s!"foot: obligations from the generation memo gen={P.gen} bytes={bytes.size}"
+                    sendCloseB c bytes
+                    endReq d rid h.target "answered"
+                    return
             let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) checkedHead (Mochi.Coord.targetToken h.target) rid (autoOf h) held
             -- A watchdog may resolve the promise while a parent-side
             -- preparation is still running. Keep admission until retirement.
@@ -5536,7 +5573,20 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
                 try prepareFoot d f P job
                 catch _ => stopFootJob job "preparation" "Planning failed before submission. Nothing written.\n"
               try
-                sendAnswer c job (← IO.wait job.answer.result!)
+                let ans ← IO.wait job.answer.result!
+                -- Only a job that ANSWERED becomes a generation's answer. A refusal can be
+                -- transient -- a full pool, a stopped child, the watchdog -- and caching one
+                -- would make it this generation's permanent reply to that request.
+                if let some body := oblBody then
+                  if (← job.endedAs.get).isNone then
+                    -- Two entries are all there can be (json and not), but keep four:
+                    -- the key also carries the route's version byte and write flag.
+                    d.oblAt.modify fun cur =>
+                      let rows := match cur with
+                        | some (g,rows) => if g == P.gen then rows.filter (·.1 != body) else []
+                        | none => []
+                      some (P.gen,((body,ans) :: rows).take 4)
+                sendAnswer c job ans
                 endJob d rid h.target job
               finally discard <| IO.wait prep
             else
@@ -5598,6 +5648,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let rowsM ← Std.Mutex.new ()
   let confAt ← IO.mkRef (none : Option (Nat × Except String (List Mochi.Impl.Agent.Item)))
   let confM ← Std.Mutex.new ()
+  let oblAt ← IO.mkRef (none : Option (Nat × List ((Bool × Bytes × Bool) × ByteArray)))
   let nextAttempt ← IO.mkRef 0
   let running ← Std.Mutex.new 0
   let reading ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
@@ -5644,7 +5695,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   -- C31-R-one-serve: the replan memo is always kept; `--no-replan-reuse` only made plans
   -- slower.
   let keepMemo := true
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, writerWatch, restartPending, mappedQ, mappedWake, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, confAt, confM, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, writerWatch, restartPending, mappedQ, mappedWake, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, confAt, confM, oblAt, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 
 /-- Opt-in mapped daemon. Recovery precedes every mapping, and the store

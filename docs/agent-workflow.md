@@ -109,6 +109,36 @@ The value it acts on is the one the proved JSON parser gives (`NextAction.accept
 
 For `land`/`resolve`, exit 3 also covers `decl_stale`, C17's proof gate and C15c's `field_conflicts`. For `obligations`, 4 means some obligation is open.
 
+## "publishing this merge needs a clean joined-tree statement check"
+
+A `refresh` or a `workspace new --base head` has to land a `merge heads` change when `main` has
+several heads. On a tree with a pinned statement set (`spec/pinned`, which Mochi's own tree has)
+that merge is admitted only against a receipt that names a clean statement check for **every**
+current head, so without one the command is refused and nothing is written:
+
+```
+refused: publishing this merge needs a clean joined-tree statement check for every current head;
+nothing written. Run tools/checked_refresh.py with a checked numbered baseline
+(a head header alone is insufficient).
+```
+
+It is not about your edits, and it is not an error in your workspace. It means `main` is forked
+at this moment. What to do, cheapest first:
+
+- **Wait.** `mochi-auto-merge.timer` looks for green forked heads every minute and publishes a
+  checked join. A join builds `spec/` and extracts its statements, so it takes minutes; on a busy
+  day the fork can outlive several of them.
+- **Use a numbered base.** `mochi workspace new <you> --base <N>` never merges, so a checkout and
+  the work on it are never blocked by a fork. Only the move onto `head` is.
+- **Join it yourself**: `tools/checked_refresh.py` with a checked numbered baseline, which is what
+  the message asks for.
+
+Since change 2135 the refusal arrives **before** the merge is planned. It used to be computed by
+`RequiredMerge.guard`, which takes the plan as an argument, so a request that was always going to
+be refused paid for the whole merge plan first: measured against production with two heads on
+2026-12-25, `mochi refresh` took 2 min 50 s to say no and `mochi resolve` 2 min 59 s. It is now
+about 2 s, and `outcome=refused:merge` in the journal says the early gate did it.
+
 ## JSON output
 
 ```

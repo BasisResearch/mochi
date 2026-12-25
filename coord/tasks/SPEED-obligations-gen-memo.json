@@ -1,0 +1,15 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-obligations-gen-memo",
+  "state": "task",
+  "owner": "perf1",
+  "ord": 190311,
+  "crit": false,
+  "title": "mochi obligations is 8.5 s on production and is a function of the publication, like conflicts was",
+  "detail": "perf1 2026-12-25. Measured against production: `mochi obligations` 8,456 ms client, 7,678 ms in the daemon, grow_mb=0 -- so it forks a planning child and plans. Unlike `conflicts` it has no read-path fast route at all: the handler special-cases only `conflicts` and `status`, and everything else goes to `newFootJob`.",
+  "why_it_is_the_same_shape": "`obligationsActs json st = queueActs json (queue st)` (`Foot/Reads.lean`, `queueActs_eq`), and `queue` is a function of the state alone -- the open `sorry` obligations of the head view with their holders. It is `ReadLane.ReadOnly`: no batch, no event, nothing written (`obligationsActs_replyOnly`), and it does not read `now`. So for one publication the reply is fixed, exactly as `ConflictsDrops.itemsOf` is, and the same generation memo applies.",
+  "the_design_and_its_one_catch": "Add `oblAt : IO.Ref (Option (Nat x ...))` beside `confAt`, check it in the read-only branch of the foot dispatch before `newFootJob`, and fill it from the job's answer. THE CATCH is what to key and store: the job's answer is already RENDERED BYTES, and the rendering depends on the request's render target (`job.rt`, HTTP against raw), so caching bytes needs `rt` in the key or it will hand an HTTP reply to a raw caller. Either put the discriminant in the key or memo the Plan and render per request -- the conflicts memo took the second route (it keeps the ITEMS and renders either mode from them, `planWith_itemsOf`), and that is the better precedent. Unlike conflicts there is no `Rd`-based `queue`, so the value still has to come from a child; the memo saves the second and later calls of a generation, not the first. Warming it at publication the way `startConfItems` does would need a child per publication, which is a different trade and should not be done without measuring.",
+  "do_not": "Do not extend the same memo to `workspace status`. Its reply is a function of the publication AND the workspace tree the request carries, so the key would be the whole request body, and an agent's tree changes between calls -- the hit rate would be near zero for a cache that has to hold megabytes."
+ }
+]
