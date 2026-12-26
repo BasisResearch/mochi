@@ -149,6 +149,81 @@ def main():
         check('the run keeps its own log, so a failing verdict is diagnosable',
               "write_text(p.stdout + p.stderr)" in script, True)
 
+        # --- a run that could not be PERFORMED is not a verdict ------------------
+        # 2026-12-25: revision 2155's build died with "could not execute external process
+        # .../bin/cc" because $MOCHI_LEAN's shim farm was recreated by hand while the run
+        # was building through it. 2155 builds by hand, but the red row was treated as
+        # final, so every later firing said "a failing verdict for this exact revision is
+        # already published" and head-view.py refused every deploy for want of a passing
+        # one. The box could not deploy at all until a later head landed.
+        BUILD_FAIL = 'regression binaries did not build; no regressions were run'
+        if 'unperformed' not in gns or 'def settled(' not in body0:
+            check('a run that could not be performed is told apart from a verdict '
+                  '(unperformed/settled are gone)', 'absent', 'present')
+            return 1 if FAILED else 0
+        vanished = '\n'.join([
+            'fuzz regressions: building current mochi, mochid, leanfacts and the libraries (6 Lean threads)',
+            "✖ [822/1864] Building Mochi.Remote.BootArrays:c.o (23ms)",
+            "could not execute external process '/home/x/mochi-host/lean/leanprover--lean4---v4.34.1/bin/cc'",
+            "error: external command '/home/x/.../bin/cc' exited with code 255",
+            f'FAIL: {BUILD_FAIL}',
+        ])
+        why = gns['unperformed'](vanished, [BUILD_FAIL])
+        check('a vanished toolchain is not a verdict about the tree', bool(why), True)
+        check('and the row says which binary could not be run', 'cc' in why, True)
+        # The error worth making is the other way round: a REAL break must stay red.
+        broke = '\n'.join([
+            'fuzz regressions: building current mochi, mochid, leanfacts and the libraries (6 Lean threads)',
+            'error: Mochi/Remote/BootArrays.lean:12:4: unknown identifier `fooBar`',
+            f'FAIL: {BUILD_FAIL}',
+        ])
+        check('a real build break is still a verdict', gns['unperformed'](broke, [BUILD_FAIL]), '')
+        # And once a regression has reported, the suite WAS performed, whatever else the
+        # log carries -- otherwise a stray line in a gate's output could retract a verdict.
+        check('a run that reached a gate is a verdict',
+              gns['unperformed']('PASS: a.sh (1s)\n' + vanished, [BUILD_FAIL]), '')
+        check('a failing GATE is a verdict, not an unperformed run',
+              gns['unperformed'](vanished, ['child_cap_probe_cost.sh']), '')
+
+        # `settled` must agree: an inconclusive row leaves the revision to be tried again.
+        s0 = body0.index('def settled(')
+        s1 = body0.index('\ndef run(', s0)
+        sns = {}
+        rows = []
+        sns['history'] = lambda: rows
+        exec(compile(body0[s0:s1], 'settled', 'exec'), sns)
+        rows[:] = [dict(at=2155, ok=False, exit=1, failed=[BUILD_FAIL],
+                        inconclusive=True, error='the toolchain could not be run: ...')]
+        check('an unperformed run does not settle the revision',
+              2155 in sns['settled'](), False)
+        rows[:] = [dict(at=2155, ok=False, exit=1, failed=['child_cap_probe_cost.sh'])]
+        check('a real failure still settles it, so the suite is not re-run for nothing',
+              sns['settled']().get(2155), False)
+        rows[:] = [dict(at=2155, ok=True, exit=0, failed=[])]
+        check('and a pass settles it', sns['settled']().get(2155), True)
+        # Newest row wins, as `publish` says.
+        rows[:] = [dict(at=2155, ok=False, exit=1, failed=[BUILD_FAIL], inconclusive=True),
+                   dict(at=2155, ok=True, exit=0, failed=[])]
+        check('a later pass wins over an earlier unperformed run',
+              sns['settled']().get(2155), True)
+        rows[:] = [dict(at=2155, ok=False, exit=1, failed=['a.sh']),
+                   dict(at=2155, ok=False, exit=5, failed=['(did not run)'], inconclusive=True)]
+        check('and a later unperformed run retracts an earlier one',
+              2155 in sns['settled'](), False)
+        rows[:] = [dict(at=2155, ok=False, exit=124, failed=['(deadline)'])]
+        check('a deadline stays final, so it cannot loop on every landing',
+              sns['settled']().get(2155), False)
+        # The deploy gate must go on refusing while an inconclusive row stands: not a
+        # verdict is not a licence.
+        inconc = Path(tmp) / 'inconclusive.json'
+        inconc.write_text(json.dumps([dict(schema=1, at=2155, ok=False, exit=1,
+                                           failed=[BUILD_FAIL], inconclusive=True)]))
+        check('the deploy still refuses a revision whose run was unperformed',
+              hv.suite_verdicts(inconc)[2155]['ok'], False)
+        check('a checkout that could not run is marked inconclusive too',
+              "failed=['(did not run)'],\n                     inconclusive=True" in script
+              or "inconclusive=True, error=str(error)" in script, True)
+
         # --- the toolchain the suite builds with --------------------------------
         # `run_all.sh` builds with `lake`, and the box has no elan: the toolchains are
         # directories under /opt/mochi-lean (C29-D2). Until 2026-12-25 the runner passed

@@ -100,17 +100,41 @@ def publish(row):
 
 
 def settled():
-    """Revision -> True/False for the newest FINISHED verdict of that revision.
+    """Revision -> True/False for the newest row of that revision that IS A VERDICT.
 
-    `running` rows are not verdicts. A revision whose newest finished row is a pass is
-    not run again: its number fixes its content, so the suite cannot say anything new.
-    A FAILURE is also final for that revision -- the tree is what it is -- but it is
-    recorded so the deploy gate and a human can both see which gates failed.
+    `running` rows are not verdicts. A revision whose newest verdict is a pass is not run
+    again: its number fixes its content, so the suite cannot say anything new. A FAILURE
+    is also final for that revision -- the tree is what it is -- and it is recorded so the
+    deploy gate and a human can both see which gates failed.
+
+    But a row is only final if it says something ABOUT THE TREE, and a run that could not
+    be PERFORMED says nothing. On 2026-12-25 one of those wedged the entire deploy lane.
+    Revision 2155's build died with "could not execute external process .../bin/cc":
+    $MOCHI_LEAN's shim farm was recreated by hand at 22:16 while the run begun at 22:12
+    was building through it. The tree was fine -- 2155 builds mochi, mochid, leanfacts and
+    the libraries, checked by hand afterwards -- but the red row counted as final, so
+    every later firing answered "a failing verdict for this exact revision is already
+    published; not running it again", `head-view.py` refused every deploy for want of a
+    passing verdict, and nothing could reach production until some LATER head landed. One
+    recreated symlink cost the box its whole deploy lane, and the only way out was by hand.
+
+    So a row carrying `inconclusive` is not a verdict: it is skipped here and the revision
+    is tried again on the next firing. Such a row is still `ok=False`, so the deploy gate
+    goes on refusing while one stands -- an unperformed run is not a licence to deploy,
+    it is a reason to run it again.
+
+    `(deadline)` rows stay final on purpose. A suite that cannot finish inside
+    MOCHI_SUITE_DEADLINE_S may well be the tree's own doing, and retrying costs another
+    full deadline on every landing; that one wants an operator, not a loop.
     """
     out = {}
     for row in history():
         if isinstance(row, dict) and type(row.get('at')) is int and not row.get('running'):
-            if isinstance(row.get('ok'), bool):
+            # Newest row wins, as `publish` says. An inconclusive row retracts whatever
+            # an earlier run of the same revision claimed.
+            if row.get('inconclusive'):
+                out.pop(row['at'], None)
+            elif isinstance(row.get('ok'), bool):
                 out[row['at']] = row['ok']
     return out
 
@@ -166,6 +190,35 @@ SCRIPT = re.compile(r'([A-Za-z0-9_][A-Za-z0-9_.-]*\.sh)')
 # The FIRST "fuzz regressions:" line is the build banner; the LAST is the tally. `search`
 # published the banner as the tally on every run, failing and passing alike.
 TALLY = re.compile(r'^fuzz regressions: .*$', re.M)
+
+
+# THE BUILD STEP'S OWN FAIL LINE, as `run_all.sh` writes it. Compared exactly, because
+# this is the only failure that can be about the toolchain rather than about the tree.
+BUILD_FAIL = 'regression binaries did not build; no regressions were run'
+# What Lake prints when it cannot SPAWN a binary it was told to use -- a shim that is
+# missing, not executable, or whose interpreter is gone. No Lean error looks like this: a
+# type error, an unfinished proof or a missing import all come back as `error:` with a
+# source position. `run_all.sh` cats its build.log to stderr before the FAIL line, so the
+# text reaches the verdict.
+NO_EXEC = re.compile(r'^could not execute external process.*$', re.M)
+# A regression that has reported means the build finished and the suite really ran.
+RAN_A_GATE = re.compile(r'^(PASS|XPASS):', re.M)
+
+
+def unperformed(output, failed):
+    """Why this run says nothing about the tree, or '' if it is a real verdict.
+
+    Narrow on purpose, and all three must hold: the only thing that failed is the build
+    step, no regression ever reported, and the output carries Lake's own "could not
+    execute external process". A genuine build break satisfies the first two and NOT the
+    third, so it stays a red verdict -- which is the error worth making, because the cost
+    of calling a real break inconclusive is a deploy of a broken tree, while the cost of
+    calling a transient final is the wedge this exists to prevent.
+    """
+    if failed != [BUILD_FAIL] or RAN_A_GATE.search(output):
+        return ''
+    hit = NO_EXEC.search(output)
+    return f'the toolchain could not be run: {hit.group(0).strip()[:200]}' if hit else ''
 
 
 def gates_of(output):
@@ -252,11 +305,18 @@ def check(number):
         # the last lines of the run's own output instead.
         why = '' if ok or failed else ' | '.join(
             (p.stdout + p.stderr).strip().splitlines()[-6:])[:1000]
-        publish(dict(schema=1, at=number, ok=ok, exit=p.returncode, failed=failed,
-                     tally=tally, why=why, secs=round(time.monotonic() - started, 1),
-                     checked=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())))
+        # Did this run say anything about the tree at all? If the toolchain under it was
+        # unusable, the answer is no, and the row must not settle the revision.
+        unran = '' if ok else unperformed(p.stdout + p.stderr, failed)
+        row = dict(schema=1, at=number, ok=ok, exit=p.returncode, failed=failed,
+                   tally=tally, why=why, secs=round(time.monotonic() - started, 1),
+                   checked=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+        if unran:
+            row.update(inconclusive=True, error=unran)
+        publish(row)
         print(f'mochi-suite-check: numbered {number}: '
               + ('the suite passed' if ok
+                 else f'NOT A VERDICT, will be tried again: {unran}' if unran
                  else f'FAILED exit {p.returncode}: {", ".join(failed) or why or "see the log"}')
               + f' ({tally})', flush=True)
         return ok
@@ -268,9 +328,13 @@ def check(number):
         return False
     except (OSError, ValueError, RuntimeError) as error:
         # The CHECK did not finish, which says nothing about the tree. Recorded with
-        # ok=False so the deploy gate still refuses, and `exit` says it was not a verdict.
+        # ok=False so the deploy gate still refuses, `exit` says it was not a verdict, and
+        # `inconclusive` makes `settled` agree: until 2026-12-25 this row was final too,
+        # so a checkout that failed once -- or a toolchain `suite_env` refused -- pinned
+        # the revision red for good, for a reason the comment already said was not the
+        # tree's.
         publish(dict(schema=1, at=number, ok=False, exit=5, failed=['(did not run)'],
-                     error=str(error)[:300], tally='',
+                     inconclusive=True, error=str(error)[:300], tally='',
                      secs=round(time.monotonic() - started, 1),
                      checked=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())))
         print(f'mochi-suite-check: numbered {number}: the suite could not run: {error}', flush=True)
