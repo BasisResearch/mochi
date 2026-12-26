@@ -28,7 +28,7 @@ def checked (tab : Option TabI) (cache : KeyCache) (R : Rd) (inp : Input) (json 
   let xr := frames [cobjC.enc o]
   let yr := frames ([Record.submit (objHash (cobjC.enc o)),Record.land o.id].map (Record.codec Codec.bytes).enc)
   if xs == xr && ys == yr then
-    if !(PreviewRd.modeOpsRd A inp).isEmpty then none else
+    if !(PreviewRd.modeEditsRd A inp).isEmpty then none else
     if RetryRd.findKeys added A ag it b files == some (some o.id) then some acts else none
   else none
 

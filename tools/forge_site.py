@@ -228,12 +228,38 @@ def raw_from_tree(tree, paths):
     """
     if not tree or not os.path.isdir(tree):
         return None
+    root = os.path.realpath(tree)
+
+    def inside(q):
+        r = os.path.realpath(q)
+        return r == root or r.startswith(root + os.sep)
+
     out = {}
     for path in paths:
         f = os.path.join(tree, path)
+        # A SYMLINKED file's bytes are its TARGET PATH, which is what the store holds and
+        # what `raws` answers for it -- not the bytes of the file it points at. Reading it
+        # with `readlink`, not `open`, is therefore both the correct answer and the only
+        # one available: `isfile` follows the link, so a link that dangles or leaves the
+        # tree looked like a missing file, this returned None for the WHOLE tree, and
+        # every build fell onto `forge raws`. That is how kensa came to OOM: 37 of its
+        # 2,077 live files are links and 20 of those dangle, so the checkout route never
+        # once held, and the 19,928 MB fallback ran on every landing against a 16 GB cap
+        # (C31-R-forge-raws-memory, 2026-12-26). Checked on kensa at change 658: all
+        # 2,077 files, links included, are byte-identical to what `forge raws` answers.
+        # The link's own place must still be in the tree (a `..` in the path escapes it);
+        # where it POINTS does not have to be, because nothing there is read.
+        if os.path.islink(f):
+            if not inside(os.path.dirname(f)):
+                return None
+            try:
+                out[path] = os.readlink(f).encode()
+            except OSError:
+                return None
+            continue
         # Refuse anything that is not a plain file inside the tree: a path that escapes
-        # the checkout, or a symlink pointing out of it, is not this file's bytes.
-        if not os.path.isfile(f) or not os.path.realpath(f).startswith(os.path.realpath(tree) + os.sep):
+        # the checkout is not this file's bytes.
+        if not os.path.isfile(f) or not inside(f):
             return None
         try:
             with open(f, "rb") as fh:

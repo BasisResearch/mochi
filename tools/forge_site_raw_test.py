@@ -66,15 +66,40 @@ with tempfile.TemporaryDirectory(prefix="forge-raw-") as t:
     check("a directory in place of a file refuses",
           forge_site.raw_from_tree(t, ["adir"]), None)
 
-    # A symlink pointing out of the checkout is not this tree's content.
+    # A SYMLINK's bytes are its TARGET PATH. That is what the store holds for a link
+    # (C27-R-modes-land: `readlink`, git's 120000 blob, `.mochi/modes`) and what `raws`
+    # answers for it, so reading the link rather than following it is the correct answer,
+    # whether or not the target resolves. This case asserted a refusal, on the reading
+    # that a link is a conduit to content outside the tree; it is not read as one, and
+    # nothing out there is opened -- only the link itself, whose target is a path string
+    # the site already publishes. Refusing here is what dropped kensa's every rebuild onto
+    # `forge raws`: 20 of its 37 links do not resolve, one unreadable path refuses the
+    # WHOLE tree, and the fallback loads the store at 19,928 MB against a 16 G unit cap.
+    # Checked on kensa at change 658: all 2,077 live files, links included, are
+    # byte-identical to `forge raws` (C31-R-forge-raws-memory, 2026-12-26).
     outside = os.path.join(t, "..", "forge-raw-outside")
     Path(outside).write_bytes(b"not mine\n")
     try:
         os.symlink(outside, os.path.join(t, "escape"))
-        check("a symlink out of the tree refuses",
-              forge_site.raw_from_tree(t, ["escape"]), None)
+        check("a symlink out of the tree is its target path, not the target's bytes",
+              forge_site.raw_from_tree(t, ["escape"]), {"escape": outside.encode()})
     finally:
         os.unlink(outside)
+
+    # A DANGLING link is a link: `isfile` is false for it, which is exactly the case that
+    # refused kensa's tree, and its target is still its bytes.
+    os.symlink("nowhere.txt", os.path.join(t, "dangling"))
+    check("a dangling symlink is its target path",
+          forge_site.raw_from_tree(t, ["dangling"]), {"dangling": b"nowhere.txt"})
+
+    # A link that resolves INSIDE the tree is read the same way: its target path, not the
+    # bytes of the file it names (following it would publish the wrong content).
+    os.symlink("README.md", os.path.join(t, "inside-link"))
+    check("an in-tree symlink is its target path, not the target's content",
+          forge_site.raw_from_tree(t, ["inside-link"]), {"inside-link": b"README.md"})
+
+    # The link's own place must still be in the tree: a `..` in the path escapes it.
+    check("a path escaping the tree refuses", forge_site.raw_from_tree(t, ["../escape.txt"]), None)
 
     # No directory at all (the checkout failed): fall back rather than crash.
     check("a missing directory refuses",

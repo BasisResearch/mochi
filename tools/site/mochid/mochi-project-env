@@ -114,3 +114,28 @@ headws() { # headws DIR WS
   printf '%s\n' "$_at" > "$1/ws/$2/.mochi/at" || return 1
   rm -f "$1/ws/$2/.mochi/base"
 }
+
+# viewws DIR WS: the files of main's JOINED live state, checked out at DIR/ws/WS as a
+# read-only VIEW, for a job that wants the tree the forge DESCRIBES rather than one
+# numbered head. When main is forked, no numbered change holds the joined tree: at kensa
+# 657 the daemon called 2,077 files live while `--base 657` held 1,876, so a consumer that
+# needs every live path (forge_site.py's `--raw-from`) could not be served from a numbered
+# checkout at all, and fell back to `forge raws` -- a 19,928 MB local load, killed at the
+# unit's 16 G cap (C31-R-forge-raws-memory, 2026-12-26).
+#
+# `headws` stays the numbered checkout and every verifying job keeps using it: the
+# statement checker must see each head on its own, and a merged view attests nothing
+# (docs/mochid.md, "Pinned statements of spec/"). This is for PUBLISHING, not attesting.
+# `--view` does not append a change, where `--base head` alone LANDS a merge when main is
+# forked, which a build job must never do.
+viewws() { # viewws DIR WS
+  _tok=${MOCHI_TOKENS_DIR:-/etc/mochid/tokens}/$NAME
+  [ -r "$_tok" ] || _tok=${MOCHI_TOKEN_FILE:-/etc/mochid/token}
+  if [ -r "$_tok" ]; then _tv=$(cat "$_tok"); else _tv=; fi
+  _url="http://127.0.0.1:$PORT"
+  ( cd "$1" || exit 1
+    MOCHI_TOKEN=$_tv MOCHI_AUTOMATION=1 "$BIN/mochi" workspace new "$2" --base head --view --remote "$_url" ) || return 1
+  # read-only, as headws leaves its checkout: a view holds no single change, so there is
+  # no number to record in `.mochi/at`
+  rm -f "$1/ws/$2/.mochi/base"
+}

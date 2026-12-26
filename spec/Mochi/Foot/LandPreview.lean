@@ -196,7 +196,7 @@ def checked (R : Rd) (inp : Input) (json : Bool) (ws dir : String) (files : Work
   let xr := frames [cobjC.enc o]
   let yr := frames ([Record.submit (objHash (cobjC.enc o)), Record.land o.id].map (Record.codec Codec.bytes).enc)
   if xs == xr && ys == yr then
-    if !(modeOpsRd (result R o) inp).isEmpty then none else
+    if !(modeEditsRd (result R o) inp).isEmpty then none else
     if RetryRd.find (result R o) ag it b files == some (some o.id) then some acts else none
   else none
 
@@ -261,7 +261,10 @@ theorem checked_sound {R : Rd} {st : FState} {ob lb : ByteArray}
             rw [hacts, hb'.1, hb'.2]
             change st.extend [cobjC.enc obj]
               ([Record.submit (objHash (cobjC.enc obj)), Record.land obj.id].map (Record.codec Codec.bytes).enc) = .ok u at he
-            have hmode0 := modeStep_of_rd hb'.1 hb'.2 he hA inp ag it (by simpa using hmode)
+            -- C31-R-modeedits: the guard now carries the EDITED set being empty, which is the
+            -- hypothesis `modeStep_of_edits` already wanted; `modeStep_of_rd` was only the
+            -- special case that derived it from the unfiltered proposals.
+            have hmode0 := modeStep_of_edits hb'.1 hb'.2 he hA inp ag it (by simpa using hmode)
             simp only [hmode0, List.append_nil, List.isEmpty_nil, ite_true, readLog_frames, he,
               hprior, ite_self]
             exact hs

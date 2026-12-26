@@ -68,11 +68,17 @@ while :; do
   # bytes off a checkout -- 188x. The `--daemon` route was meant to avoid the local load
   # and does not: on this box `forge:raws` is refused at the 120 s read cap, so the build
   # fell back to the local path on EVERY landing (12 min CPU, 14 G peak per rebuild).
-  # `headws` is the same numbered, read-only checkout every other job here uses, and
-  # forge_site.py falls back to `forge raws` unless the directory holds every live path.
+  # forge_site.py falls back to `forge raws` unless the directory holds EVERY live path,
+  # so the checkout has to be of the same tree the bundle describes: main's joined live
+  # state, which is `viewws`, not one numbered head. While kensa's main was forked, `--base
+  # 657` held 1,876 of the 2,077 files the daemon called live, the fallback ran on every
+  # landing at 19,928 MB, and the unit's 16 G cap killed it (2026-12-26). `headws` is the
+  # fallback for a daemon too old to serve a view; it is right whenever main is not forked.
   RAWFROM=
   RT=$(mktemp -d)
-  if headws "$RT" raws; then RAWFROM="--raw-from $NAME=$RT/ws/raws"; else
+  # a failed viewws can leave ws/raws behind, which would fail headws on the same name
+  if ! viewws "$RT" raws; then rm -rf "$RT"; RT=$(mktemp -d); headws "$RT" raws; fi
+  if [ -d "$RT/ws/raws" ]; then RAWFROM="--raw-from $NAME=$RT/ws/raws"; else
     echo "mochi-after-land $NAME: no checkout for raw bytes; forge_site.py will read them from \`forge raws\`" >&2
   fi
   # the index lists every project in registry order: this one built, the others from their summaries

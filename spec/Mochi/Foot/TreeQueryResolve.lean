@@ -68,7 +68,7 @@ theorem snapshot_map (g : Tree.Op → Tree.Op) (R : Rd) (V : Valid g R)
   let added := cache.add o
   let stored := NativeThin.landCertified added A o inp json ws dir on pr.2 extra h
   if stored.2 then
-    if !(PreviewRd.modeOpsRd A inp).isEmpty then none else
+    if !(PreviewRd.modeEditsRd A inp).isEmpty then none else
     if RetryRd.findKeys added A ag it b files == some (some o.id) then some (stored.1,o) else none
   else none
 
@@ -104,7 +104,7 @@ theorem checked_map {R : Rd} {st : FState} {ob lb : ByteArray}
   unfold checked LocalResolveKeys.checked
   simp only [hm,hh,hp,snapshot_none,snapshot_map (TreePastSafe.retain index) R V,WriteTreeMemo.reader_eq]
   simp only [ha,hc,TreeReadMap.retryFind (TreePastSafe.retain index) _ Vp,
-    TreeReadMap.modeOpsRd (TreePastSafe.retain index) _ Vp]
+    TreeReadMap.modeEditsRd (TreePastSafe.retain index) _ Vp]
   repeat' split
   all_goals simp_all only [ite_true,ite_false,Option.map_none,Option.map_some]
 

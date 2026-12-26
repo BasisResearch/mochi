@@ -55,7 +55,7 @@ def checked_stock (tab : Option TabI) (cache : KeyCache) (R : Rd) (inp : Input) 
   let xr := frames [cobjC.enc o]
   let yr := frames ([Record.submit (objHash (cobjC.enc o)),Record.land o.id].map (Record.codec Codec.bytes).enc)
   if xs == xr && ys == yr then
-    if !(PreviewRd.modeOpsRd A inp).isEmpty then none else
+    if !(PreviewRd.modeEditsRd A inp).isEmpty then none else
     if StrictRetryTab.find post added A ag it b files == some (some o.id) then some acts else none
   else none
 
@@ -99,9 +99,16 @@ def checked (tab : Option TabI) (cache : KeyCache) (R : Rd) (inp : Input) (json 
     -- live files, and it is part of the 17 s this function spends before declining, so it
     -- must not be evaluated twice. A `let` is zeta-reducible, so the equality to the stock
     -- body is unaffected.
-    let mops := PreviewRd.modeOpsRd A inp
+    -- C31-R-modeedits: the guard is the EDITED set, the one the landing emits; the raw
+    -- proposals are still printed beside it because the gap between them is the diagnosis.
+    let mops := PreviewRd.modeEditsRd A inp
     if !mops.isEmpty then
-      dbg_trace s!"mochid: resolve checked: none -- {mops.length} mode op(s) modes_sent={inp.modes.isSome} requested=[{String.intercalate ", " (mops.map fun o => s!"{o.2.2.1}->{repr o.2.2.2}")}]"
+      -- PROBE (C31-R-modeedits): the LANDING emits `modeEditsRd`, not `modeOpsRd`
+      -- (`modeEditsRd_eq : modeEditsRd A inp = landingModes u inp`), and `editedModes` filters
+      -- the raw proposals against the tree at the WORKSPACE'S OWN BASE. This guard tests the
+      -- unfiltered set, so it may be refusing the fast path over proposals the landing would
+      -- discard. Print both counts and let the measurement say.
+      dbg_trace s!"mochid: resolve checked: none -- {mops.length} EDITED mode op(s) of {(PreviewRd.modeOpsRd A inp).length} proposed, modes_sent={inp.modes.isSome} edited=[{String.intercalate ", " (mops.map fun o => s!"{o.1}->{repr o.2.2.2}")}]"
       none
     else
     if StrictRetryTab.find post added A ag it b files == some (some o.id) then
