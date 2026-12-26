@@ -1,0 +1,15 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-site-timer-drift",
+  "state": "decide",
+  "owner": "lead",
+  "ord": 190316,
+  "crit": false,
+  "title": "mochi-site.timer rebuilds the experiment page every two minutes at full priority, and neither it nor its script is in this tree",
+  "detail": "perf1 2026-12-25, found while measuring production right after the 2146 deploy and getting numbers twice as bad as the run before it. The cause was load, not the build: `/srv/mochi-site-src/spec/.lake/build/bin/mochi forge site-disk --no-flags --lines` at 100% of a core. It is `mochi-site.service`, 'Rebuild the Mochi experiment page', fired by `mochi-site.timer` with OnUnitActiveSec=2min -- every two minutes, all day -- with no Nice, no CPUWeight, no IOWeight and no memory bound. It was the last heavy job on the box still in that state after change 2135 gave weights to mochi-mirror@, mochi-github-sync@, mochi-statements@ and mochi-build-cache@.",
+  "done": "A drop-in at /etc/systemd/system/mochi-site.service.d/priority.conf gives it Nice=15, CPUWeight=10, IOWeight=10, MemoryMax=8G and OOMScoreAdjust=500. Scheduling only -- it cannot change what the job produces -- and `rm` the file plus a daemon-reload undoes it.",
+  "why_it_is_a_decision": "NEITHER THE UNIT NOR ITS SCRIPT IS IN THIS TREE. ExecStart is `/usr/bin/python3 /usr/local/bin/mochi-build-experiment /root/e1runs /var/www/mochi/experiment.html`, and grepping tools/ for `mochi-build-experiment` or `mochi-site.service` finds nothing. So a box rebuilt from Mochi would not have this job at all, and the drop-in I added is not reproducible either -- it is drift on top of drift. The decisions are the lead's: whether the page still needs rebuilding every two minutes at all (E1 is a closed experiment), and if it does, whether the unit and the script belong in tools/site/mochid/ with install.sh like every other box job. The new tools/fuzz/regress/unit_priority.sh cannot see this one for exactly that reason: it asserts over the units in the TREE.",
+  "measurement_caution": "Production numbers taken while this timer's build is running are not steady-state. Mine right after the 2146 deploy -- conflicts 3,837 ms, obligations 9,813 ms, status 11,713 ms -- were taken against load average 3.64 with this at 100% and the suite gate running, and are not comparable with the 1,397 / 921 / 1,705 ms measured on a quiet box."
+ }
+]

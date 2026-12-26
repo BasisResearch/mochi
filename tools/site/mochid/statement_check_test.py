@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import shutil
 import tempfile
 import time
 import unittest
@@ -93,6 +94,57 @@ if a[0] == 'tree-check':
     sys.exit(3 if bad else 0)
 raise SystemExit('unknown fake invocation: ' + str(a))
 '''
+
+
+class LeanEnv(unittest.TestCase):
+    """`lean_env` resolves the pinned toolchain the way its HOST holds it.
+
+    The box kept toolchains as directories under /opt/mochi-lean with no elan, so the
+    checker built `<lean>/<toolchain>/bin:/usr/bin:/bin` and nothing else. vibux has no
+    /opt/mochi-lean and /usr/bin holds one file, so that PATH has no `lake` and every
+    build would fail in seconds -- which is what `mochi-suite-check` did on the box for a
+    week before change 2126, with nothing saying why. The third case is the one that
+    matters: a pin that is neither installed nor reachable REFUSES, rather than building
+    with some other toolchain and calling the verdict this revision's.
+    """
+
+    def lean_env(self, lean, path, pin='leanprover/lean4:v4.34.1'):
+        body = (D / 'mochi-statement-check').read_text().split("<<'PY'", 1)[1]
+        start = body.index('def lean_env(')
+        end = body.index('\ndef nodes(', start)
+        ns = {'Path': Path, 'shutil': shutil, 'env': {'PATH': path}, 'lean': str(lean),
+              'w': Path('/work'), 'threads': '4', 'cache': '/cache'}
+        exec(compile(body[start:end], 'lean_env', 'exec'), ns)
+        build = Path(tempfile.mkdtemp(prefix='lean-env-'))
+        self.addCleanup(shutil.rmtree, build, True)
+        (build / 'lean-toolchain').write_text(pin + '\n')
+        return ns['lean_env'](build)
+
+    def test_installed_toolchain_wins(self):
+        lean = Path(tempfile.mkdtemp(prefix='lean-root-'))
+        self.addCleanup(shutil.rmtree, lean, True)
+        tcbin = lean / 'leanprover--lean4---v4.34.1/bin'
+        tcbin.mkdir(parents=True)
+        got = self.lean_env(lean, '/usr/bin:/bin')
+        self.assertEqual(got['PATH'], f'{tcbin}:/usr/bin:/bin')
+
+    def test_falls_back_to_a_reachable_lake(self):
+        lean = Path(tempfile.mkdtemp(prefix='lean-root-'))
+        self.addCleanup(shutil.rmtree, lean, True)
+        fake = Path(tempfile.mkdtemp(prefix='fakebin-'))
+        self.addCleanup(shutil.rmtree, fake, True)
+        (fake / 'lake').write_text('#!/bin/sh\n')
+        (fake / 'lake').chmod(0o755)
+        self.assertEqual(self.lean_env(lean, str(fake))['PATH'], str(fake))
+
+    def test_an_unreachable_pin_refuses(self):
+        lean = Path(tempfile.mkdtemp(prefix='lean-root-'))
+        self.addCleanup(shutil.rmtree, lean, True)
+        empty = Path(tempfile.mkdtemp(prefix='emptybin-'))
+        self.addCleanup(shutil.rmtree, empty, True)
+        with self.assertRaises(RuntimeError) as e:
+            self.lean_env(lean, str(empty))
+        self.assertIn('no Lean toolchain', str(e.exception))
 
 
 class StatementCheck(unittest.TestCase):

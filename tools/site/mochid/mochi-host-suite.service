@@ -1,0 +1,29 @@
+[Unit]
+Description=run tools/fuzz/regress/run_all.sh on each new head of the vibux Mochi and publish a per-head suite verdict
+
+[Service]
+Type=oneshot
+# The runner's own deadline is MOCHI_SUITE_DEADLINE_S per head; this is the outer guard.
+TimeoutStartSec=190min
+Slice=mochi-host.slice
+# THE LOWEST-PRIORITY WORK HERE. It must never cost an agent a core it is waiting on:
+# production and the statement check (Nice=10) both win.
+Nice=19
+CPUWeight=1
+IOWeight=1
+MemoryMax=24G
+OOMScoreAdjust=900
+UMask=0077
+# See the statements unit: no /opt/mochi-lean here, and the user manager's PATH has no
+# elan, so `suite_env` would refuse rather than build with whatever it found.
+Environment=PATH=/nix/store/gv9san5j92gxkxqm0jwh8vf74c0kfcng-python3-3.13.15-env/bin:/home/kirancodes/.elan/bin:/run/wrappers/bin:/etc/profiles/per-user/kirancodes/bin:/run/current-system/sw/bin:/usr/bin:/bin
+Environment=MOCHI_BIN_DIR=/home/kirancodes/mochi-host/bin
+Environment=MOCHI_PROJECTS=/home/kirancodes/mochi-host/etc/mochid/projects
+Environment=MOCHI_WWW=/home/kirancodes/mochi-host/www/mochi
+Environment=MOCHI_SUITE_WORK=/home/kirancodes/mochi-host/state/suite
+Environment=MOCHI_TOKEN_FILE=/home/kirancodes/mochi-host/etc/mochid/token
+Environment=MOCHI_TOKENS_DIR=/home/kirancodes/mochi-host/etc/mochid/tokens
+# The toolchain root the host already provides, which is what the statement checker uses.
+Environment=MOCHI_LEAN=/home/kirancodes/mochi-host/lean
+Environment=MOCHI_LEAN_THREADS=4
+ExecStart=/home/kirancodes/mochi-host/bin/mochi-suite-check mochi

@@ -352,9 +352,29 @@ def checkout(root, numbered):
 
 
 def lean_env(build):
+    """The toolchain this revision pins, resolved the way its host actually holds it.
+
+    The box kept its toolchains as directories under /opt/mochi-lean with no elan, so
+    this built a PATH of `<lean>/<toolchain>/bin:/usr/bin:/bin` and nothing else. On vibux
+    there is no /opt/mochi-lean and /usr/bin holds one file, so that PATH has no `lake`
+    at all and every build here would fail within seconds -- which is exactly what
+    `mochi-suite-check` did on the box for a week before 2126, with nothing saying why.
+    Same three cases as that fix, and the third is the one that matters: a pin whose
+    toolchain is neither installed under `lean` nor reachable as a `lake` on the inherited
+    PATH REFUSES, rather than building with some other toolchain and calling the verdict
+    this revision's.
+    """
     tc = (build / 'lean-toolchain').read_text().strip().replace('/', '--').replace(':', '---')
-    return dict(env, PATH=str(Path(lean) / tc / 'bin') + ':/usr/bin:/bin',
-                HOME=str(w), LEAN_NUM_THREADS=threads, MOCHI_CACHE=cache)
+    inherited = env.get('PATH', '/usr/bin:/bin')
+    binpath = Path(lean) / tc / 'bin'
+    if binpath.is_dir():
+        path = f'{binpath}:/usr/bin:/bin'
+    elif shutil.which('lake', path=inherited):
+        path = inherited
+    else:
+        raise RuntimeError(f'no Lean toolchain for {tc} under {lean} and no lake on PATH; '
+                           f'this revision cannot be built (expected {binpath})')
+    return dict(env, PATH=path, HOME=str(w), LEAN_NUM_THREADS=threads, MOCHI_CACHE=cache)
 
 def nodes(src, label):
     build = w / 'build'

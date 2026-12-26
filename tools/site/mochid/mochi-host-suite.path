@@ -1,0 +1,8 @@
+[Unit]
+Description=run the full regression suite on each new numbered head of the vibux Mochi
+
+[Path]
+PathChanged=/home/kirancodes/mochi-host/srv/mochi/.mochi/log
+
+[Install]
+WantedBy=default.target

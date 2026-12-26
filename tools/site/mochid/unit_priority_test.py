@@ -30,6 +30,11 @@ HEAVY = {
     'mochi-build-cache@.service': True,
     'mochi-statements@.service': True,
     'mochi-suite@.service': True,
+    # vibux runs Mochi as user services from ~/mochi-host, so its suite gate is its own
+    # unit (install-host-gates.sh). The invariant is the same whoever the manager is.
+    # The statement gate there is the lead's mochi-host-statements@mochi.service, which is
+    # not in this tree, so this cannot see it -- see SPEED-vibux-gates.
+    'mochi-host-suite.service': True,
 }
 
 
@@ -70,6 +75,17 @@ def main():
     # The daemon is what the others yield TO: it must not be nice'd or weighted down.
     mochid = (D / 'mochid.service').read_text()
     check('mochid itself is not nice\'d', setting(mochid, 'Nice'), None)
+    # A gate that cannot find `lake` produces no verdict at all, and a deploy that needs a
+    # verdict then refuses for ever. vibux keeps no /opt/mochi-lean and its user manager's
+    # PATH has no elan, so these two must carry one -- the box's system units inherit a
+    # usable PATH and do not.
+    for unit in ('mochi-host-suite.service',):
+        text = (D / unit).read_text()
+        paths = [v for v in re.findall(r'^Environment=PATH=(.*)$', text, re.M)]
+        check(f'{unit} puts a lake on PATH',
+              bool(paths) and '.elan/bin' in paths[-1], True)
+        check(f'{unit} names the host bin directory',
+              any('MOCHI_BIN_DIR=' in l for l in text.splitlines()), True)
     print('unit_priority_test: ' + ('ok' if not FAILED else 'FAILED'))
     return 1 if FAILED else 0
 
