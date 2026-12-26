@@ -61,3 +61,17 @@ textgate_local_vs_remote.sh	C27-R-textgate-scope
 # takes one of them, and keep the script as a permanent gate -- nothing else drives a
 # non-head base, since full_footprint_bench.py only ever uses --base head.
 status_nonhead_base.sh	C31-R-status-nonhead-base
+
+# Added on head 2158 by host: the other half of C31-R-status-nonhead-base, the one the
+# item says it could not gate. When the daemon can produce no basis for a workspace's
+# base change, `GET /api/cli/basis/N` answers 409, the client falls back to the
+# uncompacted /api/v1 request, and the full route answers that from the key-by-key read
+# of every live file instead of refusing -- the chain behind the two 1,801 s requests on
+# ws=bfix2. The missing fixture is a `merge-heads` change: a landing writes one side and
+# comes back `conflicted; resolved`, but a join of two heads that both wrote one path
+# carries an OPEN conflict in its own view, and no basis can be built for it. Measured on
+# production the same day: bases 2093, 2094 and 2102 answer 409 after 6.5-8.2 s with no
+# `status basis:` line, while every clean base tried answers 200. The gate asserts the
+# ROUTE each status takes, not a duration. Remove this row in the landing that takes (c)
+# or (a), and keep the script as a permanent gate.
+status_basis_unobtainable.sh	C31-R-status-nonhead-base
