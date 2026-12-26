@@ -3922,6 +3922,13 @@ structure FootRuntime where
   raw : Mochi.Disk.Mmap
   bootHead : Option Nat
   paths : Option Mochi.Foot.FlatBootReuse.SavedRows
+  /-- Change numbers the producer could build no basis for: the negative dual of
+  `bases`. `bases` is consulted with no generation check at all, so the daemon ALREADY
+  relies on a numbered change's basis being immutable; this relies on exactly that and
+  nothing more. Bounded to 64 numbers. Only the producer's own `none` is remembered --
+  never "not on main", which a later join can change, and never the snapshot or size
+  causes. -/
+  noBasis : IO.Ref (List Nat)
 
 /-- The same flat-cache producer and writer. Its temporary graphs live in the
 existing bounded child; a failed transport takes the original producer. -/
@@ -5180,7 +5187,23 @@ def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat
     (deadline : Option Nat := none) (optionalBasis : Bool := false)
     (fullStatus : Bool := false) : IO (Except String (Option Mochi.Impl.Fast.WorkspaceB)) := do
   if let some (_, fs) := (← f.bases.get).find? (·.1 == n) then return .ok (some fs)
-  -- C31-R-status-nonhead-base: `.ok none` has four causes and named none of them, so
+  -- C31-R-status-nonhead-base: the same answer for the same numbered change, without
+  -- rebuilding it in the bounded child to be told nothing again. On production (vibux,
+  -- head 2158) each of these cost 6.5-8.2 s idle and 14-26 s under load, on EVERY status
+  -- of a workspace parked at such a base, for ever: ws=hostfix93 at base 2093 paid it on
+  -- every read for days. Settled before building this, by measurement and not assumption:
+  -- resolving the very conflict that makes the view unbuildable does NOT make it
+  -- buildable (the join keeps its own open sides), main moving does not, a cold daemon
+  -- with the footprint deleted does not, and no transient producer-none exists -- 8
+  -- landings x every change answered 200 throughout, so "just landed, no snapshot column
+  -- yet" never takes this branch. The line above is the argument that matters: it keeps
+  -- positive bases across any number of landings with no revalidation, so if a numbered
+  -- change's basis could move, that cache would already be wrong.
+  if (← f.noBasis.get).contains n then
+    logD s!"foot: status basis unobtainable for base={n}; reason=producer-memo \
+(remembered from an earlier read; a numbered change's view does not change)"
+    return .ok none
+  -- `.ok none` has four causes and named none of them, so
   -- "does production ever return `.ok none`?" could only be answered from the ABSENCE of
   -- the success line below -- which is how that question stayed open for a week. Each
   -- cause now says which it is. The wording is deliberately NOT `no status basis for
@@ -5214,6 +5237,7 @@ def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat
       logD s!"foot: status basis unobtainable for base={n}; reason=producer \
 child={d.child} wall_ms={(← IO.monoMsNow)-t0} (the producer answered none, which for a base \
 with a conflicted live file is what viewFiles and basisRd answer)"
+      f.noBasis.modify fun ns => n :: (ns.filter (· != n)).take 63
       return .ok none
   logD s!"status basis: base={n} child={d.child} wall_ms={(← IO.monoMsNow)-t0}"
   let size (w : Mochi.Impl.Fast.WorkspaceB) : Nat := w.foldl (fun z (p,b) =>
@@ -5871,7 +5895,7 @@ def serveFoot (args : List String) : IO UInt32 := do
     -- The first publication builds its table from saved; accept waits for it.
     -- Keeping another immutable copy here pins all boot line IDs after a merge.
     let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,packedKeys,rfl,none,← IO.mkRef [],← IO.mkRef saved,
-      objectPrefix,om,D.small.headIs,none⟩
+      objectPrefix,om,D.small.headIs,none,← IO.mkRef []⟩
     footprintPhase "runtime"
     let F := Mochi.Foot.AfterLookup.ops d.prov none objects lb reads
     let state := Mochi.Remote.DaemonReplyB.ready objects size lb reads
