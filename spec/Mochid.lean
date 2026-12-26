@@ -5180,8 +5180,21 @@ def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat
     (deadline : Option Nat := none) (optionalBasis : Bool := false)
     (fullStatus : Bool := false) : IO (Except String (Option Mochi.Impl.Fast.WorkspaceB)) := do
   if let some (_, fs) := (← f.bases.get).find? (·.1 == n) then return .ok (some fs)
-  let .ok D := S.rd | return .ok none
-  unless D.reads.main.contains n do return .ok none
+  -- C31-R-status-nonhead-base: `.ok none` has four causes and named none of them, so
+  -- "does production ever return `.ok none`?" could only be answered from the ABSENCE of
+  -- the success line below -- which is how that question stayed open for a week. Each
+  -- cause now says which it is. The wording is deliberately NOT `no status basis for
+  -- base=`: tools/health/journal.py counts that one, and it means a request was REFUSED
+  -- for want of a basis, which none of these four are.
+  let .ok D := S.rd
+    | do
+      logD s!"foot: status basis unobtainable for base={n}; reason=snapshot \
+(the mapped snapshot does not read)"
+      return .ok none
+  unless D.reads.main.contains n do
+    logD s!"foot: status basis unobtainable for base={n}; reason=not-on-main \
+(main does not carry this change)"
+    return .ok none
   let base := ((← f.bases.get).head?.map Prod.snd).getD []
   let t0 ← IO.monoMsNow
   let result ← if d.child then do
@@ -5193,7 +5206,15 @@ def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat
           | return .error "basis packet"
         pure fs
     else pure (Mochi.Foot.SavedBasis.basis f.paths f.flat D.reads n)
-  let some fs := result | return .ok none
+  let some fs := result
+    | do
+      -- The costly one, and the one production hits: the whole basis is computed in the
+      -- bounded child before this answer is known. Measured on vibux at head 2158, bases
+      -- 2093/2094/2102: 6.5-8.2 s idle and 14-26 s under load, per read, for ever.
+      logD s!"foot: status basis unobtainable for base={n}; reason=producer \
+child={d.child} wall_ms={(← IO.monoMsNow)-t0} (the producer answered none, which for a base \
+with a conflicted live file is what viewFiles and basisRd answer)"
+      return .ok none
   logD s!"status basis: base={n} child={d.child} wall_ms={(← IO.monoMsNow)-t0}"
   let size (w : Mochi.Impl.Fast.WorkspaceB) : Nat := w.foldl (fun z (p,b) =>
     z + b.size + p.foldl (fun z s => z + s.utf8ByteSize + 32) 64) 0
@@ -5207,7 +5228,10 @@ def statusBasisInFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (n : Nat
       -- tools/health/journal.py already parses (NO_BASIS) and the fixture records.
       logD s!"foot: no status basis for base={n}; refused rather than read the whole view"
       return .error s!"basis-size:{n}"
-    else return .ok none
+    else
+      logD s!"foot: status basis unobtainable for base={n}; reason=size \
+bytes={size fs} cap={cap} (built, then discarded for --status-basis-mb)"
+      return .ok none
   f.bases.modify (Mochi.Foot.BasisSharing.keepN size cap n d.statusBases fs)
   return .ok (some fs)
 

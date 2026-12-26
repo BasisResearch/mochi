@@ -86,7 +86,19 @@ echo "GET /api/cli/basis/1 (a clean base) -> $CLEAN; /api/cli/basis/$CONF (the j
 [ "$BAD" = 409 ] || fail "the conflicted base now has a basis ($BAD); the fixture no longer reproduces"
 grep -aq "status basis: base=1 " "$T/daemon.log" || fail "no 'status basis' line for the clean base"
 ! grep -aq "status basis: base=$CONF " "$T/daemon.log" || fail "the conflicted base logged a success line"
-echo "ok: no basis for base $CONF, and the daemon's log says nothing about it"
+# Which of the four causes of `.ok none` it was. Before this line existed the question
+# could only be answered by the ABSENCE of the success line above.
+WHY=$(grep -a "status basis unobtainable for base=$CONF;" "$T/daemon.log" | tail -1)
+[ -n "$WHY" ] || fail "the daemon did not say why base $CONF has no basis"
+case "$WHY" in *reason=producer*) ;; *) fail "unexpected reason for base $CONF: $WHY" ;; esac
+echo "ok: no basis for base $CONF, and the daemon names the cause:"
+echo "  ${WHY#*; }"
+# the cheap cause too, so the line is known not to be written only on the costly path
+UNK=$(code_of 999999) || fail "the basis GET for an unknown change failed"
+[ "$UNK" = 409 ] || fail "an unknown change answered $UNK, not 409"
+grep -aq "status basis unobtainable for base=999999; reason=not-on-main" "$T/daemon.log" \
+  || fail "an unknown change did not name its cause"
+echo "ok: an unknown change names reason=not-on-main, and answers in milliseconds"
 
 cd "$T/Bu" || fail "cd Bu"
 $M workspace new res --base "$CONF" --remote "$URL" >/dev/null 2>&1 || fail "workspace at the conflicted base"
