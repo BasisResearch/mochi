@@ -2,7 +2,7 @@
  {
   "group": "SPEED",
   "id": "SPEED-show-path-shared-source",
-  "state": "review",
+  "state": "done",
   "owner": "fastlane",
   "ord": 190326,
   "crit": true,
@@ -12,6 +12,7 @@
   "the_fix": "One `let src := source R`, and a `match Repo.files src` whose `some fs` branch calls a new `rawIn src fs p` -- `raw` with the source and the flattening handed in. The guard and the resolve now share both. `rawIn_eq`, two lines, says `rawIn (source R) fs p = raw R p` whenever `Repo.files (source R) = some fs`, so the arm is the same reply it always was; `reply_eq`, the agreement with the loaded daemon's reply, is unchanged in statement and still holds.",
   "measured": "Same store (229 MB clone of production, 2,119 changes, 4,473 live files), same footprint mode, same client, one variable, each binary on its own fresh copy, two runs per path:\n  README.md (8,240 B)        1,949 / 1,837 ms  ->  617 / 678 ms\n  docs/mochid.md (72,660 B)  1,882 / 1,604 ms  ->  642 / 729 ms\n  spec/Mochid.lean (310 KB)  1,361 / 1,437 ms  ->  431 / 511 ms\n  no/such/file.txt (404)     2,934 / 2,906 ms  -> 1,239 / 1,117 ms\nAbout 2.6-3x on every path, which is more than the one flattening removed would give on its own -- the shared source is the rest of it.\nThe baseline reproduces the original item's oddest finding exactly, which is why the rig is worth trusting: the 310 KB file is the FASTEST and the missing file the SLOWEST, because `find?` short-circuits on a hit and scans all 4,473 entries on a miss. That shape survives the fix (1,117 ms against 431 ms) because it is the scan, not the duplication.",
   "what_is_left": "Fix (b) of the original item, which is the bigger one and untouched: take the flattening off the request path entirely by serving this target through `CliRead.replyPaths`, which already takes precomputed paths and whose correctness under a publication's generation is already proved by `CliGet.reply_cached_eq`. That would take the remaining ~600 ms to the ~40 ms a warm memo answers in, and it needs no new agreement theorem. Also still open: the missing-path scan is O(files) by construction, which a map keyed by path would fix at the same time.",
-  "gate": "tools/fuzz/regress/run_all.sh in full. `#print axioms rawIn_eq` is in the file's roll with the rest."
+  "gate": "tools/fuzz/regress/run_all.sh in full. `#print axioms rawIn_eq` is in the file's roll with the rest.",
+  "deployed": "Deployed as part of 2157 on 2026-12-26. On production the raw route is ms=555-579 for README.md against 2,413 ms recorded on 2153, and ms=373 for a path that does not exist against about 2,900 ms. Fix (b) is still open."
  }
 ]

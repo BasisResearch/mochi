@@ -2,7 +2,7 @@
  {
   "group": "SPEED",
   "id": "SPEED-suite-verdict-sticky",
-  "state": "review",
+  "state": "done",
   "owner": "fastlane",
   "ord": 190324,
   "crit": true,
@@ -14,6 +14,7 @@
   "already_half_known": "check()'s own except branch has said 'The CHECK did not finish, which says nothing about the tree' since it was written -- and published that row with ok=False and no mark, so settled() made it final too. The distinction existed in the comments and not in the data.",
   "fix": "A row may now carry inconclusive. settled() skips those (newest row wins, so an inconclusive row retracts what an earlier run of the same revision claimed) and the revision is tried again on the next firing. The rows stay ok=False, so head-view.py goes on refusing while one stands: a run that was not performed is not a licence to deploy, it is a reason to run it again.\nTwo producers. (1) unperformed() in the runner: the build step is the ONLY thing that failed, no regression ever reported, and the output carries Lake's own 'could not execute external process'. (2) the except branch, which is the case the comment already described.\nDeliberately narrow. A real build break -- a type error, an unfinished proof, a missing file -- satisfies the first two conditions and not the third, so it stays red. That is the error worth making: mistaking a real break for a transient deploys a broken tree, while mistaking a transient for final is the wedge above. A (deadline) row stays final for the same reason in reverse -- retrying it costs another full deadline on every landing, so it wants an operator rather than a loop.",
   "gate": "tools/site/mochid/suite_gate_test.py, thirteen new checks: a vanished toolchain is not a verdict, a real build break still is, a run that reached a gate is one whatever its log carries, a failing gate is one, an inconclusive row does not settle the revision, a real failure and a pass both do, newest row wins in both directions, a deadline stays final, and the deploy still refuses a revision whose run was unperformed. Not vacuous, measured: against the pre-fix runner the suite reports 'FAIL a run that could not be performed is told apart from a verdict (unperformed/settled are gone)'.",
-  "operational_note": "The farm under $MOCHI_LEAN is not created by anything in this tree -- it was made by hand. Nothing stops the next hand-recreate racing the next run; what changed is only that the race can no longer cost the deploy lane. Making that farm the install script's job, so it is replaced atomically rather than rebuilt in place, is a separate and smaller piece of work."
+  "operational_note": "The farm under $MOCHI_LEAN is not created by anything in this tree -- it was made by hand. Nothing stops the next hand-recreate racing the next run; what changed is only that the race can no longer cost the deploy lane. Making that farm the install script's job, so it is replaced atomically rather than rebuilt in place, is a separate and smaller piece of work.",
+  "deployed": "Landed as 2156 and in force since: it is what let 2156 and 2157 be gated and deployed at all. The false red row for 2155 is still published -- retracting it by hand was refused by this agent's own permissions and nothing consults 2155 now that head is past it, so it is left as a record rather than corrected."
  }
 ]
