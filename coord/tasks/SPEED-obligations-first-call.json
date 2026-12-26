@@ -1,0 +1,15 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-obligations-first-call",
+  "state": "open",
+  "owner": "perf1",
+  "ord": 190321,
+  "crit": true,
+  "title": "mochi obligations is 13.1 s for the FIRST caller after every landing and 0.09 s after: the generation memo has no publication warm, and landings invalidate it faster than agents refill it",
+  "measured_2026_12_25": "Production, vibux, store at change 2153, daemon-side ms from the journal:\n  first call at generation 2   agent:obligations ms=13096\n  second, third, fourth               85 ms, 94 ms, 97 ms (client end to end)\nSo the memo I landed in 2145 works. What it does not have is a warm: `d.oblAt` is\nwritten ONLY on the request path (Mochid.lean, the `oblBody` block), so the first\nagent to ask after any landing pays the whole cost, including the fork.\n`mochi conflicts` on the same store and the same generation answers in 63 ms,\nbecause `startConfItems` warms IT at every publication. Same daemon, same store,\nsame generation -- the only difference is the warm.",
+  "why_it_matters_more_than_the_numbers_suggest": "Landings on this project come every few minutes, and each auto-merge publishes too.\nA memo invalidated that often and filled only by a paying customer is, in practice,\na memo that almost never hits: nearly every `mochi obligations` an agent runs is the\nfirst of its generation. The 85 ms figure is what the second caller sees, and there\nusually is no second caller.",
+  "the_fix_is_a_pattern_already_in_the_tree": "`Mochi.Foot.Reads` line 961 answers the command as `actionsPlan (queueActs j (readQueue R))`\n-- `readQueue` is a pure function of the READER, exactly as `items` is for conflicts.\nSo this wants the shape C31-R-conflicts-gen already uses:\n  (1) memo `readQueue R` per generation, not the rendered bytes;\n  (2) warm it at publication from `startConfItems`'s two call sites;\n  (3) answer in the PARENT from the memo, with no fork, as `warmConfItems` does.\nMemoizing the queue rather than the bytes also retires the part of the current key\nthat took two wrong tries to get right: the reply depends on the json flag, the route\nversion byte and the write flag only through the RENDERER, so with the queue memoized\nevery route and both formats render from one warm list and no key can cross them.",
+  "next": "perf1 holds this. Measure first (the conflicts lesson: the source lied about where the time went), then build it."
+ }
+]

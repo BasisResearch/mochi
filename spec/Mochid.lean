@@ -2781,6 +2781,10 @@ def cliLogTarget (h : Http.Head) : Option (Bool × Nat) :=
   if h.method != "GET" then none else
   match Mochi.Impl.Cli.splitPath ((h.target.splitOn "?").headD "") with
   | ["api", "cli", "log-json"] => some (true, 0)
+  -- `log-json/N` is `log-json` with the limit `-n N` gave, which the JSON reply
+  -- used to discard (`LogAll.logRows`). Additive: `log-json` keeps meaning the
+  -- whole log, so a client that does not know the limited route is unaffected.
+  | ["api", "cli", "log-json", n] => n.toNat?.map (true, ·)
   | ["api", "cli", "log-all", n] => n.toNat?.map (false, ·)
   | _ => none
 

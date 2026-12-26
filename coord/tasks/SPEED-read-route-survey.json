@@ -1,0 +1,14 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-read-route-survey",
+  "state": "open",
+  "owner": "perf1",
+  "ord": 190322,
+  "crit": false,
+  "title": "Every read route on production, timed in one pass at change 2153: the two the daemon answers from a warm memo are 60-170 ms, the four the forge computes per request are 2.4-9.0 s",
+  "measured_2026_12_25": "vibux, store at 2153, uncontended, client end to end with the daemon's own ms beside it:\n  mochi log -n 1                 91 ms   (daemon   27 ms)  cli-read log-all/1\n  mochi log -n 20               109 ms   (daemon   43 ms)  cli-read log-all/20\n  mochi conflicts               171 ms   (daemon   63 ms)  WARMED at publication\n  mochi search footprint      1,247 ms   (daemon 1,180 ms)\n  mochi show README.md        2,479 ms   (daemon 2,413 ms)  cli-read raw/README.md\n  mochi show 2153             2,708 ms   (daemon 2,632 ms)  forge:change\n  mochi history docs/mochid.md 4,440 ms  (daemon 4,360 ms)  forge:history\n  mochi blame docs/mochid.md  9,049 ms   (daemon 8,977 ms)  forge:blame\n  mochi obligations          13,183 ms   (daemon 13,096 ms) memo COLD, see\n                                                           SPEED-obligations-first-call\nClient overhead is 30-90 ms throughout, so these are the daemon's costs, not curl's.",
+  "what_the_table_says": "The split is not by route family or by how much data each returns -- `blame` returns\n91 KB in 9.0 s while `conflicts` returns 12 KB in 0.17 s and `log -n 20` returns 3.4 KB\nin 0.11 s. It is by whether the answer was computed BEFORE the request arrived. Every\nroute under 200 ms is answered from a published table or a generation memo; every route\nover 2 s recomputes from the store per call. That is the same finding as\nC31-R-conflicts-gen and SPEED-obligations-first-call, and it says the remaining read\nwork is one shape repeated four times, not four problems.\n`show PATH` at 2.4 s is the one to look at first: it reads ONE file at head, which the\npublished flat prefix already has (`P.flat`), and it is what agents call most.",
+  "method": "A single pass, each command once, against the live daemon over the loopback port, with\n`date +%s%N` either side and the journal's own `request id=... ms=` read afterwards. No\nlanding was in flight. Quote the daemon's ms, not the client's, when reporting these\n(the correction on SPEED-production-2026-12-25)."
+ }
+]

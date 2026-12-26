@@ -1564,10 +1564,27 @@ def remoteRead (url : String) (args : List String) : IO (Option UInt32) := do
   -- CLI JSON retains merge records and original dependency edges, while the
   -- forge's browser list deliberately folds them away.
   if args.head? == some "log" then
-    let endpoint := if json then "log-json" else s!"log-all/{n}"
+    -- `-n N` reaches the JSON log too. It used not to: the limit was parsed, the
+    -- endpoint was the unlimited one, and the server rendered every change -- 1.4 MB
+    -- and 3.4 s for `log -n 1 --json` on the Mochi store, against 182 bytes and 101 ms
+    -- without `--json`. A BARE `mochi log --json` still asks for the whole log, which
+    -- is what it has always meant and what tools/decl_measure reads; only an explicit
+    -- `-n N` with N > 0 is sent as a limit.
+    let jsonN : Nat := match args with
+      | ["log", "-n", k] => k.toNat?.getD 0
+      | _ => 0
+    let endpoint :=
+      if json then (if jsonN == 0 then "log-json" else s!"log-json/{jsonN}")
+      else s!"log-all/{n}"
     match ← forgeGetB s!"{base}/api/cli/{endpoint}" with
     | .ok b => (← IO.getStdout).write b; return some 0
-    | .error e => (← IO.getStderr).putStr e; return some 1
+    | .error e =>
+      -- A daemon older than the limited route answers 404 for it. Ask for the whole
+      -- log rather than failing: that is the answer such a server has always given.
+      if endpoint == "log-json" || !json then (← IO.getStderr).putStr e; return some 1
+      match ← forgeGetB s!"{base}/api/cli/log-json" with
+      | .ok b => (← IO.getStdout).write b; return some 0
+      | .error _ => (← IO.getStderr).putStr e; return some 1
   -- Additive endpoints return exactly the existing renderer's output
   -- (`CliRead.body_eq`). Old servers and unsuccessful reads retain the old
   -- JSON/error path; non-log --json continues to use that path as well.
@@ -3265,7 +3282,13 @@ def run (args : List String) : IO UInt32 := do
         return c
   let logArgs := args.filter fun a => a != "--json" && a != "--fresh"
   match logArgs with
-  | ["log"] => return ← localLog 20 (args.contains "--json") mapFlags
+  -- A bare `mochi log` prints the newest 20 lines; a bare `mochi log --json` has always
+  -- been the WHOLE log, and tools/decl_measure and the crash tests read it that way, so
+  -- it keeps asking for all of it. Only an explicit `-n N` bounds the JSON -- which it
+  -- now does (`LogAll.logRows`), local and remote alike.
+  | ["log"] =>
+    let json := args.contains "--json"
+    return ← localLog (if json then 0 else 20) json mapFlags
   | ["log", "-n", n] =>
     if let some n := n.toNat? then return ← localLog n (args.contains "--json") mapFlags
   | _ => pure ()

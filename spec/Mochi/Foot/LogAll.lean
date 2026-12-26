@@ -74,23 +74,58 @@ theorem textRd_objects (R : Rd) (n : Nat) :
     CliReadRd.filterMap_select, textObjects, CliReadRd.objects,
     List.map_take, List.map_reverse]
 
+/-- The rows a bounded CLI log sends: the newest `n` landed rows, newest first.
+
+`n = 0` is the whole log in store order, because that is what `/api/cli/log-json`
+has always sent and what `mochi log -n 0 --json` asks for. A positive `n` is the
+limit `mochi log -n N --json` was given, which the JSON reply used to DISCARD: the
+route carried `n` as far as `body`, and the JSON branch then rendered every change
+anyway. On this store that made `mochi log -n 1 --json` a 1.4 MB, 2,153-change,
+3,408 ms answer to a question whose answer is 182 bytes, and about 200 MB of
+daemon allocation per call (board SPEED-log-json-ignores-n).
+
+The filter and the order are the text log's (`textObjects`), so `-n N` and
+`-n N --json` name the same changes in the same order. -/
+def logRows (n : Nat) (rs : List Repo.ChangeInfo) : List Repo.ChangeInfo :=
+  if n == 0 then rs else (rs.filter (·.landed)).reverse.take n
+
+/-- `logRows` over the reader, reading only the objects it returns -- `textRd`'s
+route, and the reason a text log of one change costs one object read. -/
+def rowsNRd (R : Rd) (n : Nat) : List Repo.ChangeInfo :=
+  if n == 0 then rowsRd R else
+  let landed := Std.HashSet.ofList R.main.toList
+  CliReadRd.takeMap (fun i => do
+    let o ← R.obj i
+    if landed.contains o.id then some (row landed.contains o) else none)
+    n R.storeOrder.toList.reverse
+
+theorem rowsNRd_eq (R : Rd) (n : Nat) : rowsNRd R n = logRows n (rowsRd R) := by
+  unfold rowsNRd logRows
+  cases h : n == 0 with
+  | true => simp only [h, if_true]
+  | false =>
+    simp only [h, if_false, rowsRd, CliReadRd.takeMap_eq, CliReadRd.filterMap_select,
+      List.filterMap_reverse, ← List.map_filterMap, List.filter_map, List.filter_reverse,
+      List.map_reverse, List.map_take, Function.comp_def]
+    rfl
+
 def body (json : Bool) (n : Nat) (st : FState) : String :=
-  if json then Wire.encode (.changes (rowsObjects (LogF.objsOf st) st.main.toList)) ++ "\n"
+  if json then Wire.encode (.changes (logRows n (rowsObjects (LogF.objsOf st) st.main.toList))) ++ "\n"
   else Mochi.Remote.CliRead.displayLog (textObjects (LogF.objsOf st) st.main.toList n)
 
 def bodyRd (json : Bool) (n : Nat) (R : Rd) : String :=
-  if json then Wire.encode (.changes (rowsRd R)) ++ "\n"
+  if json then Wire.encode (.changes (rowsNRd R n)) ++ "\n"
   else Mochi.Remote.CliRead.displayLog (textRd R n)
 
 theorem bodyRd_eq {R : Rd} {st : FState} (h : R.Agrees st) (json : Bool) (n : Nat) :
     bodyRd json n R = body json n st := by
   cases json <;> simp only [bodyRd, body, Bool.false_eq_true, ite_false, ite_true,
-    rowsRd_eq h, textRd_objects, CliReadRd.objects_eq h, h.main]
+    rowsNRd_eq, rowsRd_eq h, textRd_objects, CliReadRd.objects_eq h, h.main]
 
 /-- Existing unfiltered change metadata, rendered with the existing CLI renderer. -/
 def reference (json : Bool) (n : Nat) (src : Repo.Src) : String :=
   let rs := src.store.map (Repo.ChangeInfo.of src.main)
-  if json then Wire.encode (.changes rs) ++ "\n"
+  if json then Wire.encode (.changes (logRows n rs)) ++ "\n"
   else Mochi.Remote.CliRead.displayLog (CliTyped.logText n rs)
 
 theorem body_reference (json : Bool) (n : Nat) (st : FState) :
@@ -116,5 +151,6 @@ theorem replyRd_eq {R : Rd} {st : FState} (h : R.Agrees st) (json : Bool) (n : N
 #print axioms row_mem
 #print axioms body_reference
 #print axioms bodyRd_eq
+#print axioms rowsNRd_eq
 #print axioms replyRd_eq
 end Mochi.Foot.LogAll
