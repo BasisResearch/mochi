@@ -50,14 +50,33 @@ def CEdit.traw : CEdit → Tree.Raw
     (CEdit.line k ks i r).lraw = r := rfl
 @[simp] theorem CEdit.traw_tree (i : Nat) (r : Tree.Raw) : (CEdit.tree i r).traw = r := rfl
 
-/-- The line ops of a run of compact edits at one key, the first with past `pre`. -/
+/-- The line ops of a run of compact edits at one key, the first with past `pre`.
+
+Still oldest first, unlike `treeExp` below. The same copying is here -- `pre` is the key's
+own line ids, so a change touching k lines of a file of L lines holds k copies of L ids --
+but a line op's past is also rebuilt from the `Env` registry (`exLine`, `Inv.exId_lineIds`)
+rather than only from the change, so turning it round is a wider change than the tree's and
+wants its own measurement first. The tree record is what was measured at 2.8 GB. -/
 def lineExp : List Nat → List CEdit → List Lines.Op
   | _, [] => []
   | pre, e :: es => ⟨e.id, e.lraw, pre⟩ :: lineExp (pre ++ [e.id]) es
 
+/-- The tree ops of a run of compact edits, the first with past `pre`.
+
+NEWEST FIRST, and that is the whole of why a daemon fits in memory. `past` is reached
+only through `Tree.hb a b := b.past.contains a.id` and `ops.filter (o.past.contains ·)`,
+so its ORDER carries no meaning -- but it decides whether the ops of one change can share
+one list or must each hold a copy. With `pre ++ [e.id]` the common part was the PREFIX,
+and lists share suffixes, not prefixes: every one of a store's tree ops held its own copy
+of every tree op id in its causal past. Measured on a clone of production (2,118 changes,
+13,429 tree ops): reading the head tree record cost 2,188 ms and took a daemon from 556 MB
+to 3,315 MB resident, about 90 million cons cells, which is why production's mochid sat at
+3.4 GB after one read that needed a head source. Consing instead puts `pre` in the TAIL:
+op 0 is `pre` itself, op k is `e_{k-1}.id :: ... :: pre`, so a change of k ops allocates k
+cells and shares the rest. -/
 def treeExp : List Nat → List CEdit → List Tree.Op
   | _, [] => []
-  | pre, e :: es => ⟨e.id, e.traw, pre⟩ :: treeExp (pre ++ [e.id]) es
+  | pre, e :: es => ⟨e.id, e.traw, pre⟩ :: treeExp (e.id :: pre) es
 
 /-- The compact edits at key `p`. -/
 def atKey (es : List CEdit) (p : Path) : List CEdit := es.filter (·.key == p)
@@ -114,15 +133,26 @@ theorem lineExp_get : ∀ (pre : List Nat) (es : List CEdit) (k : Nat) (h : k < 
     rw [lineExp_get _ es k (by simpa using h)]
     simp
 
+/-- The k-th op's past: the ids before it, newest first, on the front of `pre`. -/
 theorem treeExp_get : ∀ (pre : List Nat) (es : List CEdit) (k : Nat) (h : k < es.length),
     (treeExp pre es)[k]'(by rw [treeExp_length]; exact h) =
-      ⟨es[k].id, es[k].traw, pre ++ (es.take k).map (·.id)⟩
+      ⟨es[k].id, es[k].traw, ((es.take k).map (·.id)).reverse ++ pre⟩
   | _, [], _, h => absurd h (Nat.not_lt_zero _)
   | pre, e :: es, 0, _ => by simp [treeExp]
   | pre, e :: es, k + 1, h => by
     simp only [treeExp, List.getElem_cons_succ, List.take_succ_cons, List.map_cons]
     rw [treeExp_get _ es k (by simpa using h)]
     simp
+
+/-- What every reader of `past` actually asks, and it is the same as before: the k-th op's
+past holds exactly `pre` and the ids of the edits before it. Order-free, so a proof about
+membership need never mention which way round the list is built. -/
+theorem treeExp_get_past_mem : ∀ (pre : List Nat) (es : List CEdit) (k : Nat) (h : k < es.length)
+    (i : Nat), i ∈ ((treeExp pre es)[k]'(by rw [treeExp_length]; exact h)).past ↔
+      i ∈ pre ∨ i ∈ (es.take k).map (·.id) := by
+  intro pre es k h i
+  rw [treeExp_get pre es k h]
+  simp [or_comm]
 
 theorem atKey_nil (p : Path) : atKey [] p = [] := rfl
 
@@ -150,9 +180,11 @@ theorem editsAt_expand_lines (o : CObj) (base : Path → List Nat) (k : String) 
         rw [editsAt_cons_ne _ _ _ hk, ih, atKey_append, atKey_cons_ne hne, atKey_cons_ne hne,
           atKey_nil, List.append_nil]
 
+/-- As `treeExp` now builds a past newest first, the ids already done come in reversed,
+in front of the base -- the same ids as before, in the order that lets them be shared. -/
 theorem editsAt_expand_tree (o : CObj) (base : Path → List Nat) :
     ∀ (done es : List CEdit), (editsAt (o.expandEdits base done es) [] : List Tree.Op) =
-      treeExp (base [] ++ (atKey done []).map (·.id)) (atKey es [])
+      treeExp (((atKey done []).map (·.id)).reverse ++ base []) (atKey es [])
   | _, [] => rfl
   | done, e :: es => by
     have ih := editsAt_expand_tree o base (done ++ [e]) es
@@ -161,7 +193,9 @@ theorem editsAt_expand_tree (o : CObj) (base : Path → List Nat) :
       have he : (CEdit.tree i r).key = [] := rfl
       simp only [CObj.expandEdits]
       rw [editsAt_cons_tree, ih, atKey_append, atKey_cons_eq he, atKey_cons_eq he, atKey_nil]
-      simp only [treeExp, List.map_append, List.map_cons, List.map_nil, List.append_assoc]
+      simp only [treeExp, List.map_append, List.map_cons, List.map_nil, List.append_nil,
+        List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
+        List.cons_append, List.append_assoc]
       rfl
     | line k' ks' i r =>
       have hne : (CEdit.line k' ks' i r).key ≠ [] := by simp

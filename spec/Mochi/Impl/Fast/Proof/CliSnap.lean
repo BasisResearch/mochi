@@ -114,7 +114,7 @@ structure BRel (o : CObj) (E : Path → List Nat) (bf : BuildF) (b : Build) : Pr
   inodes : bf.inodes = b.inodes
   texts : bf.texts.toList = b.texts
   edits : b.edits = o.expandEdits E [] bf.edits.toList
-  tpast : b.tpast = E [] ++ (atKey bf.edits.toList []).map (·.id)
+  tpast : b.tpast = ((atKey bf.edits.toList []).map (·.id)).reverse ++ E []
 
 /-- The line keys of a compact build are files whose inodes satisfy `K`. -/
 def LKeys (bf : BuildF) (K : Nat → Prop) : Prop :=

@@ -43,7 +43,7 @@ theorem expandChange_lines (st : FState) (o : CObj) (k : String) (ks : List Stri
 theorem expandChange_tree (st : FState) (o : CObj) :
     ((st.expandChange o).opsAt [] : List Tree.Op) = treeExp (st.base o.id []) (atKey o.edits []) := by
   show (editsAt (o.expandEdits (st.base o.id) [] o.edits) [] : List Tree.Op) = _
-  rw [editsAt_expand_tree, atKey_nil, List.map_nil, List.append_nil]
+  rw [editsAt_expand_tree, atKey_nil, List.map_nil, List.reverse_nil, List.nil_append]
 
 variable {st : FState} (I : st.Inv)
 include I

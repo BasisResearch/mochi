@@ -608,8 +608,8 @@ theorem rdoCH (cs : State) (ops : List (Tree.Inode × Tree.Parent × Tree.Name �
   simp only [bind, Except.bind, pure, Except.pure]
   rw [show (⟨⟨cs.nextChange, cs.frontier, ops.zipIdx.map (fun x =>
       (⟨[], (⟨cs.nextId + x.2, .chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2,
-        sortIds (((cs.headView.get treePath).asTree.ops).map (·.id)) ++
-          (List.range x.2).map (cs.nextId + ·)⟩ : Tree.Op)⟩ : Edit repoRegistry)),
+        ((List.range x.2).map (cs.nextId + ·)).reverse ++
+          sortIds (((cs.headView.get treePath).asTree.ops).map (·.id))⟩ : Tree.Op)⟩ : Edit repoRegistry)),
       [], ⟨ag, it⟩⟩, []⟩ : ChangeObj) = BuiltMain.chObj cs ops ag it from rfl, hput]
   simp only [BuiltMain.chObj] at hsub
   simp only [hsub, hland]
@@ -622,8 +622,8 @@ theorem rdoCH_col (cs : State) (ops : List (Tree.Inode × Tree.Parent × Tree.Na
   simp only [bind, Except.bind, pure, Except.pure]
   rw [show (⟨⟨cs.nextChange, cs.frontier, ops.zipIdx.map (fun x =>
       (⟨[], (⟨cs.nextId + x.2, .chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2,
-        sortIds (((cs.headView.get treePath).asTree.ops).map (·.id)) ++
-          (List.range x.2).map (cs.nextId + ·)⟩ : Tree.Op)⟩ : Edit repoRegistry)),
+        ((List.range x.2).map (cs.nextId + ·)).reverse ++
+          sortIds (((cs.headView.get treePath).asTree.ops).map (·.id))⟩ : Tree.Op)⟩ : Edit repoRegistry)),
       [], ⟨ag, it⟩⟩, []⟩ : ChangeObj) = BuiltMain.chObj cs ops ag it from rfl, hput]; rfl
 
 /-- **What the expansion makes of a mode change's edits**: each op keeps its id and raw, and
@@ -637,7 +637,7 @@ theorem expand_chmods (E : Path → List Nat) (o : CObj) (nid : Nat) :
           .tree (nid + x.2) (.chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2))
         = (ops.zipIdx j0).map fun x =>
             (⟨[], (⟨nid + x.2, .chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2,
-              E [] ++ (List.range x.2).map (nid + ·)⟩ : Tree.Op)⟩ : Edit repoRegistry)
+              ((List.range x.2).map (nid + ·)).reverse ++ E []⟩ : Tree.Op)⟩ : Edit repoRegistry)
   | [], _, _, _ => rfl
   | x :: r, pre, j0, hpre => by
     simp only [List.zipIdx_cons, List.map_cons, CObj.expandEdits, List.cons.injEq]

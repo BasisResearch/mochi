@@ -45,7 +45,7 @@ theorem keeps (index : Std.HashMap Nat Tree.Inode) (limit : Nat) (ops : List Tre
 
 def expand (index : Std.HashMap Nat Tree.Inode) : List Nat → List CEdit → List Tree.Op
   | _, [] => []
-  | pre, e::es => retain index ⟨e.id,e.traw,pre⟩ :: expand index (pre ++ [e.id]) es
+  | pre, e::es => retain index ⟨e.id,e.traw,pre⟩ :: expand index (e.id :: pre) es
 
 theorem expand_eq (index : Std.HashMap Nat Tree.Inode) (pre : List Nat) (es : List CEdit) :
     expand index pre es = (treeExp pre es).map (retain index) := by

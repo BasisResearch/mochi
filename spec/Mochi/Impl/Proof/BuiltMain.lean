@@ -173,8 +173,9 @@ def chObj (st : State) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tr
     (ag it : String) : ChangeObj :=
   ⟨⟨st.nextChange, st.frontier, ops.zipIdx.map fun ((f, p, n, k), j) =>
       ⟨[], (⟨st.nextId + j, .chmod f p n k,
-        sortIds (((st.headView.get treePath).asTree.ops).map (·.id)) ++
-          (List.range j).map (st.nextId + ·)⟩ : Tree.Op)⟩, [], ⟨ag, it⟩⟩, []⟩
+        ((List.range j).map (st.nextId + ·)).reverse ++
+          sortIds (((st.headView.get treePath).asTree.ops).map (·.id))⟩ : Tree.Op)⟩,
+        [], ⟨ag, it⟩⟩, []⟩
 
 theorem doChmods_eq {st st' : State} {ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
     {ag it : String} {acts : List Action} (h : doChmods st ops ag it = .ok (st', acts)) :

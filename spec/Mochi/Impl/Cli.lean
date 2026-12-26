@@ -213,15 +213,17 @@ def doMergeHeads (st : State) (agent intent : String) : Except String (State × 
 
 /-- **A change whose only edits are mode changes** (C27-R-modes-land), the reference's own: the
 same shape as `merge-heads` -- deps are `main`'s frontier, submitted and landed at once -- with
-one tree op per entry at a fresh id, carrying the past the fast expansion derives (the view's
-tree op ids, then this change's earlier ops: `expand_chmods`). -/
+one tree op per entry at a fresh id, carrying the past the fast expansion derives: this
+change's earlier ops newest first, then the view's tree op ids (`expand_chmods`). That order
+is `treeExp`'s, and it is what lets the ops of one change share one `seen` instead of each
+holding a copy of it. -/
 def doChmods (st : State) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
     (agent intent : String) : Except String (State × List Action) := do
   let cid := st.nextChange
   let seen := sortIds (((st.headView.get treePath).asTree.ops).map (·.id))
   let es : List (Edit repoRegistry) := ops.zipIdx.map fun ((f, p, n, k), j) =>
     ⟨[], (⟨st.nextId + j, .chmod f p n k,
-      seen ++ (List.range j).map (st.nextId + ·)⟩ : Tree.Op)⟩
+      ((List.range j).map (st.nextId + ·)).reverse ++ seen⟩ : Tree.Op)⟩
   let o : ChangeObj := ⟨⟨cid, st.frontier, es, [], ⟨agent, intent⟩⟩, []⟩
   let some (h, objs) := ObjStore.putObj objHash changeObjC o st.objs | throw "hash collision"
   let some s := st.store.submit o.change | throw "duplicate change id"

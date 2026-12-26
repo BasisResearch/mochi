@@ -2,8 +2,14 @@ import Mochi.Foot.TreePastSafe
 namespace Mochi.Foot.TreePastGroups
 open Mochi Mochi.Impl Mochi.Impl.Fast
 
+/-! Per-inode groups for `TreePastSafe.expand`, without re-filtering `pre` per op.
+
+Since `treeExp` builds a past NEWEST FIRST, so do these: `m` holds each inode's ids in
+exactly the order the op's past wants them, and nothing here reverses anything any more.
+-/
+
 def OK (index : Std.HashMap Nat Tree.Inode) (m : Std.HashMap Tree.Inode (List Nat)) (pre : List Nat) : Prop :=
-  ∀ f, m.getD f [] = (pre.filter fun i => index[i]? == some f).reverse
+  ∀ f, m.getD f [] = pre.filter fun i => index[i]? == some f
 
 def put (index : Std.HashMap Nat Tree.Inode) (m : Std.HashMap Tree.Inode (List Nat)) (i : Nat) :
     Std.HashMap Tree.Inode (List Nat) :=
@@ -20,60 +26,57 @@ theorem put_get (index : Std.HashMap Nat Tree.Inode) (m : Std.HashMap Tree.Inode
     · subst g; simp [put,hi]
     · simp [put,hi,h,Std.HashMap.getD_insert]
 
+/-- Putting an id makes it the NEWEST of its inode, which is the front of the past. -/
 theorem put_ok (index : Std.HashMap Nat Tree.Inode) (m : Std.HashMap Tree.Inode (List Nat))
-    (pre : List Nat) (h : OK index m pre) (i : Nat) : OK index (put index m i) (pre ++ [i]) := by
+    (pre : List Nat) (h : OK index m pre) (i : Nat) : OK index (put index m i) (i :: pre) := by
   intro f
   rw [put_get,h f]
   by_cases hi : index[i]? == some f
-  · simp [hi,List.filter_append,List.reverse_append]
-  · simp [hi,List.filter_append,List.reverse_append]
+  · simp [hi]
+  · simp [hi]
 
+/-- `foldr`, so that the head of `pre` -- the newest id -- is put last and ends up first. -/
 def groups (index : Std.HashMap Nat Tree.Inode) (pre : List Nat) : Std.HashMap Tree.Inode (List Nat) :=
-  pre.foldl (put index) {}
+  pre.foldr (fun i m => put index m i) {}
 
 theorem groups_ok (index : Std.HashMap Nat Tree.Inode) (pre : List Nat) : OK index (groups index pre) pre := by
-  have aux (xs : List Nat) (m : Std.HashMap Tree.Inode (List Nat)) (before : List Nat)
-      (h : OK index m before) : OK index (xs.foldl (put index) m) (before ++ xs) := by
-    induction xs generalizing m before with
-    | nil => simpa using h
-    | cons i xs ih =>
-      rw [List.foldl_cons]
-      simpa [List.append_assoc] using ih (put index m i) (before ++ [i]) (put_ok index m before h i)
-  exact aux pre {} [] (by intro f; simp)
+  unfold groups
+  induction pre with
+  | nil => intro f; simp
+  | cons i pre ih => exact List.foldr_cons .. ▸ put_ok index _ pre ih i
 
-def top (index : Std.HashMap Nat Tree.Inode) (rev : List Nat)
+def top (index : Std.HashMap Nat Tree.Inode) (pre : List Nat)
     (m : Std.HashMap Tree.Inode (List Nat)) (e : CEdit) : Tree.Op :=
   let o : Tree.Op := ⟨e.id,e.traw,[]⟩
   {o with past := match index[e.id]? with
-    | none => rev.reverse
-    | some _ => (m.getD o.inode []).reverse}
+    | none => pre
+    | some _ => m.getD o.inode []}
 
 theorem top_eq (index : Std.HashMap Nat Tree.Inode) (pre : List Nat)
     (m : Std.HashMap Tree.Inode (List Nat)) (h : OK index m pre) (e : CEdit) :
-    top index pre.reverse m e = TreePastSafe.retain index ⟨e.id,e.traw,pre⟩ := by
+    top index pre m e = TreePastSafe.retain index ⟨e.id,e.traw,pre⟩ := by
   unfold OK at h
   unfold top TreePastSafe.retain
   cases hi : index[e.id]? with
   | none => simp [hi]
-  | some f => simp only [hi,TreePastCut.cut,h,List.reverse_reverse]; rfl
+  | some f => simp only [hi,TreePastCut.cut,h]; rfl
 
-def go (index : Std.HashMap Nat Tree.Inode) (rev : List Nat)
+def go (index : Std.HashMap Nat Tree.Inode) (pre : List Nat)
     (m : Std.HashMap Tree.Inode (List Nat)) : List CEdit → List Tree.Op
   | [] => []
-  | e::es => top index rev m e :: go index (e.id::rev) (put index m e.id) es
+  | e::es => top index pre m e :: go index (e.id::pre) (put index m e.id) es
 
 theorem go_eq (index : Std.HashMap Nat Tree.Inode) (pre : List Nat)
     (m : Std.HashMap Tree.Inode (List Nat)) (h : OK index m pre) (es : List CEdit) :
-    go index pre.reverse m es = TreePastSafe.expand index pre es := by
+    go index pre m es = TreePastSafe.expand index pre es := by
   induction es generalizing pre m with
   | nil => rfl
   | cons e es ih =>
     rw [go,TreePastSafe.expand,top_eq index pre m h e]
-    have ht := ih (pre ++ [e.id]) (put index m e.id) (put_ok index m pre h e.id)
-    simpa using ht
+    exact congrArg _ (ih (e.id :: pre) (put index m e.id) (put_ok index m pre h e.id))
 
 def expand (index : Std.HashMap Nat Tree.Inode) (pre : List Nat) (es : List CEdit) : List Tree.Op :=
-  go index pre.reverse (groups index pre) es
+  go index pre (groups index pre) es
 
 theorem expand_eq (index : Std.HashMap Nat Tree.Inode) (pre : List Nat) (es : List CEdit) :
     expand index pre es = TreePastSafe.expand index pre es :=

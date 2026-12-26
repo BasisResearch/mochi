@@ -26,8 +26,11 @@ def expandEditsF (base : Path → List Nat) : Acc → List CEdit → List (Edit 
       | some x => x
       | none => (base e.key, #[])
     let past := x.1 ++ x.2.toList
+    -- A tree op.s past is newest first, so one shared base per change instead of a copy
+    -- per op (see `treeExp`); a line op.s is unchanged.
+    let treePast := x.2.toList.reverse ++ x.1
     let ed : Edit repoRegistry := match e with
-      | .tree i r => ⟨[], (⟨i, r, past⟩ : Tree.Op)⟩
+      | .tree i r => ⟨[], (⟨i, r, treePast⟩ : Tree.Op)⟩
       | .line k ks i r => ⟨k :: ks, (⟨i, r, past⟩ : Lines.Op)⟩
     ed :: expandEditsF base (acc.insert e.key (x.1, x.2.push e.id)) es
 
@@ -42,8 +45,11 @@ where
       | some x => x
       | none => (base e.key, #[])
     let past := x.1 ++ x.2.toList
+    -- A tree op.s past is newest first, so one shared base per change instead of a copy
+    -- per op (see `treeExp`); a line op.s is unchanged.
+    let treePast := x.2.toList.reverse ++ x.1
     let ed : Edit repoRegistry := match e with
-      | .tree i r => ⟨[], (⟨i, r, past⟩ : Tree.Op)⟩
+      | .tree i r => ⟨[], (⟨i, r, treePast⟩ : Tree.Op)⟩
       | .line k ks i r => ⟨k :: ks, (⟨i, r, past⟩ : Lines.Op)⟩
     go (acc.insert e.key (x.1, x.2.push e.id)) es (out.push ed)
 
@@ -79,7 +85,11 @@ theorem expandEditsF_eq (o : CObj) (base : Path → List Nat) :
     have hx := h e.key
     have hpast : (acc.getD e.key (base e.key, #[])).1 ++ (acc.getD e.key (base e.key, #[])).2.toList =
         base e.key ++ (done.filter (·.key == e.key)).map (·.id) := by rw [hx.1, hx.2]
-    simp only [hpast]
+    -- and the tree branch's, which takes the same two parts the other way round
+    have htpast : (acc.getD e.key (base e.key, #[])).2.toList.reverse ++
+        (acc.getD e.key (base e.key, #[])).1 =
+        ((done.filter (·.key == e.key)).map (·.id)).reverse ++ base e.key := by rw [hx.1, hx.2]
+    simp only [hpast, htpast]
     congr 1
     apply expandEditsF_eq o base es
     intro k

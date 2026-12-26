@@ -342,7 +342,7 @@ theorem cutMap_get {get : ChangeId → Option CObj} (hg : ∀ i, get i = st.chan
 theorem treeOp_shape {c : ChangeId} {o : CObj} (ho : st.changes[c]? = some o) {x : Tree.Op}
     (hx : x ∈ (st.treeOps.getD c #[]).toList) :
     ∃ j, ∃ h : j < (atKey o.edits []).length, x = ⟨(atKey o.edits [])[j].id, (atKey o.edits [])[j].traw,
-      st.base c [] ++ ((atKey o.edits []).take j).map (·.id)⟩ := by
+      (((atKey o.edits []).take j).map (·.id)).reverse ++ st.base c []⟩ := by
   rw [I.treeOps c o ho] at hx
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.1 hx
   have hj' : j < (atKey o.edits []).length := by rw [treeExp_length] at hj; exact hj
@@ -409,11 +409,14 @@ theorem cut_contains (hk : ordOK st = true) {get : ChangeId → Option CObj} (hg
     (hino : ino (atKey oa.edits [])[ja] = ino (atKey o.edits [])[j]) :
     (cutPast past (groupIno (tentsOf get W)) ((atKey o.edits [])[j].id, c, j, (atKey o.edits [])[j])).contains
         (atKey oa.edits [])[ja].id =
-      (st.base c [] ++ ((atKey o.edits []).take j).map (·.id)).contains (atKey oa.edits [])[ja].id := by
+      ((((atKey o.edits []).take j).map (·.id)).reverse ++ st.base c []).contains (atKey oa.edits [])[ja].id := by
   have hcs : c ∈ st.storeOrder.toList := (I.ordMem c).2 (I.contains_of ho)
   have hta := tent_mem hg hcaW hoa hja
   apply Bool.eq_iff_iff.2
-  rw [List.contains_iff_mem, List.contains_iff_mem, List.mem_append, base_iff I hk hp hcs hoa hja,
+  -- `past` is newest first now, so put the two sides of the append back the way the rest
+  -- of this proof reads them; membership does not care which way round they are.
+  rw [List.contains_iff_mem, List.contains_iff_mem, List.mem_append, List.mem_reverse, or_comm,
+    base_iff I hk hp hcs hoa hja,
     take_iff I ho hoa hja]
   unfold cutPast
   simp only [List.mem_map, List.mem_filter, mem_groupIno]
@@ -454,7 +457,7 @@ theorem keeps (hk : ordOK st = true) {get : ChangeId → Option CObj} (hg : ∀ 
   refine ⟨fun _ => rfl, fun _ => rfl, ?_⟩
   have shape : ∀ x ∈ (st.head.get []).treeOps.toList, ∃ c ∈ W, ∃ o, st.changes[c]? = some o ∧
       ∃ j, ∃ h : j < (atKey o.edits []).length, x = ⟨(atKey o.edits [])[j].id, (atKey o.edits [])[j].traw,
-        st.base c [] ++ ((atKey o.edits []).take j).map (·.id)⟩ := by
+        (((atKey o.edits []).take j).map (·.id)).reverse ++ st.base c []⟩ := by
     intro x hx
     rw [HF, headFold_tree, ← hW] at hx
     rcases treeFold_mem _ W #[] {} x hx with h | ⟨c, hc, hxc⟩
@@ -576,12 +579,13 @@ theorem cutB_contains (hk : ordOK st = true) {get : ChangeId → Option CObj} (h
     (hino : ino (atKey oa.edits [])[ja] = ino (atKey o.edits [])[j]) :
     (cutPastB pb (groupIno (tentsOf get W)) ((atKey o.edits [])[j].id, c, j, (atKey o.edits [])[j])).contains
         (atKey oa.edits [])[ja].id =
-      (st.base c [] ++ ((atKey o.edits []).take j).map (·.id)).contains (atKey oa.edits [])[ja].id := by
+      ((((atKey o.edits []).take j).map (·.id)).reverse ++ st.base c []).contains (atKey oa.edits [])[ja].id := by
   have hcs : c ∈ st.storeOrder.toList := (I.ordMem c).2 (I.contains_of ho)
   have hta := tent_mem hg hcaW hoa hja
   apply Bool.eq_iff_iff.2
-  rw [List.contains_iff_mem, List.contains_iff_mem, List.mem_append, baseB_iff I hk hp hcs hoa hja,
-    take_iff I ho hoa hja]
+  -- As in `cut_contains`: newest first, so swap the append back for the rest of the proof.
+  rw [List.contains_iff_mem, List.contains_iff_mem, List.mem_append, List.mem_reverse, or_comm,
+    baseB_iff I hk hp hcs hoa hja, take_iff I ho hoa hja]
   unfold cutPastB
   simp only [List.mem_map, List.mem_filter, mem_groupIno]
   constructor
@@ -621,7 +625,7 @@ theorem keepsB (hk : ordOK st = true) {get : ChangeId → Option CObj} (hg : ∀
   refine ⟨fun _ => rfl, fun _ => rfl, ?_⟩
   have shape : ∀ x ∈ (st.head.get []).treeOps.toList, ∃ c ∈ W, ∃ o, st.changes[c]? = some o ∧
       ∃ j, ∃ h : j < (atKey o.edits []).length, x = ⟨(atKey o.edits [])[j].id, (atKey o.edits [])[j].traw,
-        st.base c [] ++ ((atKey o.edits []).take j).map (·.id)⟩ := by
+        (((atKey o.edits []).take j).map (·.id)).reverse ++ st.base c []⟩ := by
     intro x hx
     rw [HF, headFold_tree, ← hW] at hx
     rcases treeFold_mem _ W #[] {} x hx with h | ⟨c, hc, hxc⟩

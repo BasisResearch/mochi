@@ -57,8 +57,12 @@ def CObj.expandEdits (o : CObj) (base : Path → List Nat) : List CEdit → List
   | _, [] => []
   | done, e :: es =>
     let past := base e.key ++ (done.filter (·.key == e.key)).map (·.id)
+    -- A TREE op's past is newest first, so the ops of one change share one `base` instead
+    -- of each holding a copy of it (see `treeExp`); a line op's is unchanged, and
+    -- `editsAt_expand_tree`/`editsAt_expand_lines` say so of each.
+    let treePast := ((done.filter (·.key == e.key)).map (·.id)).reverse ++ base e.key
     let ed : Edit repoRegistry := match e with
-      | .tree i r => ⟨[], (⟨i, r, past⟩ : Tree.Op)⟩
+      | .tree i r => ⟨[], (⟨i, r, treePast⟩ : Tree.Op)⟩
       | .line k ks i r => ⟨k :: ks, (⟨i, r, past⟩ : Lines.Op)⟩
     ed :: o.expandEdits base (done ++ [e]) es
 
@@ -303,9 +307,13 @@ def submit (o : CObj) (st : FState) : Option FState :=
   -- only changes with tree ops pay for their ancestors' tree op ids
   let ancTree := if o.edits.any (fun e => match e with | .tree .. => true | .line .. => false) then
     sortIds ((env.anc.getD o.id {}).toList.flatMap (st.treeIds.getD · [])) else []
-  let (tops, tids) := o.edits.foldl (fun (acc : Array Tree.Op × List Nat) ed => match ed with
-    | .tree i r => (acc.1.push ⟨i, r, ancTree ++ acc.2⟩, acc.2 ++ [i])
+  -- `acc.2 ++ ancTree`, not `ancTree ++ acc.2`: the big list is the TAIL, so every op of
+  -- the change shares one `ancTree` instead of holding its own copy (see `treeExp`). The
+  -- ids accumulate newest first for the same reason, and are turned back for `treeIds`.
+  let (tops, rtids) := o.edits.foldl (fun (acc : Array Tree.Op × List Nat) ed => match ed with
+    | .tree i r => (acc.1.push ⟨i, r, acc.2 ++ ancTree⟩, i :: acc.2)
     | .line .. => acc) (#[], [])
+  let tids := rtids.reverse
   -- line ops per key, in order of first appearance
   let keys := (o.edits.filterMap fun ed => match ed with
     | .line k ks _ _ => some (k :: ks)
@@ -393,9 +401,13 @@ def submitF (o : CObj) (st : FState) : Option FState :=
   let env := st.env.addChange o.id o.deps
   let ancTree := if o.edits.any (fun e => match e with | .tree .. => true | .line .. => false) then
     sortIds ((env.anc.getD o.id {}).toList.flatMap (st.treeIds.getD · [])) else []
-  let (tops, tids) := o.edits.foldl (fun (acc : Array Tree.Op × List Nat) ed => match ed with
-    | .tree i r => (acc.1.push ⟨i, r, ancTree ++ acc.2⟩, acc.2 ++ [i])
+  -- `acc.2 ++ ancTree`, not `ancTree ++ acc.2`: the big list is the TAIL, so every op of
+  -- the change shares one `ancTree` instead of holding its own copy (see `treeExp`). The
+  -- ids accumulate newest first for the same reason, and are turned back for `treeIds`.
+  let (tops, rtids) := o.edits.foldl (fun (acc : Array Tree.Op × List Nat) ed => match ed with
+    | .tree i r => (acc.1.push ⟨i, r, acc.2 ++ ancTree⟩, i :: acc.2)
     | .line .. => acc) (#[], [])
+  let tids := rtids.reverse
   let keys := dedupT (o.edits.filterMap fun ed => match ed with
     | .line k ks _ _ => some (k :: ks)
     | .tree .. => none) ∅

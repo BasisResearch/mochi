@@ -152,18 +152,22 @@ theorem addOps_ids (E : Env) (c : Nat) (ops : List (Nat × Lines.Raw)) :
 
 /-! ## The folds of `submit` -/
 
+/-- `submit`'s tree fold, with the ids accumulating NEWEST FIRST so that `anc` is the
+shared tail of every past rather than a prefix copied per op. The ops it produces are
+`treeExp`'s, as before; only the order inside each past has changed. -/
 theorem tops_fold (anc : List Nat) : ∀ (es : List CEdit) (acc : Array Tree.Op × List Nat),
     List.foldl (fun acc ed => match ed with
-      | CEdit.tree i r => (acc.fst.push { id := i, raw := r, past := anc ++ acc.snd }, acc.snd ++ [i])
+      | CEdit.tree i r => (acc.fst.push { id := i, raw := r, past := acc.snd ++ anc }, i :: acc.snd)
       | CEdit.line _ _ _ _ => acc) acc es =
-    (acc.1 ++ (treeExp (anc ++ acc.2) (atKey es [])).toArray, acc.2 ++ (atKey es []).map (·.id))
+    (acc.1 ++ (treeExp (acc.2 ++ anc) (atKey es [])).toArray,
+      ((atKey es []).map (·.id)).reverse ++ acc.2)
   | [], acc => by simp [treeExp, atKey_nil]
   | e :: es, acc => by
     rw [List.foldl_cons, tops_fold anc es]
     cases e with
     | tree i r =>
       rw [atKey_cons_eq (p := []) rfl]
-      simp [treeExp, List.append_assoc]
+      simp [treeExp, List.cons_append, List.append_assoc]
     | line k ks i r =>
       rw [atKey_cons_ne (p := []) (by simp)]
 
@@ -226,7 +230,7 @@ theorem atKey_nil_of_noTree {o : CObj}
   cases e <;> simp_all [CEdit.key]
 
 theorem treeExp_lazy (st : FState) (o : CObj) :
-    treeExp (ancTreeLazy st o ++ []) (atKey o.edits []) = treeExp (ancTreeOf st o) (atKey o.edits []) := by
+    treeExp ([] ++ ancTreeLazy st o) (atKey o.edits []) = treeExp (ancTreeOf st o) (atKey o.edits []) := by
   unfold ancTreeLazy
   split
   · simp
@@ -266,7 +270,10 @@ theorem submit_facts {st st' : FState} {o : CObj} (h : st.submit o = some st') :
     exact {
       fresh := by simpa using hc
       changes := rfl
-      treeIds := congrArg (st.treeIds.insert o.id) ((congrArg Prod.snd ht).trans (by simp))
+      -- The fold now accumulates newest first and `submit` turns it back, so `treeIds` is
+      -- the same ascending list it always was.
+      treeIds := congrArg (st.treeIds.insert o.id)
+        ((congrArg (fun x => x.snd.reverse) ht).trans (by simp))
       treeOps := congrArg (st.treeOps.insert o.id) ((congrArg Prod.fst ht).trans
         (by rw [treeExp_lazy]; simp))
       lineOps := congrArg (st.lineOps.insert o.id) (hk.1.trans (by simp))

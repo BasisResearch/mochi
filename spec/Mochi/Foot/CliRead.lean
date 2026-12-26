@@ -96,6 +96,28 @@ def raw (R : Rd) (p : String) : Option ByteArray := do
   let b ← Views.rawOf (source R) f
   pure b.toByteArray
 
+/-- `raw` with the source and its flattening HANDED IN, so one request builds each once.
+
+`mochi show PATH` is the read agents call most and it cost 2.4 s on production to return
+8 KB, because `reply`'s `.raw` arm said `source R` three times and `Repo.files` twice: the
+guard built main's whole directory-tree flattening to test `isNone` and threw it away, and
+`raw` built it again inside `Api.resolve`. Both are O(every file at head) -- 4,473 of them
+-- and `source R` is not free either: its `treeOps` field is the head TREE RECORD, which is
+the single biggest item on the read side (SPEED-tree-past-shared-tail). That is why the
+cost tracked neither the file nor its size, and why a path that does not exist was the
+SLOWEST of five measured: `find?` stops at the first match, so a missing file scans every
+entry. -/
+def rawIn (src : Repo.Src) (fs : List (Nat × List String)) (p : String) : Option ByteArray := do
+  let f ← (fs.find? (pathStr ·.2 == p)).map (·.1)
+  let b ← Views.rawOf src f
+  pure b.toByteArray
+
+theorem rawIn_eq {R : Rd} {fs : List (Nat × List String)} (h : Repo.files (source R) = some fs)
+    (p : String) : rawIn (source R) fs p = raw R p := by
+  unfold rawIn raw Api.resolve
+  rw [h]
+  rfl
+
 theorem raw_eq {R : Rd} {st : FState} (h : R.Agrees st) (I : st.Inv) (p : String) :
     raw R p = CliLoaded.raw st p := by
   simp only [raw, CliLoaded.raw, source_eq h I]
@@ -105,11 +127,14 @@ def reply (R : Rd) : CliRead.Target → Option ByteArray
   | .change _ => none
   | .log n => some (responseB 200 "application/octet-stream"
       (CliRead.displayLog (logText R n)).toUTF8)
-  | .raw p => some (if (Repo.files (source R)).isNone then
-      responseB 500 "text/plain" "main has no directory-tree flattening\n".toUTF8
-    else match raw R p with
-      | none => responseB 404 "text/plain" "no readable file or change\n".toUTF8
-      | some b => responseB 200 "application/octet-stream" b)
+  | .raw p => some (
+      -- ONE source and ONE flattening per request; `rawIn_eq` says this is `raw R p`.
+      let src := source R
+      match Repo.files src with
+      | none => responseB 500 "text/plain" "main has no directory-tree flattening\n".toUTF8
+      | some fs => match rawIn src fs p with
+        | none => responseB 404 "text/plain" "no readable file or change\n".toUTF8
+        | some b => responseB 200 "application/octet-stream" b)
 
 theorem reply_eq {R : Rd} {st : FState} (h : R.Agrees st) (I : st.Inv)
     (t : CliRead.Target) (b : ByteArray) (hb : reply R t = some b) :
@@ -121,9 +146,23 @@ theorem reply_eq {R : Rd} {st : FState} (h : R.Agrees st) (I : st.Inv)
     subst b
     rfl
   | raw p =>
-    simp only [reply, source_eq h I, raw_eq h I, Option.some.injEq] at hb
-    subst b
-    rfl
+    -- The arm now shares one flattening, so it is a `match` on it rather than an `if`;
+    -- `rawIn_eq` puts each branch back to the `raw R p` the loaded reply uses.
+    simp only [reply] at hb
+    cases hf : Repo.files (source R) with
+    | none =>
+      rw [hf] at hb
+      simp only [Option.some.injEq] at hb
+      subst b
+      simp only [CliRead.reply, CliRead.replyWith, ← source_eq h I, hf]
+      rfl
+    | some fs =>
+      rw [hf] at hb
+      simp only [Option.some.injEq, rawIn_eq hf] at hb
+      subst b
+      simp only [CliRead.reply, CliRead.replyWith, ← source_eq h I, hf, Bool.true_and,
+        Option.isNone_some, Bool.false_eq_true, if_false, raw_eq h I]
+      rfl
 
 #print axioms objects_eq
 #print axioms logText_eq
@@ -133,5 +172,6 @@ theorem reply_eq {R : Rd} {st : FState} (h : R.Agrees st) (I : st.Inv)
 #print axioms logText_eq_streaming
 #print axioms source_eq
 #print axioms raw_eq
+#print axioms rawIn_eq
 #print axioms reply_eq
 end Mochi.Foot.CliReadRd

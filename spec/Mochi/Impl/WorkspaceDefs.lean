@@ -230,7 +230,9 @@ structure Build where
 
 def Build.treeOp (b : Build) (raw : Tree.Raw) : Build :=
   let o : Tree.Op := ⟨b.next, raw, b.tpast⟩
-  { b with next := b.next + 1, tpast := b.tpast ++ [b.next], edits := b.edits ++ [(⟨[], o⟩ : Edit repoRegistry)] }
+  -- `tpast` newest first, as `treeExp` builds it: the ops of one change then share one
+  -- base instead of each holding a copy (see `treeExp`).
+  { b with next := b.next + 1, tpast := b.next :: b.tpast, edits := b.edits ++ [(⟨[], o⟩ : Edit repoRegistry)] }
 
 def Build.lineOps (b : Build) (v : View) (f : Tree.Inode) (old : List (Nat × Bytes)) (new : List Bytes) :
     Build :=

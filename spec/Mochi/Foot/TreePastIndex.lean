@@ -91,10 +91,11 @@ theorem safe_op {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st)
   constructor
   · exact get_edit I hR ho (List.getElem_mem hj)
   · intro i hi
+    -- `past` is newest first: this change's own ids come before the base.
     rcases List.mem_append.mp hi with hi | hi
-    · exact base_lt I c hi
-    · obtain ⟨e,he,rfl⟩ := List.mem_map.mp hi
+    · obtain ⟨e,he,rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hi)
       exact I.id_lt ho (atKey_sub (List.mem_of_mem_take he)).1
+    · exact base_lt I c hi
 
 theorem head_safe {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st) :
     TreePastSafe.SafeFRC (index R) st.nextId (R.head []) := by

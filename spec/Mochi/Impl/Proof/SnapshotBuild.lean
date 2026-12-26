@@ -227,7 +227,7 @@ structure BInv (v : View) (next : Nat) (b : Build) (TN : List Tree.Op) (L : List
   lines : ∀ k ks, editsAt b.edits (k :: ks) =
     L.flatMap (fun e => if fileKey e.1 = k :: ks then (D v e).1 else [])
   texts : b.texts = L.flatMap (fun e => (D v e).2.1)
-  tpast : b.tpast = sortIds ((sTops v).map (·.id)) ++ TN.map (·.id)
+  tpast : b.tpast = (TN.map (·.id)).reverse ++ sortIds ((sTops v).map (·.id))
   next_le : next ≤ b.next
   tn_ids : ∀ q ∈ TN, next ≤ q.id ∧ q.id < b.next
   tn_nodup : (TN.map (·.id)).Nodup
@@ -258,16 +258,17 @@ theorem BInv.treeOp {v : View} {next : Nat} {b : Build} {TN L} (h : BInv v next 
     rcases List.mem_append.1 hq with hq | hq
     · exact h.tn_past q hq i hi
     · simp at hq; subst hq
-      simp only [h.tpast, List.mem_append, sortIds, List.mem_mergeSort] at hi
+      -- `tpast` is newest first now, so the new ids come before the base in the append.
+      simp only [h.tpast, List.mem_append, List.mem_reverse, sortIds, List.mem_mergeSort] at hi
       rcases hi with hi | hi
-      · exact .inl hi
       · obtain ⟨q', hq', rfl⟩ := List.mem_map.1 hi
         exact .inr (h.tn_ids q' hq').2
+      · exact .inl hi
   tn_saw q hq o ho := by
     rcases List.mem_append.1 hq with hq | hq
     · exact h.tn_saw q hq o ho
     · simp at hq; subst hq; simp only [h.tpast]
-      exact List.mem_append_left _ (List.mem_mergeSort.2 (List.mem_map_of_mem ho))
+      exact List.mem_append_right _ (List.mem_mergeSort.2 (List.mem_map_of_mem ho))
   chain := h.chain.mono (Nat.le_succ _)
   valid := h.valid
 

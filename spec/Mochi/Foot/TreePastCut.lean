@@ -30,7 +30,7 @@ theorem keeps (index : Std.HashMap Nat Inode) (ops : List Tree.Op) (h : IndexOK 
 
 def expand (index : Std.HashMap Nat Inode) : List Nat → List CEdit → List Tree.Op
   | _, [] => []
-  | pre, e::es => cut index ⟨e.id,e.traw,pre⟩ :: expand index (pre ++ [e.id]) es
+  | pre, e::es => cut index ⟨e.id,e.traw,pre⟩ :: expand index (e.id :: pre) es
 
 theorem expand_eq (index : Std.HashMap Nat Inode) (pre : List Nat) (es : List CEdit) :
     expand index pre es = (treeExp pre es).map (cut index) := by

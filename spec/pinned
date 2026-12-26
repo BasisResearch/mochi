@@ -68,3 +68,40 @@ approve Mochi.Remote.CkptClone.hdr_commits
 # other reply behavior and weakens no statement. Existing theorem types and
 # Spec definitions are retained; new equality/soundness statements are pinned
 # automatically under the policy above, so no blanket approve entry is needed.
+
+# SPEED-tree-past-shared-tail (fastlane, 2026-12-26), under Kiran's standing instruction that
+# Mochi use less memory than git, which SPEED-tree-record-past asked for the word to act on.
+# A tree op's `past` is now built NEWEST FIRST, so the ids of its causal past are the shared
+# TAIL of every op's list instead of a prefix copied once per op. Measured on a clone of
+# production, footprint mode, each binary twice on its own copy: a daemon's resident memory
+# after a read that needs the head tree source goes 3,407/3,399 MB -> 899/895 MB.
+#
+# WHAT THESE THIRTEEN ARE, and why none of them is a weakening: each one states where the ids
+# sit in the list, and the thirteen are the same thirteen with `pre ++ ids` replaced by
+# `ids.reverse ++ pre`. The SET is identical -- same ids, same length, no duplicates -- and
+# `past` is reached only as a set: `Tree.hb a b := b.past.contains a.id`, the spec's
+# `ops.filter (o.past.contains ·)`, and `∀ i ∈ o.past`. No conclusion about happens-before,
+# about what a merge does or about what a conflict renders is changed by any of them, and
+# `Tree.Op` itself is untouched. `spec_defs_changed` is empty and `meaning_exact` is true.
+# `treeExp_get_past_mem` is added beside `treeExp_get` to say the content order-free -- that
+# the k-th op's past holds exactly `pre` and the ids before it -- so a proof that only needs
+# membership need never mention which way round the list is built, and a future change of this
+# kind need not come back here.
+# Checked beyond the proofs, because order-blindness is the whole argument: the full
+# regression suite passes (74 passed, 2 still failing as expected, 0 failed), and a store
+# holding BOTH orders at once reads correctly with either binary -- the old client reads a
+# store the new one wrote, the new one reads and extends a store the old one wrote, including
+# the mode-change landings `expand_chmods` is about.
+approve Mochi.Impl.Fast.treeExp_get
+approve Mochi.Impl.Fast.treeExp_lazy
+approve Mochi.Impl.Fast.tops_fold
+approve Mochi.Impl.Fast.editsAt_expand_tree
+approve Mochi.Impl.Fast.expand_chmods
+approve Mochi.Impl.Fast.BRel.tpast
+approve Mochi.Impl.SnapBuild.BInv.tpast
+approve Mochi.Forge.HeadTree.treeOp_shape
+approve Mochi.Forge.HeadTree.cut_contains
+approve Mochi.Forge.HeadTree.cutB_contains
+approve Mochi.Foot.TreePastGroups.put_ok
+approve Mochi.Foot.TreePastGroups.top_eq
+approve Mochi.Foot.TreePastGroups.go_eq
