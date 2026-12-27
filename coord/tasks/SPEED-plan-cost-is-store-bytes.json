@@ -1,0 +1,19 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-plan-cost-is-store-bytes",
+  "state": "review",
+  "owner": "fastlane",
+  "ord": 190335,
+  "crit": true,
+  "title": "Planning cost is driven by the SIZE OF .mochi/objects IN BYTES, not by how many changes the store has: 200 changes cost the same as 1, and 196 MB costs 390x what 22 KB does at identical file count and history",
+  "detail": "fastlane 2026-12-27, profiling what the 14.5 s inside daemonPlan actually tracks. Uninstrumented throughout -- MOCHID_PLAN_PHASES inflates a plan several-fold and was off for every number here. Fixture stores built from scratch so each dimension moves alone.",
+  "the_separation": "Files held at 200, one dimension varied at a time, one-line landing each:\n  A  200 files,   1 change,    22 KB objects ->     9 ms\n  B  200 files,   1 change,   196 MB objects -> 3,505 ms\n  C  200 files, 200 changes,   32 KB objects ->    10 ms\nHistory depth costs NOTHING: two hundred changes plan the same as one. Store bytes cost everything: 390x for the same files and the same history.",
+  "the_file_sweep_beside_it": "Live files, one change, tiny objects:\n   30 files ->     3 ms\n  300 files ->    14 ms\n  1,000 files ->   47 ms\n  3,000 files ->  403 ms\n  5,000 files -> 1,124 ms\n  8,000 files -> 2,131 ms\nSuperlinear -- the log-log slope from 1,000 to 5,000 is 1.97, near quadratic -- but small in absolute terms. A pure quadratic predicts 2,877 ms at 8,000 and the measurement is 2,131, so the exponent over 1k-8k is about 1.8 rather than exactly 2. File count matters and is not the big term.",
+  "what_it_explains": "The 14 s floor on both production stores, and why they are so close to each other despite being very different histories:\n  tangnano  5,287 files   905 changes  150 MB objects  14.5 s\n  mochi     4,481 files 2,159 changes  177 MB objects  13.6 s\n2.4x the change count and a SHORTER plan. Change count was never the variable. Both sit at 150-177 MB and both plan in about fourteen seconds, while a fixture with MORE files (8,000) and 1 MB of objects plans in 2.1 s.",
+  "where_it_points": "Back to a lead I had and then dropped for the wrong reason. `agentLandG` hands the planner `⟨fun _ => S.o.toList⟩` and `⟨fun _ => S.l.toList⟩` -- thunks over the WHOLE objects and log arrays, 150-196 MB of them. I tried to test that with a micro-benchmark (`b.toList.length` on the real objects file) and got 0 ms, concluded it was not the cost, and moved on; that test was VACUOUS, because Lean fused `toList.length` into `size` and never built the list. The end-to-end separation above says the cost is proportional to those bytes after all, measured black-box rather than read off the source. A plan for a one-line change should not touch an amount of work proportional to the entire store.",
+  "what_this_does_NOT_explain": "The growth. Plan time on tangnano also rises with landings since the daemon started (+0.35 s per landing live, +0.1 reproduced), and bytes grow only a few KB per landing -- far too little to account for it through this term. The floor and the drift are two different problems; this item is the floor, which is the larger of the two at 14 s against a 12-to-40 s drift.",
+  "method_note": "Each fixture is a fresh `mochi init` plus one `snapshot`, so the measurement is not contaminated by an aged process; boots wait for `ready on` and then three more seconds, because with `--plan-pool 1` the boot-time basis warm contends with the first request for the single slot. Raw outputs are in the session scratchpad (scale.out, scale8k.out, sep.out).",
+  "next": "Find what actually consumes the objects bytes during a land -- whether `S.o.toList` is forced, and by what, now that there is black-box evidence to look for it with rather than a reading of the source. If it is that conversion, the fix is to hand the planner the bytes it needs rather than the store."
+ }
+]
