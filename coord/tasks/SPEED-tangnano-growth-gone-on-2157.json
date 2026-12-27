@@ -1,0 +1,18 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-tangnano-growth-gone-on-2157",
+  "state": "review",
+  "owner": "fastlane",
+  "ord": 190336,
+  "crit": true,
+  "title": "The per-landing growth is gone on 2157: twenty live landings over 16.6 hours have slope -0.09 s per landing and correlation -0.06, where the old build's first twenty had +0.16 and +0.37",
+  "detail": "fastlane 2026-12-27, from the live tangnano journal, which is the only place the growth was ever strongly evidenced. Compared like for like: the first twenty landings after a restart, on each build.",
+  "measured": "  old build, after the 12-24 14:12 restart:  n=20  mean 12.4 s  slope +0.159 s/landing  r=+0.37\n  2157,      after the 12-26 18:23 restart:  n=20  mean 16.6 s  slope -0.090 s/landing  r=-0.06\nThe 2157 series over 16.6 hours: 11.0, 15.0, 16.7, 11.3, 22.6, 23.9, 11.5, 11.0, 48.3, 9.5, 17.5, 12.4, 17.4, 15.0, 13.5, 15.6, 15.4, 14.8, 11.4, 17.8 s -- bouncing between 9.5 and 23.9 with one 48 s outlier, and no trend. The old build at the same point in its life was already climbing, and went on to 29.6 s at landing 24, 40.8 at 42 and 226-300 s across a week.",
+  "what_it_costs_and_what_it_buys": "2157 starts HIGHER for the first twenty landings -- 16.6 s against 12.4 -- and then does not climb. Over a week that is the difference between about 16 s and about 300 s.",
+  "the_live_view_is_not_growing_either": "Checked, because a rising live view would have produced the same slope without any process accumulation: the per-landing upload is flat at 108.485 to 108.715 MB over seventeen hours, +0.2%. It is not the project getting bigger.",
+  "my_own_corrections": "Two numbers of mine were wrong and are withdrawn.\n 1. 'The parent grows +176 MB over 40 landings.' It does not. My aggregation summed six values and divided by five; the real drift is about +42 MB, the series oscillates (639, 683, 631, 680, 664, 637, 664, 660 MB) and the correlation between parent resident size and plan time is -0.26 -- no relationship. Parent size does not explain plan time.\n 2. 'Growth reproduces at about +0.1 s per landing in a controlled soak.' With the live slope now at -0.09 and r=-0.06, that +0.1 was noise in a forty-point series with about two seconds of spread per landing. The swarm-deploy agent said the same of its own soak -- that the steps near 30 and 70 arrived on both builds at once -- and was right to.",
+  "what_is_provisional": "Twenty landings over 16.6 hours is a shorter window than the days over which the old build reached 226 s, so 'gone' is not 'proved gone'. What is solid is that at MATCHED landing counts the slope has changed sign and the correlation has gone to zero. The live journal over the next days is the test, and it costs nothing to read.",
+  "what_this_means_for_the_fleet": "The bottleneck on tangnano is now the FLOOR, not the growth: about 15 s per landing that does not improve with uptime and is not fixed by a restart. That floor is the live-view diff (SPEED-plan-cost-is-store-bytes, SPEED-land-uploads-everything), handed to landdelta with a brief. The restart ritual can stop being the remedy -- and the prestart's deletion of .mochi/footprint was never what made a restart fast, which SPEED-suite-verdict-sticky's sibling experiment already showed: a fresh process on the slow store plans in 10-12 s whether the footprint files are kept or deleted."
+ }
+]
