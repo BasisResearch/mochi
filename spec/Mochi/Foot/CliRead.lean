@@ -136,6 +136,33 @@ def reply (R : Rd) : CliRead.Target → Option ByteArray
         | none => responseB 404 "text/plain" "no readable file or change\n".toUTF8
         | some b => responseB 200 "application/octet-stream" b)
 
+/-- `reply` with the published generation's live file paths handed in.
+
+The loaded route has had this for a while (`CliRead.replyPaths`, cached per generation in
+`serveCliRead`); the footprint route -- the one production runs -- did not, so it flattened
+all of main on every `mochi show PATH`. The flattening is a function of the generation and
+the generation is immutable, so once per generation is once too often already.
+
+`fs = none` keeps meaning "main has no directory-tree flattening", exactly as the guard in
+`reply` does, so a generation whose tree does not flatten still answers 500 rather than 404. -/
+def replyPaths (R : Rd) (fs : Option (List (Nat × List String))) :
+    CliRead.Target → Option ByteArray
+  | .change _ => none
+  | .log n => some (responseB 200 "application/octet-stream"
+      (CliRead.displayLog (logText R n)).toUTF8)
+  | .raw p => some (match fs with
+      | none => responseB 500 "text/plain" "main has no directory-tree flattening\n".toUTF8
+      | some xs => match rawIn (source R) xs p with
+        | none => responseB 404 "text/plain" "no readable file or change\n".toUTF8
+        | some b => responseB 200 "application/octet-stream" b)
+
+/-- Handing in THIS generation's paths is the same reply. The hypothesis is what a
+publication satisfies by construction, and it is the whole licence for the cache. -/
+theorem replyPaths_eq {R : Rd} {fs : Option (List (Nat × List String))}
+    (h : fs = Repo.files (source R)) (t : CliRead.Target) : replyPaths R fs t = reply R t := by
+  subst h
+  cases t <;> rfl
+
 theorem reply_eq {R : Rd} {st : FState} (h : R.Agrees st) (I : st.Inv)
     (t : CliRead.Target) (b : ByteArray) (hb : reply R t = some b) :
     b = CliRead.reply (.ok st) t := by
@@ -173,5 +200,6 @@ theorem reply_eq {R : Rd} {st : FState} (h : R.Agrees st) (I : st.Inv)
 #print axioms source_eq
 #print axioms raw_eq
 #print axioms rawIn_eq
+#print axioms replyPaths_eq
 #print axioms reply_eq
 end Mochi.Foot.CliReadRd

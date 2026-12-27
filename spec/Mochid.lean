@@ -3929,6 +3929,13 @@ structure FootRuntime where
   never "not on main", which a later join can change, and never the snapshot or size
   causes. -/
   noBasis : IO.Ref (List Nat)
+  /-- This generation's live file paths, for `mochi show PATH`. The loaded route has had
+  this since `serveCliRead`; the footprint route is the one production runs and did not, so
+  it flattened all of main per request. A generation is immutable, so an entry made from it
+  stays right (`CliReadRd.replyPaths_eq`); only the generation it was made for is kept, and
+  it is paths rather than the tree record -- a few hundred kilobytes, not the thing
+  SPEED-tree-record-past warns against keeping resident. -/
+  cliPaths : IO.Ref (Option (Nat × Option (List (Nat × List String))))
 
 /-- The same flat-cache producer and writer. Its temporary graphs live in the
 existing bounded child; a failed transport takes the original producer. -/
@@ -5434,6 +5441,21 @@ def serveStatusRefsFoot (d : Daemon) (rid : Nat) (f : FootRuntime) (S : FootSnap
   discard <| IO.mapTask (fun _ => d.reading.modify (·.erase rid)) rT
   discard <| IO.wait rT
 
+/-- Flatten main's directory tree for THIS generation and keep it for as long as the
+generation lasts, so `mochi show PATH` stops paying for it per request.
+
+It says so in the journal for the same reason `conflicts items: built gen=` does: without a
+line, nothing can tell a memo that works from one that was quietly removed, and the gate
+that pins this counts these. -/
+def buildCliPaths (f : FootRuntime) (gen : Nat) (R : Mochi.Foot.Rd) :
+    IO (Option (List (Nat × List String))) := do
+  let t0 ← IO.monoMsNow
+  let fs := Mochi.Forge.Repo.files (Mochi.Foot.CliReadRd.source R)
+  let n := (fs.map (·.length)).getD 0
+  f.cliPaths.set (some (gen, fs))
+  logD s!"cli paths: built gen={gen} files={n} ms={(← IO.monoMsNow) - t0}"
+  return fs
+
 /-- HTTP parsing, authorization, admission and text rejection reuse the
 production shell's existing functions. -/
 def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit := do
@@ -5532,10 +5554,19 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
           let supported := match target with | .change _ => false | _ => true
           if supported then
             let rid ← beginReq d "cli-read" true
+            -- The flattening of main is a function of THIS generation, so build it once
+            -- and keep it for as long as the generation lasts. Entries are made only from
+            -- the generation they are stamped with, which is what `replyPaths_eq` asks.
+            let fs ← match target with
+              | .log _ => pure none
+              | _ => match ← f.cliPaths.get with
+                | some (gen, fs) =>
+                  if gen == P.gen then pure fs else buildCliPaths f P.gen D.reads
+                | none => buildCliPaths f P.gen D.reads
             serveFootWire d rid c (fun _ =>
               match target with
               | .log n => Mochi.Foot.LogAll.replyRd logJson n D.reads
-              | _ => (Mochi.Foot.CliReadRd.reply D.reads target).getD
+              | _ => (Mochi.Foot.CliReadRd.replyPaths D.reads fs target).getD
                   (responseB 404 "text/plain" "no readable file or change\n".toUTF8))
             endReq d rid h.target "answered"
             return
@@ -5895,7 +5926,7 @@ def serveFoot (args : List String) : IO UInt32 := do
     -- The first publication builds its table from saved; accept waits for it.
     -- Keeping another immutable copy here pins all boot line IDs after a merge.
     let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,packedKeys,rfl,none,← IO.mkRef [],← IO.mkRef saved,
-      objectPrefix,om,D.small.headIs,none,← IO.mkRef []⟩
+      objectPrefix,om,D.small.headIs,none,← IO.mkRef [],← IO.mkRef none⟩
     footprintPhase "runtime"
     let F := Mochi.Foot.AfterLookup.ops d.prov none objects lb reads
     let state := Mochi.Remote.DaemonReplyB.ready objects size lb reads
