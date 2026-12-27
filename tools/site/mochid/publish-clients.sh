@@ -21,6 +21,47 @@ put() { # put FILE NAME: FILE as $D/NAME with its .sha256, both by rename
   (cd "$(dirname "$1")" && sha256sum "$(basename "$1")" | sed "s/ .*/  $2/") > "$D/$2.sha256.tmp"
   mv -f "$1" "$D/$2"; chmod 644 "$D/$2.sha256.tmp"; mv -f "$D/$2.sha256.tmp" "$D/$2.sha256"
 }
+# A client built on NixOS CANNOT START ANYWHERE ELSE, and nothing used to notice.
+# Lean links the binary against the glibc in the store, so its ELF interpreter is
+# /nix/store/<hash>-glibc-<v>/lib/ld-linux-x86-64.so.2, a path that exists on this machine
+# and on no other Linux. The 2157 publish on 2026-12-26 shipped exactly that: aws-dev could
+# not start it and Legion stayed on 2146 until the lead patched the published file by hand.
+# Vibux is the host now, so every release from here has this defect unless it is undone.
+#
+# Only a store interpreter is touched; a client built on an ordinary Linux is left exactly
+# as it is. The binary is patched as the temporary COPY, before `put` renames it into place,
+# so a half-patched file is never reachable.
+#
+# What this does NOT fix: the glibc it was BUILT against. A client built here needs a host
+# glibc at least as new, whatever its interpreter says; aws-dev runs the 2157 one, and an
+# older distribution may still have to build from the published source.
+generic_elf() { # generic_elf FILE: make FILE startable off NixOS, or refuse to publish
+  interp=$(readelf -l "$1" 2>/dev/null |
+    sed -n 's/.*Requesting program interpreter: \(.*\)\]/\1/p' | head -1)
+  case "$interp" in
+    /nix/store/*) ;;
+    *) return 0 ;;   # already a generic interpreter, or not an ELF we touch
+  esac
+  case "$(uname -m)" in
+    x86_64) want=/lib64/ld-linux-x86-64.so.2 ;;
+    aarch64) want=/lib/ld-linux-aarch64.so.1 ;;
+    *) echo "publish-clients: a store interpreter on $(uname -m), and no generic path known \
+for it; not publishing a client that cannot start" >&2; exit 1 ;;
+  esac
+  # patchelf is not on this host's PATH; it is in the store like everything else.
+  pe=$(command -v patchelf 2>/dev/null || true)
+  [ -n "$pe" ] || pe=$(ls -d /nix/store/*-patchelf-*/bin/patchelf 2>/dev/null | head -1)
+  [ -n "$pe" ] || { echo "publish-clients: $1 wants the store interpreter $interp and there \
+is no patchelf to repoint it; not publishing a client that cannot start anywhere else" >&2
+    exit 1; }
+  "$pe" --set-interpreter "$want" --remove-rpath "$1"
+  now=$(readelf -l "$1" 2>/dev/null |
+    sed -n 's/.*Requesting program interpreter: \(.*\)\]/\1/p' | head -1)
+  [ "$now" = "$want" ] || { echo "publish-clients: repointing $1 left its interpreter as \
+'$now', not '$want'; not publishing it" >&2; exit 1; }
+  echo "publish-clients: repointed the interpreter of $(basename "$1") from $interp to $want"
+}
+
 if [ "$1" = --add ]; then
   plat=$2; v=$3
   case "$plat" in *[!a-z0-9_-]*|'') echo "publish-clients: bad platform '$plat'" >&2; exit 2;; esac
@@ -41,16 +82,21 @@ mv -f "$WWW/dl/install.sh.tmp" "$WWW/dl/install.sh"
 v=$("$BIN" version | sed -n 's/^mochi protocol \([0-9]*\)$/\1/p')
 [ -n "$v" ] || { echo "publish-clients: $BIN does not say its protocol (mochi version)" >&2; exit 1; }
 D=$WWW/dl/v$v; install -d -m 755 "$WWW/dl" "$D"
-cp "$BIN" "$D/mochi-linux-$(uname -m).tmp" && put "$D/mochi-linux-$(uname -m).tmp" "mochi-linux-$(uname -m)"
+cp "$BIN" "$D/mochi-linux-$(uname -m).tmp"
+generic_elf "$D/mochi-linux-$(uname -m).tmp"
+put "$D/mochi-linux-$(uname -m).tmp" "mochi-linux-$(uname -m)"
 tar czf "$D/src.tar.gz.tmp" --exclude=.lake --exclude=.mochi --exclude=__pycache__ -C "$SRC/" .
 put "$D/src.tar.gz.tmp" src.tar.gz
 # clients of other platforms were built from an older build: drop them before the new head
 # is written, so `mochi upgrade` there builds from this source (its check would refuse an
 # older binary) until deploy.sh adds that platform's client again
+dropped=
 for f in "$D"/mochi-*; do
   case "$f" in *.sha256|*.tmp|"$D/mochi-linux-$(uname -m)") continue;; esac
   [ -f "$f" ] || continue
-  rm -f "$f.sha256" "$f"; echo "publish-clients: dropped $(basename "$f") (an older build; deploy.sh adds it again)"
+  rm -f "$f.sha256" "$f"
+  dropped="$dropped $(basename "$f" | sed 's/^mochi-//')"
+  echo "publish-clients: dropped $(basename "$f") (an older build; deploy.sh adds it again)"
 done
 # the build the client says it is (deploy-from-mochi.sh stamps it; `mochi upgrade` fetches a newer one)
 b=$("$BIN" version --build 2>/dev/null | sed -n 's/^\([0-9][0-9]*\)$/\1/p')
@@ -58,3 +104,13 @@ b=$("$BIN" version --build 2>/dev/null | sed -n 's/^\([0-9][0-9]*\)$/\1/p')
 [ -z "$b" ] || { echo "$b" > "$D/head.tmp"; chmod 644 "$D/head.tmp"; mv -f "$D/head.tmp" "$D/head"; }
 echo "$v" > "$WWW/dl/version.tmp"; chmod 644 "$WWW/dl/version.tmp"; mv -f "$WWW/dl/version.tmp" "$WWW/dl/version"
 echo "published protocol $v build ${b:-?}: dl/v$v/mochi-linux-$(uname -m), dl/v$v/src.tar.gz; dl/version = $v"
+# Say it as the unfinished release it is. On 2026-12-26 the darwin-arm64 client was dropped
+# here, `mochi upgrade` on a Mac got a 404 for the rest of the day, and the one line above
+# read like a finished publish. A dropped platform is a release that is not done yet.
+if [ -n "$dropped" ]; then
+  echo "publish-clients: THIS RELEASE IS INCOMPLETE -- no client for:$dropped" >&2
+  echo "publish-clients: \`mochi upgrade\` on those platforms gets a 404 until each is added" >&2
+  for p in $dropped; do
+    echo "publish-clients:   build mochi there, then: publish-clients.sh --add $p $v < mochi" >&2
+  done
+fi

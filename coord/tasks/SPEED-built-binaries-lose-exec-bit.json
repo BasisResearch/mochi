@@ -1,0 +1,17 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-built-binaries-lose-exec-bit",
+  "state": "decide",
+  "owner": "lead",
+  "ord": 190330,
+  "crit": true,
+  "title": "Built binaries under spec/.lake/build/bin come back mode 644, and the mandatory pre-landing suite then fails at its second line with a message about the TREE",
+  "detail": "fastlane 2026-12-26, hit while running run_all.sh before landing the publish fix. It has happened to me before and is in my own notes, which is why it was recognised in a minute rather than debugged for an hour -- but nothing in the tree records it, so the next agent pays the hour.",
+  "what_it_looks_like": "run_all.sh prints its build banner and then, immediately:\n  FAIL: leanfacts did not build, and three regressions spawn it\nThe build did not fail. `lake build mochi mochid leanfacts` had just completed, and the file is there and whole -- 236 MB of it. What the gate tests is `[ ! -x \"$RG_LF\" ]`, and the mode was 644. The same message appears for a build that genuinely failed, so the gate's wording sends you to look at the tree, which is the wrong place.",
+  "the_evidence": "In one workspace, mode by build time:\n  mochi     19:06  755\n  mochid    19:07  755\n  confprof  00:40  644\n  cove-link 01:14  644\n  leanfacts 00:39  644\n  mogi      01:03  644\nEverything built in the last minutes keeps its bit; everything built earlier in the day has lost it. `chmod 755` restored all four and they run -- the bytes were never the problem.",
+  "what_is_not_yet_known": "WHICH command strips them. The candidates, none of them proved, are the workspace commands that rewrote this workspace between those builds: `mochi refresh`, the checkout a landing does, and `mochi build-cache get` (which places build outputs as clones and hard links). Mochi tracks file MODES as first-class tree data -- `doChmods`, the file-modes landings -- so a path that is both a tracked file and a build output is exactly where a mode could be reset to what the store says. `.lake` is meant to be outside the tree, so if that is the mechanism, something is treating it as inside.",
+  "why_it_is_worth_the_lead_deciding": "It is cheap to make it never mislead again, and there are two levels:\n  (a) the gate says which it is. `[ ! -x F ]` with F present and non-empty is 'built but not executable', not 'did not build'; one extra branch and the message names the mode and says chmod. That is a five-line change to run_all.sh and I can do it.\n  (b) whatever strips the bit stops stripping it. That needs the mechanism found first, and it may be a real defect in how a checkout or a build-cache placement treats paths under .lake -- which would also mean a build cache can hand a workspace a binary it cannot run.\nI have done neither: (a) is a change to the mandatory gate itself and (b) wants the mechanism. Both are small; the question is only whether (b) is urgent enough to interrupt the planning work.",
+  "cost_so_far": "One spurious red on a mandatory gate, and the gate's own message pointing at the tree instead of the mode. On a day when a transient was already mistaken for a verdict about the tree (SPEED-suite-verdict-sticky), a second message that says 'did not build' when the build was fine is worth more than it looks."
+ }
+]

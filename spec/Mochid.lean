@@ -2694,6 +2694,12 @@ def readFailureBytes (d : Daemon) (rid : Nat) (why : String) : IO ByteArray := d
 this workspace's status would not finish inside its read cap. The base may be conflicted \
 on main, or its basis may be larger than --status-basis-mb. Run `mochi refresh` on this \
 workspace to move it onto main; an operator can also raise --status-basis-mb.\n").toUTF8
+  if reason == "basis-read" then
+    return responseB 409 "text/plain"
+      (s!"no status basis for change {detail}, and reading this workspace's status without \
+one did not fit the read cap when it was tried. The base is conflicted on main, so it has \
+no single-side basis, and its whole view has to be read key by key. Run `mochi refresh` on \
+this workspace to move it onto main; an operator can also raise --read-soft-ms.\n").toUTF8
   if reason == "read-limit" then return responseB 413 "text/plain" "diff base exceeds the read limit\n".toUTF8
   if reason == "time" || reason == "memory" then
     return (busy s!"the read exceeded its {reason} cap\n").toByteArray
@@ -3929,6 +3935,18 @@ structure FootRuntime where
   never "not on main", which a later join can change, and never the snapshot or size
   causes. -/
   noBasis : IO.Ref (List Nat)
+  /-- Base changes whose whole-view status read did NOT fit the read budget: the fall-back
+  that `.ok none` takes when there is no basis, read key by key over every live file.
+  C31-R-status-nonhead-base (c), bounded. Refusing the fall-back outright was measured to
+  be wrong -- on this store it answers correctly in 12-20 s, so refusing at once would turn
+  a slow-but-working read into a refusal for every join-based workspace. What cannot work
+  is a read that does not fit: past `readSoftMs` the client already has its 503, nothing
+  computed after it can be delivered, and the read goes on holding a reading slot until
+  `readHardMs`, where the watchdog EXITS the daemon. So the first such read is bounded by
+  the budget that can still be delivered, and a base that did not fit is refused at once
+  thereafter -- on the same immutability `noBasis` rests on: a numbered change's view does
+  not change, so a read of it that did not fit will not fit next time. Bounded to 64. -/
+  noReadFit : IO.Ref (List Nat)
   /-- This generation's live file paths, for `mochi show PATH`. The loaded route has had
   this since `serveCliRead`; the footprint route is the one production runs and did not, so
   it flattened all of main per request. A generation is immutable, so an entry made from it
@@ -5626,12 +5644,68 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
                 endReq d rid h.target "answered"
                 return
               | .ok none =>
-                -- A conflicted numbered base has no single-side dictionary.
-                -- Share the original hard deadline. Oversize, cap and child
-                -- failures have already returned above. Never plan on the writer.
+                -- A conflicted numbered base has no single-side dictionary, so the whole
+                -- view is read key by key. C31-R-status-nonhead-base (c), BOUNDED: the
+                -- item's (c) refused this read outright, and that premise was measured
+                -- false -- it answers correctly in 12-20 s here (host, 2026-12-26), and
+                -- refusing at once would turn a slow-but-working read into a refusal for
+                -- every join-based workspace. What is wrong is not its cost but its
+                -- BUDGET. It was given the hard deadline, while `serveFootWire` answers
+                -- the client 503 at `readSoftMs` and then waits for the task anyway: past
+                -- the soft cap nothing computed can be delivered, the request keeps a
+                -- reading slot, and at `readHardMs` the watchdog exits the daemon. That is
+                -- the chain behind the two 1,801 s agent:status reads on ws=bfix2.
+                --
+                -- So the read gets the budget that can still be delivered, and a base
+                -- whose read did not fit it is refused at once thereafter. That rests on
+                -- the same immutability as `noBasis` above and nothing more: a numbered
+                -- change's view does not change, so a read of it that did not fit will not
+                -- fit again.
+                --
+                -- Two budgets bound it, and the second is the one that was missing. What
+                -- can be DELIVERED is `readSoftMs`, because that is when `serveFootWire`
+                -- gives the client its 503. What the DAEMON has is what is left before the
+                -- watchdog exits it: it fires on `now - r.t0 > readHardMs`, time since the
+                -- request ARRIVED, where `deadline` above hands the read a fresh
+                -- `readHardMs` from here -- so the deadline could sit past the point the
+                -- process is killed, which is how a read of this kind takes the daemon with
+                -- it. `ReplanDeadline.remaining` keeps that subtraction in one place
+                -- (`remaining_le`, `expired`), so a budget already spent reads as 0 rather
+                -- than wrapping into a huge one.
+                if (← f.noReadFit.get).contains n then
+                  logD s!"foot: no status basis for base={n}; refused rather than read the whole view \
+(the same read did not fit its budget for this base, and a numbered change's view does not change)"
+                  sendCloseB c (← readFailureBytes d rid s!"basis-read:{n}")
+                  d.reading.modify (·.erase rid)
+                  endReq d rid h.target "refused"
+                  return
+                let t0r ← IO.monoMsNow
+                -- the request's own arrival time, the watchdog's reference point
+                let arrived := ((← d.active.get)[rid]?).map (·.t0) |>.getD t0r
+                let budget := min d.L.readSoftMs
+                  (Mochi.Remote.ReplanDeadline.remaining arrived d.L.readHardMs t0r)
+                if budget == 0 then
+                  logD s!"foot: no status basis for base={n}; refused rather than read the whole view \
+(nothing of readSoftMs={d.L.readSoftMs} or readHardMs={d.L.readHardMs} is left to read it in)"
+                  sendCloseB c (← readFailureBytes d rid s!"basis-read:{n}")
+                  d.reading.modify (·.erase rid)
+                  endReq d rid h.target "refused"
+                  return
                 serveFootWire d rid c (fun _ => renderB rt
-                  (Mochi.Foot.IndexedConflictStatus.plan P.flat f.keys.get D.reads n j ws inp).reply) (some deadline)
-                endReq d rid h.target "answered"
+                  (Mochi.Foot.IndexedConflictStatus.plan P.flat f.keys.get D.reads n j ws inp).reply)
+                  (some (min deadline (t0r + budget)))
+                if (← IO.monoMsNow) - t0r ≥ budget then
+                  -- `serveFootWire` has already answered the client its 503 or its cap
+                  -- failure and called `noteReadFailure`, so this request delivered no
+                  -- status: the journal says refused, as every other read that ends that
+                  -- way does. Saying "answered" here is what made these reads look fine
+                  -- in the journal while costing 1,801 s each.
+                  logD s!"foot: the status read of base={n} did not fit its budget of {budget} ms; \
+refusing this base at once from now on (C31-R-status-nonhead-base (c))"
+                  f.noReadFit.modify fun ns => n :: (ns.filter (· != n)).take 63
+                  endReq d rid h.target "refused"
+                else
+                  endReq d rid h.target "answered"
                 return
         if let .agent (.conflicts json) _ := reqB then
           -- Each stage is forced and timed in IO, not left in the wire closure: a
@@ -5926,7 +6000,7 @@ def serveFoot (args : List String) : IO UInt32 := do
     -- The first publication builds its table from saved; accept waits for it.
     -- Keeping another immutable copy here pins all boot line IDs after a merge.
     let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,packedKeys,rfl,none,← IO.mkRef [],← IO.mkRef saved,
-      objectPrefix,om,D.small.headIs,none,← IO.mkRef [],← IO.mkRef none⟩
+      objectPrefix,om,D.small.headIs,none,← IO.mkRef [],← IO.mkRef [],← IO.mkRef none⟩
     footprintPhase "runtime"
     let F := Mochi.Foot.AfterLookup.ops d.prov none objects lb reads
     let state := Mochi.Remote.DaemonReplyB.ready objects size lb reads

@@ -113,15 +113,78 @@ echo "base 1 (clean):     ${OKLINE:-(the daemon recorded no request)}"
 echo "base $CONF (no basis): ${RESLINE:-(the daemon recorded no request)}"
 [ -n "$RESLINE" ] || fail "the daemon recorded no status request for the conflicted-base workspace"
 
+# (c) IS BOUNDED, NOT OUTRIGHT, so what follows asserts both of its directions rather
+# than "refused" alone. Refusing every no-basis status was the item's original (c), and
+# host measured its premise false on 2026-12-26: the fall-back answers CORRECTLY in
+# 12-20 s on this store, so refusing at once would turn a slow-but-working read into a
+# refusal for every join-based workspace. What cannot work is a read that does not fit
+# its budget -- past `readSoftMs` the client already has its 503, nothing computed after
+# it can be delivered, and the read holds a reading slot until `readHardMs`, where the
+# watchdog EXITS the daemon. So: it is answered when the budget fits it, and refused when
+# it does not. Neither assertion below depends on how long the read takes, which is what
+# keeps this fixture machine-independent.
 case "$RESLINE" in *outcome=refused*)
-  echo "ok: a status with no obtainable basis is refused at once, not read around"; exit 0 ;;
+  fail "with the default budget the no-basis status was refused; bounded (c) must still
+  answer a read that fits, or every join-based workspace loses its status" ;;
 esac
-case "$RESLINE" in *"path=/api/v1"*)
-  echo "REPRODUCED: with no basis for base $CONF the client falls back to /api/v1, and the full"
-  echo "  route answers it from the key-by-key read of every live file instead of refusing at"
-  echo "  once -- the chain that spent two 30-minute read caps on ws=bfix2."
-  echo "  (base 1, on the same store and the same command, went by $(echo "$OKLINE" | sed 's/.*path=//;s/ .*//').)"
+case "$RESLINE" in *"path=/api/v1"*) ;; *)
+  echo "ok: a status with no obtainable basis no longer falls back to /api/v1"; exit 0 ;;
+esac
+echo "ok: with the whole budget, the no-basis read still answers (bounded (c) keeps it)"
+
+# the same request with NO budget to read in. `readSoftMs=0` leaves `min readSoftMs
+# (remaining ...)` at 0, which is the one case the route can decide before reading:
+# refuse at once, naming the base, rather than start a read whose answer cannot be
+# delivered. Deterministic -- it does not depend on the read being slow.
+restart() { # restart EXTRA-FLAGS...
+  kill "$SPID" 2>/dev/null; wait "$SPID" 2>/dev/null; SPID=
+  # wait for the old daemon to stop answering FIRST: poll the port and the dying one
+  # answers, so readiness passes before the new daemon has bound anything
+  i=0
+  while [ $i -lt 600 ] && curl -s -o /dev/null --max-time 1 "$URL/api" 2>/dev/null; do i=$((i+1)); sleep 0.1; done
+  : > "$T/daemon.log"
+  # from the STORE, not whatever directory the caller is in by now
+  (cd "$T/S" && exec "$D" serve --port "$PORT" --token-file "$T/token" --hot --footprint "$@") >> "$T/daemon.log" 2>&1 & SPID=$!
+  # and wait on the LOG, not the port, for the same reason
+  i=0
+  while [ $i -lt 600 ]; do grep -aq "ready on" "$T/daemon.log" 2>/dev/null && break; i=$((i+1)); sleep 0.1; done
+  grep -aq "ready on" "$T/daemon.log" 2>/dev/null || { echo "setup: the daemon did not come up with $*"; tail -5 "$T/daemon.log"; exit 2; }
+}
+restart --read-soft-ms 0
+$M workspace status res --remote "$URL" >/dev/null 2>&1   # refused: that is the point
+NOBUDGET=$(grep -a "kind=agent:status ws=res " "$T/daemon.log" | tail -1)
+echo "no budget:          ${NOBUDGET:-(the daemon recorded no request)}"
+[ -n "$NOBUDGET" ] || fail "the daemon recorded no status request with --read-soft-ms 0"
+case "$NOBUDGET" in *outcome=refused*) ;; *)
+  echo "REPRODUCED: with no budget left to read it in, the no-basis status was not refused;"
+  echo "  it was served from the key-by-key read of every live file, which is the chain that"
+  echo "  spent two 30-minute read caps on ws=bfix2 and can end in the hard-cap daemon exit."
   exit 1 ;;
 esac
-echo "ok: a status with no obtainable basis no longer falls back to /api/v1"
+grep -aq "no status basis for base=$CONF; refused rather than read the whole view" "$T/daemon.log" \
+  || fail "the refusal did not name the base it was for"
+echo "ok: with no budget to read it in, the status is refused at once and names base $CONF"
+
+# A base whose read did NOT fit is refused from then on, which is what stops a parked
+# workspace paying for the same unfinishable read on every status (ws=bfix2 paid it
+# twice at 1,801 s). One millisecond cannot fit a child spawn, so the first read here
+# does not fit and the second is decided without reading at all.
+restart --read-soft-ms 1
+$M workspace status res --remote "$URL" >/dev/null 2>&1
+FIRST=$(grep -a "kind=agent:status ws=res " "$T/daemon.log" | tail -1)
+$M workspace status res --remote "$URL" >/dev/null 2>&1
+SECOND=$(grep -a "kind=agent:status ws=res " "$T/daemon.log" | tail -1)
+echo "1 ms budget, first: ${FIRST:-(none)}"
+echo "1 ms budget, again: ${SECOND:-(none)}"
+case "$FIRST$SECOND" in *outcome=refused*) ;; *)
+  fail "a read that cannot fit its budget was journalled as answered; that is how these
+  reads looked fine in the journal while costing 1,801 s each" ;;
+esac
+grep -aq "did not fit its budget of" "$T/daemon.log" \
+  || fail "the daemon did not record that the read missed its budget"
+case "$SECOND" in *outcome=refused*) ;; *)
+  fail "the second status of a base whose read did not fit was not refused at once; the
+  memo that makes a parked workspace stop paying for it is not holding" ;;
+esac
+echo "ok: a base whose read did not fit is refused at once on the next status"
 exit 0
