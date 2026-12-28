@@ -1512,6 +1512,17 @@ def projectIdOf (url : String) (limit : Array String := #[]) : IO (Option String
     return some t
   | .error _ => return none
 
+/-- C31-R-stale-base-tree: `main`'s head number, from one cheap read (`URL/api/cli/log-all/1`,
+about 20 ms on this fleet). Used to decide whether a land needs a refresh first, so a workspace
+already at head pays only this read and never the refresh. `none` when the server does not
+answer or the reply does not start with a number, and `none` always means "do not interfere". -/
+def headNumberOf (url : String) (limit : Array String := #[]) : IO (Option Nat) := do
+  match ← forgeGet s!"{url}/api/cli/log-all/1" limit with
+  | .ok b =>
+    let t := ((String.fromUTF8? b).getD "").trimAscii.toString
+    pure ((t.splitOn " ").head?.bind String.toNat?)
+  | .error _ => pure none
+
 /-- The CLI read endpoints can return arbitrary file bytes. Keep stdout binary;
 curl's negotiated HTTP content decoding does not change the response body. -/
 def forgeGetB (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) := do
@@ -2276,6 +2287,35 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
   let beforeModes ← match cmd with
     | .wsNew ws .. | .wsView ws _ | .refresh ws .. => readModes (Mochi.Impl.Agent.wsDir ws)
     | _ => pure ""
+  -- C31-R-stale-base-tree: a land from a base BEHIND head produces a forked change whose own
+  -- TREE carries the base's copies of paths the workspace never touched -- that tree is what the
+  -- statement gate reads, and it is what turned 2189 red over four theorems in three files the
+  -- workspace never opened. Main's head is never damaged (the auto-join merges both lanes), so
+  -- the fix is not about the head: it is that the landed change's tree must be head's tree plus
+  -- this workspace's own edits.
+  --
+  -- Refreshing first produces exactly that, measured: refresh keeps the workspace's edit, brings
+  -- the untouched paths from head, and the land then makes ONE change whose tree is correct, with
+  -- no fork and no join (recorded on the board item with the numbers).
+  --
+  -- Done HERE because this is the only place every remote agent command passes through, and done
+  -- CONDITIONALLY because refresh plans in 30-45 s on this fleet: a workspace already at head
+  -- pays one ~20 ms head read and nothing else. It must also run BEFORE `agentInputB` reads the
+  -- workspace, or the files sent would still be the stale ones.
+  -- MOCHI_LAND_REFRESH=0 turns it off.
+  if let .land lws _ _ _ _ := cmd then
+    if !lws.contains '/' && (← IO.getEnv "MOCHI_LAND_REFRESH") != some "0" then
+      let dir := Mochi.Impl.Agent.wsDir lws
+      let base0 ← readOrEmpty (Mochi.Impl.Agent.baseFile dir)
+      let baseN := ((String.fromUTF8? ⟨base0.toArray⟩).getD "").trimAscii.toString
+      if let some head ← headNumberOf url (← statusLimit none) then
+        -- Only a NUMBERED base can be compared; anything else is left exactly as it was.
+        if let some n := baseN.toNat? then
+          if n != head then
+            (← IO.getStderr).putStr s!"mochi: ws/{lws} is based on {n} and main is at {head}; refreshing before the land so the landed change's tree is head's plus your edits (MOCHI_LAND_REFRESH=0 turns this off)\n"
+            unless ← refreshForResolve url lws do
+              (← IO.getStderr).putStr s!"mochi: the refresh did not finish, so nothing was sent; settle ws/{lws} with mochi refresh and mochi resolve, then land again\n"
+              return 3
   -- C31-G5: files as byte arrays and the request written into one buffer
   -- (`encodeAgentB_eq`: the bytes of `encodeReq (.agent cmd inp.toInput)`)
   let inp ← match cmd with

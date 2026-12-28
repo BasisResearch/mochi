@@ -1105,7 +1105,7 @@ theorem ws_part : PartSound2 isWs needWs planWsF := by
           | nil =>
             rw [daemon_rest prov rows now _ inp o l st (.inr hon0)]
             simp only [planWsF, readFrontier_eq hR, hf, hs, hv, checkoutV_eq,
-              restActions, headWorkspaceOnK]
+              restActions, headWorkspaceOnK, headCheckoutOf]
           | cons g gs =>
             simp only [planWsF, readFrontier_eq hR, hf]
             exact reloadPlan_eq hl prov rows now _ F

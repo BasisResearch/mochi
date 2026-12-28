@@ -2672,13 +2672,27 @@ def resolveExtra (now : Nat) (ws : String) (ids : List String) (st : FState) (S 
 
 /-! ## Running a command -/
 
+/-- The checkout a single-head frontier gets: head change `f`, recorded as the base.
+
+ONE implementation. This exact line stood in SIX places -- `headWorkspace`, `headWorkspaceOn`,
+`headWorkspaceOnK`, `headWorkspaceT` and twice more inside `MergeOn` -- so the decision it
+encodes was six decisions. That decision is the one behind C31-R-stale-base-tree: `--base head`
+records a NUMBERED base (`.change f`), which is why `baseOn`'s numbered arm returns
+`(some n, true)` unconditionally and why the "main has moved" guard, duplicated about sixty
+times, is unreachable in production. Changing what a head checkout records is now a one-line
+change here instead of six. -/
+def headCheckoutOf (inp : Input) (json : Bool) (n : String) (st : FState) (f : ChangeId) :
+    List Action :=
+  checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f)
+
 /-- A workspace on the head. With one head change `f`, it is based on `f`.
 With several, `merge-heads` first lands a change with no content of its own on
 all of them (conflicted or not), and the workspace is based on it, so it lands
 like any other: never refused, even if `main` moves. -/
+
 def headWorkspace (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState) : List Action :=
   match st.frontier with
-  | [f] => checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f)
+  | [f] => headCheckoutOf inp json n st f
   | _ =>
     let cid := st.nextChange
     let a1 := Fast.run (.mergeHeads n "merge heads") o l []

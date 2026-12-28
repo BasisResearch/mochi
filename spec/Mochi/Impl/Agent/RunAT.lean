@@ -213,7 +213,7 @@ them. -/
 def headWorkspaceT (inp : Input) (json : Bool) (n : String) (o l : Thunk Bytes) (st : FState) :
     List Action :=
   match st.frontier with
-  | [f] => checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f)
+  | [f] => headCheckoutOf inp json n st f
   | _ => headWorkspace inp json n o.get l.get st
 
 theorem headWorkspaceT_eq (inp : Input) (json : Bool) (n : String) (o l : Thunk Bytes)

@@ -28,7 +28,7 @@ theorem wsNew_head_actions (name : String) (j : Bool) (inp : Input) (o l : Bytes
     runAOn (.wsNew name none j) inp o l st
       = checkoutActs inp.now j name st (st.changeView f) (wsDir name) (.change f) := by
   simp only [runAOn, ACmd.json, hn, hf, hb, Bool.not_true, Bool.false_eq_true, Bool.or_self,
-    ↓reduceIte, headWorkspace, hfr]
+    ↓reduceIte, headWorkspace, headCheckoutOf, hfr]
 
 /-- So every byte of that head's checkout is written, by `checkout_writes`. -/
 theorem wsNew_head_writes (name : String) (j : Bool) (inp : Input) (o l : Bytes)

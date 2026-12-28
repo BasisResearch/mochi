@@ -438,7 +438,7 @@ theorem runAOnF_wsNew (n : String) (json : Bool) (inp : Input) (o l : Bytes) (st
 theorem headWorkspace_one (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState)
     (f : ChangeId) (hf : st.frontier = [f]) :
     headWorkspace inp json n o l st = checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f) := by
-  unfold headWorkspace; rw [hf]
+  unfold headWorkspace headCheckoutOf; rw [hf]
 
 /-- **`planOnB` is `planOn` with the reply rendered by `renderB`.** -/
 theorem planOnB_eq (now : Nat) (rt : Http.Route) (req : Req) (S : Snap) :

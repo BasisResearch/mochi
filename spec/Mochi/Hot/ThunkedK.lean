@@ -199,7 +199,7 @@ def runAOnHK (cmd : ACmd) (inp : Input) (o l : Thunk Bytes) (st : FState) : List
 
 def headWorkspaceOnK (inp : Input) (json : Bool) (n : String) (o l : Thunk Bytes) (st : FState) : List Action :=
   match st.frontier with
-  | [f] => checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f)
+  | [f] => headCheckoutOf inp json n st f
   | _ =>
     let cid := st.nextChange
     let a1 := mergeHeadsOn st n "merge heads"

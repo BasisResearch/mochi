@@ -29,7 +29,7 @@ theorem run_mergeHeads_on {o l : Bytes} {st : FState} (h : FState.load o l = .ok
 /-- `headWorkspace` without reloading the store. -/
 def headWorkspaceOn (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState) : List Action :=
   match st.frontier with
-  | [f] => checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f)
+  | [f] => headCheckoutOf inp json n st f
   | _ =>
     let cid := st.nextChange
     let a1 := mergeHeadsOn st n "merge heads"
@@ -49,7 +49,7 @@ theorem headWorkspaceOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .o
   rw [run_mergeHeads_on h]
   have rest : ∀ (fr : List ChangeId), (∀ f, fr ≠ [f]) →
       (match fr with
-        | [f] => checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f)
+        | [f] => headCheckoutOf inp json n st f
         | _ =>
           let cid := st.nextChange
           let a1 := mergeHeadsOn st n "merge heads"
@@ -63,7 +63,7 @@ theorem headWorkspaceOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .o
             | .error e => failA json e
             | .ok st1 => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))) =
       (match fr with
-        | [f] => checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f)
+        | [f] => headCheckoutOf inp json n st f
         | _ =>
           let cid := st.nextChange
           let a1 := mergeHeadsOn st n "merge heads"
