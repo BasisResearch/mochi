@@ -48,28 +48,50 @@ $M workspace new mine --base "$N0" >/dev/null 2>&1 || fail_setup "workspace new 
 printf 'A2\n' > ws/mine/a.txt
 LAND=$($M land --agent mine --intent "change a only, from a base behind head" mine 2>&1)
 N2=$(printf '%s\n' "$LAND" | grep -oE 'change [0-9]+ landed' | grep -oE '[0-9]+' | head -1)
-[ -n "$N2" ] || { printf '%s\n' "$LAND" | tail -3; fail_setup "the stale land did not report a landed change"; }
 
 rc=0
 
-# 1. The tree AT the landed change must not revert a file the workspace never touched.
-$M workspace new at2 --base "$N2" >/dev/null 2>&1 || fail_setup "cannot check out change $N2"
-GOT=$(cat "ws/at2/b.txt" 2>/dev/null)
-if [ "$GOT" = "B2-newer" ]; then
-  echo "ok: the tree at change $N2 keeps b.txt as lane one left it"
+# EITHER acceptable end state counts as fixed. The contract is "a land from a base behind head
+# does not silently produce a tree that reverts an untouched file", and there are two honest
+# ways to meet it, so the test must not hard-code one:
+#   (a) the land REFUSES, and refreshing then landing gives a correct tree; or
+#   (b) the land SUCCEEDS onto head, and its own tree is already correct.
+# Written this way because the likely fix (making `headWorkspaceOn` record `.head st.frontier`
+# so the existing, currently unreachable "main has moved" guard goes live) produces (a), and an
+# earlier draft of this test asserted "the land reports staleness" -- which would have hit its
+# own setup-failure path once that fix landed, i.e. gone red on a correct fix.
+if [ -z "$N2" ]; then
+  # (a) refused. The refusal has to be actionable: it must name the remedy, and the remedy
+  # must then work while KEEPING the edit.
+  if printf '%s\n' "$LAND" | grep -qiE 'refresh|stale|conflict|behind|has moved'; then
+    echo "ok: the land from a base behind head refused rather than forking silently"
+  else
+    echo "FAIL: the land produced no change and said nothing actionable:"
+    printf '%s\n' "$LAND" | sed 's/^/      /' | tail -3
+    rc=1
+  fi
+  $M refresh mine >/dev/null 2>&1 || { echo "FAIL: refresh after the refusal failed"; rc=1; }
+  if [ "$(cat ws/mine/a.txt 2>/dev/null)" != "A2" ]; then
+    echo "FAIL: refresh lost the workspace's edit to a.txt"; rc=1
+  fi
+  LAND2=$($M land --agent mine --intent "change a only, after refresh" mine 2>&1)
+  N2=$(printf '%s\n' "$LAND2" | grep -oE 'change [0-9]+ landed' | grep -oE '[0-9]+' | head -1)
+  [ -n "$N2" ] || { printf '%s\n' "$LAND2" | tail -3; echo "FAIL: still cannot land after refresh"; rc=1; }
 else
-  echo "FAIL: the tree at change $N2 has b.txt='$GOT', expected 'B2-newer'"
-  echo "      a land from a base behind head published its base's copy of a file it never opened"
-  rc=1
+  echo "note: the land succeeded; then its own tree must already be correct"
 fi
 
-# 2. And it must not call that clean. A stale or conflicted flag, or a refusal, is the contract.
-if printf '%s\n' "$LAND" | grep -qiE 'stale|conflict|behind|refus'; then
-  echo "ok: the land reported the stale base"
-else
-  echo "FAIL: the land from a base behind head reported no staleness; it said:"
-  printf '%s\n' "$LAND" | sed 's/^/      /' | tail -3
-  rc=1
+# The tree AT the landed change must not revert a file the workspace never touched.
+if [ -n "$N2" ]; then
+  $M workspace new at2 --base "$N2" >/dev/null 2>&1 || fail_setup "cannot check out change $N2"
+  GOT=$(cat "ws/at2/b.txt" 2>/dev/null)
+  if [ "$GOT" = "B2-newer" ]; then
+    echo "ok: the tree at change $N2 keeps b.txt as lane one left it"
+  else
+    echo "FAIL: the tree at change $N2 has b.txt='$GOT', expected 'B2-newer'"
+    echo "      a land from a base behind head published its base's copy of a file it never opened"
+    rc=1
+  fi
 fi
 
 # Main's head is NOT the bug: the auto-join merges both lanes correctly. Asserted so that a

@@ -1959,6 +1959,26 @@ theorem modeStep_of_none (st : FState) (acts : List Action) (inp : Input) (ag it
   · simp [landingModes, modeOpsForInput, h, editedModes_nil, modeChange]
   · rfl
 
+/-- `landWith` for a landing that also sets modes: its store part is the FOLDED change, so
+the whole landing is one numbered change. Beside `landWith`. -/
+def landWithFolded (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let pr := p4Files o l inp.files on
+  let sa := landStoreFolded o l pr.1 dir ag it rd on cid ms
+  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
+  let d2 := (⟨o, l⟩ : Disk).performAll sa
+  noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
+
+/-- `landWithP` folded, for `landCheckedF`. -/
+def landWithPFolded (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) (pr : List (List String × Bytes) × List (List String × String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let sa := landStoreFolded o l pr.1 dir ag it rd on cid ms
+  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
+  let d2 := (⟨o, l⟩ : Disk).performAll sa
+  noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
+
 /-- `landWith`, made only if a retry of it would find it: otherwise refused
 (no batch). Checked for every landing, P4's included (D17: `priorLanding` finds a
 landing P4 rewrote by the rewrite on the state before it; the check gives that
@@ -2090,6 +2110,20 @@ theorem run_merge_error {o l : Bytes} {e : String} (h : FState.load o l = .error
   simp only [Fast.run, h]
 
 /-- `landStore` on the loaded state. -/
+def landStoreOnFolded (o l : Bytes) (st : FState) (files : List (List String × Bytes))
+    (dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let a1 := snapOnFolded st files on ag it rd ms
+  if !snapAppends a1 then a1 else
+  a1 ++ (if on.isSome then
+    match afterOn st a1 with
+    | some (.ok st1) => mergeOn st1 cid
+    | some (.error e) => [.err (e ++ "\n")]
+    | none =>
+      let d1 := (⟨o, l⟩ : Disk).performAll a1
+      Fast.run (.merge cid) d1.objs d1.log []
+  else [])
+
 def landStoreOn (o l : Bytes) (st : FState) (files : List (List String × Bytes)) (dir ag it : String)
     (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) : List Action :=
   let a1 := snapOn st files on ag it rd
@@ -2137,6 +2171,21 @@ theorem reportData_on {o l : Bytes} {st : FState} (h : FState.load o l = .ok st)
     reportData o l cid = reportDataOn st cid := by
   simp only [reportData, h]
 
+/-- `landWithOn` folded, for `landCheckedOn`. -/
+def landWithOnFolded (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState)
+    (dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat)
+    (pr : List (List String × Bytes) × List (List String × String))
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let sa := landStoreOnFolded o l st pr.1 dir ag it rd on cid ms
+  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
+  match afterOn st sa with
+  | some (.ok st2) => noOut json sa ++ landReplyOf inp json ws dir cid extra pr.2 false (reportDataOn st2 cid)
+  | some (.error e) => noOut json sa ++ landReplyOf inp json ws dir cid extra pr.2 false (.error e)
+  | none =>
+    let d2 := (⟨o, l⟩ : Disk).performAll sa
+    noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
+
 /-- `landWithP` on the loaded state (with P4's result `pr` given). -/
 def landWithOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (dir ag it : String)
     (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
@@ -2150,6 +2199,25 @@ def landWithOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSt
   | none =>
     let d2 := (⟨o, l⟩ : Disk).performAll sa
     noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
+
+/-- The folded twin of `landStoreOn_eq`. -/
+theorem landStoreOnFolded_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok st)
+    (files : List (List String × Bytes)) (dir ag it : String) (rd : List (List String))
+    (on : Option ChangeId) (cid : ChangeId) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    landStoreOnFolded o l st files dir ag it rd on cid ms
+      = landStoreFolded o l files dir ag it rd on cid ms := by
+  unfold landStoreOnFolded landStoreFolded
+  rw [h]
+  dsimp only
+  split
+  · rfl
+  · congr 1
+    split
+    · split
+      · next st1 ha => rw [run_merge_on (afterOn_load h ha)]
+      · next e ha => rw [run_merge_error (afterOn_load h ha)]
+      · rfl
+    · rfl
 
 theorem landWithOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) (inp : Input) (json : Bool)
     (ws dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
@@ -2190,13 +2258,31 @@ def landCheckedOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : 
       | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
   | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed"
 
+/-- The folded twin of `landWithOn_eq`. -/
+theorem landWithOnFolded_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok st)
+    (inp : Input) (json : Bool) (ws dir ag it : String) (rd : List (List String))
+    (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat)
+    (pr : List (List String × Bytes) × List (List String × String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    landWithOnFolded inp json ws o l st dir ag it rd on cid extra pr ms
+      = landWithPFolded inp json ws o l dir ag it rd on cid extra pr ms := by
+  unfold landWithOnFolded landWithPFolded
+  rw [landStoreOnFolded_eq h]
+  dsimp only
+  split
+  · rfl
+  · split
+    · next st2 ha => simp only [landReply, reportData, afterOn_load h ha]
+    · next e ha => simp only [landReply, reportData, afterOn_load h ha]
+    · rfl
+
 theorem landCheckedOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) (inp : Input) (json : Bool)
     (ws dir ag it : String) (rd : List (List String)) (b : Base) (on : Option ChangeId) (cid : ChangeId)
     (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) :
     landCheckedOn inp json ws o l st dir ag it rd b on cid extra = landChecked inp json ws o l st dir ag it rd b on cid extra := by
   rw [landChecked_eq_landCheckedF]
   unfold landCheckedOn landCheckedF
-  simp only [p4Files_on h, landWithOn_eq h]
+  simp only [p4Files_on h, landWithOn_eq h, landWithOnFolded_eq h]
 
 /-- C15b: the build-graph reads of a landing on base `on` with read set `rd`:
 the import closure, in Lake's graph `WS/.mochi/imports`, of the Lean files the
