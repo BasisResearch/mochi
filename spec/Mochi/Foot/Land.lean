@@ -396,6 +396,22 @@ def landWithOnF (replyF : LandReplyF) (inp : Input) (json : Bool) (ws : String) 
     let d2 := (⟨o.get, l.get⟩ : Disk).performAll sa
     noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
 
+/-- `landWithOnF` for a landing that also sets modes: its store part is the
+folded change, so the whole landing is one numbered change. -/
+def landWithOnFFolded (replyF : LandReplyF) (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes)
+    (F : FState) (dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (extra : FState → List (Change R) → Change R → Report → List Action × List (String × Forge.Json.J) × Nat)
+    (pr : WorkspaceB × List (List String × String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let sa := landStoreOnKGFolded none o l F pr.1 dir ag it rd on cid ms
+  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
+  match afterOn F sa with
+  | some (.ok F2) => noOut json sa ++
+      replyF (Rd.ofState F2) inp json ws dir cid extra pr.2 false (reportDataOnH F2 (HotIx.build F2) cid)
+  | some (.error e) => noOut json sa ++ landReplyOf inp json ws dir cid extra pr.2 false (.error e)
+  | none =>
+    let d2 := (⟨o.get, l.get⟩ : Disk).performAll sa
+    noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
+
 /-- `landCheckedOnHKG` on a footprint. -/
 def landCheckedOnF (replyF : LandReplyF) (inp : Input) (files : WorkspaceB) (json : Bool) (ws : String)
     (o l : Thunk Bytes) (F : FState) (dir ag it : String) (rd : List (List String)) (b : Base)

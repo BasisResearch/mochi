@@ -312,6 +312,21 @@ def landWithOnHKR (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) 
     let d2 := (⟨o.get, l.get⟩ : Disk).performAll sa
     noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
 
+/-- `landWithOnHKR` for a landing that also sets modes: its store part is the
+folded change, so the whole landing is one numbered change. -/
+def landWithOnHKRFolded (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) (extra extraH : Extra)
+    (pr : List (List String × Bytes) × List (List String × String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let sa := landStoreOnKFolded o l st pr.1 dir ag it rd on cid ms
+  if !snapAppends (sa.take 3) then noOut json sa ++ failA json (errText sa) else
+  match afterOn st sa with
+  | some (.ok st2) => noOut json sa ++ landReplyOfO inp json ws dir cid extraH pr.2 false
+      (reportDataOnH st2 (HotIx.build st2) cid)
+  | some (.error e) => noOut json sa ++ landReplyOf inp json ws dir cid extra pr.2 false (.error e)
+  | none =>
+    let d2 := (⟨o.get, l.get⟩ : Disk).performAll sa
+    noOut json sa ++ landReply inp json ws dir cid extra pr.2 false d2.objs d2.log
+
 theorem landWithOnHKR_eq (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState)
     (dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) (extra extraH : Extra)
     (pr : List (List String × Bytes) × List (List String × String))
