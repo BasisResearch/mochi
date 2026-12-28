@@ -10,6 +10,23 @@ open Mochi.Forge Mochi.Forge.Json
 def scan {α : Type} (R : Rd) (f : Change Mochi.Impl.R → Option α) : List α :=
   R.storeOrder.toList.filterMap fun i => (R.obj i).bind fun o => f (Mochi.Forge.Thin.expandT o)
 
+/-- Reject on the stored id BEFORE expanding. `scan` applies `f` to
+`expandT o`, so every change in the store has its whole edit list mapped and
+allocated before `f` is allowed to say it wanted none of them. A predicate
+that rejects on the id alone -- which is what the landing report's ancestor
+test is, and it rejects nearly every change in the store, since a landing's
+base is usually near the head -- still paid for all of them. -/
+def scanOn {α : Type} (R : Rd) (keep : ChangeId → Bool) (f : Change Mochi.Impl.R → Option α) :
+    List α :=
+  R.storeOrder.toList.filterMap fun i => (R.obj i).bind fun o =>
+    if keep o.id then f (Mochi.Forge.Thin.expandT o) else none
+
+theorem scanOn_eq {α : Type} (R : Rd) (keep : ChangeId → Bool)
+    (f : Change Mochi.Impl.R → Option α) :
+    scanOn R keep f = scan R (fun c => if keep c.id then f c else none) := by
+  unfold scanOn scan
+  congr 1
+
 theorem scan_eq {α : Type} (R : Rd) (f : Change Mochi.Impl.R → Option α) :
     scan R f = (store R).filterMap f := by
   simp only [scan, store, List.filterMap_filterMap]
@@ -65,6 +82,23 @@ theorem findScan_eq (R : Rd) (p : Change Mochi.Impl.R → Bool) :
 def edges (R : Rd) : List (ChangeId × ChangeId) := flatScan R fun c => c.deps.map (c.id, ·)
 
 theorem edges_eq (R : Rd) : edges R = depPairs (store R) := flatScan_eq R _
+
+/-- The same dep edges, read straight off the compact objects. `edges` goes
+through `flatScan`, so every change in the store is put through `expandT`,
+which maps its whole edit list -- all of it discarded, because only `deps` and
+`id` are read off the result. The dep edges are wanted on about ten paths (the
+conflicts stream, resolve, dropped-edit queries, file-at, the cold rows and
+the landing report's staleness), and each of them paid for that. -/
+def depEdges (R : Rd) : List (ChangeId × ChangeId) :=
+  R.storeOrder.toList.flatMap fun i => match R.obj i with
+    | none => []
+    | some o => o.deps.map (o.id, ·)
+
+theorem depEdges_eq (R : Rd) : depEdges R = edges R := by
+  unfold depEdges edges flatScan
+  congr 1
+
+@[csimp] theorem edges_eq_dep : @edges = @depEdges := funext fun R => (depEdges_eq R).symm
 
 def agent (R : Rd) (i : ChangeId) : String :=
   ((findScan R (·.id == i)).map (·.info.agent)).getD ""

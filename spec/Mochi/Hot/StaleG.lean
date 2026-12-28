@@ -287,4 +287,44 @@ theorem lastRowX_eq {d rd : Cli.Disk} (h : Twin d rd) {st : FState} (hl : FState
     have hc := changeOf_some I ho
     simp only [hc, Forge.Thin.expandT_eq st o, staleHT_eq h hl hX hlast hc, keys_thin]
 
+/-! ## The narrow that needs no cut on `main` -/
+
+/-- The stale witnesses of `c` from the read keys' writers, with ancestors
+rejected by reachability over `es` rather than by a position on `main`. -/
+def staleIxG (get : ChangeId → Option (Change R)) (ix : Path → List ChangeId)
+    (es : List (ChangeId × ChangeId)) (fuel : Nat) (M : List ChangeId)
+    (spos : ChangeId → Nat) (c : Change R) : List (ChangeId × List Path) :=
+  let q := sidePast (adjOf es) fuel c.id
+  let main := Std.HashSet.ofList M
+  staleByG get ix (fun i => main.contains i && !decide (i = c.id) && !sideHas es q i) spos c
+
+/-- **The index narrow is the scanning fallback's answer**, for any store and
+any `main`: no `Based` hypothesis, so no causal cut. -/
+theorem staleIxG_eq {S : List (Change R)} {M : List ChangeId} {c : Change R}
+    {get : ChangeId → Option (Change R)} {ix : Path → List ChangeId}
+    {es : List (ChangeId × ChangeId)} {fuel : Nat} {spos : ChangeId → Nat}
+    (hget : ∀ i c', get i = some c' ↔ c' ∈ S ∧ c'.id = i)
+    (hix : ∀ p i, i ∈ ix p ↔ ∃ c' ∈ S, c'.id = i ∧ p ∈ c'.writes)
+    (hes : es = depPairs S)
+    (hspos : S.Pairwise (fun a b => spos a.id < spos b.id)) :
+    staleIxG get ix es fuel M spos c = staleByF S M c := by
+  rw [staleByF_filter]
+  unfold staleIxG
+  dsimp only
+  rw [staleByG_eq _ hget hix hspos]
+  have hQ : (fun c' : Change R => (Std.HashSet.ofList M).contains c'.id &&
+        !decide (c'.id = c.id) && !sideHas es (sidePast (adjOf es) fuel c.id) c'.id)
+      = (fun c' : Change R => decide (c'.id ∈ M) && decide (c'.id ≠ c.id) &&
+          !reachB (depPairs S) c.id c'.id) := by
+    funext c'
+    have hm : (Std.HashSet.ofList M).contains c'.id = decide (c'.id ∈ M) := by
+      rw [Std.HashSet.contains_ofList]
+      exact Bool.eq_iff_iff.2 (by simp)
+    have hr : sideHas es (sidePast (adjOf es) fuel c.id) c'.id
+        = reachB (depPairs S) c.id c'.id := by
+      rw [sideHas_eq, reachA_eq, hes]
+    rw [hm, hr]
+    simp only [ne_eq, decide_not]
+  rw [hQ]
+
 end Mochi.Impl.Agent

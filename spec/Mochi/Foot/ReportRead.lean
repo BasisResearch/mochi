@@ -129,12 +129,22 @@ theorem staleFCached_eq (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) :
     rw [Std.HashSet.contains_ofList]
     exact Bool.eq_iff_iff.2 (by simp)
   simp only [staleFCached, staleF, hm, sideHas_eq, reachA_eq]
-@[csimp] theorem staleF_eq_cached : @staleF = @staleFCached := by
+/-- Not `@[csimp]`. `staleF` carried TWO compile-time replacements at once --
+this one and `staleF_eq_early` -- so which body actually ran was whichever the
+compiler's map kept, and the "reject ancestors early" one could not be read
+off the source either way. There is one now: `staleF_eq_idEarly`. These two
+stay as the proof chain it is built on, not as rival implementations. -/
+theorem staleF_eq_cached : @staleF = @staleFCached := by
   funext R M c
   exact (staleFCached_eq R M c).symm
 
 /-- Reject ancestors before constructing/scanning their writes. Most landed
-changes were seen; their large edit lists cannot contribute a witness. -/
+changes were seen; their large edit lists cannot contribute a witness.
+
+This is what `staleFIdEarly` below actually achieves. The rejection here sits
+inside the function `ReplyRd.scan` applies, and `scan` expands every change in
+the store before applying it, so the edit lists were built and thrown away
+exactly as before. -/
 def staleFEarly (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
   let es := ReplyRd.edges R
   let q := sidePast (adjOf es) (R.storeOrder.size + 1) c.id
@@ -146,7 +156,7 @@ def staleFEarly (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) : List (C
     else none
   else none
 
-@[csimp] theorem staleF_eq_early : @staleF = @staleFEarly := by
+theorem staleF_eq_early : @staleF = @staleFEarly := by
   funext R M c
   rw [← staleFCached_eq]
   unfold staleFCached staleFEarly
@@ -159,6 +169,36 @@ def staleFEarly (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) : List (C
         (sidePast (adjOf (ReplyRd.edges R)) (R.storeOrder.size + 1) c.id) d.id = false <;>
       by_cases hp : c.reads.filter (· ∈ d.writes) = [] <;> simp [hd, hq, hp]
   · simp only [hm, Bool.false_eq_true, ite_false]
+
+/-- The fallback with the ancestor test moved in front of the expansion, which
+is what `staleFEarly`'s comment always claimed. The test reads only `d.id`, so
+`ReplyRd.scanOn` can apply it to the stored object and skip `expandT`
+entirely for a change it rejects -- and it rejects almost the whole store,
+because a landing's base is usually near the head and everything before it is
+an ancestor. The equality is unconditional: it needs no store invariant,
+because the candidates are still every change in store order. -/
+def staleFIdEarly (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
+  let es := ReplyRd.edges R
+  let q := sidePast (adjOf es) (R.storeOrder.size + 1) c.id
+  let main := Std.HashSet.ofList M
+  ReplyRd.scanOn R (fun i => main.contains i && !decide (i = c.id) && !sideHas es q i) fun d =>
+    let ps := c.reads.filter (· ∈ d.writes)
+    if ps ≠ [] then some (d.id, ps) else none
+
+@[csimp] theorem staleF_eq_idEarly : @staleF = @staleFIdEarly := by
+  funext R M c
+  rw [staleF_eq_early]
+  unfold staleFEarly staleFIdEarly
+  rw [ReplyRd.scanOn_eq]
+  apply congrArg (ReplyRd.scan R)
+  funext d
+  by_cases hm : (Std.HashSet.ofList M).contains d.id = true
+  · by_cases hd : d.id = c.id <;>
+      by_cases hq : sideHas (ReplyRd.edges R)
+        (sidePast (adjOf (ReplyRd.edges R)) (R.storeOrder.size + 1) c.id) d.id = false <;>
+      simp [hm, hd, hq]
+  · simp only [Bool.not_eq_true] at hm
+    simp [hm]
 
 def stale (R : Rd) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
   let X := index R

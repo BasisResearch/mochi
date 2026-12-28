@@ -1,0 +1,14 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-tangnano-unmerged-head",
+  "state": "decide",
+  "owner": "lead",
+  "ord": 190342,
+  "crit": false,
+  "title": "tangnano's main has carried an unmerged head since change 737, which is what made its landings scan the whole store",
+  "detail": "claude-speed1 2026-12-28, read from a copy of tangnano's preserved store, never the live :7979 server. Changes 737 and 738 both have deps=[736]; 738 was carried on and 737 has no children at all, so main has two causal heads, 905 and 737. Its own intents say what happened: 737 is 'A deliberate test of the heading fallback, with the prediction committed before the save' and 738 is 'The heading-fallback test is void because its save timed out' -- a voided experiment that was abandoned rather than merged.",
+  "effect": "Every landing from 737 onward took the landing report's full-store fallback, because the narrow needs a causal cut on main and an unmerged head means there is never another one. That is now fixed in Mochi itself (SPEED-tangnano-stale-flags), so tangnano gets the narrow with no action on its side once it takes a new client. The head is still worth closing for its own sake: `mochi workspace new --base head` lands a merge change when main has several heads, and `mochi merge-heads` does it directly.",
+  "why_it_is_a_decision": "tangnano is NOT this fleet's repository. H11-inventory and H1-plan both exclude it on Kiran's instruction: it is cove-20742's private local store at ~/Documents/code/tangnano-mochi and must not reach the public forge, the mirror or the front door. So this is a message for the tangnano lead, not work for anyone here, and nobody in this fleet should touch that store. Everything measured for the fix was done on a COPY under perf-lab, and the live daemon was never contacted."
+ }
+]
