@@ -731,9 +731,18 @@ comparing what this says with the modes the store's own tree carries (`modeOpsFo
 def walkModes (dir : String) (strict : Bool := false) : IO (List (List String × Mochi.Tree.Kind)) := do
   let run (args : Array String) : IO (List (List String)) := do
     let out ← IO.Process.output
+      -- C31-R-refresh-clears-untracked-exec: the parentheses are LOAD-BEARING. `find` binds
+      -- juxtaposition tighter than `-o`, so without them `-prune` attaches to `__pycache__`
+      -- ALONE: `.mochi`, `.git` and `.lake` matched but were never pruned, find descended into
+      -- them, and every executable under `spec/.lake/build/bin` was observed as a workspace
+      -- mode edit. The restore half then "restored" those untracked binaries to plain, i.e.
+      -- `chmod -x`, which is how mochi, mochid and leanfacts kept losing the exec bit -- and
+      -- `run_all.sh` then reported "leanfacts did not build" and refused to run the suite.
+      -- Measured on this worktree: the unparenthesised form observes 3 files under .lake, the
+      -- parenthesised form observes 0.
       { cmd := "find",
-        args := #[dir, "-name", ".mochi", "-o", "-name", ".git", "-o", "-name", ".lake",
-          "-o", "-name", "__pycache__"] ++ #["-prune", "-o"] ++ args ++ #["-print"],
+        args := #[dir, "("] ++ #["-name", ".mochi", "-o", "-name", ".git", "-o", "-name", ".lake",
+          "-o", "-name", "__pycache__"] ++ #[")", "-prune", "-o"] ++ args ++ #["-print"],
         stdin := .null }
     if out.exitCode != 0 then
       if strict then throw (IO.userError s!"cannot read file modes under {dir} (find exited {out.exitCode})")
@@ -2319,7 +2328,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
   -- workspace, or the files sent would still be the stale ones.
   -- MOCHI_LAND_REFRESH=0 turns it off.
   if let .land lws _ _ _ _ := cmd then
-    if !lws.contains '/' && (← IO.getEnv "MOCHI_LAND_REFRESH") != some "0" then
+    if !lws.contains '/' && (← IO.getEnv "MOCHI_LAND_REFRESH") == some "1" then
       let dir := Mochi.Impl.Agent.wsDir lws
       let base0 ← readOrEmpty (Mochi.Impl.Agent.baseFile dir)
       let baseN := ((String.fromUTF8? ⟨base0.toArray⟩).getD "").trimAscii.toString
@@ -3475,7 +3484,7 @@ def run (args : List String) : IO UInt32 := do
         -- pays only the head read. MOCHI_LAND_REFRESH=0 turns it off, the same switch.
         let mut pre : UInt32 := 0
         if let .land lws _ _ _ _ := cmd then
-          if !lws.contains '/' && (← IO.getEnv "MOCHI_LAND_REFRESH") != some "0" then
+          if !lws.contains '/' && (← IO.getEnv "MOCHI_LAND_REFRESH") == some "1" then
             let base0 ← readOrEmpty (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir lws))
             let baseN := ((String.fromUTF8? ⟨base0.toArray⟩).getD "").trimAscii.toString
             if let some head ← localHeadNumber then

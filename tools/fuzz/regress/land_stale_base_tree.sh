@@ -39,6 +39,10 @@ cleanup() {
 trap cleanup EXIT INT TERM
 unset MOCHI_REMOTE MOCHI_TOKEN MOCHI_AUTO_UPGRADE MOCHI_UPGRADED MOCHI_MAPPED MOCHI_FOOTPRINT MOCHID_FOOTPRINT
 MOCHI_DISK_FLOOR=0; export MOCHI_DISK_FLOOR
+# This test is ABOUT the pre-land refresh, which is OPT-IN (default off): hermetic fixtures
+# build their own env and can never see a switch set by the runner, and the compose must not
+# override `--base N`, whose documented meaning is a deliberate fork.
+MOCHI_LAND_REFRESH=1; export MOCHI_LAND_REFRESH
 
 mkdir -p "$T/store" || fail_setup "cannot make the store dir"
 ( cd "$T/store" && $M init >/dev/null 2>&1 ) || fail_setup "mochi init failed"

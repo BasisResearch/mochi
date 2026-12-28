@@ -76,6 +76,20 @@ fi
 RG_M=$RG_ROOT/spec/.lake/build/bin/mochi
 RG_D=$RG_ROOT/spec/.lake/build/bin/mochid
 RG_LF=$RG_ROOT/spec/.lake/build/bin/leanfacts
+# The build above succeeded, so any of these that EXISTS is current. Restore the exec bit before
+# testing for it: something on this box clears it on these binaries (C31-R-refresh-clears-
+# untracked-exec, root cause still unknown), and `lake` only sets 755 when it actually LINKS, so
+# an up-to-date binary keeps whatever mode it was left in. Without this the next check reports
+# "leanfacts did not build" when leanfacts is present and current but 644 -- a false build
+# failure that aborts the whole suite and so wedges every deploy. That happened: the 04:47
+# clearing left leanfacts at 644 and this gate refused to run a single regression.
+# Every program in the build's bin/, not just the three checked below: regressions also spawn
+# cove-link, confprof and mogi, and `mosshi_run.sh` fails with "cove-link: Permission denied"
+# when that one is 644. Anything here was produced by the build that just succeeded.
+for RG_X in "$RG_ROOT"/spec/.lake/build/bin/*; do
+  case "$RG_X" in *.hash|*.rsp|*.trace|'*') continue ;; esac
+  [ -f "$RG_X" ] && [ ! -x "$RG_X" ] && chmod +x "$RG_X" 2>/dev/null
+done
 if [ ! -x "$RG_LF" ]; then
   echo 'FAIL: leanfacts did not build, and three regressions spawn it' >&2
   exit 1
