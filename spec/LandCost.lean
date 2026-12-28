@@ -92,6 +92,58 @@ def whole (args : List String) (mode : String) (o l : ByteArray) (st : FState)
     let t := st.main.back?.map (TabI.build st)
     IO.println s!"tab entries={(t.map (·.m.size)).getD 0}"
     return t
+  if mode.startsWith "whole-land-snapinside" then
+    -- SPEED-land-uploads-everything: time INSIDE `doSnapshotG` rather than around
+    -- it. The phases below are its own body -- `viewDeps`, then `snapG` (which on a
+    -- numbered base with a tab is `snapshotT`), then `finish` -- plus the two things
+    -- a delta protocol would have to leave alone: the per-file base render `linesG`
+    -- and the count of files that actually differ.
+    let on := c.deps.head?
+    let i0 := on.getD 0
+    let pr ← timed "snapinside: p4OnB (setup)" fun _ => do
+      let r := p4OnB st files on
+      IO.println s!"files={r.1.length} bytes={r.1.foldl (fun n f => n+f.2.size) 0}"
+      return r
+    let W := pr.1
+    let v ← timed "snapinside: viewDeps" fun _ => do
+      let v := st.changeView i0
+      IO.println s!"tops={(v.get treePath).treeOps.size}"
+      return v
+    let tops := (v.get treePath).treeOps.toList
+    let some t := tab | throw (IO.userError "no base tab")
+    let T := linesG st t i0
+    let lp := (Agent.livePairs v).map (·.1)
+    let _ ← timed "snapinside: linesG over every live file (pass 1)" fun _ => do
+      let n := lp.foldl (fun n f => n + ((T f).map (·.length)).getD 0) 0
+      IO.println s!"files={lp.length} lines={n}"
+    let _ ← timed "snapinside: linesG over every live file (pass 2)" fun _ => do
+      let n := lp.foldl (fun n f => n + ((T f).map (·.length)).getD 0) 0
+      IO.println s!"files={lp.length} lines={n}"
+    let live ← timed "snapinside: liveOf + thunkT (base entries)" fun _ => do
+      let e := Mochi.Impl.Fast.liveOf v tops (thunkT v T)
+      IO.println s!"entries={e.length} with_lines={(e.filter (·.2.2.2.isSome)).length}"
+      return e
+    let wm := firstMap W
+    let _ ← timed "snapinside: files that DIFFER from the base" fun _ => do
+      let d := live.filter fun e => e.2.2.1 && (match T e.1, wm[e.2.1]? with
+        | some lsf, some bytes => !BuiltRootsStream.same lsf bytes
+        | _, _ => true)
+      IO.println s!"differ={d.length} of {(live.filter (·.2.2.1)).length} live files"
+    let o ← timed "snapinside: snapCoreMemo on prepared entries (the diff)" fun _ => do
+      let r := SnapshotMemo.snapCoreMemo [] v W st.nextChange [i0] ⟨c.info.agent, it⟩ st.nextId reads tops live
+        (fun m b f th bytes => SnapshotMemo.lineOpsT m T b v f th bytes)
+      IO.println s!"edits={r.1.edits.length} texts={r.1.texts.length} bytes={(cobjC.enc r.1).length}"
+      return r.1
+    let _ ← timed "snapinside: snapshotT whole (liveOf and diff together)" fun _ => do
+      let r := SnapshotMemo.snapshotT [] v T W st.nextChange [i0] ⟨c.info.agent, it⟩ st.nextId reads
+      IO.println s!"edits={r.1.edits.length} bytes={(cobjC.enc r.1).length}"
+    let _ ← timed "snapinside: snapshotA whole (no tab: eager fileLinesA)" fun _ => do
+      let r := SnapshotMemo.snapshotA [] v W st.nextChange [i0] ⟨c.info.agent, it⟩ st.nextId reads
+      IO.println s!"edits={r.1.edits.length} bytes={(cobjC.enc r.1).length}"
+    let _ ← timed "snapinside: finish (putObj + submit + land)" fun _ => do
+      let r ← IO.ofExcept (SnapshotMemo.finish st on o)
+      IO.println s!"actions={r.2.length} main={r.1.main.size}"
+    return
   if mode.startsWith "whole-land-current-parts" then
     let inp := i.meta
     let on := c.deps.head?

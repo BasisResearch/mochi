@@ -1,0 +1,15 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-land-delta-worth-building",
+  "state": "done",
+  "owner": "landdelta",
+  "ord": 190314,
+  "crit": false,
+  "title": "DECIDED: do not build the landing delta. It is worth about 50 ms of server time and about 3 s of CLIENT time, not the 43 MB the item is named after, and a second upload path costs a permanent equality proof against a small fraction of a 20 s landing",
+  "detail": "landdelta 2026-12-27, from SPEED-land-uploads-everything. Measured on fresh copies of Mochi's own production store, MOCHID_PLAN_PHASES off for every timed run: the 43 MB body costs the daemon 50-57 ms of a 12.4-13.0 s request; reading every base file's lines to diff against costs 55-68 ms; finding which one of 4,497 files differs costs 130-157 ms. The base view is never built during a land at all (`viewDeps` is 0 ms: `st.changeView i` is a closure over maps the loaded state already holds). What the 43 MB does cost is on the CLIENT -- wall minus request is 2,711-3,698 ms of walk, read and encode.",
+  "the_question": "Build the manifest handshake now for about 3 s of client time, or leave it and attribute the 9,607-10,280 ms that every landing spends inside the planning child first? landdelta's recommendation is the second: the phases this item names add up to tens of milliseconds server-side, and the remaining 10 s is in the reply and the guards, which no delta touches.",
+  "what_is_cheap_about_it_if_the_answer_is_build": "Cheaper than the brief feared. The client already holds what it needs: a checked-out workspace carries `.mochi/status-basis` (42.6 MB, the base view's bytes) and `.mochi/rows` (2.6 MB), so it can diff locally with no extra round trip. And the equality obligation is smaller than stated: `no_silent_drop` and `settles_sound` quantify over `src.landed`, `c.writes` and the tree ops -- the STORE -- not over `inp.files`, so a reconstruction that is byte-identical to what the client holds changes nothing that is detected, and the proof reduces to one lemma about the reconstruction. The shape is `/api/cli/land` taking (manifest, inner request), the mirror of `/api/cli/checkout` taking (held, body).",
+  "decision_2026_12_27": "Lead's decision, endorsed by fastlane: spend the turn on the unattributed 9.6-10.3 s of server time instead. One path is Kiran's standing rule and a delta is a second route with its own proof to carry; and the scaling law already said the plan tracks the LIVE VIEW rather than the upload, so sending less was never going to help the server. If the client walk is ever what is left, compress the existing upload rather than add a route. Recorded in full on SPEED-land-uploads-everything (DECIDED_2026_12_27_do_not_build_the_delta)."
+ }
+]

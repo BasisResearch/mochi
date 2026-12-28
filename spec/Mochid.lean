@@ -4553,41 +4553,72 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
       | .error e => logD s!"foot plan phase: the reads are an error: {e}"
       | .ok D =>
         let R := D.reads
-        let t0 ← IO.monoMsNow
-        let g := Mochi.Foot.readGate R
-        let t1 ← IO.monoMsNow
-        logD s!"foot plan phase: readGate={g} {t1-t0} ms rss_mb={mb ((← residentBytes).getD 0)}"
-        let early := match req with
-          | .agent cmd inp => (Mochi.Foot.RefreshRd.early R cmd inp.base.toList).isSome
-          | _ => false
-        let t2 ← IO.monoMsNow
-        logD s!"foot plan phase: early={early} {t2-t1} ms"
+        -- SPEED-land-uploads-everything: a `let x := e` whose value is first used
+        -- in the logD AFTER the second clock read is sunk to that use by the
+        -- compiler, so the pair of clock reads around it timed the phase BEFORE
+        -- it. Every number this instrument printed was attributed one phase late.
+        -- `phase` closes that: the value is consumed by an IO action inside the
+        -- interval, so the clock reads bracket the work that produced it.
+        let phase := fun (label : String) (f : Unit → String) => do
+          let a ← IO.monoMsNow
+          logD s!"foot plan phase: {label} = {f ()}"
+          logD s!"foot plan phase: {label} {(← IO.monoMsNow)-a} ms rss_mb={mb ((← residentBytes).getD 0)}"
+        phase "readGate" fun _ => s!"{Mochi.Foot.readGate R}"
+        phase "early" fun _ => match req with
+          | .agent cmd inp => s!"{(Mochi.Foot.RefreshRd.early R cmd inp.base.toList).isSome}"
+          | _ => "false"
         -- the two halves of the workspace snapshot a refresh builds: the base
         -- view's tree (one key, every landing writes it) and its live files
         let Rp := Mochi.Foot.LandTextCache.reader f.flat R
         let n := Rp.main.back!
-        let tops := (Mochi.Foot.landSnapRd Rp n Mochi.Impl.treePath).treeOps.size
-        let t5 ← IO.monoMsNow
-        logD s!"foot plan phase: base tree {t5-t2} ms ({tops} tree ops) rss_mb={mb ((← residentBytes).getD 0)}"
-        let view := (Mochi.Foot.RefreshRd.viewFilesAnyB Rp (some n)).length
-        let t6 ← IO.monoMsNow
-        logD s!"foot plan phase: base view {t6-t5} ms ({view} files) rss_mb={mb ((← residentBytes).getD 0)}"
-        -- one pass over the base view's line ids: the index a refresh would
-        -- build once, against the per-file graph reads its snapshot does now
-        let bt := (Mochi.Foot.buildFlatTab Rp n).m.size
-        let t6b ← IO.monoMsNow
-        logD s!"foot plan phase: base flat tab {t6b-t6} ms ({bt} files) rss_mb={mb ((← residentBytes).getD 0)}"
-        let snapObj := (Mochi.Foot.snapshotObjRd Rp [] (some n) "phase" "probe" []).edits.length
-        let t6c ← IO.monoMsNow
-        logD s!"foot plan phase: snapshot object {t6c-t6b} ms ({snapObj} edits) rss_mb={mb ((← residentBytes).getD 0)}"
-        let snapTab := (Mochi.Foot.snapshotTab (some (Mochi.Foot.buildFlatTab Rp n)) Rp [] (some n) "phase" "probe" []).edits.length
-        logD s!"foot plan phase: snapshot object from a base tab {(← IO.monoMsNow)-t6c} ms ({snapTab} edits) rss_mb={mb ((← residentBytes).getD 0)}"
+        phase "base tree" fun _ =>
+          s!"{(Mochi.Foot.landSnapRd Rp n Mochi.Impl.treePath).treeOps.size} tree ops"
+        -- Everything from here reads the whole live view, or every live file's
+        -- line ids, through a COLD request-local footprint reader, and once each
+        -- interval brackets its own work the price is visible: `base view`
+        -- 504,573 ms and `base flat tab` 496,887 ms on a 4,498-file store, where
+        -- the daemon's own boot builds the same flat prefix in 20,580 ms ("boot
+        -- cache flat prefix: ... files=4498 wall_ms=20580"). So these probes
+        -- measure the probe's reader rather than any phase of a plan, and they
+        -- belong beside `rrPlan`/`rrActions` behind the DEEP flag -- an
+        -- instrument that costs seventeen minutes a request is one nobody runs.
+        -- They only ever printed in seconds because each interval timed the phase
+        -- before it.
         if (← IO.getEnv "MOCHID_PLAN_PHASES_DEEP").isSome then
-          let hasPlan := (Mochi.Foot.rrPlan d.prov rows job.now R req).isSome
-          let t7 ← IO.monoMsNow
-          logD s!"foot plan phase: rrPlan={hasPlan} {t7-t6} ms rss_mb={mb ((← residentBytes).getD 0)}"
-          let hasActs := (Mochi.Foot.rrActions d.prov rows job.now R req).isSome
-          logD s!"foot plan phase: rrActions={hasActs} {(← IO.monoMsNow)-t7} ms"
+          phase "base view" fun _ =>
+            s!"{(Mochi.Foot.RefreshRd.viewFilesAnyB Rp (some n)).length} files"
+          -- one pass over the base view's line ids: the index a refresh would
+          -- build once, against the per-file graph reads its snapshot does now
+          phase "base flat tab" fun _ => s!"{(Mochi.Foot.buildFlatTab Rp n).m.size} files"
+          phase "snapshot object" fun _ =>
+            s!"{(Mochi.Foot.snapshotObjRd Rp [] (some n) "phase" "probe" []).edits.length} edits"
+          phase "snapshot object from a base tab" fun _ =>
+            s!"{(Mochi.Foot.snapshotTab (some (Mochi.Foot.buildFlatTab Rp n)) Rp [] (some n) "phase" "probe" []).edits.length} edits"
+          -- SPEED-land-uploads-everything: the probes above snapshot an EMPTY
+          -- workspace, so they never said what a LANDING's own phases cost. These
+          -- run the land's phases on the request's own files, one at a time, with
+          -- the published tab the planner itself uses.
+          match req with
+          | .agent (.land ..) inp =>
+            let W := inp.files
+            phase "land: supplied workspace" fun _ =>
+              s!"{W.length} files {W.foldl (fun a f => a+f.2.size) 0} bytes"
+            let a4 ← IO.monoMsNow
+            let pr := Mochi.Foot.p4OnRd Rp W (some n)
+            logD s!"foot plan phase: land: p4OnRd = out={pr.1.length} dropped={pr.2.length}"
+            logD s!"foot plan phase: land: p4OnRd {(← IO.monoMsNow)-a4} ms rss_mb={mb ((← residentBytes).getD 0)}"
+            phase "land: snapshot of the SUPPLIED workspace" fun _ =>
+              s!"{(Mochi.Foot.snapshotTab f.flat Rp pr.1 (some n) "phase" "probe" []).edits.length} edits"
+            phase "land: buildReadsRd" fun _ =>
+              s!"{(Mochi.Foot.buildReadsRd Rp inp.meta pr.1 (some n) []).length} graph reads"
+            phase "land: fieldStatusRd" fun _ =>
+              let fs := Mochi.Foot.fieldStatusRd Rp (some n) pr.1
+              s!"{fs.1.length}/{fs.2.1.length}/{fs.2.2.length}"
+            phase "land: priorLandingRd" fun _ =>
+              s!"{(Mochi.Foot.priorLandingRd Rp (fun _ => none) "phase" "probe" (Mochi.Impl.Agent.Base.change n) pr.1).isSome}"
+          | _ => pure ()
+          phase "rrPlan" fun _ => s!"{(Mochi.Foot.rrPlan d.prov rows job.now R req).isSome}"
+          phase "rrActions" fun _ => s!"{(Mochi.Foot.rrActions d.prov rows job.now R req).isSome}"
     let left := Mochi.Remote.ReplanDeadline.remaining t0 d.L.landHardMs (← IO.monoMsNow)
     if left == 0 then return .error "time"
     let short := { d with L := { d.L with landHardMs := left } }
