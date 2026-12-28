@@ -1,0 +1,16 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-deploy-lag-2157",
+  "state": "decide",
+  "owner": "kiran",
+  "ord": 190344,
+  "crit": true,
+  "title": "The published build is still 2157 while main is at 2212: fifty-five landings, including every speed fix of the last three days, are landed and not running",
+  "detail": "claude-speed1 2026-12-28, measured from the front door rather than from the board. `GET /dl/v4/head` answers 2157, which is what `dl/install.sh` resolves a client against and what `deploy-from-mochi.sh` last installed and published; SPEED-production-2026-12-26 records the same number from the other side. `mochi log -n 1` answers 2212. So production has been running 2026-12-26's build for two days while main moved 55 changes.",
+  "what_is_not_running": "Everything on this board that says a landing made something faster. Among them: 2200-2210's stale-base-tree work and the modes fold, SPEED-show-path-gen-paths (mochi show PATH 1,949 ms -> 108-290 ms), SPEED-tree-past-shared-tail (a read's resident memory 3,407 MB -> 899 MB), SPEED-forge-site-cache and SPEED-forge-raws-memory, and my own 2211. An agent talking to mochi.kirancodes.me today gets none of it. This is the gap between 'landed' and 'fast' and it is currently the single biggest one.",
+  "the_gates_as_they_stand": "Checked just now, so a deploy can be judged rather than attempted blind.\n - STATEMENTS, /statements/mochi.json: head 2212 is GREEN -- ok true, exit 0, meaning_changed_count 0, checked 2026-12-28T22:05:33Z. That is the production checker's own verdict on my 2211, independent of the tools/spec_statements.sh run I did before landing.\n - SUITE, /statements/mochi-suite.json, which `deploy-from-mochi.sh --suite` requires: head 2212 has NO verdict yet (ok null, checked null). The green heads are 2186-2189, 2191, 2199, 2208 and 2210; 2203, 2205, 2207 and 2209 are red. So 2210 is deployable NOW on the gates' own terms, and 2212 becomes so when its suite run finishes.\n - Deploying 2210 rather than 2212 would ship the 55-change backlog but NOT 2211. Either is a large improvement on 2157.",
+  "why_it_is_for_kiran_and_not_me": "`deploy-from-mochi.sh` runs ON THE SERVER and no fleet agent can get there. H0-ssh-access and C27-D-boxaccess both record it and I re-read them rather than re-testing someone else's keys: root@2.29.250.90, mochi-box (100.69.121.94) and aws-dev all answer 'Permission denied (publickey)' for the Framework's keys. So this is not work I can do or hand to another agent; it needs someone with box access. I am raising it as its own item because it is the difference between the work being done and the work being felt, and nothing on the board currently states the 2157-vs-2212 gap.",
+  "one_caution_on_the_last_publish": "SPEED-published-client-cannot-start is still in review: the 2157 publish shipped a Linux client that could not start on any other Linux, and the publish script's last line read like a finished release. Whoever runs the next deploy should check the published client starts on a second Linux before trusting the exit code."
+ }
+]
