@@ -69,6 +69,31 @@ echo "fixture: a landing and its mode companion are changes 2 and $HEAD"
 replays_same "$T/F" fixture
 echo "ok: the fixture's landing-plus-companion records replay to the same state"
 
+# C31-R-exec-bit-cleared (fastlane): the modes path must only carry paths the walk KEEPS.
+# fastlane measured all six binaries under spec/.lake/build/bin going to 644 in the same
+# nanosecond an agent:refresh completed -- a directory-wide chmod during refresh's mode
+# restore, over build output the walk prunes. That is the restore half; the half folded
+# here is which CHANGE a landing's mode ops go into. This asserts the landing half cannot
+# be a source of it: an executable under a PRUNED directory (Main.lean prunes .mochi, .git
+# and .lake by name) must reach neither the store's modes nor its tree. Every other file in
+# a workspace is tracked -- Mochi has no untracked-but-present state -- so the pruned
+# directories are exactly the paths a mode op must never name.
+cd "$T/F" || fail "cd"
+mkdir -p ws/w/.lake/build/bin || fail "mkdir pruned"
+printf 'binary\n' > ws/w/.lake/build/bin/tool
+chmod +x ws/w/.lake/build/bin/tool || fail "chmod pruned"
+printf 'echo hi\necho again\n' > ws/w/s.sh
+$M land --agent x --intent "a content change with an exe under .lake beside it" w >/dev/null 2>&1
+H2=$($M log -n 1 | awk '{print $1}')
+$M workspace new after --base head >/dev/null 2>&1 || fail "checkout after the second landing"
+if grep -aq "\.lake" ws/after/.mochi/modes 2>/dev/null; then
+  echo "REPRODUCED: a landing recorded a mode for a path under a pruned directory"
+  echo "  (.lake/build/bin/tool reached the store's modes at change $H2)"
+  exit 1
+fi
+[ -e ws/after/.lake/build/bin/tool ] && { echo "REPRODUCED: a pruned path was landed into the tree"; exit 1; }
+echo "ok: an executable under .lake reached neither the store's modes nor its tree"
+
 # ---- the production half, when a real store is named ----
 if [ -n "${MOCHI_REPLAY_STORE:-}" ] && [ -f "${MOCHI_REPLAY_STORE}/.mochi/objects" ]; then
   mkdir -p "$T/P/.mochi" || fail mkdir

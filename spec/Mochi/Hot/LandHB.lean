@@ -134,6 +134,27 @@ def landStoreOnKB (o l : Thunk Bytes) (st : FState) (files : WorkspaceB) (_dir a
       Fast.run (.merge cid) d1.objs d1.log []
   else [])
 
+/-- `landStoreOnKB` for a landing that also sets modes. -/
+def landStoreOnKBFolded (o l : Thunk Bytes) (st : FState) (files : WorkspaceB) (_dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let a1 := snapOnBFolded st files on ag it rd ms
+  if !snapAppends a1 then a1 else
+  a1 ++ (if on.isSome then
+    match afterOn st a1 with
+    | some (.ok st1) => mergeOn st1 cid
+    | some (.error e) => [.err (e ++ "\n")]
+    | none =>
+      let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
+      Fast.run (.merge cid) d1.objs d1.log []
+  else [])
+
+/-- Nothing to fold is `landStoreOnKB` itself. -/
+theorem landStoreOnKBFolded_nil (o l : Thunk Bytes) (st : FState) (files : WorkspaceB) (_dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) :
+    landStoreOnKBFolded o l st files _dir ag it rd on cid [] = landStoreOnKB o l st files _dir ag it rd on cid := by
+  unfold landStoreOnKBFolded landStoreOnKB
+  rw [snapOnBFolded_nil]
+
 theorem landStoreOnKB_eq (o l : Thunk Bytes) (st : FState) (files : WorkspaceB) (dir ag it : String)
     (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) :
     landStoreOnKB o l st files dir ag it rd on cid = landStoreOnK o l st files.toW dir ag it rd on cid := by

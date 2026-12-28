@@ -45,6 +45,27 @@ def landStoreOnK (o l : Thunk Bytes) (st : FState) (files : List (List String ×
       Fast.run (.merge cid) d1.objs d1.log []
   else [])
 
+/-- `landStoreOnK` for a landing that also sets modes. -/
+def landStoreOnKFolded (o l : Thunk Bytes) (st : FState) (files : List (List String × Bytes)) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let a1 := snapOnFolded st files on ag it rd ms
+  if !snapAppends a1 then a1 else
+  a1 ++ (if on.isSome then
+    match afterOn st a1 with
+    | some (.ok st1) => mergeOn st1 cid
+    | some (.error e) => [.err (e ++ "\n")]
+    | none =>
+      let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
+      Fast.run (.merge cid) d1.objs d1.log []
+  else [])
+
+/-- Nothing to fold is `landStoreOnK` itself. -/
+theorem landStoreOnKFolded_nil (o l : Thunk Bytes) (st : FState) (files : List (List String × Bytes)) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) :
+    landStoreOnKFolded o l st files dir ag it rd on cid [] = landStoreOnK o l st files dir ag it rd on cid := by
+  unfold landStoreOnKFolded landStoreOnK
+  rw [snapOnFolded_nil]
+
 def landWithOnK (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState) (dir ag it : String)
     (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
     (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat)

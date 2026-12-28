@@ -112,6 +112,35 @@ def FState.doSnapshotT (st : FState) (tab : Option Tab) (W : WorkspaceB) (on : O
     .append logFile (writeRecords Codec.bytes recs),
     say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
 
+/-- `doSnapshotT` for a landing that also sets modes: ONE change carrying both. -/
+def FState.doSnapshotTFolded (st : FState) (tab : Option Tab) (W : WorkspaceB) (on : Option ChangeId)
+    (agent intent : String) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    Except String (FState × List Action) := do
+  let (v, deps) ← match on with
+    | none => pure (st.headView, st.frontier)
+    | some i =>
+      if st.mainSet.contains i then pure (st.changeView i, [i])
+      else throw s!"change {i} has not landed"
+  let cid := st.nextChange
+  let o := (snapW tab on v W cid deps ⟨agent, intent⟩ st.nextId rd).withModeEdits ms
+  let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
+  let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
+  let recs : List (Record Cli.Hash) := [.submit h] ++ (if on.isNone then [.land cid] else [])
+  let s ← if on.isNone then (match s.land cid with
+      | some s => pure s
+      | none => throw "cannot land")
+    else pure s
+  pure ({ s with log := st.log ++ recs }, [.append objFile (frame (cobjC.enc o)),
+    .append logFile (writeRecords Codec.bytes recs),
+    say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
+
+/-- Nothing to fold is `doSnapshotT` itself. -/
+theorem FState.doSnapshotTFolded_nil (st : FState) (tab : Option Tab) (W : WorkspaceB) (on : Option ChangeId)
+    (agent intent : String) (rd : List (List String)) :
+    st.doSnapshotTFolded tab W on agent intent rd [] = st.doSnapshotT tab W on agent intent rd := by
+  unfold FState.doSnapshotTFolded FState.doSnapshotT
+  simp
+
 theorem doSnapshotT_eq {st : FState} {tab : Option Tab} (h : TabFor st tab) (W : WorkspaceB)
     (on : Option ChangeId) (agent intent : String) (rd : List (List String)) :
     st.doSnapshotT tab W on agent intent rd = st.doSnapshotB W on agent intent rd := by

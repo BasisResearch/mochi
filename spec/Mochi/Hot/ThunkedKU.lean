@@ -28,6 +28,29 @@ def landStoreOnKU (o l : Thunk Bytes) (st : FState) (P : SidePatch)
       Fast.run (.merge cid) d1.objs d1.log []
   else [])
 
+/-- `landStoreOnKU` for a landing that also sets modes. -/
+def landStoreOnKUFolded (o l : Thunk Bytes) (st : FState) (P : SidePatch)
+    (files : List (List String × Bytes)) (_dir ag it : String) (rd : List (List String))
+    (on : Option ChangeId) (cid : ChangeId) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let a1 := snapOnUFolded st P files on ag it rd ms
+  if !snapAppends a1 then a1 else
+  a1 ++ (if on.isSome then
+    match afterOn st a1 with
+    | some (.ok st1) => mergeOn st1 cid
+    | some (.error e) => [.err (e ++ "\n")]
+    | none =>
+      let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
+      Fast.run (.merge cid) d1.objs d1.log []
+  else [])
+
+/-- Nothing to fold is `landStoreOnKU` itself. -/
+theorem landStoreOnKUFolded_nil (o l : Thunk Bytes) (st : FState) (P : SidePatch)
+    (files : List (List String × Bytes)) (_dir ag it : String) (rd : List (List String))
+    (on : Option ChangeId) (cid : ChangeId) :
+    landStoreOnKUFolded o l st P files _dir ag it rd on cid [] = landStoreOnKU o l st P files _dir ag it rd on cid := by
+  unfold landStoreOnKUFolded landStoreOnKU
+  rw [snapOnUFolded_nil]
+
 theorem landStoreOnKU_empty {P : SidePatch} (h : P.isEmpty = true) (o l : Thunk Bytes) (st : FState)
     (files : List (List String × Bytes)) (dir ag it : String) (rd : List (List String))
     (on : Option ChangeId) (cid : ChangeId) :

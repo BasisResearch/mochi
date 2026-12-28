@@ -90,6 +90,21 @@ def snapOnB (st : FState) (files : WorkspaceB) (on : Option ChangeId) (ag it : S
   | .ok (_, acts) => acts
   | .error e => [.err (e ++ "\n")]
 
+/-- `snapOnB` for a landing that also sets modes. -/
+def snapOnBFolded (st : FState) (files : WorkspaceB) (on : Option ChangeId) (ag it : String)
+    (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  if !wfB (mkWorkspaceB files).paths then [.err "the directory is not a valid workspace\n"] else
+  match st.doSnapshotBFolded (mkWorkspaceB files) on ag it rd ms with
+  | .ok (_, acts) => acts
+  | .error e => [.err (e ++ "\n")]
+
+/-- Nothing to fold is `snapOnB` itself. -/
+theorem snapOnBFolded_nil (st : FState) (files : WorkspaceB) (on : Option ChangeId) (ag it : String)
+    (rd : List (List String)) :
+    snapOnBFolded st files on ag it rd [] = snapOnB st files on ag it rd := by
+  unfold snapOnBFolded snapOnB
+  rw [FState.doSnapshotBFolded_nil]
+
 theorem snapOnB_eq (st : FState) (files : WorkspaceB) (on : Option ChangeId) (ag it : String)
     (rd : List (List String)) : snapOnB st files on ag it rd = snapOn st files.toW on ag it rd := by
   unfold snapOnB snapOn
@@ -109,6 +124,27 @@ def landStoreOnB (o l : Bytes) (st : FState) (files : WorkspaceB) (_dir ag it : 
       let d1 := (⟨o, l⟩ : Disk).performAll a1
       Fast.run (.merge cid) d1.objs d1.log []
   else [])
+
+/-- `landStoreOnB` for a landing that also sets modes. -/
+def landStoreOnBFolded (o l : Bytes) (st : FState) (files : WorkspaceB) (_dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let a1 := snapOnBFolded st files on ag it rd ms
+  if !snapAppends a1 then a1 else
+  a1 ++ (if on.isSome then
+    match afterOn st a1 with
+    | some (.ok st1) => mergeOn st1 cid
+    | some (.error e) => [.err (e ++ "\n")]
+    | none =>
+      let d1 := (⟨o, l⟩ : Disk).performAll a1
+      Fast.run (.merge cid) d1.objs d1.log []
+  else [])
+
+/-- Nothing to fold is `landStoreOnB` itself. -/
+theorem landStoreOnBFolded_nil (o l : Bytes) (st : FState) (files : WorkspaceB) (_dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) :
+    landStoreOnBFolded o l st files _dir ag it rd on cid [] = landStoreOnB o l st files _dir ag it rd on cid := by
+  unfold landStoreOnBFolded landStoreOnB
+  rw [snapOnBFolded_nil]
 
 theorem landStoreOnB_eq (o l : Bytes) (st : FState) (files : WorkspaceB) (dir ag it : String)
     (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) :

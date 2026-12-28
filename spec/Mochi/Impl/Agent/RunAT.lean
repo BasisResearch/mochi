@@ -54,6 +54,28 @@ def landStoreOnT (o l : Thunk Bytes) (st : FState) (files : List (List String ×
       Fast.run (.merge cid) d1.objs d1.log []
   else [])
 
+/-- `landStoreOnT` for a landing that also sets modes. -/
+def landStoreOnTFolded (o l : Thunk Bytes) (st : FState) (files : List (List String × Bytes))
+    (_dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    List Action :=
+  let a1 := snapOnFolded st files on ag it rd ms
+  if !snapAppends a1 then a1 else
+  a1 ++ (if on.isSome then
+    match afterOn st a1 with
+    | some (.ok st1) => mergeOn st1 cid
+    | some (.error e) => [.err (e ++ "\n")]
+    | none =>
+      let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
+      Fast.run (.merge cid) d1.objs d1.log []
+  else [])
+
+/-- Nothing to fold is `landStoreOnT` itself. -/
+theorem landStoreOnTFolded_nil (o l : Thunk Bytes) (st : FState) (files : List (List String × Bytes))
+    (_dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) :
+    landStoreOnTFolded o l st files _dir ag it rd on cid [] = landStoreOnT o l st files _dir ag it rd on cid := by
+  unfold landStoreOnTFolded landStoreOnT
+  rw [snapOnFolded_nil]
+
 theorem landStoreOnT_eq (o l : Thunk Bytes) (st : FState) (files : List (List String × Bytes))
     (dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) :
     landStoreOnT o l st files dir ag it rd on cid =
@@ -135,6 +157,29 @@ def landStoreOnUT (o l : Thunk Bytes) (st : FState) (P : SidePatch)
       let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
       Fast.run (.merge cid) d1.objs d1.log []
   else [])
+
+/-- `landStoreOnUT` for a landing that also sets modes. -/
+def landStoreOnUTFolded (o l : Thunk Bytes) (st : FState) (P : SidePatch)
+    (files : List (List String × Bytes)) (_dir ag it : String) (rd : List (List String))
+    (on : Option ChangeId) (cid : ChangeId) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let a1 := snapOnUFolded st P files on ag it rd ms
+  if !snapAppends a1 then a1 else
+  a1 ++ (if on.isSome then
+    match afterOn st a1 with
+    | some (.ok st1) => mergeOn st1 cid
+    | some (.error e) => [.err (e ++ "\n")]
+    | none =>
+      let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
+      Fast.run (.merge cid) d1.objs d1.log []
+  else [])
+
+/-- Nothing to fold is `landStoreOnUT` itself. -/
+theorem landStoreOnUTFolded_nil (o l : Thunk Bytes) (st : FState) (P : SidePatch)
+    (files : List (List String × Bytes)) (_dir ag it : String) (rd : List (List String))
+    (on : Option ChangeId) (cid : ChangeId) :
+    landStoreOnUTFolded o l st P files _dir ag it rd on cid [] = landStoreOnUT o l st P files _dir ag it rd on cid := by
+  unfold landStoreOnUTFolded landStoreOnUT
+  rw [snapOnUFolded_nil]
 
 theorem landStoreOnUT_eq (o l : Thunk Bytes) (st : FState) (P : SidePatch)
     (files : List (List String × Bytes)) (dir ag it : String) (rd : List (List String))

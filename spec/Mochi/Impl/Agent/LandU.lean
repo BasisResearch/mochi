@@ -68,6 +68,35 @@ def FState.doSnapshotU (st : FState) (P : SidePatch) (W : Workspace) (on : Optio
     .append logFile (writeRecords Codec.bytes recs),
     say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
 
+/-- `doSnapshotU` for a landing that also sets modes: ONE change carrying both. -/
+def FState.doSnapshotUFolded (st : FState) (P : SidePatch) (W : Workspace) (on : Option ChangeId)
+    (agent intent : String) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    Except String (FState × List Action) := do
+  let (v, deps) ← match on with
+    | none => pure (st.headView, st.frontier)
+    | some i =>
+      if st.mainSet.contains i then pure (st.changeView i, [i])
+      else throw s!"change {i} has not landed"
+  let cid := st.nextChange
+  let o := ((v.patchP P).snapshot W cid deps ⟨agent, intent⟩ st.nextId rd).withModeEdits ms
+  let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
+  let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
+  let recs : List (Record Cli.Hash) := [.submit h] ++ (if on.isNone then [.land cid] else [])
+  let s ← if on.isNone then (match s.land cid with
+      | some s => pure s
+      | none => throw "cannot land")
+    else pure s
+  pure ({ s with log := st.log ++ recs }, [.append objFile (frame (cobjC.enc o)),
+    .append logFile (writeRecords Codec.bytes recs),
+    say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
+
+/-- Nothing to fold is `doSnapshotU` itself. -/
+theorem FState.doSnapshotUFolded_nil (st : FState) (P : SidePatch) (W : Workspace) (on : Option ChangeId)
+    (agent intent : String) (rd : List (List String)) :
+    st.doSnapshotUFolded P W on agent intent rd [] = st.doSnapshotU P W on agent intent rd := by
+  unfold FState.doSnapshotUFolded FState.doSnapshotU
+  simp
+
 /-- **Nothing left alone, the same snapshot.** -/
 theorem doSnapshotU_empty {P : SidePatch} (h : P.isEmpty = true) (st : FState) (W : Workspace)
     (on : Option ChangeId) (agent intent : String) (rd : List (List String)) :
@@ -224,6 +253,21 @@ def snapOnU (st : FState) (P : SidePatch) (files : List (List String × Bytes))
   | .ok (_, acts) => acts
   | .error e => [.err (e ++ "\n")]
 
+/-- `snapOnU` for a landing that also sets modes. -/
+def snapOnUFolded (st : FState) (P : SidePatch) (files : List (List String × Bytes))
+    (on : Option ChangeId) (ag it : String) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  if !wfB (mkWorkspace files) then [.err "the directory is not a valid workspace\n"] else
+  match st.doSnapshotUFolded P (mkWorkspace files) on ag it rd ms with
+  | .ok (_, acts) => acts
+  | .error e => [.err (e ++ "\n")]
+
+/-- Nothing to fold is `snapOnU` itself. -/
+theorem snapOnUFolded_nil (st : FState) (P : SidePatch) (files : List (List String × Bytes))
+    (on : Option ChangeId) (ag it : String) (rd : List (List String)) :
+    snapOnUFolded st P files on ag it rd [] = snapOnU st P files on ag it rd := by
+  unfold snapOnUFolded snapOnU
+  rw [FState.doSnapshotUFolded_nil]
+
 theorem snapOnU_empty {P : SidePatch} (h : P.isEmpty = true) (st : FState)
     (files : List (List String × Bytes)) (on : Option ChangeId) (ag it : String)
     (rd : List (List String)) : snapOnU st P files on ag it rd = snapOn st files on ag it rd := by
@@ -244,6 +288,27 @@ def landStoreOnU (o l : Bytes) (st : FState) (P : SidePatch) (files : List (List
       let d1 := (⟨o, l⟩ : Disk).performAll a1
       Fast.run (.merge cid) d1.objs d1.log []
   else [])
+
+/-- `landStoreOnU` for a landing that also sets modes. -/
+def landStoreOnUFolded (o l : Bytes) (st : FState) (P : SidePatch) (files : List (List String × Bytes))
+    (_dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let a1 := snapOnUFolded st P files on ag it rd ms
+  if !snapAppends a1 then a1 else
+  a1 ++ (if on.isSome then
+    match afterOn st a1 with
+    | some (.ok st1) => mergeOn st1 cid
+    | some (.error e) => [.err (e ++ "\n")]
+    | none =>
+      let d1 := (⟨o, l⟩ : Disk).performAll a1
+      Fast.run (.merge cid) d1.objs d1.log []
+  else [])
+
+/-- Nothing to fold is `landStoreOnU` itself. -/
+theorem landStoreOnUFolded_nil (o l : Bytes) (st : FState) (P : SidePatch) (files : List (List String × Bytes))
+    (_dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) :
+    landStoreOnUFolded o l st P files _dir ag it rd on cid [] = landStoreOnU o l st P files _dir ag it rd on cid := by
+  unfold landStoreOnUFolded landStoreOnU
+  rw [snapOnUFolded_nil]
 
 theorem landStoreOnU_empty {P : SidePatch} (h : P.isEmpty = true) (o l : Bytes) (st : FState)
     (files : List (List String × Bytes)) (dir ag it : String) (rd : List (List String))

@@ -300,6 +300,23 @@ def doSnapshotG (m : Memo) (st : FState) (tab : Option TabI) (W : WorkspaceB)
     let res := snapshotG m st tab on v W st.nextChange deps ⟨ag, it⟩ st.nextId rd
     (finish st on res.1, res.2)
 
+/-- The memo `doSnapshotG` for a landing that also sets modes: ONE change carrying both. -/
+def doSnapshotGFolded (m : Memo) (st : FState) (tab : Option TabI) (W : WorkspaceB)
+    (on : Option ChangeId) (ag it : String) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    Result (Except String (FState × List Action)) :=
+  match viewDeps st on with
+  | .error e => (.error e, m)
+  | .ok (v, deps) =>
+    let res := snapshotG m st tab on v W st.nextChange deps ⟨ag, it⟩ st.nextId rd
+    (finish st on (res.1.withModeEdits ms), res.2)
+
+/-- Nothing to fold is the memo `doSnapshotG` itself. -/
+theorem doSnapshotGFolded_nil (m : Memo) (st : FState) (tab : Option TabI) (W : WorkspaceB)
+    (on : Option ChangeId) (ag it : String) (rd : List (List String)) :
+    doSnapshotGFolded m st tab W on ag it rd [] = doSnapshotG m st tab W on ag it rd := by
+  unfold doSnapshotGFolded doSnapshotG
+  simp
+
 theorem doSnapshotG_eq {m : Memo} (h : Sound m) (st : FState) (tab : Option TabI) (W : WorkspaceB)
     (on : Option ChangeId) (ag it : String) (rd : List (List String)) :
     (doSnapshotG m st tab W on ag it rd).1 = st.doSnapshotG tab W on ag it rd := by
@@ -339,6 +356,20 @@ def snapOnG (m : Memo) (tab : Option TabI) (st : FState) (files : WorkspaceB)
   if !wfB (mkWorkspaceB files).paths then ([.err "the directory is not a valid workspace\n"], m) else
   let res := doSnapshotG m st tab (mkWorkspaceB files) on ag it rd
   ((match res.1 with | .ok (_, acts) => acts | .error e => [.err (e ++ "\n")]), res.2)
+
+/-- `snapOnG` for a landing that also sets modes. -/
+def snapOnGFolded (m : Memo) (tab : Option TabI) (st : FState) (files : WorkspaceB)
+    (on : Option ChangeId) (ag it : String) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : Result (List Action) :=
+  if !wfB (mkWorkspaceB files).paths then ([.err "the directory is not a valid workspace\n"], m) else
+  let res := doSnapshotGFolded m st tab (mkWorkspaceB files) on ag it rd ms
+  ((match res.1 with | .ok (_, acts) => acts | .error e => [.err (e ++ "\n")]), res.2)
+
+/-- Nothing to fold is `snapOnG` itself. -/
+theorem snapOnGFolded_nil (m : Memo) (tab : Option TabI) (st : FState) (files : WorkspaceB)
+    (on : Option ChangeId) (ag it : String) (rd : List (List String)) :
+    snapOnGFolded m tab st files on ag it rd [] = snapOnG m tab st files on ag it rd := by
+  unfold snapOnGFolded snapOnG
+  rw [doSnapshotGFolded_nil]
 
 theorem snapOnG_eq {m : Memo} (h : Sound m) (tab : Option TabI) (st : FState) (files : WorkspaceB)
     (on : Option ChangeId) (ag it : String) (rd : List (List String)) :

@@ -28,6 +28,21 @@ def snapOnGU (P : SidePatch) (tab : Option TabI) (st : FState) (files : Workspac
   | .ok (_, acts) => acts
   | .error e => [.err (e ++ "\n")]
 
+/-- `snapOnGU` for a landing that also sets modes. -/
+def snapOnGUFolded (P : SidePatch) (tab : Option TabI) (st : FState) (files : WorkspaceB)
+    (on : Option ChangeId) (ag it : String) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  if !wfB (mkWorkspaceB files).paths then [.err "the directory is not a valid workspace\n"] else
+  match st.doSnapshotGUFolded P tab (mkWorkspaceB files) on ag it rd ms with
+  | .ok (_, acts) => acts
+  | .error e => [.err (e ++ "\n")]
+
+/-- Nothing to fold is `snapOnGU` itself. -/
+theorem snapOnGUFolded_nil (P : SidePatch) (tab : Option TabI) (st : FState) (files : WorkspaceB)
+    (on : Option ChangeId) (ag it : String) (rd : List (List String)) :
+    snapOnGUFolded P tab st files on ag it rd [] = snapOnGU P tab st files on ag it rd := by
+  unfold snapOnGUFolded snapOnGU
+  rw [FState.doSnapshotGUFolded_nil]
+
 theorem snapOnGU_empty {P : SidePatch} (h : P.isEmpty = true) (tab : Option TabI) (st : FState)
     (files : WorkspaceB) (on : Option ChangeId) (ag it : String) (rd : List (List String)) :
     snapOnGU P tab st files on ag it rd = snapOnG tab st files on ag it rd := by
@@ -48,6 +63,28 @@ def landStoreOnKGU (P : SidePatch) (tab : Option TabI) (o l : Thunk Bytes) (st :
       let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
       Fast.run (.merge cid) d1.objs d1.log []
   else [])
+
+/-- `landStoreOnKGU` for a landing that also sets modes. -/
+def landStoreOnKGUFolded (P : SidePatch) (tab : Option TabI) (o l : Thunk Bytes) (st : FState)
+    (files : WorkspaceB) (_dir ag it : String) (rd : List (List String)) (on : Option ChangeId)
+    (cid : ChangeId) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let a1 := snapOnGUFolded P tab st files on ag it rd ms
+  if !snapAppends a1 then a1 else
+  a1 ++ (if on.isSome then
+    match afterOn st a1 with
+    | some (.ok st1) => mergeOn st1 cid
+    | some (.error e) => [.err (e ++ "\n")]
+    | none =>
+      let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
+      Fast.run (.merge cid) d1.objs d1.log []
+  else [])
+
+/-- Nothing to fold is `landStoreOnKGU` itself. -/
+theorem landStoreOnKGUFolded_nil (P : SidePatch) (tab : Option TabI) (o l : Thunk Bytes) (st : FState) (files : WorkspaceB)
+    (_dir ag it : String) (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) :
+    landStoreOnKGUFolded P tab o l st files _dir ag it rd on cid [] = landStoreOnKGU P tab o l st files _dir ag it rd on cid := by
+  unfold landStoreOnKGUFolded landStoreOnKGU
+  rw [snapOnGUFolded_nil]
 
 theorem landStoreOnKGU_empty {P : SidePatch} (h : P.isEmpty = true) (tab : Option TabI)
     (o l : Thunk Bytes) (st : FState) (files : WorkspaceB) (dir ag it : String)

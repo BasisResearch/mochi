@@ -44,6 +44,36 @@ def FState.doSnapshotGU (st : FState) (P : SidePatch) (tab : Option TabI) (W : W
     .append logFile (writeRecords Codec.bytes recs),
     say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
 
+/-- `doSnapshotGU` for a landing that also sets modes: ONE change carrying both. -/
+def FState.doSnapshotGUFolded (st : FState) (P : SidePatch) (tab : Option TabI) (W : WorkspaceB)
+    (on : Option ChangeId) (agent intent : String) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    Except String (FState × List Action) := do
+  let (v, deps) ← match on with
+    | none => pure (st.headView, st.frontier)
+    | some i =>
+      if st.mainSet.contains i then pure (st.changeView i, [i])
+      else throw s!"change {i} has not landed"
+  let cid := st.nextChange
+  let o := (if P.isEmpty then snapG st tab on v W cid deps ⟨agent, intent⟩ st.nextId rd
+    else (v.patchP P).snapshotBA W cid deps ⟨agent, intent⟩ st.nextId rd).withModeEdits ms
+  let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
+  let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
+  let recs : List (Record Cli.Hash) := [.submit h] ++ (if on.isNone then [.land cid] else [])
+  let s ← if on.isNone then (match s.land cid with
+      | some s => pure s
+      | none => throw "cannot land")
+    else pure s
+  pure ({ s with log := st.log ++ recs }, [.append objFile (frame (cobjC.enc o)),
+    .append logFile (writeRecords Codec.bytes recs),
+    say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
+
+/-- Nothing to fold is `doSnapshotGU` itself. -/
+theorem FState.doSnapshotGUFolded_nil (st : FState) (P : SidePatch) (tab : Option TabI) (W : WorkspaceB) (on : Option ChangeId)
+    (agent intent : String) (rd : List (List String)) :
+    st.doSnapshotGUFolded P tab W on agent intent rd [] = st.doSnapshotGU P tab W on agent intent rd := by
+  unfold FState.doSnapshotGUFolded FState.doSnapshotGU
+  simp
+
 /-- **Nothing left alone, the daemon's own snapshot.** -/
 theorem doSnapshotGU_empty {P : SidePatch} (h : P.isEmpty = true) (st : FState) (tab : Option TabI)
     (W : WorkspaceB) (on : Option ChangeId) (agent intent : String) (rd : List (List String)) :
