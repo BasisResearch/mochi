@@ -1004,6 +1004,21 @@ def applyModes (dir : String) (before : String := "") : IO Unit := do
   batched "+x" exes.toList
   batched "-x" unexes.toList
 
+/-- C31-R-stale-base-tree, the local half: `main`'s head number from the LOCAL store.
+
+Asks this same binary for one log line instead of decoding the store here, so it cannot drift
+from what `mochi log` means and needs no store-format knowledge. `none` whenever anything is
+unusual, and `none` always means "do not interfere". -/
+private def localHeadNumber : IO (Option Nat) := do
+  let r ← try
+    IO.Process.output
+      { cmd := (← IO.appPath).toString, args := #["log", "-n", "1"],
+        env := #[("MOCHI_AUTO_UPGRADE", some "0"), ("MOCHI_TELEMETRY", some "0")] }
+  catch _ => return none
+  if r.exitCode != 0 then return none
+  let first := (r.stdout.splitOn "\n").head?.getD ""
+  pure ((first.trimAscii.toString.splitOn " ").head?.bind String.toNat?)
+
 /-- The agent commands (C13): one process of the store protocol with `make` =
 `batchOf` of `Agent.runAR` (`runA` with a retry answered with its first
 reply's extra and refresh's sides; `runAR_batch`: the same batch) and no
@@ -2314,8 +2329,10 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
           if n != head then
             (← IO.getStderr).putStr s!"mochi: ws/{lws} is based on {n} and main is at {head}; refreshing before the land so the landed change's tree is head's plus your edits (MOCHI_LAND_REFRESH=0 turns this off)\n"
             unless ← refreshForResolve url lws do
-              (← IO.getStderr).putStr s!"mochi: the refresh did not finish, so nothing was sent; settle ws/{lws} with mochi refresh and mochi resolve, then land again\n"
-              return 3
+              -- A genuine conflict on a path both lanes touched. Send the land anyway, as
+              -- before: no new refusals, and a conflicted landing is how the agent is handed
+              -- the conflict. (The local half had this wrong first and two fixtures caught it.)
+              (← IO.getStderr).putStr s!"mochi: the pre-land refresh did not finish, so ws/{lws} lands from its own base as before; settle it with mochi refresh and mochi resolve\n"
   -- C31-G5: files as byte arrays and the request written into one buffer
   -- (`encodeAgentB_eq`: the bytes of `encodeReq (.agent cmd inp.toInput)`)
   let inp ← match cmd with
@@ -3443,7 +3460,40 @@ def run (args : List String) : IO UInt32 := do
             applyModes (Mochi.Impl.Agent.wsDir ws) beforeModes
           | _ => pure ()
         pure c
-      | none => agent cmd
+      | none => do
+        -- C31-R-stale-base-tree, the local half. The remote path composes this in
+        -- `remoteAgent`; without it here the local land keeps the old behaviour, which is the
+        -- second path this item exists to remove. Eight regression scripts land on a local
+        -- store, so the path is needed and cannot simply be deleted.
+        --
+        -- The refresh runs as its own `agent` call BEFORE the land, not nested inside it and
+        -- not as a spawned process. Both of those were tried: a nested `mochi refresh` exits 1
+        -- with "the store is locked by another process", because the outer land already holds
+        -- the store lock. Two sequential calls each take and release it.
+        --
+        -- Conditional on the same ground as the remote half, so a workspace already at head
+        -- pays only the head read. MOCHI_LAND_REFRESH=0 turns it off, the same switch.
+        let mut pre : UInt32 := 0
+        if let .land lws _ _ _ _ := cmd then
+          if !lws.contains '/' && (← IO.getEnv "MOCHI_LAND_REFRESH") != some "0" then
+            let base0 ← readOrEmpty (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir lws))
+            let baseN := ((String.fromUTF8? ⟨base0.toArray⟩).getD "").trimAscii.toString
+            if let some head ← localHeadNumber then
+              if let some n := baseN.toNat? then
+                if n != head then
+                  (← IO.getStderr).putStr s!"mochi: ws/{lws} is based on {n} and main is at {head}; refreshing before the land so the landed change's tree is head's plus your edits (MOCHI_LAND_REFRESH=0 turns this off)\n"
+                  pre ← agent (.refresh lws false)
+                  if pre != 0 then
+                    -- The refresh could not finish, which means a GENUINE conflict on a path
+                    -- both lanes touched. Fall through to the land exactly as before rather
+                    -- than refuse: the contract adds no new refusals, and a conflicted landing
+                    -- is how an agent is handed the conflict to resolve. Two regression
+                    -- fixtures depend on that (status_basis_negative_memo and
+                    -- status_basis_unobtainable both need an OPEN conflict to exist), and
+                    -- refusing here broke both -- which is how this was caught.
+                    (← IO.getStderr).putStr s!"mochi: the pre-land refresh did not finish, so ws/{lws} lands from its own base as before; settle it with mochi refresh and mochi resolve\n"
+        let _ := pre
+        agent cmd
     if let .wsNew n .. := cmd then
       if code == 0 then
         -- C27-R-project-id: a LOCAL workspace records the project it belongs to as well.

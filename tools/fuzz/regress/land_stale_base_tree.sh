@@ -119,5 +119,40 @@ else
   rc=1
 fi
 
+# 5. THE LOCAL PATH, with no daemon and no --remote. It is a separate entry (`agent` in
+#    Main.lean, reached from the `| none =>` branch when there is no remote) and it had the old
+#    behaviour until the compose was added there too. Eight regression scripts land this way, so
+#    it is a path that must keep working, not one that can be deleted.
+#    Note the compose here runs the refresh as its own `agent` call BEFORE the land: a nested
+#    `mochi refresh` process exits 1 with "the store is locked by another process", because the
+#    outer land already holds the store lock.
+L="$T/local"; mkdir -p "$L" || fail_setup "cannot make the local dir"
+( cd "$L" && $M init >/dev/null 2>&1 ) || fail_setup "local mochi init failed"
+(
+  cd "$L" || exit 2
+  $M workspace new seed --base head >/dev/null 2>&1 || exit 2
+  printf 'A1\n' > ws/seed/a.txt
+  printf 'B1\n' > ws/seed/b.txt
+  $M land --agent seed --intent "seed a and b" seed >/dev/null 2>&1 || exit 2
+  L0=$($M log -n 1 | awk '{print $1}')
+  $M workspace new other --base "$L0" >/dev/null 2>&1 || exit 2
+  $M workspace new mine  --base "$L0" >/dev/null 2>&1 || exit 2
+  printf 'B2-newer\n' > ws/other/b.txt
+  $M land --agent other --intent "change b only" other >/dev/null 2>&1 || exit 2
+  printf 'A2\n' > ws/mine/a.txt
+  $M land --agent mine --intent "change a only, local, from a base behind head" mine >/dev/null 2>&1 || exit 2
+  L2=$($M log -n 1 | awk '{print $1}')
+  $M workspace new at2 --base "$L2" >/dev/null 2>&1 || exit 2
+  [ "$(cat ws/at2/b.txt 2>/dev/null)" = "B2-newer" ] || exit 1
+  [ "$(cat ws/at2/a.txt 2>/dev/null)" = "A2" ] || exit 1
+)
+case $? in
+  0) echo "ok: the LOCAL land path keeps the same contract (b from head, a its own edit)" ;;
+  2) echo "setup: the local half could not be built"; exit 2 ;;
+  *) echo "REPRODUCED: the LOCAL land path still carries its base's copy of an untouched path;"
+     echo "REPRODUCED: the compose is in remoteAgent only, so local is a second path."
+     rc=1 ;;
+esac
+
 [ $rc -eq 0 ] && echo "land_stale_base_tree: pass" || echo "land_stale_base_tree: FAIL"
 exit $rc
