@@ -74,3 +74,7 @@ status_nonhead_base.sh	C31-R-status-nonhead-base
 # `status basis:` line, while every clean base tried answers 200. The gate asserts the
 # ROUTE each status takes, not a duration. Remove this row in the landing that takes (c)
 # or (a), and keep the script as a permanent gate.
+# Added by fastlane on head 2197: the stale-base tree defect that turned 2189 red. The land
+# itself succeeds and flags are correctly clean; the DEFECT is that the landed change's tree
+# carries the base's copy of an untouched path. Remove this entry in the landing that fixes it.
+land_stale_base_tree.sh	C31-R-stale-base-tree
