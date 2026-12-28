@@ -70,9 +70,32 @@ theorem groups_get (ops : List Op) (f : Inode) : (groups ops).getD f [] = ops.fi
     · have : (o.inode == f) = false := by simpa using h
       simp [this, h, ih]
 
-def aliveTargetsF (G : Std.HashMap Inode (List Op)) (f : Inode) : List (Option Loc) :=
-  let gr := G.getD f []
+/-- The alive targets of `f`: its ops that no op of the group saw.
+
+ONE implementation, shared: `groupPlace` in TreePlacesCache carried its own copy of this
+body, so the memo cache's path and the flattening's path each had the same scan written out
+separately. They now call this, which is what keeps `groupPlace_eq` an `rfl`.
+
+DO NOT REPLACE THE SCAN WITH A SET. It is the obvious move and it is 6x SLOWER, measured.
+A profiler put `List.elem` under `aliveTargetsF` at 17.6% of a landing's plan on a copy of
+production -- reached through `placeOfF` <- `placesOfF` <- `flattenF` <- `viewLiveRd` --
+with another ~23% in the allocation it drives, which reads like an invitation to precompute
+`∃ b ∈ gr, o.id ∈ b.past` as membership in the union of the group's pasts. Tried, on one
+tree, same store, same base, three landings each: the list scan plans in 13,475/14,865/
+14,513 ms and the hash-set union in 81,783/87,201/88,960 ms.
+Why: `gr.any (hb o ·)` early-exits TWICE -- `any` stops at the first op that saw `o`, and
+`List.contains` stops at the first matching id -- and since `past` is built newest first
+(SPEED-tree-past-shared-tail) the matching id is usually near the head, so the expected walk
+is short. Building the union has no early exit at all and unconditionally pays
+sum over b of |b.past| hash insertions, over pasts that run to thousands of ids.
+The 17.6% is a cheap thing done very often, not an expensive thing worth precomputing. If
+this is ever worth attacking again, it has to be across calls (the placement memo beside it
+in TreePlacesCache) rather than inside one. -/
+def aliveTargetsOf (gr : List Op) : List (Option Loc) :=
   gr.filterMap fun o => if gr.any (hb o ·) then none else some o.effect
+
+def aliveTargetsF (G : Std.HashMap Inode (List Op)) (f : Inode) : List (Option Loc) :=
+  aliveTargetsOf (G.getD f [])
 
 def placeOfF (G : Std.HashMap Inode (List Op)) (f : Inode) : Option (Option Loc) :=
   let xs := aliveTargetsF G f
@@ -91,7 +114,7 @@ def placesOfF (ops : List Op) : Option (List (Inode × Loc)) :=
       | some l => (f, l) :: t) (some [])
 
 theorem aliveTargetsF_eq (ops : List Op) (f : Inode) : aliveTargetsF (groups ops) f = aliveTargets' ops f := by
-  simp only [aliveTargetsF, aliveTargets', groups_get]
+  simp only [aliveTargetsF, aliveTargetsOf, aliveTargets', groups_get]
 
 theorem placeOfF_eq (ops : List Op) (f : Inode) : placeOfF (groups ops) f = placeOf ops f := by
   unfold placeOfF placeOf

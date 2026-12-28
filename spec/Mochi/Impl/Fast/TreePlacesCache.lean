@@ -8,7 +8,10 @@ namespace Mochi.Impl.TreeK
 open Mochi.Tree
 
 def groupPlace (gr : List Op) : Option (Option Loc) :=
-  let xs := gr.filterMap fun o => if gr.any (hb o ·) then none else some o.effect
+  -- `aliveTargetsOf`, not a second copy of its body: this file used to repeat the
+  -- `gr.any (hb o ·)` scan, so the memo cache paid it too. One implementation, and
+  -- `groupPlace_eq` stays an `rfl` because `placeOfF` calls the same thing.
+  let xs := aliveTargetsOf gr
   let ls := (xs.filterMap id).eraseDups
   if xs.contains none && !ls.isEmpty then none
   else match ls with
