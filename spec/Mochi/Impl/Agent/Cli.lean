@@ -1873,8 +1873,43 @@ def landingModes (st : FState) (inp : Input) : List ModeOp :=
   editedModes st.main (fun i => (st.snapAt i treePath).treeOps.toList) inp.base ops
     (modePrior tops inp.modes ops)
 
+/-- **The mode ops of a landing as a function of the state before it and the batch its own
+content actions append**, rather than of the state after it (C31-R-modes-fold).
+
+`afterOnW st acts` is `st.extend xs ys` over that batch, so this is the same list by
+substitution, not by a new argument -- which is what lets the ops go into the landing's
+OWN change instead of a companion carrying the whole frontier as parents. The batch given
+here is the CONTENT-ONLY one: `editedModes` sets `submitted` to the newest change and
+`live` to `lenientTree submitted`, so choosing the ops against a batch that already held
+them would be a self-reference. Computing against the content-only extension makes the
+folded ops the companion's own list by construction. -/
+def landingModesOf (st : FState) (xs ys : List Bytes) (inp : Input) : List ModeOp :=
+  match st.extend xs ys with
+  | .ok stC => landingModes stC inp
+  | .error _ => []
+
+/-- The substitution itself, on the weakest hypothesis either side already has. -/
+theorem landingModesOf_eq {st stC : FState} {xs ys : List Bytes} (inp : Input)
+    (h : st.extend xs ys = .ok stC) : landingModesOf st xs ys inp = landingModes stC inp := by
+  unfold landingModesOf
+  rw [h]
+
+/-- The same substitution reached through `afterOnW`, which is how every landing planner
+has the state: the batch is the one its own content actions append. -/
+theorem landingModesOf_afterOnW {st st2 : FState} {acts : List Action} {xs ys : List Bytes}
+    (inp : Input) (hx : unframeExact (appendedTo objFile acts) = some xs)
+    (hy : unframeExact (appendedTo logFile acts) = some ys)
+    (hw : noStoreWrite acts = true) (h : afterOnW st acts = some (.ok st2)) :
+    landingModesOf st xs ys inp = landingModes st2 inp := by
+  apply landingModesOf_eq
+  unfold afterOnW at h
+  rw [if_pos hw, hx, hy] at h
+  exact Option.some.inj h
+
 #print axioms mem_editedModes
 #print axioms unchanged_mode_omitted
+#print axioms landingModesOf_eq
+#print axioms landingModesOf_afterOnW
 
 
 /-- **The mode step of a landing** (C27-R-modes-land): the mode change read off
