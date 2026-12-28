@@ -86,4 +86,27 @@ def FView.snapshot (v : FView) (W : Workspace) (cid : ChangeId) (deps : List Cha
     | _, _ => b) b2
   ⟨cid, deps, readKeys tops rd, info, b3.edits.toList, b3.texts.toList.map BA.entA⟩
 
+/-- **The change a landing that also sets modes produces** (C31-R-modes-fold): the content
+object with that landing's OWN mode ops appended as tree edits, taking ids above every id
+the content edits took.
+
+Built BESIDE `FView.snapshot` rather than by widening it. A constant's arity is part of
+the elaborated statement of every theorem that mentions it, so widening the builder moved
+94 pinned statements and one approved name (change 2186, reverted by 2187); this adds a
+definition and moves none. Raw `.tree` edits are the shape a chmod change already has --
+`FState.doChmods` emits exactly that -- so the ops are the companion's own ops, written
+into this change instead of a second one. -/
+def CObj.withModeEdits (o : CObj) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : CObj :=
+  let next := o.edits.foldl (fun n e => max n (e.id + 1)) 0
+  { o with edits := o.edits ++ ms.zipIdx.map fun ((f, p, n, k), j) =>
+      .tree (next + j) (.chmod f p n k) }
+
+/-- With no mode ops it is the content object itself, so the folded path and the existing
+one cannot differ where there is nothing to fold. -/
+@[simp] theorem CObj.withModeEdits_nil (o : CObj) : o.withModeEdits [] = o := by
+  unfold CObj.withModeEdits
+  simp
+
+#print axioms CObj.withModeEdits_nil
+
 end Mochi.Impl.Fast

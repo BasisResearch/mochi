@@ -114,6 +114,39 @@ def showLog (st : FState) : List Action :=
   st.main.toList.filterMap fun i => st.changes[i]?.map fun c =>
     say s!"change {c.id} deps {c.deps} by {c.info.agent} {c.info.intent} ({c.edits.length} edits)\n"
 
+/-- `doSnapshot` for a landing that also sets modes: ONE numbered change carrying the
+content and the modes. Beside `doSnapshot`, never a widening of it. -/
+def doSnapshotFolded (st : FState) (W : Workspace) (on : Option ChangeId) (agent intent : String)
+    (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    Except String (FState × List Action) := do
+  let (v, deps) ← match on with
+    | none => pure (st.headView, st.frontier)
+    | some i =>
+      if st.mainSet.contains i then pure (st.changeView i, [i])
+      else throw s!"change {i} has not landed"
+  let cid := st.nextChange
+  let o := (v.snapshot W cid deps ⟨agent, intent⟩ st.nextId rd).withModeEdits ms
+  let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
+  let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
+  let recs : List (Record Cli.Hash) := [.submit h] ++ (if on.isNone then [.land cid] else [])
+  let s ← if on.isNone then (match s.land cid with
+      | some s => pure s
+      | none => throw "cannot land")
+    else pure s
+  pure ({ s with log := st.log ++ recs }, [.append objFile (frame (cobjC.enc o)),
+    .append logFile (writeRecords Codec.bytes recs),
+    say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
+
+/-- The folded snapshot with nothing to fold IS the snapshot, so no landing without mode
+ops can take a different route through this change than it took before. -/
+theorem doSnapshotFolded_nil (st : FState) (W : Workspace) (on : Option ChangeId)
+    (agent intent : String) (rd : List (List String)) :
+    st.doSnapshotFolded W on agent intent rd [] = st.doSnapshot W on agent intent rd := by
+  unfold doSnapshotFolded doSnapshot
+  simp
+
+#print axioms doSnapshotFolded_nil
+
 end FState
 
 def run (cmd : Cmd) (objBytes logBytes : Bytes) (files : List (List String × Bytes)) : List Action :=

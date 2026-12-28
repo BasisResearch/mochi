@@ -998,11 +998,33 @@ def baseOn (st : FState) : Base → Option ChangeId × Bool
   | .change n => (some n, true)
   | .head fr => (none, decide (fr = st.frontier))
 
+/-- `snapOn` for a landing that also sets modes: the folded change, beside `snapOn`. -/
+def snapOnFolded (st : FState) (files : List (List String × Bytes)) (on : Option ChangeId)
+    (ag it : String) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  if !wfB (mkWorkspace files) then [.err "the directory is not a valid workspace\n"] else
+  match st.doSnapshotFolded (mkWorkspace files) on ag it rd ms with
+  | .ok (_, acts) => acts
+  | .error e => [.err (e ++ "\n")]
+
 /-- The store part of a landing: `snapshot` the workspace (on `on`), and
 `merge` the new change `cid` if it was only submitted. -/
 def landStore (o l : Bytes) (files : List (List String × Bytes)) (dir ag it : String)
     (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId) : List Action :=
   let a1 := Fast.run (.snapshot dir on ag it rd) o l files
+  if !snapAppends a1 then a1 else
+  let d1 := (⟨o, l⟩ : Disk).performAll a1
+  a1 ++ (if on.isSome then Fast.run (.merge cid) d1.objs d1.log [] else [])
+
+/-- `landStore` for a landing that also sets modes: ONE change with both, beside
+`landStore`. The ops are chosen against the CONTENT-only batch by the caller
+(`landingModesOf`), so they are the companion's own list and this only changes where they
+are written. -/
+def landStoreFolded (o l : Bytes) (files : List (List String × Bytes)) (dir ag it : String)
+    (rd : List (List String)) (on : Option ChangeId) (cid : ChangeId)
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : List Action :=
+  let a1 := match FState.load o l with
+    | .ok st => snapOnFolded st files on ag it rd ms
+    | .error e => [.err (e ++ "\n")]
   if !snapAppends a1 then a1 else
   let d1 := (⟨o, l⟩ : Disk).performAll a1
   a1 ++ (if on.isSome then Fast.run (.merge cid) d1.objs d1.log [] else [])
@@ -2031,6 +2053,27 @@ theorem run_snapshot_on {o l : Bytes} {st : FState} (h : FState.load o l = .ok s
     (on : Option ChangeId) (ag it : String) (rd : List (List String)) (files : List (List String × Bytes)) :
     Fast.run (.snapshot dir on ag it rd) o l files = snapOn st files on ag it rd := by
   simp only [Fast.run, h, snapOn]; rfl
+
+/-- Nothing to fold is `snapOn` itself. -/
+theorem snapOnFolded_nil (st : FState) (files : List (List String × Bytes))
+    (on : Option ChangeId) (ag it : String) (rd : List (List String)) :
+    snapOnFolded st files on ag it rd [] = snapOn st files on ag it rd := by
+  unfold snapOnFolded snapOn
+  rw [FState.doSnapshotFolded_nil]
+
+/-- **The folded store part with nothing to fold is the store part Mochi already made.**
+With `run_snapshot_on`, this is what says the new path changes only WHERE a landing's mode
+ops are written, never what a landing without them does. -/
+theorem landStoreFolded_nil {o l : Bytes} {st : FState} (h : FState.load o l = .ok st)
+    (files : List (List String × Bytes)) (dir ag it : String) (rd : List (List String))
+    (on : Option ChangeId) (cid : ChangeId) :
+    landStoreFolded o l files dir ag it rd on cid [] =
+      landStore o l files dir ag it rd on cid := by
+  unfold landStoreFolded landStore
+  simp only [h, snapOnFolded_nil, run_snapshot_on h]
+
+#print axioms snapOnFolded_nil
+#print axioms landStoreFolded_nil
 
 /-- `Fast.run (.merge c)` on the loaded state. -/
 def mergeOn (st : FState) (c : ChangeId) : List Action :=
