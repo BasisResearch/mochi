@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.ReplayProof
 import Mochi.Foot.Iface
 import Mochi.Disk.OwnSearch
 import Mochi.Impl.Fast.Proof.StoreSimSubmit
@@ -28,39 +29,18 @@ theorem ancStep_eq (a : Std.HashMap Nat NSet) (o : CObj) (E : Env)
 /-- Ancestors through replay depend only on submitted objects, in store order. -/
 theorem anc_replay : ∀ (rs : List (Record Cli.Hash)) (st st' : FState),
     rs.foldlM FState.replay st = .ok st' →
-      st'.env.anc = (rs.filterMap (subObj st.objs)).foldl ancStep st.env.anc
-  | [], st, st', h => by cases h; rfl
-  | r :: rs, st, st', h => by
-    simp only [List.foldlM_cons, bind, Except.bind] at h
-    cases hr : FState.replay st r with
-    | error e => rw [hr] at h; cases h
-    | ok t =>
-      rw [hr] at h
-      have ih := anc_replay rs t st' h
-      cases r with
-      | land c =>
-        unfold FState.replay at hr
-        cases hl : st.land c with
-        | none => simp [hl] at hr
-        | some s =>
-          simp only [hl, bind, Option.bind, pure, Except.pure, Except.ok.injEq] at hr
-          subst hr
-          rw [ih, KeyEnv.land_env hl, (Mochi.Disk.land_changes hl).2]
-          simp [List.filterMap_cons, subObj]
-      | submit hh =>
-        unfold FState.replay at hr
-        cases ho : st.objs.getObj cobjC hh with
-        | none => simp [ho] at hr
-        | some o =>
-          simp only [ho, bind, Option.bind] at hr
-          cases hs : st.submit o with
-          | none => simp [hs] at hr
-          | some s =>
-            simp only [hs, pure, Except.pure, Except.ok.injEq] at hr
-            subst hr
-            rw [ih, (Mochi.Disk.submit_changes hs).2.2, (Mochi.Impl.Fast.submit_facts hs).anc]
-            simp only [List.filterMap_cons, subObj, ho, List.foldl_cons]
-            rfl
+      st'.env.anc = (rs.filterMap (subObj st.objs)).foldl ancStep st.env.anc := by
+  refine FState.replays_induction ?_ ?_ ?_
+  · intro s; rfl
+  · intro st t rs k o u hg hs ih
+    simp only at ih
+    rw [ih, (submit_changes hs).2.2, (Mochi.Impl.Fast.submit_facts hs).anc]
+    simp only [List.filterMap_cons, subObj, hg, List.foldl_cons]
+    rfl
+  · intro st t rs i u hl ih
+    simp only at ih
+    rw [ih, KeyEnv.land_env hl, (Mochi.Disk.land_changes hl).2]
+    simp [List.filterMap_cons, subObj]
 
 /-- The ancestor index is exactly the loaded state's ancestor map, including
 absence for ids that have never been submitted. No causal-order assumption. -/

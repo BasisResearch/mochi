@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.ReplayProof
 import Mochi.Foot.Iface
 
 /-!
@@ -636,40 +637,14 @@ theorem land_tidsDom {st st' : FState} {c : ChangeId} (h : TidsDom st) (hs : st.
 
 theorem replay_tidsDom {st st' : FState} {r : Record Cli.Hash} (h : TidsDom st)
     (hr : FState.replay st r = .ok st') : TidsDom st' := by
-  cases r with
-  | submit hh =>
-    simp only [FState.replay] at hr
-    cases hg : FObjs.getObj cobjC st.objs hh with
-    | none => simp [hg] at hr
-    | some o =>
-      simp only [hg] at hr
-      cases hs : FState.submit o st with
-      | none => simp [hs] at hr
-      | some s1 =>
-        simp only [hs] at hr
-        cases hr
-        have hd := submit_tidsDom h hs
-        intro i hi
-        exact hd i hi
-  | land c =>
-    simp only [FState.replay] at hr
-    cases hl : FState.land c st with
-    | none => simp [hl] at hr
-    | some s1 =>
-      simp only [hl] at hr
-      cases hr
-      have hd := land_tidsDom h hl
-      intro i hi
-      exact hd i hi
+  cases FState.replayed hr with
+  | submit _ hs => exact fun i hi => submit_tidsDom h hs i hi
+  | land hl => exact fun i hi => land_tidsDom h hl i hi
 
 theorem replays_tidsDom : ∀ (rs : List (Record Cli.Hash)) {st st' : FState}, TidsDom st →
-    rs.foldlM FState.replay st = .ok st' → TidsDom st'
-  | [], _, _, h, hr => by cases hr; exact h
-  | r :: rs, st, st', h, hr => by
-    simp only [List.foldlM_cons] at hr
-    cases h1 : FState.replay st r with
-    | error e => rw [h1] at hr; cases hr
-    | ok s => rw [h1] at hr; exact replays_tidsDom rs (replay_tidsDom h h1) hr
+    rs.foldlM FState.replay st = .ok st' → TidsDom st' := by
+  intro rs s t hs hr
+  exact FState.replays_preserve replay_tidsDom rs hs hr
 
 /-- **A loaded state has tree op ids only where it has a change.** -/
 theorem load_tidsDom {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) : TidsDom st := by

@@ -1,0 +1,12 @@
+module,lines,proofs,proof_lines,wall_s,user_s,kheartbeats
+Mochi/Disk/ChangeIx.lean,360,14,231,0.603,0.481,11886
+Mochi/Disk/HeadAt.lean,299,24,189,0.661,0.501,15847
+Mochi/Disk/IxFile.lean,345,21,215,0.506,0.389,9470
+Mochi/Disk/Reads.lean,250,12,140,0.414,0.295,7391
+Mochi/Disk/TextOwn.lean,295,13,206,0.524,0.396,8435
+Mochi/Foot/After.lean,1804,76,958,1.574,1.431,38600
+Mochi/Foot/DerivedOps.lean,346,12,219,0.471,0.345,8353
+Mochi/Foot/DerivedSnap.lean,473,21,368,0.61,0.475,12394
+Mochi/Foot/LandState.lean,622,44,312,0.817,0.657,16594
+Mochi/Hot/Grow.lean,184,17,109,0.398,0.259,6936
+Mochi/Hot/KeyEnv.lean,476,32,302,0.919,0.699,21465

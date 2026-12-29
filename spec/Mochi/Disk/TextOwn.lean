@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.ReplayProof
 import Mochi.Disk.Reads
 import Mochi.Impl.Fast.Proof.StoreInv
 import Mochi.Forge.LogF
@@ -72,50 +73,21 @@ theorem lastText_append (L : List CObj) (o : CObj) (x : Nat) :
 /-- **Replay's texts**: what the submitted objects give, last first, then the texts before. -/
 theorem texts_replay : ∀ (rs : List (Record Cli.Hash)) (st st' : FState),
     rs.foldlM FState.replay st = .ok st' →
-      ∀ x, st'.texts[x]? = (lastText (rs.filterMap (subObj st.objs)) x).or st.texts[x]?
-  | [], st, st', h => by
-    simp only [List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at h
-    subst h; intro x; simp [lastText]
-  | r :: rs, st, st', h => by
-    simp only [List.foldlM_cons, bind, Except.bind] at h
-    cases hr : FState.replay st r with
-    | error e => rw [hr] at h; cases h
-    | ok t =>
-    rw [hr] at h
-    have ih := texts_replay rs t st' h
-    cases r with
-    | land c =>
-      unfold FState.replay at hr
-      simp only [bind, Except.bind] at hr
-      cases hl : st.land c with
-      | none => rw [hl] at hr; cases hr
-      | some s =>
-      rw [hl] at hr
-      simp only [pure, Except.pure, Except.ok.injEq] at hr
-      subst hr
-      intro x
-      rw [ih x]
-      simp only [land_texts hl, (Mochi.Disk.land_changes hl).2, List.filterMap_cons, subObj]
-    | submit hh =>
-      unfold FState.replay at hr
-      simp only [bind, Except.bind] at hr
-      cases ho : st.objs.getObj cobjC hh with
-      | none => rw [ho] at hr; cases hr
-      | some o =>
-      rw [ho] at hr
-      cases hs : st.submit o with
-      | none => simp [hs] at hr
-      | some s =>
-      simp only [hs, pure, Except.pure, Except.ok.injEq] at hr
-      subst hr
-      intro x
-      rw [ih x]
-      have hobj : s.objs = st.objs := (submit_changes hs).2.2
-      simp only [hobj, List.filterMap_cons, subObj, ho, submit_texts hs, foldr_ins_get]
-      unfold lastText
-      rw [List.reverse_cons, List.findSome?_append, List.findSome?_singleton]
-      cases (List.filterMap (subObj st.objs) rs).reverse.findSome? (fun o => o.texts.lookup x) <;>
-        cases o.texts.lookup x <;> rfl
+      ∀ x, st'.texts[x]? = (lastText (rs.filterMap (subObj st.objs)) x).or st.texts[x]? := by
+  refine FState.replays_induction ?_ ?_ ?_
+  · intro s x; simp [lastText]
+  · intro st t rs k o u hg hs ih x
+    simp only at ih
+    rw [ih x]
+    simp only [(submit_changes hs).2.2, List.filterMap_cons, subObj, hg, submit_texts hs, foldr_ins_get]
+    unfold lastText
+    rw [List.reverse_cons, List.findSome?_append, List.findSome?_singleton]
+    cases (List.filterMap (subObj st.objs) rs).reverse.findSome? (fun o => o.texts.lookup x) <;>
+      cases o.texts.lookup x <;> rfl
+  · intro st t rs i u hl ih x
+    simp only at ih
+    rw [ih x]
+    simp only [land_texts hl, (Mochi.Disk.land_changes hl).2, List.filterMap_cons, subObj]
 
 /-- **After `FState.load`, a text is the last submitted object's.** -/
 theorem texts_load {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) (x : Nat) :

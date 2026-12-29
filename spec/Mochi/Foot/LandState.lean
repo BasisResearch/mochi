@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.ReplayProof
 import Mochi.Foot.Iface
 import Mochi.Foot.Build
 import Mochi.Foot.DerivedSnap
@@ -334,36 +335,14 @@ theorem own_submit_objs_eq {ob lb : ByteArray} {s t : FState}
 /-- Shapes are preserved by replay independently of the store invariant. -/
 theorem shape_replay {s t : FState} (h : s.Shape) {r : Record Cli.Hash}
     (hr : s.replay r = .ok t) : t.Shape := by
-  cases r with
-  | submit k =>
-    unfold FState.replay at hr
-    cases ho : s.objs.getObj cobjC k with
-    | none => simp [ho] at hr
-    | some o =>
-      simp only [ho, bind, Option.bind] at hr
-      cases hs : s.submit o with
-      | none => simp [hs] at hr
-      | some u =>
-        simp only [hs, pure, Except.pure, Except.ok.injEq] at hr
-        subst t
-        exact (h.submit hs).with_ol _ _
-  | land i =>
-    unfold FState.replay at hr
-    cases hs : s.land i with
-    | none => simp [hs] at hr
-    | some u =>
-      simp only [hs, pure, Except.pure, Except.ok.injEq] at hr
-      subst t
-      exact (h.land hs).with_ol _ _
+  cases FState.replayed hr with
+  | submit _ hs => exact (h.submit hs).with_ol _ _
+  | land hl => exact (h.land hl).with_ol _ _
 
 theorem shape_replays : ∀ (rs : List (Record Cli.Hash)) {s t : FState}, s.Shape →
-    rs.foldlM FState.replay s = .ok t → t.Shape
-  | [], s, t, h, hr => by cases hr; exact h
-  | r :: rs, s, t, h, hr => by
-    simp only [List.foldlM_cons, bind, Except.bind] at hr
-    cases hs : s.replay r with
-    | error e => rw [hs] at hr; cases hr
-    | ok u => rw [hs] at hr; exact shape_replays rs (shape_replay h hs) hr
+    rs.foldlM FState.replay s = .ok t → t.Shape := by
+  intro rs s t hs hr
+  exact FState.replays_preserve (P := FState.Shape) (fun h hr => shape_replay h hr) rs hs hr
 
 theorem load_shape {ob lb : ByteArray} {s : FState}
     (hl : FState.loadB ob lb = .ok s) : s.Shape := by

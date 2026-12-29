@@ -98,55 +98,31 @@ theorem inner_facts : ∀ (ys : List Nat) (acc : RAcc), Facts ys acc (ys.foldl s
   | [], acc => ⟨fun _ h => h, by simp, fun _ h => .inl h, fun _ h => .inl h, fun _ h => h, fun h => h⟩
   | y :: ys, acc => by
     rw [List.foldl_cons]
-    unfold stepY
+    have ih := inner_facts ys (stepY acc y)
     by_cases hy : acc.2.contains y = true
-    · rw [if_pos hy]
-      have F := inner_facts ys acc
-      unfold stepY at F
-      refine ⟨F.mono, ?_, ?_, ?_, F.keep, F.inSeen⟩
+    · rw [show stepY acc y = acc by simp [stepY, hy]] at ih ⊢
+      refine ⟨ih.mono, ?_, ?_, ?_, ih.keep, ih.inSeen⟩
+      · simpa only [List.forall_mem_cons] using And.intro (ih.mono _ hy) ih.all
+      · exact fun z hz => (ih.new z hz).imp_right (And.imp_right (List.mem_cons_of_mem _))
+      · exact fun z hz => (ih.from_ z hz).imp_right (List.mem_cons_of_mem _)
+    · rw [show stepY acc y = (y :: acc.1, acc.2.insert y) by simp [stepY, hy]] at ih ⊢
+      have ⟨mono, all, fresh, fromAcc, keep, seen⟩ := ih
+      simp only [Std.HashSet.contains_insert, Bool.or_eq_true, beq_iff_eq, List.mem_cons]
+        at mono fresh fromAcc keep seen
+      refine ⟨fun z hz => mono z (.inr hz), ?_, ?_, ?_, fun z hz => keep z (.inr hz), ?_⟩
+      · simpa only [List.forall_mem_cons] using And.intro (mono y (.inl rfl)) all
       · intro z hz
-        rcases List.mem_cons.1 hz with rfl | hz
-        · exact F.mono _ hy
-        · exact F.all z hz
-      · intro z hz
-        rcases F.new z hz with h | ⟨h, h'⟩
+        rcases fresh z hz with (rfl | h) | ⟨h, h'⟩
+        · exact .inr ⟨keep _ (.inl rfl), List.mem_cons_self ..⟩
         · exact .inl h
         · exact .inr ⟨h, List.mem_cons_of_mem _ h'⟩
       · intro z hz
-        rcases F.from_ z hz with h | h
-        · exact .inl h
-        · exact .inr (List.mem_cons_of_mem _ h)
-    · rw [if_neg hy]
-      have F := inner_facts ys (y :: acc.1, acc.2.insert y)
-      unfold stepY at F
-      have hins : ∀ z, (acc.2.insert y).contains z = true ↔ z = y ∨ acc.2.contains z = true := by
-        intro z
-        rw [Std.HashSet.contains_insert, Bool.or_eq_true, beq_iff_eq]
-        exact ⟨fun h => h.imp_left Eq.symm, fun h => h.imp_left Eq.symm⟩
-      refine ⟨fun z hz => F.mono z ((hins z).2 (.inr hz)), ?_, ?_, ?_, ?_, ?_⟩
-      · intro z hz
-        rcases List.mem_cons.1 hz with rfl | hz
-        · exact F.mono _ ((hins _).2 (.inl rfl))
-        · exact F.all z hz
-      · intro z hz
-        rcases F.new z hz with h | ⟨h, h'⟩
-        · rcases (hins z).1 h with rfl | h
-          · exact .inr ⟨F.keep _ (List.mem_cons_self ..), List.mem_cons_self ..⟩
-          · exact .inl h
-        · exact .inr ⟨h, List.mem_cons_of_mem _ h'⟩
-      · intro z hz
-        rcases F.from_ z hz with h | h
-        · rcases List.mem_cons.1 h with rfl | h
-          · exact .inr (List.mem_cons_self ..)
-          · exact .inl h
-        · exact .inr (List.mem_cons_of_mem _ h)
-      · intro z hz; exact F.keep z (List.mem_cons_of_mem _ hz)
-      · intro hacc
-        apply F.inSeen
-        intro z hz
-        rcases List.mem_cons.1 hz with rfl | hz
-        · exact (hins _).2 (.inl rfl)
-        · exact (hins _).2 (.inr (hacc z hz))
+        simpa only [List.mem_cons, or_assoc, or_left_comm, or_comm] using fromAcc z hz
+      · intro h
+        apply seen
+        rintro z (rfl | hz)
+        · exact .inl rfl
+        · exact .inr (h z hz)
 
 /-- What a round over frontier `xs` does. -/
 structure OFacts (adj : Std.HashMap Nat (List Nat)) (xs : List Nat) (acc r : RAcc) : Prop where
@@ -158,30 +134,14 @@ structure OFacts (adj : Std.HashMap Nat (List Nat)) (xs : List Nat) (acc r : RAc
   inSeen : (∀ z ∈ acc.1, acc.2.contains z = true) → ∀ z ∈ r.1, r.2.contains z = true
 
 theorem outer_facts (adj : Std.HashMap Nat (List Nat)) : ∀ (xs : List Nat) (acc : RAcc),
-    OFacts adj xs acc (xs.foldl (fun acc x => (adj.getD x []).foldl stepY acc) acc)
-  | [], acc => ⟨fun _ h => h, by simp, fun _ h => .inl h, fun _ h => .inl h, fun _ h => h, fun h => h⟩
-  | x :: xs, acc => by
-    rw [List.foldl_cons]
-    have I := inner_facts (adj.getD x []) acc
-    have O := outer_facts adj xs ((adj.getD x []).foldl stepY acc)
-    refine ⟨fun z hz => O.mono z (I.mono z hz), ?_, ?_, ?_, fun z hz => O.keep z (I.keep z hz),
-      fun h => O.inSeen (I.inSeen h)⟩
-    · intro x' hx' y hy
-      rcases List.mem_cons.1 hx' with rfl | hx'
-      · exact O.mono _ (I.all y hy)
-      · exact O.all x' hx' y hy
-    · intro z hz
-      rcases O.new z hz with h | ⟨h, x', hx', hy⟩
-      · rcases I.new z h with h | ⟨h, h'⟩
-        · exact .inl h
-        · exact .inr ⟨O.keep z h, x, List.mem_cons_self .., h'⟩
-      · exact .inr ⟨h, x', List.mem_cons_of_mem _ hx', hy⟩
-    · intro z hz
-      rcases O.from_ z hz with h | ⟨x', hx', hy⟩
-      · rcases I.from_ z h with h | h
-        · exact .inl h
-        · exact .inr ⟨x, List.mem_cons_self .., h⟩
-      · exact .inr ⟨x', List.mem_cons_of_mem _ hx', hy⟩
+    OFacts adj xs acc (xs.foldl (fun acc x => (adj.getD x []).foldl stepY acc) acc) := by
+  intro xs acc
+  have h := inner_facts (xs.flatMap fun x => adj.getD x []) acc
+  rw [List.foldl_flatMap] at h
+  refine ⟨h.mono, fun x hx y hy => h.all y (List.mem_flatMap.mpr ⟨x, hx, hy⟩),
+    ?_, ?_, h.keep, h.inSeen⟩
+  · simpa only [List.mem_flatMap] using h.new
+  · simpa only [List.mem_flatMap] using h.from_
 
 theorem expand_eq (adj : Std.HashMap Nat (List Nat)) (fr : List Nat) (seen : Std.HashSet Nat) :
     expand adj fr seen = fr.foldl (fun acc x => (adj.getD x []).foldl stepY acc) ([], seen) := rfl

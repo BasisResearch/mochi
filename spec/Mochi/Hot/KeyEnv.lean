@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.ReplayProof
 import Mochi.Impl.Fast.Lines
 import Mochi.Impl.Fast.Cli
 import Mochi.Impl.Fast.LoadAppend
@@ -408,30 +409,14 @@ theorem land_env {st st' : FState} {c : ChangeId} (hs : st.land c = some st') : 
 
 theorem replay_ids {st st' : FState} {r : Record Cli.Hash} (h : EnvIds st.env) (hr : FState.replay st r = .ok st') :
     EnvIds st'.env := by
-  cases r with
-  | submit hh =>
-    unfold FState.replay at hr
-    cases hg : FObjs.getObj cobjC st.objs hh with
-    | none => simp [hg] at hr
-    | some o =>
-      simp only [hg] at hr
-      cases hs : FState.submit o st with
-      | none => simp [hs] at hr
-      | some s1 => simp only [hs] at hr; cases hr; show EnvIds s1.env; exact submit_ids h hs
-  | land c =>
-    simp only [FState.replay] at hr
-    cases hl : FState.land c st with
-    | none => simp [hl] at hr
-    | some s1 => simp only [hl] at hr; cases hr; show EnvIds s1.env; rw [land_env hl]; exact h
+  cases FState.replayed hr with
+  | submit _ hs => simpa only using submit_ids h hs
+  | land hl => simpa only [land_env hl] using h
 
 theorem replays_ids : ∀ (rs : List (Record Cli.Hash)) {st st' : FState}, EnvIds st.env →
-    rs.foldlM FState.replay st = .ok st' → EnvIds st'.env
-  | [], _, _, h, hr => by cases hr; exact h
-  | r :: rs, st, st', h, hr => by
-    simp only [List.foldlM_cons] at hr
-    cases h1 : FState.replay st r with
-    | error e => rw [h1] at hr; cases hr
-    | ok s => rw [h1] at hr; exact replays_ids rs (replay_ids h h1) hr
+    rs.foldlM FState.replay st = .ok st' → EnvIds st'.env := by
+  intro rs s t hs hr
+  exact FState.replays_preserve (P := fun u => EnvIds u.env) replay_ids rs hs hr
 
 /-- **A loaded state files each op under its id.** -/
 theorem load_ids {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) : EnvIds st.env := by

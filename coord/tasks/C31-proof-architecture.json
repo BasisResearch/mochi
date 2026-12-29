@@ -1,0 +1,19 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-proof-architecture",
+  "owner": "proof-arch",
+  "ord": 190360,
+  "state": "active",
+  "title": "Replace repeated replay, retry and refinement proofs with shared laws",
+  "detail": "Baseline 2217. Measure written proof bodies, single-module user time and heartbeats. Pilot on existing statements. Count helper cost and hold out a second importer. Keep the statement and meaning checks clean. See abstractions/ROUND-1.md and the per-module CSV.",
+  "slices": [
+   "Mochi proof cleanup (Astra high) owns Mochi.Impl.Agent. Start with success observations for CliProof and ExitsKnown. Pilot a retry observation at PreHint.lean using priorLandingW_hint2 and the actual extended state. Count definition sites separately from proof sites. Leave the file-modes and stale families alone while owned.",
+   "Mochi proof cleanup (Astra high) owns NativeThin in Foot/LandReportThin.lean. Factor callback and ExtraThin transport through reply_thin. Hold out replyDirect_eq and a caller in ResolveTabReply. Keep the executable and certificates intact.",
+   "proof-arch owns Fast replay laws and Hot, Disk and Foot replay clients. Separate successful step witnesses, invariant transport and sequence observations. Keep failed replay and error-sensitive simulations separate.",
+   "proof-arch owns the ReplanMemo, ReplanDelta and ReplanPrepared comparison. Transport observable result equality and memo soundness along a single equality. Test the exact object constructed in each branch. Preserve named policy certificates. No new stock copies."
+  ],
+  "deferred": "HOST owns Built, Good, CliInv, RunsAs, snapshot and chmods. Mochi Perf owns ReportRd stale and staleF. Recheck head before taking either family.",
+  "proof": "Replay clients in Hot, Disk and Foot went from 359 body lines to 103 across 16 existing statements. The new shared module costs 67 lines. Three alternating module checks measured 157371 to 153209 thousand raw heartbeat ticks. All 22 axiom reports matched. The statement gate found no type or meaning changes."
+ }
+]

@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.ReplayProof
 import Mochi.Disk.IxFile
 import Mochi.Hot.Index
 import Mochi.Hot.PastCk
@@ -53,52 +54,21 @@ theorem land_order {i : ChangeId} {st s : FState} (h : st.land i = some s) :
 theorem order_replay : ∀ (rs : List (Record Cli.Hash)) (st st' : FState),
     rs.foldlM FState.replay st = .ok st' →
       st'.storeOrder.toList = st.storeOrder.toList ++ (rs.filterMap (subObj st.objs)).map (·.id) ∧
-      st'.main.toList = st.main.toList ++ rs.filterMap landId
-  | [], st, st', h => by
-    simp only [List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at h
-    subst h; simp
-  | r :: rs, st, st', h => by
-    have h0 := h
-    simp only [List.foldlM_cons, bind, Except.bind] at h
-    cases hr : FState.replay st r with
-    | error e => rw [hr] at h; cases h
-    | ok t =>
-    rw [hr] at h
-    obtain ⟨ho, hm⟩ := order_replay rs t st' h
-    cases r with
-    | land c =>
-      unfold FState.replay at hr
-      simp only [bind, Except.bind] at hr
-      cases hl : st.land c with
-      | none => rw [hl] at hr; cases hr
-      | some s =>
-      rw [hl] at hr
-      simp only [pure, Except.pure, Except.ok.injEq] at hr
-      subst hr
-      obtain ⟨e1, e2⟩ := land_order hl
-      have eo := (land_changes hl).2
-      simp only at ho hm eo
-      rw [ho, hm, e1, e2, eo]
-      simp [List.filterMap_cons, subObj, landId]
-    | submit hh =>
-      unfold FState.replay at hr
-      simp only [bind, Except.bind] at hr
-      cases hg : st.objs.getObj cobjC hh with
-      | none => rw [hg] at hr; cases hr
-      | some o =>
-      rw [hg] at hr
-      simp only at hr
-      cases hs : st.submit o with
-      | none => rw [hs] at hr; cases hr
-      | some s =>
-      rw [hs] at hr
-      simp only [pure, Except.pure, Except.ok.injEq] at hr
-      subst hr
-      obtain ⟨e1, e2⟩ := submit_order hs
-      have eo := (submit_changes hs).2.2
-      simp only at ho hm eo
-      rw [ho, hm, e1, e2, eo]
-      simp [List.filterMap_cons, subObj, landId, hg]
+      st'.main.toList = st.main.toList ++ rs.filterMap landId := by
+  refine FState.replays_induction ?_ ?_ ?_
+  · intro s; simp
+  · intro st t rs k o u hg hs ih
+    obtain ⟨ho, hm⟩ := ih
+    obtain ⟨e1, e2⟩ := submit_order hs
+    simp only at ho hm
+    rw [ho, hm, e1, e2, (submit_changes hs).2.2]
+    simp [List.filterMap_cons, subObj, landId, hg]
+  · intro st t rs i u hl ih
+    obtain ⟨ho, hm⟩ := ih
+    obtain ⟨e1, e2⟩ := land_order hl
+    simp only at ho hm
+    rw [ho, hm, e1, e2, (land_changes hl).2]
+    simp [List.filterMap_cons, subObj, landId]
 
 /-- The submitted changes of the files, in order. -/
 def subsSpec (fs : List Bytes) (rs : List (Record Cli.Hash)) : List CObj :=

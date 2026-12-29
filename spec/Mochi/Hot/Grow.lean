@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.ReplayProof
 import Mochi.Impl.Fast.LoadAppend
 import Mochi.Impl.Fast.Proof.StoreSimLand
 import Mochi.Impl.Agent.Expand
@@ -71,37 +72,15 @@ theorem grow_log {s s' : FState} (g : Grow s s') (l : List (Record Cli.Hash)) : 
 
 theorem grow_replay {s s' : FState} {r : Record Cli.Hash} (h : FState.replay s r = .ok s') : Grow s s' ∧
     s'.log = s.log ++ [r] := by
-  cases r with
-  | submit hh =>
-    unfold FState.replay at h
-    cases hg : FObjs.getObj cobjC s.objs hh with
-    | none => simp [hg] at h
-    | some o =>
-      simp only [hg] at h
-      cases hs : FState.submit o s with
-      | none => simp [hs] at h
-      | some s1 =>
-        simp only [hs] at h
-        cases h
-        exact ⟨grow_log (grow_submit hs) _, rfl⟩
-  | land c =>
-    simp only [FState.replay] at h
-    cases hl : FState.land c s with
-    | none => simp [hl] at h
-    | some s1 =>
-      simp only [hl] at h
-      cases h
-      exact ⟨grow_log (grow_land hl) _, rfl⟩
+  cases FState.replayed h with
+  | submit _ hs => exact ⟨grow_log (grow_submit hs) _, rfl⟩
+  | land hl => exact ⟨grow_log (grow_land hl) _, rfl⟩
 
 theorem grow_replays : ∀ (rs : List (Record Cli.Hash)) {s s' : FState},
-    rs.foldlM FState.replay s = .ok s' → Grow s s'
-  | [], s, s', h => by cases h; exact Grow.refl s
-  | r :: rs, s, s', h => by
-    simp only [List.foldlM_cons, bind, Except.bind] at h
-    split at h
-    · cases h
-    · rename_i s1 h1
-      exact (grow_replay h1).1.trans (grow_replays rs h)
+    rs.foldlM FState.replay s = .ok s' → Grow s s' := by
+  intro rs s t hr
+  exact FState.replays_preserve (P := Grow s)
+    (fun g h => g.trans (grow_replay h).1) rs (Grow.refl s) hr
 
 theorem replays_log : ∀ (rs : List (Record Cli.Hash)) {s s' : FState},
     rs.foldlM FState.replay s = .ok s' → s'.log = s.log ++ rs

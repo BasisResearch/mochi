@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.ReplayProof
 import Mochi.Disk.ChangeIx
 
 /-!
@@ -223,44 +224,16 @@ theorem ixWith_extend {ob y : ByteArray} {L L2 : List (Cli.Hash × Nat × Nat)} 
 /-! ## After a load, every submit is resolved -/
 
 theorem resolved_replay : ∀ (rs : List (Record Cli.Hash)) (st st' : FState),
-    rs.foldlM FState.replay st = .ok st' → ∀ h, Record.submit h ∈ rs → (st.objs.getObj cobjC h).isSome
-  | [], _, _, _, h, hm => by cases hm
-  | r :: rs, st, st', hf, h, hm => by
-    simp only [List.foldlM_cons, bind, Except.bind] at hf
-    cases hr : FState.replay st r with
-    | error e => rw [hr] at hf; cases hf
-    | ok t =>
-    rw [hr] at hf
-    have ho : t.objs = st.objs := by
-      cases r with
-      | land c =>
-        unfold FState.replay at hr
-        simp only [bind, Except.bind] at hr
-        cases hl : st.land c with
-        | none => rw [hl] at hr; cases hr
-        | some s =>
-          rw [hl] at hr; simp only [pure, Except.pure, Except.ok.injEq] at hr; subst hr
-          exact (land_changes hl).2
-      | submit hh =>
-        unfold FState.replay at hr
-        simp only [bind, Except.bind] at hr
-        cases hg : st.objs.getObj cobjC hh with
-        | none => rw [hg] at hr; cases hr
-        | some o =>
-          rw [hg] at hr; simp only at hr
-          cases hs : st.submit o with
-          | none => rw [hs] at hr; cases hr
-          | some s =>
-            rw [hs] at hr; simp only [pure, Except.pure, Except.ok.injEq] at hr; subst hr
-            exact (submit_changes hs).2.2
-    rcases List.mem_cons.1 hm with he | hm
-    · subst he
-      unfold FState.replay at hr
-      simp only [bind, Except.bind] at hr
-      cases hg : st.objs.getObj cobjC h with
-      | none => rw [hg] at hr; cases hr
-      | some o => rfl
-    · rw [← ho]; exact resolved_replay rs t st' hf h hm
+    rs.foldlM FState.replay st = .ok st' → ∀ h, Record.submit h ∈ rs → (st.objs.getObj cobjC h).isSome := by
+  refine FState.replays_induction ?_ ?_ ?_
+  · intro s h hm; cases hm
+  · intro st t rs k o u hg hs ih h hm
+    rcases List.mem_cons.mp hm with he | hm
+    · cases he; simp [hg]
+    · rw [← (submit_changes hs).2.2]; exact ih h hm
+  · intro st t rs i u hl ih h hm
+    rw [← (land_changes hl).2]
+    exact ih h (by simpa using hm)
 
 /-- **After a successful load, every submit names a stored object.** -/
 theorem resolved_load {o l : Bytes} {st : FState} (h : FState.load o l = .ok st) :

@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.ReplayProof
 import Mochi.Impl.Fast.Store
 import Mochi.Impl.Fast.Cli
 import Mochi.Hot.KeyEnv
@@ -263,30 +264,14 @@ theorem tinv_log {st : FState} (I : TInv st) (lg : List (Record Cli.Hash)) : TIn
 
 theorem tinv_replay {st st' : FState} {r : Record Cli.Hash} (I : TInv st) (hr : FState.replay st r = .ok st') :
     TInv st' := by
-  cases r with
-  | submit hh =>
-    unfold FState.replay at hr
-    cases hg : FObjs.getObj cobjC st.objs hh with
-    | none => simp [hg] at hr
-    | some o =>
-      simp only [hg] at hr
-      cases hs : FState.submit o st with
-      | none => simp [hs] at hr
-      | some s1 => simp only [hs] at hr; cases hr; exact tinv_log (tinv_submit I hs) _
-  | land c =>
-    simp only [FState.replay] at hr
-    cases hl : FState.land c st with
-    | none => simp [hl] at hr
-    | some s1 => simp only [hl] at hr; cases hr; exact tinv_log (tinv_land I hl) _
+  cases FState.replayed hr with
+  | submit _ hs => exact tinv_log (tinv_submit I hs) _
+  | land hl => exact tinv_log (tinv_land I hl) _
 
 theorem tinv_replays : ∀ (rs : List (Record Cli.Hash)) {st st' : FState}, TInv st →
-    rs.foldlM FState.replay st = .ok st' → TInv st'
-  | [], _, _, h, hr => by cases hr; exact h
-  | r :: rs, st, st', h, hr => by
-    simp only [List.foldlM_cons] at hr
-    cases h1 : FState.replay st r with
-    | error e => rw [h1] at hr; cases hr
-    | ok s => rw [h1] at hr; exact tinv_replays rs (tinv_replay h h1) hr
+    rs.foldlM FState.replay st = .ok st' → TInv st' := by
+  intro rs s t hs hr
+  exact FState.replays_preserve tinv_replay rs hs hr
 
 /-- **(a) On a loaded state, the head at the tree key is `headFold`**: its
 changes on main, their tree ops applied in landing order. -/

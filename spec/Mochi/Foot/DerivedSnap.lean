@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.ReplayProof
 import Mochi.Foot.DerivedOps
 import Mochi.Impl.Fast.Proof.CkptInv
 import Mochi.Hot.TabStable
@@ -185,31 +186,15 @@ theorem partialAgree {s fin : FState} (I : fin.Inv) (O : OpInv s)
 theorem tops_replay {s t : FState} {r : Record Cli.Hash}
     (h : FState.replay s r = .ok t) :
     ∀ c, s.changes.contains c = true → t.treeOps.getD c #[] = s.treeOps.getD c #[] := by
-  cases r with
-  | submit hh =>
-    unfold FState.replay at h
-    cases ho : s.objs.getObj cobjC hh with
-    | none => simp [ho] at h
-    | some o =>
-      simp only [ho] at h
-      cases hs : s.submit o with
-      | none => simp [hs] at h
-      | some s1 =>
-        simp only [hs] at h
-        cases h
-        intro c hc
-        have F := Mochi.Impl.Fast.submit_facts hs
-        rw [F.treeOps, Std.HashMap.getD_insert, ne_of_fresh F.fresh hc]
-        rfl
-  | land i =>
-    unfold FState.replay at h
-    cases hl : s.land i with
-    | none => simp [hl] at h
-    | some s1 =>
-      simp only [hl] at h
-      cases h
-      obtain ⟨o, _, _, _, rfl⟩ := FState.land_facts hl
-      intros; rfl
+  cases FState.replayed h with
+  | submit _ hs =>
+    intro c hc
+    have F := Mochi.Impl.Fast.submit_facts hs
+    rw [F.treeOps, Std.HashMap.getD_insert, ne_of_fresh F.fresh hc]
+    rfl
+  | land hl =>
+    obtain ⟨o, _, _, _, rfl⟩ := FState.land_facts hl
+    intros; rfl
 
 theorem tops_replays : ∀ (rs : List (Record Cli.Hash)) {s t : FState},
     rs.foldlM FState.replay s = .ok t →

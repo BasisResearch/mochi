@@ -1,3 +1,4 @@
+import Mochi.Impl.Fast.ReplayProof
 import Mochi.Impl.Fast.LoadB
 
 /-!
@@ -108,56 +109,27 @@ theorem land_changes {i : ChangeId} {st s : FState} (h : st.land i = some s) :
 theorem changes_replay : ∀ (rs : List (Record Cli.Hash)) (st st' : FState),
     rs.foldlM FState.replay st = .ok st' →
       st'.objs = st.objs ∧
-      ∀ i, st'.changes[i]? = (st.changes[i]?).or ((rs.filterMap (subObj st.objs)).find? (·.id == i))
-  | [], st, st', h => by
-    simp only [List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at h
-    subst h; exact ⟨rfl, fun i => by simp⟩
-  | r :: rs, st, st', h => by
-    simp only [List.foldlM_cons, bind, Except.bind] at h
-    cases hr : FState.replay st r with
-    | error e => rw [hr] at h; cases h
-    | ok t =>
-    rw [hr] at h
-    obtain ⟨ho, hc⟩ := changes_replay rs t st' h
-    cases r with
-    | land c =>
-      unfold FState.replay at hr
-      simp only [bind, Except.bind] at hr
-      cases hl : st.land c with
-      | none => rw [hl] at hr; cases hr
-      | some s =>
-      rw [hl] at hr
-      simp only [pure, Except.pure, Except.ok.injEq] at hr
-      subst hr
-      obtain ⟨e1, e2⟩ := land_changes hl
-      refine ⟨ho.trans e2, fun i => ?_⟩
-      rw [hc i]
-      simp only [List.filterMap_cons, subObj, e1, e2]
-    | submit hh =>
-      unfold FState.replay at hr
-      simp only [bind, Except.bind] at hr
-      cases hg : st.objs.getObj cobjC hh with
-      | none => rw [hg] at hr; cases hr
-      | some o =>
-      rw [hg] at hr
-      simp only at hr
-      cases hs : st.submit o with
-      | none => rw [hs] at hr; cases hr
-      | some s =>
-      rw [hs] at hr
-      simp only [pure, Except.pure, Except.ok.injEq] at hr
-      subst hr
-      obtain ⟨hnc, e1, e2⟩ := submit_changes hs
-      refine ⟨ho.trans e2, fun i => ?_⟩
-      rw [hc i]
-      simp only [e1, e2, List.filterMap_cons, subObj, hg, List.find?_cons]
-      by_cases e : o.id = i
-      · subst e
-        have : st.changes[o.id]? = none := by
-          exact Std.HashMap.getElem?_eq_none_of_contains_eq_false hnc
-        simp [this]
-      · have e' : (o.id == i) = false := by simp [e]
-        simp [Std.HashMap.getElem?_insert, e, e']
+      ∀ i, st'.changes[i]? = (st.changes[i]?).or ((rs.filterMap (subObj st.objs)).find? (·.id == i)) := by
+  refine FState.replays_induction ?_ ?_ ?_
+  · intro s; exact ⟨rfl, fun i => by simp⟩
+  · intro st t rs k o u hg hs ih
+    obtain ⟨ho, hc⟩ := ih
+    obtain ⟨hnc, e1, e2⟩ := submit_changes hs
+    refine ⟨ho.trans e2, fun i => ?_⟩
+    rw [hc i]
+    simp only [e1, e2, List.filterMap_cons, subObj, hg, List.find?_cons]
+    by_cases e : o.id = i
+    · subst e
+      have : st.changes[o.id]? = none := Std.HashMap.getElem?_eq_none_of_contains_eq_false hnc
+      simp [this]
+    · have e' : (o.id == i) = false := by simp [e]
+      simp [Std.HashMap.getElem?_insert, e, e']
+  · intro st t rs c u hl ih
+    obtain ⟨ho, hc⟩ := ih
+    obtain ⟨e1, e2⟩ := land_changes hl
+    refine ⟨ho.trans e2, fun i => ?_⟩
+    rw [hc i]
+    simp only [List.filterMap_cons, subObj, e1, e2]
 
 /-- The changes of a store, from its files: the first submitted object with each id. -/
 def changesSpec (fs : List Bytes) (rs : List (Record Cli.Hash)) (i : ChangeId) : Option CObj :=
