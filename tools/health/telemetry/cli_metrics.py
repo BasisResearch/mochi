@@ -15,6 +15,9 @@ LIMIT = 100000
 # net: ms waiting on the server; reads: declared by a landing; hook: 1 if captured by the hook;
 # stale: files main changed that the landing holds an old copy of; cache: 1 if build-cache get hit
 FACTS = ('net', 'reads', 'hook', 'stale', 'cache')
+# noted here, not sent: this machine's 1-minute load per core in percent. It serves Mochi too,
+# and with several suites running every operation is slower whatever the build.
+LOAD = 'load'
 
 
 def parse(body):
@@ -28,11 +31,12 @@ def parse(body):
         rest = rest[fact.end():]
     fields = (head + rest).split(' ', 6)
     extra = ()
-    if len(fields) == 7:
-        project, message = fields[5:]
+    if len(fields) > 5:
+        project, message = fields[5], fields[6] if len(fields) == 7 else None
         fields = fields[:5]
-        if (not re.fullmatch(r'[a-zA-Z0-9_.-]{1,64}', project)
-                or not 1 <= len(message) <= 240 or not message.isprintable()):
+        if not re.fullmatch(r'[a-zA-Z0-9_.-]{1,64}', project):
+            raise ValueError
+        if message is not None and not (1 <= len(message) <= 240 and message.isprintable()):
             raise ValueError
         extra = project, message
     if len(fields) != 5 or fields[0] not in OPS:
@@ -42,7 +46,8 @@ def parse(body):
     ms, rss, code, build = map(int, fields[1:])
     if ms > 86400000 or rss > 1048576 or code > 255 or build > 999999999:
         raise ValueError
-    if extra and not code:
+    # a failure says why, and only a failure does
+    if extra and bool(code) != (extra[1] is not None):
         raise ValueError
     if any(v is not None for v in facts.values()):
         extra = (extra or (None, None)) + tuple(facts.values())
@@ -53,16 +58,16 @@ def initialize(db):
     with db:
         db.execute("CREATE TABLE IF NOT EXISTS samples(id INTEGER PRIMARY KEY,at,op,ms,rss,code,build)")
         columns = {r[1] for r in db.execute("PRAGMA table_info(samples)")}
-        for name, kind in [("project", "TEXT"), ("message", "TEXT")] + [(f, "INTEGER") for f in FACTS]:
+        for name, kind in [("project", "TEXT"), ("message", "TEXT")] + [(f, "INTEGER") for f in (*FACTS, LOAD)]:
             if name not in columns:
                 db.execute(f"ALTER TABLE samples ADD COLUMN {name} {kind}")
 
 
-def record(db, at, fields):
+def record(db, at, fields, load=None):
     fields = (*fields, *[None] * (7 + len(FACTS) - len(fields)))
     with db:
         row = db.execute("INSERT INTO samples(at,op,ms,rss,code,build,project,message,{}) VALUES({})".format(
-            ','.join(FACTS), ','.join('?' * (8 + len(FACTS)))), (at, *fields))
+            ','.join((*FACTS, LOAD)), ','.join('?' * (9 + len(FACTS)))), (at, *fields, load))
         if row.lastrowid % 256 == 0:
             db.execute("DELETE FROM samples WHERE id <= ?", (row.lastrowid - LIMIT,))
 
@@ -102,7 +107,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.server.count > 50:
             self.send_error(429)
             return
-        record(self.server.db, now, fields)
+        record(self.server.db, now, fields, round(100 * os.getloadavg()[0] / os.cpu_count()))
         self.send_response(204)
         self.end_headers()
 

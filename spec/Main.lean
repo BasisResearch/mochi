@@ -3856,13 +3856,13 @@ private def reportTiming (args : List String) (elapsed : Nat) (code : UInt32) : 
   if Mochi.buildChange == 0 then return
   let peak ← cliPeakMB
   let build := Mochi.Remote.buildLine.trimAscii.toString
+  let url := (← reportRemote.get) <|> (Mochi.Remote.takeRemote args).1
+  let project := (url.map projectLabel).getD "unknown"
   let base := s!"{op} {elapsed} {peak} {code} {build}" ++
-    Mochi.Shell.Telemetry.render (← Mochi.Shell.Telemetry.facts.get)
+    Mochi.Shell.Telemetry.render (← Mochi.Shell.Telemetry.facts.get) ++ " " ++ project
   let body ← if code == 0 then pure base else do
-    let url := (← reportRemote.get) <|> (Mochi.Remote.takeRemote args).1
-    let project := (url.map projectLabel).getD "unknown"
     let detail := diagnostic (← failureLine.get)
-    pure (base ++ " " ++ project ++ " " ++ (if detail.isEmpty then "no diagnostic" else detail))
+    pure (base ++ " " ++ (if detail.isEmpty then "no diagnostic" else detail))
   let curl := if ← (System.FilePath.mk "/usr/bin/curl").pathExists then
     "/usr/bin/curl" else "/run/current-system/sw/bin/curl"
   -- No shell, user curl configuration, authentication, redirects or inherited stdio.

@@ -94,3 +94,33 @@ with sqlite3.connect(":memory:") as db:
     c.record(db, 2, c.parse(b"land 9 8 0 7"))
     assert list(db.execute("SELECT at,stale,net FROM samples")) == [(1, 15, None), (2, None, None)]
 print("facts OK")
+
+# A success carries its project; only a failure carries a message.
+assert c.parse(b"land 9 8 0 7 net=5 kensa") == ("land",9,8,0,7,"kensa",None,5,None,None,None,None)
+assert c.parse(b"land 9 8 0 7 kensa") == ("land",9,8,0,7,"kensa",None)
+try:
+    c.parse(b"land 9 8 3 7 kensa")
+    assert False
+except ValueError:
+    pass
+with sqlite3.connect(":memory:") as db:
+    c.initialize(db)
+    c.record(db, 1, c.parse(b"land 9 8 0 7 kensa"), 85)
+    assert list(db.execute("SELECT project,message,load FROM samples")) == [("kensa", None, 85)]
+print("project OK")
+
+import regress as g
+import random
+r = random.Random(4)
+base = [r.choice((400, 500, 30000, 40000)) for _ in range(60)]
+def rows(build, values, project="mochi", load=50, code=0):
+    return [("land", v, code, build, project, load) for v in values]
+assert g.findings(rows(1, base) + rows(2, r.sample(base, 60))) == []
+hit = g.findings(rows(1, [1000 + k for k in range(40)]) + rows(2, [2000 + k for k in range(40)]))
+assert [(f["project"], f["p"], f["old"], f["new"]) for f in hit] == [("mochi", 50, 1, 2), ("mochi", 90, 1, 2)]
+# not from another project, a loaded machine, failures, or too few samples
+slow = [2000 + k for k in range(40)]
+for other in (rows(2, slow, project="kensa"), rows(2, slow, load=250), rows(2, slow, load=None),
+              rows(2, slow, code=1), rows(2, slow[:10])):
+    assert g.findings(rows(1, [1000 + k for k in range(40)]) + other) == []
+print("regress OK")

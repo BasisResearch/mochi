@@ -10,8 +10,11 @@ HTTPS POST on normal completion, including local and private stores. Set
 MOCHI_TELEMETRY=0 to disable. Payload fields are a fixed operation label,
 elapsed ms, peak RSS in MiB, exit code and client build, then numeric facts
 where known: net, reads, hook, stale, cache (see FACTS in cli_metrics.py). Unnumbered (test or
-development) builds do not report. A landing that exits 3 sends its `flags:` line. On nonzero exits, newer clients also send the hosted project label when known
-and up to 240 characters of diagnostic text. These public messages can contain
+development) builds do not report. A landing that exits 3 sends its `flags:` line. Newer clients
+also send the hosted project label, and on nonzero exits up to 240 characters of diagnostic
+text. The recorder adds its machine's load. Labels of successful reports stay in the
+database; the public page does not show them. `regress.py` compares the two newest builds
+per operation and project, using only samples taken while the machine was not overloaded. These public messages can contain
 workspace names, paths or other project data. Filtering common credential
 markers is best effort. Disable reporting for sensitive work. Update the Caddy
 body limit (1200 bytes) and restart the collector before publishing clients.

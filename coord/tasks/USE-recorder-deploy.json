@@ -4,11 +4,11 @@
   "id": "USE-recorder-deploy",
   "title": "Replace the telemetry recorder on vibux with the tree's version",
   "owner": "usefulness",
-  "state": "active",
+  "state": "done",
   "dep": [],
   "blocked_on": "",
   "crit": false,
-  "detail": "Approved by the lead 2026-12-29, after the fix lands, that one service only. Back up ~/mochi-host/telemetry/cli_metrics.py and state/client-metrics/requests.db, copy tools/health/telemetry/cli_metrics.py over the first, set STATE_DIRECTORY to ~/mochi-host/state/client-metrics in a drop-in for mochi-host-client-metrics.service, restart that service. It adds two nullable columns and loses reports for a few seconds. mochid and mosshid are not touched. Until then failures stay invisible.",
+  "detail": "Approved by the lead 2026-12-29, after the fix lands, that one service only. Back up ~/mochi-host/telemetry/cli_metrics.py and state/client-metrics/requests.db, copy tools/health/telemetry/cli_metrics.py over the first, set STATE_DIRECTORY to ~/mochi-host/state/client-metrics in a drop-in for mochi-host-client-metrics.service, restart that service. It adds two nullable columns and loses reports for a few seconds. mochid and mosshid are not touched. Until then failures stay invisible. DONE 2026-12-29 after change 2224: `mochi show 99999999` from released client 2219 is in the table with code 1 and its message. Backups: cli_metrics.py.bak and requests.db.bak beside the originals.",
   "done_when": "The lead has answered, and if yes a failing command from a released client is in the table.",
   "ord": 200002
  }

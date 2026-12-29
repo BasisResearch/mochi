@@ -38,3 +38,13 @@ On the server, planning is 41.2 of refresh's 41.7 s mean and 24.5 of land's 30.6
 - 278 workspaces on vibux, most untouched for over 3 days. How many hold unlanded edits: not measured.
 - A 12.2 GB client job ran 41 times (2.5 to 15 min each, 5.5 h) in 28 h. Its size and the unit's
   13.2 GB peak point to `mochi-host-forge@mochi`; not traced.
+
+## Added later the same day
+
+- The recorder was replaced after change 2224; failures are now recorded.
+- Load on vibux costs agents time whatever the build. With several full suites running, the median
+  `workspace status` rose from about 250 ms (22:00) to 990 ms (03:00), and `log` from about 200 to 600 ms.
+- Stale flags are rare: 9 of the last 100 changes were stale without a conflict, and 5 of those came
+  from the 2220 fork. Not worth work now.
+- Comparing builds with "25% and 500 ms worse" flags `land` about 40% of the time when a build is
+  compared with itself. tools/health/telemetry/regress.py uses a shuffle test per project instead.
