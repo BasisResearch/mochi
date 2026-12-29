@@ -23,9 +23,13 @@ namespace Mochi.Impl.Cli
 /-- Stores reachable by `mochi` commands. -/
 inductive Built : State → Prop
   | empty : Built State.empty
+  /-- C31-R-modes-fold: ONE numbered change carries the content and the file modes, so the
+  invariant has to cover a landing that sets modes. `ms = []` is the plain snapshot
+  (`doSnapshotFolded_nil`), recovered as `Built.snapshotPlain` below. -/
   | snapshot {st st' : State} {W : Workspace} {on : Option ChangeId} {ag it : String} {rd : List (List String)}
+      {ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
       {acts : List Action} :
-      Built st → W.WF → doSnapshot st W on ag it rd = .ok (st', acts) → Built st'
+      Built st → W.WF → doSnapshotFolded st W on ag it rd ms = .ok (st', acts) → Built st'
   | merge {st : State} {c : ChangeId} {s' : EStore} :
       Built st → st.store.land c = some s' → Built { st with store := s', log := st.log ++ [.land c] }
   | mergeHeads {st st' : State} {ag it : String} {acts : List Action} :
@@ -77,10 +81,48 @@ theorem doSnapshot_run {st st' : State} {W : Workspace} {on : Option ChangeId} {
       next => cases h
     next => cases h
 
+theorem doSnapshotFolded_run {st st' : State} {W : Workspace} {on : Option ChangeId} {ag it : String} {rd : List (List String)}
+    {ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
+    {acts : List Action} (h : doSnapshotFolded st W on ag it rd ms = .ok (st', acts)) :
+    EStore.Run st.store st'.store := by
+  unfold doSnapshotFolded at h
+  cases on with
+  | none =>
+    simp only [bind, Except.bind, pure, Except.pure, Option.isNone_none, ↓reduceIte] at h
+    split at h
+    next =>
+      split at h
+      next s hs =>
+        split at h
+        next => cases h
+        next _ v hv =>
+          cases h
+          have hl : EStore.land st.nextChange s = some v := by
+            split at hv
+            next s2 hs2 => cases hv; exact hs2
+            next => cases hv
+          exact .step (.submit _ hs) (.step (.land _ hl) (.refl _))
+      next => cases h
+    next => cases h
+  | some i =>
+    simp only [bind, Except.bind, pure, Except.pure, Option.isNone_some, Bool.false_eq_true, ↓reduceIte] at h
+    split at h
+    next =>
+      split at h
+      next =>
+        split at h
+        next s hs =>
+          cases h
+          exact .step (.submit _ hs) (.refl _)
+        next => cases h
+      next => cases h
+    next => cases h
+
+
 theorem built_run {st : State} (h : Built st) : EStore.Run EStore.init st.store := by
   induction h with
   | empty => exact .refl _
-  | snapshot _ _ hs ih => exact run_trans ih (doSnapshot_run hs)
+  | snapshot _ _ hs ih => exact run_trans ih (doSnapshotFolded_run hs)
   | merge _ hl ih => exact run_trans ih (.step (.land _ hl) (.refl _))
   | mergeHeads _ hm ih => exact run_trans ih (BuiltMain.doMergeHeads_run hm)
   | chmods _ hm ih => exact run_trans ih (BuiltMain.doChmods_run hm)
@@ -89,7 +131,7 @@ theorem built_ok {st : State} (h : Built st) : st.headView.OK st.nextId := by
   have G : BuiltInv.Good st.store := by
     induction h with
     | empty => exact BuiltInv.good_init
-    | snapshot _ hW hs ih => exact BuiltMain.good_snapshot ih hW hs
+    | snapshot _ hW hs ih => exact BuiltMain.good_snapshotFolded ih hW hs
     | merge _ hl ih => exact BuiltMain.good_merge ih hl
     | mergeHeads _ hm ih => exact BuiltMain.good_mergeHeads ih hm
     | chmods _ hm ih => exact BuiltMain.good_chmods ih hm
@@ -101,7 +143,7 @@ theorem built_change_ok {st : State} (h : Built st) {i : ChangeId} (hi : i ∈ s
     clear hi
     induction h with
     | empty => exact BuiltInv.good_init
-    | snapshot _ hW hs ih => exact BuiltMain.good_snapshot ih hW hs
+    | snapshot _ hW hs ih => exact BuiltMain.good_snapshotFolded ih hW hs
     | merge _ hl ih => exact BuiltMain.good_merge ih hl
     | mergeHeads _ hm ih => exact BuiltMain.good_mergeHeads ih hm
     | chmods _ hm ih => exact BuiltMain.good_chmods ih hm
@@ -117,7 +159,7 @@ theorem built_snapshot {st : State} (h : Built st) {W : Workspace} (hW : W.WF) (
       ∃ W', checkout st'.headView = some W' ∧ (∀ x, x ∈ W' ↔ x ∈ W) ∧ (W'.map (·.1)).Nodup := by
   rcases snapshot_lands (built_run h) (built_ok h) hW ag it rd with hcol | ⟨st', acts, hs, -, hc⟩
   · exact .inl hcol
-  · exact .inr ⟨st', acts, hs, .snapshot h hW hs, hc⟩
+  · exact .inr ⟨st', acts, hs, .snapshot h hW (by rw [doSnapshotFolded_nil]; exact hs), hc⟩
 
 /-- The workspace check `run` applies before a snapshot. -/
 theorem wfB_sound {W : Workspace} (h : wfB W = true) : W.WF := by
@@ -131,5 +173,12 @@ theorem wfB_sound {W : Workspace} (h : wfB W = true) : W.WF := by
     · have := List.isPrefixOf_iff_prefix.2 hxy
       rw [h] at this; cases this
     · exact h
+
+/-- The plain snapshot as a `Built` step: the folded constructor at `ms = []`
+(C31-R-modes-fold). One tower, entered with no modes. -/
+theorem Built.snapshotPlain {st st' : State} {W : Workspace} {on : Option ChangeId} {ag it : String}
+    {rd : List (List String)} {acts : List Action} (hb : Built st) (hW : W.WF)
+    (hs : doSnapshot st W on ag it rd = .ok (st', acts)) : Built st' :=
+  .snapshot hb hW (by rw [doSnapshotFolded_nil]; exact hs)
 
 end Mochi.Impl.Cli

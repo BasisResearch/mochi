@@ -9,7 +9,7 @@ theorem stale_empty (st : FState) (c : Change R) (h : c.reads = []) :
     ResolveThin.stale st c = [] := by
   unfold ResolveThin.stale
   split <;> (try split) <;>
-    simp [staleByH, ResolveReach.staleMemo, Forge.Thin.thin, h]
+    simp [staleByH, staleIxH, staleIxG, staleByG, ResolveReach.staleMemo, Forge.Thin.thin, h]
 
 def stale (st : FState) (c : Change R) : List (ChangeId × List Path) :=
   if c.reads.isEmpty then [] else ResolveThin.stale st c

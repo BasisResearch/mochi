@@ -97,6 +97,50 @@ theorem doSnapshot_cases {st st' : State} {W : Workspace} {on : Option ChangeId}
       next => cases h
     next => cases h
 
+/-- The folded twin of `doSnapshot_cases`: the same case split, stated about the object the
+folded snapshot actually builds (C31-R-modes-fold). Getting this object wrong is what made
+the earlier attempt diverge -- the unifier was asked to equate two ChangeObjs. -/
+theorem doSnapshotFolded_cases {st st' : State} {W : Workspace} {on : Option ChangeId} {ag it : String}
+    {ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)} {acts : List Action}
+    (h : doSnapshotFolded st W on ag it rd ms = .ok (st', acts)) :
+    (on = none ∧ ∃ s1, st.store.submit
+        (snapshotM st.headView W st.nextChange st.frontier ⟨ag, it⟩ st.nextId rd ms).change = some s1 ∧
+        s1.land st.nextChange = some st'.store) ∨
+    (∃ i, on = some i ∧ i ∈ st.store.repo.main ∧ st.store.submit
+        (snapshotM (st.changeView i) W st.nextChange [i] ⟨ag, it⟩ st.nextId rd ms).change = some st'.store) := by
+  unfold doSnapshotFolded at h
+  cases on with
+  | none =>
+    simp only [bind, Except.bind, pure, Except.pure, Option.isNone_none, ↓reduceIte] at h
+    split at h
+    next =>
+      split at h
+      next s hs =>
+        split at h
+        next => cases h
+        next _ v hv =>
+          cases h
+          have hl : EStore.land st.nextChange s = some v := by
+            split at hv
+            next s2 hs2 => cases hv; exact hs2
+            next => cases hv
+          exact .inl ⟨rfl, s, hs, hl⟩
+      next => cases h
+    next => cases h
+  | some i =>
+    simp only [bind, Except.bind, pure, Except.pure, Option.isNone_some, Bool.false_eq_true, ↓reduceIte] at h
+    split at h
+    next hi =>
+      split at h
+      next =>
+        split at h
+        next s hs =>
+          cases h
+          exact .inr ⟨i, rfl, hi, hs⟩
+        next => cases h
+      next => cases h
+    next => cases h
+
 theorem good_snapshot {st st' : State} {W : Workspace} {on : Option ChangeId} {ag it : String}
     {rd : List (List String)}
     {acts : List Action} (G : Good st.store) (hW : W.WF) (h : doSnapshot st W on ag it rd = .ok (st', acts)) :
@@ -122,6 +166,37 @@ theorem good_snapshot {st st' : State} {W : Workspace} {on : Option ChangeId} {a
     exact mem_mergeSnaps.2 ⟨j, hj, hoj⟩
   · have hv : (st.changeView i).OK st.nextId := change_ok_of_good G hi st.texts
     obtain ⟨f1, f2, f3, f4⟩ := BuiltSnap.snapshot_facts hv hW st.nextChange [i] ⟨ag, it⟩ rd
+    refine good_submit G hs (fun d hd => by rw [List.mem_singleton.1 hd]; exact hi) (hge _ f1)
+      (hnd _ f2) f3 fun f => ⟨_, f4 f, fun o ho => ?_⟩
+    exact mem_mergeSnaps.2 ⟨i, List.mem_singleton_self _, ho⟩
+
+/-- The folded twin of `good_snapshot` (C31-R-modes-fold). -/
+theorem good_snapshotFolded {st st' : State} {W : Workspace} {on : Option ChangeId} {ag it : String}
+    {rd : List (List String)}
+    {ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)} {acts : List Action} (G : Good st.store) (hW : W.WF)
+    (h : doSnapshotFolded st W on ag it rd ms = .ok (st', acts)) :
+    Good st'.store := by
+  have hge : ∀ (c : Change R), (∀ k ks, ∀ x ∈ (c.opsAt (k :: ks) : List Lines.Op), st.nextId ≤ x.id) →
+      ∀ p, ∀ o ∈ lopsAt c p, nidOf st.store.repo.store ≤ o.id := by
+    intro c hc p o ho
+    cases p with
+    | nil => exact absurd ho List.not_mem_nil
+    | cons k ks => exact hc k ks o ho
+  have hnd : ∀ (c : Change R), (∀ k ks, ((c.opsAt (k :: ks) : List Lines.Op).map (·.id)).Nodup) →
+      ∀ p, ((lopsAt c p).map (·.id)).Nodup := by
+    intro c hc p
+    cases p with
+    | nil => exact List.nodup_nil
+    | cons k ks => exact hc k ks
+  rcases doSnapshotFolded_cases h with ⟨_, s1, hs, hl⟩ | ⟨i, _, hi, hs⟩
+  · have hv : st.headView.OK st.nextId := ok_of_good G st.texts
+    obtain ⟨f1, f2, f3, f4⟩ := BuiltSnap.snapshotM_facts hv hW st.nextChange st.frontier ⟨ag, it⟩ rd ms
+    refine good_land (good_submit G hs (fun d hd => (mem_front.1 hd).1) (hge _ f1) (hnd _ f2) f3
+      fun f => ⟨_, f4 f, fun o ho => ?_⟩) hl
+    obtain ⟨j, hj, hoj⟩ := G.cover "f" [toString f] o ho
+    exact mem_mergeSnaps.2 ⟨j, hj, hoj⟩
+  · have hv : (st.changeView i).OK st.nextId := change_ok_of_good G hi st.texts
+    obtain ⟨f1, f2, f3, f4⟩ := BuiltSnap.snapshotM_facts hv hW st.nextChange [i] ⟨ag, it⟩ rd ms
     refine good_submit G hs (fun d hd => by rw [List.mem_singleton.1 hd]; exact hi) (hge _ f1)
       (hnd _ f2) f3 fun f => ⟨_, f4 f, fun o ho => ?_⟩
     exact mem_mergeSnaps.2 ⟨i, List.mem_singleton_self _, ho⟩

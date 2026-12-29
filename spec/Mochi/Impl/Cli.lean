@@ -199,6 +199,35 @@ def doSnapshot (st : State) (W : Workspace) (on : Option ChangeId) (agent intent
   pure (st', [.append objFile (frame (changeObjC.enc o)), .append logFile (writeRecords Codec.bytes recs),
     say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
 
+/-- `doSnapshot` for a landing that also sets modes (C31-R-modes-fold). -/
+def doSnapshotFolded (st : State) (W : Workspace) (on : Option ChangeId) (agent intent : String)
+    (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    Except String (State × List Action) := do
+  let (v, deps) ← match on with
+    | none => pure (st.headView, st.frontier)
+    | some i =>
+      if i ∈ st.store.repo.main then pure (st.changeView i, [i])
+      else throw s!"change {i} has not landed"
+  let cid := st.nextChange
+  let o := snapshotM v W cid deps ⟨agent, intent⟩ st.nextId rd ms
+  let some (h, objs) := ObjStore.putObj objHash changeObjC o st.objs | throw "hash collision"
+  let some s := st.store.submit o.change | throw "duplicate change id"
+  let recs : List (Record Hash) := [.submit h] ++ (if on.isNone then [.land cid] else [])
+  let s ← if on.isNone then (match s.land cid with
+      | some s => pure s
+      | none => throw "cannot land")
+    else pure s
+  let st' : State := ⟨objs, st.log ++ recs, s, o.texts ++ st.texts⟩
+  pure (st', [.append objFile (frame (changeObjC.enc o)), .append logFile (writeRecords Codec.bytes recs),
+    say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
+
+/-- With nothing to fold it is `doSnapshot` itself. -/
+theorem doSnapshotFolded_nil (st : State) (W : Workspace) (on : Option ChangeId)
+    (agent intent : String) (rd : List (List String)) :
+    doSnapshotFolded st W on agent intent rd [] = doSnapshot st W on agent intent rd := by
+  unfold doSnapshotFolded doSnapshot
+  simp only [snapshotM_nil]
+
 /-- `merge-heads`: submit and land a change with no edits whose dependencies
 are `main`'s frontier. -/
 def doMergeHeads (st : State) (agent intent : String) : Except String (State × List Action) := do

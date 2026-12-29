@@ -74,12 +74,35 @@ def staleKeys (cache : KeyCache) (R : Rd) (c : Change Mochi.Impl.R) : List (Chan
     if M[k]? = some f ∧ X.lin[k]? = some true then
       staleByH (fun i => (R.obj i).map Mochi.Forge.Thin.expandT) R.writers
         (fun i => if i = c.id then none else some (X.mpos i)) X.spos (k+1) (Mochi.Forge.Thin.thin c)
-    else staleF R M (Mochi.Forge.Thin.thin c)
-  | _ => staleF R M (Mochi.Forge.Thin.thin c)
+    else staleIx R M X.spos (Mochi.Forge.Thin.thin c)
+  | _ => staleIx R M X.spos (Mochi.Forge.Thin.thin c)
 
 theorem staleKeys_eq (cache : KeyCache) (R : Rd) (h : cache.Valid R) : staleKeys cache R = stale R := by
   funext c
   simp only [staleKeys,stale,indexKeys_eq cache R h] <;> rfl
+
+/-- **The baseline kept under a stable name** (POLICY-A; Kiran 2026-12-28,
+conditional certify, approved 2026-12-29). -/
+def staleKeys_stock (cache : KeyCache) (R : Rd) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
+  let X := indexKeys cache R
+  let M := R.main.toList.dropLast
+  match c.deps with
+  | [f] =>
+    let k := X.mpos f
+    if M[k]? = some f ∧ X.lin[k]? = some true then
+      staleByH (fun i => (R.obj i).map Mochi.Forge.Thin.expandT) R.writers
+        (fun i => if i = c.id then none else some (X.mpos i)) X.spos (k+1) (Mochi.Forge.Thin.thin c)
+    else staleF R M (Mochi.Forge.Thin.thin c)
+  | _ => staleF R M (Mochi.Forge.Thin.thin c)
+
+theorem staleKeys_eq_stock (cache : KeyCache) (R : Rd) (st : FState) (hR : R.Agrees st)
+    (I : st.Inv) (c : Change Mochi.Impl.R) : staleKeys cache R c = staleKeys_stock cache R c := by
+  unfold staleKeys staleKeys_stock
+  -- `indexKeys` and `index` build `spos` from the same expression, so the
+  -- fallback's ordering needs no `cache.Valid R`; only `lin` differs, and that
+  -- is in the branch this leaves alone.
+  rcases c.deps with _ | ⟨f, _ | ⟨g, l⟩⟩ <;>
+    simp only [show (indexKeys cache R).spos = (index R).spos from rfl, staleIx_eq I hR] <;> rfl
 
 def reportKeys (cache : KeyCache) (R : Rd) (cid : ChangeId) : Except String (Change Mochi.Impl.R × Report) :=
   if R.main.toList.getLast? ≠ some cid then .error s!"change {cid} is not the last landing" else

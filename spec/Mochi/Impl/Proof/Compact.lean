@@ -46,7 +46,7 @@ theorem head_eq_content_compact_built {st : Cli.State} (h : Cli.Built st) (f : N
     clear hX
     induction h with
     | empty => exact BuiltInv.good_init
-    | snapshot _ hW hs ih => exact BuiltMain.good_snapshot ih hW hs
+    | snapshot _ hW hs ih => exact BuiltMain.good_snapshotFolded ih hW hs
     | merge _ hl ih => exact BuiltMain.good_merge ih hl
     | mergeHeads _ hm ih => exact BuiltMain.good_mergeHeads ih hm
     | chmods _ hm ih => exact BuiltMain.good_chmods ih hm

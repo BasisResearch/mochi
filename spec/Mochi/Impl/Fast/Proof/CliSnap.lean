@@ -150,6 +150,17 @@ theorem BRel.treeOp {bf : BuildF} {b : Build} (h : BRel o E bf b) (raw : Tree.Ra
     rw [h.tpast, atKey_append, atKey_cons_eq (p := []) rfl, atKey_nil, h.next]
     simp
 
+/-- **A whole fold of mode ops crosses the simulation** (C31-R-modes-fold), by iterating
+`BRel.treeOp`. This is why the folded snapshot needs no second copy of `sim_snapshot_core`:
+`Build.chmodOp` and `BuildF.chmodOp` are both just `treeOp (.chmod ..)`. -/
+theorem BRel.chmodOp_fold :
+    ∀ (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) {bf : BuildF} {b : Build},
+      BRel o E bf b → BRel o E (ms.foldl BuildF.chmodOp bf) (ms.foldl Build.chmodOp b)
+  | [], _, _, h => h
+  | x :: r, bf, b, h => by
+    simp only [List.foldl_cons]
+    exact BRel.chmodOp_fold r (h.treeOp (.chmod x.1 x.2.1 x.2.2.1 x.2.2.2))
+
 theorem LKeys.treeOp {bf : BuildF} {K : Nat → Prop} (h : LKeys bf K) (raw : Tree.Raw) :
     LKeys (bf.treeOp raw) K := by
   intro e he hk

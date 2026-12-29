@@ -94,11 +94,52 @@ theorem doSnapshot_store {st st' : Cli.State} {W : Workspace} {on : Option Chang
       next => cases h
     next => cases h
 
+theorem doSnapshotFolded_store {st st' : Cli.State} {W : Workspace} {on : Option ChangeId} {ag it : String}
+    {rd : List (List String)} {ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
+    {acts : List Action} (h : doSnapshotFolded st W on ag it rd ms = .ok (st', acts)) :
+    ∃ c : Change R, (∀ d ∈ c.deps, d ∈ st.store.repo.main) ∧
+      st'.store.repo.store = st.store.repo.store ++ [c] := by
+  unfold doSnapshotFolded at h
+  cases on with
+  | none =>
+    simp only [bind, Except.bind, pure, Except.pure, Option.isNone_none, ↓reduceIte] at h
+    split at h
+    next =>
+      split at h
+      next s hs =>
+        split at h
+        next => cases h
+        next _ v hv =>
+          cases h
+          have hl : EStore.land st.nextChange s = some v := by
+            split at hv
+            next s2 hs2 => cases hv; exact hs2
+            next => cases hv
+          exact ⟨_, frontier_sub st, by rw [land_store hl, submit_store hs]⟩
+      next => cases h
+    next => cases h
+  | some i =>
+    simp only [bind, Except.bind, pure, Except.pure, Option.isNone_some, Bool.false_eq_true, ↓reduceIte] at h
+    split at h
+    next hi =>
+      split at h
+      next =>
+        split at h
+        next s hs =>
+          cases h
+          refine ⟨_, ?_, submit_store hs⟩
+          intro d hd
+          have : d = i := List.mem_singleton.1 hd
+          subst this; exact hi
+        next => cases h
+      next => cases h
+    next => cases h
+
 theorem built_storeOrd {cs : Cli.State} (h : Built cs) : cs.store.repo.StoreOrd := by
   induction h with
   | empty => intro j hj; exact absurd hj (Nat.not_lt_zero _)
-  | @snapshot st st' _ _ _ _ _ _ hb _ hs ih =>
-    obtain ⟨c, hc, he⟩ := doSnapshot_store hs
+  | @snapshot st st' _ _ _ _ _ _ _ hb _ hs ih =>
+    obtain ⟨c, hc, he⟩ := doSnapshotFolded_store hs
     refine storeOrd_append he (fun d hd => ?_) ih
     obtain ⟨c', hc', hid⟩ := (built_inv hb).1.mainIn d (hc d hd)
     exact hid ▸ List.mem_map_of_mem hc'

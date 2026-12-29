@@ -109,4 +109,26 @@ one cannot differ where there is nothing to fold. -/
 
 #print axioms CObj.withModeEdits_nil
 
+/-- One mode op as a tree op on the FAST builder, mirroring `Build.chmodOp` exactly so that
+the proved `BRel.treeOp` carries a whole fold of them across the simulation
+(C31-R-modes-fold). -/
+def BuildF.chmodOp (b : BuildF) (x : Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind) : BuildF :=
+  b.treeOp (.chmod x.1 x.2.1 x.2.2.1 x.2.2.2)
+
+/-- Folding mode ops onto the fast builder appends exactly the edits `withModeEdits` appends,
+at ids counted from `next`. The offset is carried as a hypothesis, as in `expand_chmods`. -/
+theorem BuildF.chmodOp_fold_edits (nid : Nat) :
+    ∀ (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) (b : BuildF) (j0 : Nat),
+      b.next = nid + j0 →
+      (ms.foldl BuildF.chmodOp b).edits.toList = b.edits.toList ++
+        ((ms.zipIdx j0).map fun x => CEdit.tree (nid + x.2)
+          (.chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2))
+  | [], b, j0, _ => by simp
+  | x :: r, b, j0, hb => by
+    simp only [List.foldl_cons, List.zipIdx_cons, List.map_cons]
+    rw [BuildF.chmodOp_fold_edits nid r (BuildF.chmodOp b x) (j0 + 1) (by
+      simp [BuildF.chmodOp, BuildF.treeOp, hb, Nat.add_assoc])]
+    simp only [BuildF.chmodOp, BuildF.treeOp, Array.toList_push, hb, List.append_assoc,
+      List.cons_append, List.nil_append]
+
 end Mochi.Impl.Fast

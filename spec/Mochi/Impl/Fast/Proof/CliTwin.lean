@@ -341,7 +341,7 @@ theorem snapStep {fd rd : Disk} {fst : FState} {cs : State}
           simp only [List.singleton_append, List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
             Except.bind, pure, Except.pure, FObjs.getObj_putObj cobjC hput, FState.submit_objs, hsub,
             Option.map_some, FState.land_ol, hland']
-        refine ⟨_, _, ?_, load_snapshot hlr req, .snapshot hb hW req,
+        refine ⟨_, _, ?_, load_snapshot hlr req, Built.snapshotPlain hb hW req,
           I2.with_ol objs (fst.log ++ [Record.submit h] ++ [Record.land fst.nextChange]),
           hr2.with_ol objs (fst.log ++ [Record.submit h] ++ [Record.land fst.nextChange]), fun x => ?_⟩
         · rw [hdisk]
@@ -392,7 +392,7 @@ theorem snapStep {fd rd : Disk} {fst : FState} {cs : State}
             simp only [List.append_nil, List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
               Except.bind, pure, Except.pure, FObjs.getObj_putObj cobjC hput, FState.submit_objs, hsub,
               Option.map_some]
-          refine ⟨_, _, ?_, load_snapshot hlr req, .snapshot hb hW req,
+          refine ⟨_, _, ?_, load_snapshot hlr req, Built.snapshotPlain hb hW req,
             I1.with_ol objs (fst.log ++ [Record.submit h]),
             hr1.with_ol objs (fst.log ++ [Record.submit h]), fun x => ?_⟩
           · rw [hdisk]

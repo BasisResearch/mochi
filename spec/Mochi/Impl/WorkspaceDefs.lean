@@ -234,6 +234,30 @@ def Build.treeOp (b : Build) (raw : Tree.Raw) : Build :=
   -- base instead of each holding a copy (see `treeExp`).
   { b with next := b.next + 1, tpast := b.next :: b.tpast, edits := b.edits ++ [(⟨[], o⟩ : Edit repoRegistry)] }
 
+/-- One mode op as a tree op (C31-R-modes-fold). Named rather than a pattern lambda so the
+bridge lemma below can be stated about it. -/
+def Build.chmodOp (b : Build) (x : Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind) : Build :=
+  b.treeOp (.chmod x.1 x.2.1 x.2.2.1 x.2.2.2)
+
+/-- **Folding mode ops appends TREE edits and nothing else.** `treeOp` appends at path `[]`
+while `lineOps` appends at `fileKey f`, so every file key's ops are untouched. This is the
+bridge that lets `snapshotM`'s facts come from `snapshot`'s instead of a second copy of a
+forty-line proof. -/
+theorem Build.chmodOp_fold_edits (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    ∀ b : Build, ∃ ts, (ms.foldl Build.chmodOp b).edits = b.edits ++ ts ∧
+      ∀ e ∈ ts, e.path = [] := by
+  induction ms with
+  | nil => intro b; exact ⟨[], by simp, by simp⟩
+  | cons x r ih =>
+    intro b
+    obtain ⟨ts, h1, h2⟩ := ih (b.chmodOp x)
+    refine ⟨(⟨[], ⟨b.next, .chmod x.1 x.2.1 x.2.2.1 x.2.2.2, b.tpast⟩⟩ : Edit repoRegistry) :: ts, ?_, ?_⟩
+    · simpa [Build.chmodOp, Build.treeOp] using h1
+    · intro e he
+      rcases List.mem_cons.1 he with rfl | he
+      · rfl
+      · exact h2 e he
+
 def Build.lineOps (b : Build) (v : View) (f : Tree.Inode) (old : List (Nat × Bytes)) (new : List Bytes) :
     Build :=
   let base := sortIds ((v.get (fileKey f)).asLines.ops.map (·.id))
@@ -294,6 +318,82 @@ def snapshot (v : View) (W : Workspace) (cid : ChangeId) (deps : List ChangeId) 
     | some old, some bytes => b.lineOps v e.1 old (splitLines bytes)
     | _, _ => b) b2
   ⟨⟨cid, deps, b3.edits, readKeys tops rd, info⟩, b3.texts⟩
+
+/-- `snapshot` with this landing's own mode ops folded in (C31-R-modes-fold). -/
+def snapshotM (v : View) (W : Workspace) (cid : ChangeId) (deps : List ChangeId) (info : Meta)
+    (next : Nat) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) : ChangeObj :=
+  let tops := (v.get treePath).asTree.ops
+  let wanted : List (List String × Bool) := (wantedDirs W).map (·, false) ++ W.map fun (p, _) => (p, true)
+  -- live entries: inode, path, is-file, and the file's clean lines
+  let live : List (Tree.Inode × List String × Bool × Option (List (Nat × Bytes))) :=
+    match TreeK.flatten ⟨tops⟩ with
+    | none => []
+    | some t => t.filterMap fun (f, _) => (pathOf t (t.length + 1) (.inode f)).map fun path =>
+        let isFile := Tree.isFileK (Tree.kindOf tops f) = true
+        (f, path, isFile, if isFile then fileLines v f else none)
+  -- kept: still wanted, clean lines if a file, and every live ancestor is a directory
+  let keep (e : Tree.Inode × List String × Bool × Option (List (Nat × Bytes))) : Bool :=
+    wanted.contains (e.2.1, e.2.2.1) && (!e.2.2.1 || e.2.2.2.isSome) &&
+      live.all fun e' => !(e'.2.1.isPrefixOf e.2.1 && e'.2.1 != e.2.1) || !e'.2.2.1
+  let kept := live.filter keep
+  -- everything live that is not kept goes; on a conflicted tree, everything placed
+  let gone : List Tree.Inode := match TreeK.flatten ⟨tops⟩ with
+    | none => (Tree.support tops).filter fun f => (aliveTargets' tops f).any Option.isSome
+    | some _ => (live.filter (!keep ·)).map (·.1)
+  let b0 : Build := ⟨next, sortIds (tops.map (·.id)), [], [], kept.map fun e => (e.2.1, e.1)⟩
+  let b1 := gone.foldl (fun b f => b.treeOp (.rm f)) b0
+  let toMake := (wanted.map (·.1)).filter (fun p => !(kept.any (·.2.1 == p)))
+  let toMake := toMake.mergeSort fun p q => p.length ≤ q.length
+  let b2 := toMake.foldl (fun b p => b.make v W p) b1
+  -- line diffs of kept files
+  let b3 := kept.foldl (fun b e => match e.2.2.2, W.lookup e.2.1 with
+    | some old, some bytes => b.lineOps v e.1 old (splitLines bytes)
+    | _, _ => b) b2
+  let b4 := ms.foldl Build.chmodOp b3
+  ⟨⟨cid, deps, b4.edits, readKeys tops rd, info⟩, b4.texts⟩
+
+/-- **The folded change's edits are the snapshot's plus tree edits only.** With
+`Build.chmodOp_fold_edits`, this is what carries every line-op fact across. -/
+theorem snapshotM_edits (v : View) (W : Workspace) (cid : ChangeId) (deps : List ChangeId)
+    (info : Meta) (next : Nat) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    ∃ ts, (snapshotM v W cid deps info next rd ms).change.edits
+        = (snapshot v W cid deps info next rd).change.edits ++ ts ∧ ∀ e ∈ ts, e.path = [] := by
+  unfold snapshotM snapshot
+  exact Build.chmodOp_fold_edits ms _
+
+/-- **Every file key's ops are the snapshot's**, because the fold only appends at the tree
+path. This is what lets `snapshot_facts` carry over unchanged. -/
+theorem snapshotM_opsAt (v : View) (W : Workspace) (cid : ChangeId) (deps : List ChangeId)
+    (info : Meta) (next : Nat) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
+    (k : String) (ks : List String) :
+    (snapshotM v W cid deps info next rd ms).change.opsAt (k :: ks)
+      = (snapshot v W cid deps info next rd).change.opsAt (k :: ks) := by
+  obtain ⟨ts, hts, h0⟩ := snapshotM_edits v W cid deps info next rd ms
+  simp only [Change.opsAt, hts, List.filterMap_append]
+  have hnil : ts.filterMap
+      (fun e => if h : e.path = k :: ks then some (h ▸ e.op) else none) = [] := by
+    apply List.filterMap_eq_nil_iff.2
+    intro e he
+    rw [dif_neg]
+    rw [h0 e he]
+    simp
+  rw [hnil, List.append_nil]
+
+/-- The fold only ADDS tree ops, so every tree op of the snapshot is still there. -/
+theorem snapshotM_topsAt_sub (v : View) (W : Workspace) (cid : ChangeId) (deps : List ChangeId)
+    (info : Meta) (next : Nat) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
+    {q : (repoRegistry.kindOf []).Op} (hq : q ∈ (snapshot v W cid deps info next rd).change.opsAt []) :
+    q ∈ (snapshotM v W cid deps info next rd ms).change.opsAt [] := by
+  obtain ⟨ts, hts, _⟩ := snapshotM_edits v W cid deps info next rd ms
+  simp only [Change.opsAt, hts, List.filterMap_append, List.mem_append]
+  exact Or.inl hq
+
+/-- With nothing to fold it is `snapshot` itself. -/
+theorem snapshotM_nil (v : View) (W : Workspace) (cid : ChangeId) (deps : List ChangeId)
+    (info : Meta) (next : Nat) (rd : List (List String)) :
+    snapshotM v W cid deps info next rd [] = snapshot v W cid deps info next rd := by
+  unfold snapshotM snapshot
+  rfl
 
 /-! ## Landing on a base with a conflicted file
 

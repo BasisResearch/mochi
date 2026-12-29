@@ -31,8 +31,8 @@ theorem built_depsIn {cs : Cli.State} (h : Built cs) :
     ∀ c ∈ cs.store.repo.store, ∀ d ∈ c.deps, ∃ c' ∈ cs.store.repo.store, c'.id = d := by
   induction h with
   | empty => intro c hc; simp [Cli.State.empty, EStore.init] at hc
-  | @snapshot st st' W on ag it rd acts hb _ hs ih =>
-    obtain ⟨c, hcd, hS⟩ := doSnapshot_store hs
+  | @snapshot st st' W on ag it rd ms acts hb _ hs ih =>
+    obtain ⟨c, hcd, hS⟩ := doSnapshotFolded_store hs
     have hinv := (built_inv hb).1
     rw [hS]
     intro x hx d hd

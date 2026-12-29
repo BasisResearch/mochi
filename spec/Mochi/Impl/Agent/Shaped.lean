@@ -38,10 +38,10 @@ theorem built_shaped {st : State} (h : Built st) : Shaped st.store := by
   | empty => exact shaped_init
   | snapshot hb hW hs ih =>
     have G := Forge.Repo.built_good hb
-    rcases doSnapshot_cases hs with ⟨_, s1, hs1, hl⟩ | ⟨i, _, hi, hs1⟩
+    rcases doSnapshotFolded_cases hs with ⟨_, s1, hs1, hl⟩ | ⟨i, _, hi, hs1⟩
     · exact shaped_land (shaped_submit ih hs1
-        (BuiltSnap.snapshot_shape (ok_of_good G _) hW _ _ _ _)) hl
-    · exact shaped_submit ih hs1 (BuiltSnap.snapshot_shape (change_ok_of_good G hi _) hW _ _ _ _)
+        (BuiltSnap.snapshotM_shape (ok_of_good G _) hW _ _ _ _ _)) hl
+    · exact shaped_submit ih hs1 (BuiltSnap.snapshotM_shape (change_ok_of_good G hi _) hW _ _ _ _ _)
   | merge _ hl ih => exact shaped_land ih hl
   | mergeHeads _ hm ih =>
     obtain ⟨-, -, s1, -, hs, hl, -, -⟩ := doMergeHeads_eq hm

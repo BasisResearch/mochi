@@ -200,6 +200,13 @@ def staleFIdEarly (R : Rd) (M : List ChangeId) (c : Change Mochi.Impl.R) : List 
   · simp only [Bool.not_eq_true] at hm
     simp [hm]
 
+/-- `stale`'s fallback, narrowed, and the mirror of `staleIxH`: the candidates
+are the read keys' writers rather than every change in the store. -/
+def staleIx (R : Rd) (M : List ChangeId) (spos : ChangeId → Nat)
+    (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
+  staleIxG (fun i => (R.obj i).map Mochi.Forge.Thin.expandT) R.writers
+    (ReplyRd.depEdges R) (R.storeOrder.size + 1) M spos c
+
 def stale (R : Rd) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
   let X := index R
   let M := R.main.toList.dropLast
@@ -209,8 +216,30 @@ def stale (R : Rd) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
     if M[k]? = some f ∧ X.lin[k]? = some true then
       staleByH (fun i => (R.obj i).map Mochi.Forge.Thin.expandT) R.writers
         (fun i => if i = c.id then none else some (X.mpos i)) X.spos (k + 1) (Mochi.Forge.Thin.thin c)
-    else staleF R M (Mochi.Forge.Thin.thin c)
-  | _ => staleF R M (Mochi.Forge.Thin.thin c)
+    else staleIx R M X.spos (Mochi.Forge.Thin.thin c)
+  | _ => staleIx R M X.spos (Mochi.Forge.Thin.thin c)
+
+/-- The dep edges the two layers read are the same list. -/
+theorem depEdges_agrees {R : Rd} {st : FState} (hR : R.Agrees st) :
+    ReplyRd.depEdges R = depEdgesH st := by
+  unfold ReplyRd.depEdges depEdgesH
+  rw [hR.storeOrder]
+  simp only [hR.obj]
+  rfl
+
+/-- **The narrowed fallback is the same on both layers**, from the reads alone:
+no store invariant, because nothing here is compared to `staleBy` yet. That is
+what keeps `stale_eq`'s statement as it was. -/
+theorem staleIx_staleIxH {R : Rd} {st : FState} (hR : R.Agrees st)
+    (c : Change Mochi.Impl.R) :
+    staleIx R st.main.toList.dropLast (fun i => (HotIx.build st).spos.getD i 0) c
+      = staleIxH st c := by
+  unfold staleIx staleIxH
+  rw [show (fun i => (R.obj i).map Mochi.Forge.Thin.expandT) = ixGet st from
+        funext fun i => by simp only [hR.obj, ixGet],
+      show R.writers = fun p => (HotIx.build st).ix.getD p [] from funext hR.writers,
+      depEdges_agrees hR, hR.storeOrder]
+  rfl
 
 theorem stale_eq {R : Rd} {st : FState} (hR : R.Agrees st) (c : Change Mochi.Impl.R) :
     stale R c = staleH st (HotIx.build st) c := by
@@ -224,8 +253,49 @@ theorem stale_eq {R : Rd} {st : FState} (hR : R.Agrees st) (c : Change Mochi.Imp
   dsimp only
   rw [hsp]
   simp only [hR.main, mainOf, X.mpos, X.lin, hw, hget,
-    staleF_eq, ReplyRd.store_eq hR]
+    staleIx_staleIxH hR]
   rcases hd : c.deps with _ | ⟨f, _ | ⟨g, ds⟩⟩ <;> rfl
+
+/-- **The baseline kept under a stable name** (POLICY-A; Kiran 2026-12-28,
+conditional certify, approved 2026-12-29). `stale` is proved equal to it by
+`stale_eq_stock` under `R.Agrees st` and `st.Inv`: the narrow reads `R.writers`,
+and that index answers for the store only when the store is well formed, so the
+equality is conditional by nature rather than by convenience. -/
+def stale_stock (R : Rd) (c : Change Mochi.Impl.R) : List (ChangeId × List Path) :=
+  let X := index R
+  let M := R.main.toList.dropLast
+  match c.deps with
+  | [f] =>
+    let k := X.mpos f
+    if M[k]? = some f ∧ X.lin[k]? = some true then
+      staleByH (fun i => (R.obj i).map Mochi.Forge.Thin.expandT) R.writers
+        (fun i => if i = c.id then none else some (X.mpos i)) X.spos (k + 1) (Mochi.Forge.Thin.thin c)
+    else staleF R M (Mochi.Forge.Thin.thin c)
+  | _ => staleF R M (Mochi.Forge.Thin.thin c)
+
+/-- The narrowed fallback is the scan's answer, for any store and any `main`. -/
+theorem staleIx_eq {st : FState} (I : st.Inv) {R : Rd} (hR : R.Agrees st)
+    (M : List ChangeId) (c : Change Mochi.Impl.R) :
+    staleIx R M (index R).spos c = staleF R M c := by
+  rw [staleF_eq]
+  unfold staleIx
+  refine staleIxG_eq ?_ ?_ ?_ ?_
+  · intro i c'
+    rw [hR.obj, ReplyRd.store_eq hR]
+    exact ixGet_iff I
+  · intro p i
+    rw [hR.writers, ReplyRd.store_eq hR]
+    exact writersIx_iff I
+  · rw [ReplyRd.depEdges_eq, ReplyRd.edges_eq]
+  · rw [ReplyRd.store_eq hR]
+    exact (storePos_pairwise I).imp fun {a b} h => by
+      rw [(index_agrees hR).spos a.id, (index_agrees hR).spos b.id]; exact h
+
+theorem stale_eq_stock (R : Rd) (st : FState) (hR : R.Agrees st) (I : st.Inv)
+    (c : Change Mochi.Impl.R) : stale R c = stale_stock R c := by
+  unfold stale stale_stock
+  rcases c.deps with _ | ⟨f, _ | ⟨g, l⟩⟩ <;>
+    simp only [staleIx_eq I hR] <;> rfl
 
 def report (R : Rd) (cid : ChangeId) : Except String (Change Mochi.Impl.R × Report) :=
   if R.main.toList.getLast? ≠ some cid then .error s!"change {cid} is not the last landing" else

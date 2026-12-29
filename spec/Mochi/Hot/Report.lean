@@ -1,4 +1,5 @@
 import Mochi.Hot.Lin
+import Mochi.Hot.StaleIxG
 import Mochi.Impl.Agent.CliProof
 import Mochi.Impl.Agent.LinearHead
 
@@ -29,6 +30,41 @@ structure HotIx where
 
 def HotIx.build (st : FState) : HotIx := ⟨writersIx st, storePos st, mainPos st, linBits st⟩
 
+/-- The store's dep edges, read straight off the compact objects. -/
+def depEdgesH (st : FState) : List (ChangeId × ChangeId) :=
+  st.storeOrder.toList.flatMap fun i => match st.changes[i]? with
+    | none => []
+    | some o => o.deps.map (o.id, ·)
+
+theorem depEdgesH_eq (st : FState) : depEdgesH st = depPairs (Forge.Thin.storeOfT st) := by
+  unfold depEdgesH depPairs Forge.Thin.storeOfT
+  induction st.storeOrder.toList with
+  | nil => rfl
+  | cons i ids ih =>
+    simp only [List.flatMap_cons, List.filterMap_cons]
+    cases st.changes[i]? with
+    | none => simpa using ih
+    | some o =>
+      simp only [Option.map_some, List.flatMap_cons, List.filterMap_cons]
+      exact congrArg (fun l => List.map (fun x => (o.id, x)) o.deps ++ l) ih
+
+/-- `staleH`'s fallback, narrowed. The scan it replaces walked and decoded the
+whole store; this takes the candidates from the read keys' writers and rejects
+ancestors by the same reachability the scan already computed. It needs no
+position on `main`, so it serves a landing from any base -- which is the whole
+point, because a position like that exists only where `main` has a causal cut
+and one head nobody merged leaves every later position without one. -/
+def staleIxH (st : FState) (c : Change R) : List (ChangeId × List Path) :=
+  staleIxG (ixGet st) (fun p => (writersIx st).getD p []) (depEdgesH st)
+    (st.storeOrder.size + 1) ((mainOf st).dropLast)
+    (fun i => (storePos st).getD i 0) c
+
+theorem staleIxH_eq {st : FState} (I : st.Inv) (c : Change R) :
+    staleIxH st c
+      = staleByF (Forge.Thin.storeOfT st) ((mainOf st).dropLast) c :=
+  staleIxG_eq (fun i c' => ixGet_iff I) (fun p i => writersIx_iff I) (depEdgesH_eq st)
+    (storePos_pairwise I)
+
 /-- The stale witnesses of `c`, the last landing of `st`. -/
 def staleH (st : FState) (X : HotIx) (c : Change R) : List (ChangeId × List Path) :=
   let M := (mainOf st).dropLast
@@ -38,8 +74,29 @@ def staleH (st : FState) (X : HotIx) (c : Change R) : List (ChangeId × List Pat
     if M[k]? = some f ∧ X.lin[k]? = some true then
       staleByH (ixGet st) (fun p => X.ix.getD p []) (fun i => if i = c.id then none else some (X.mpos.getD i 0))
         (fun i => X.spos.getD i 0) (k + 1) (Forge.Thin.thin c)
+    else staleIxH st (Forge.Thin.thin c)
+  | _ => staleIxH st (Forge.Thin.thin c)
+
+/-- **The baseline kept under a stable name** (POLICY-A; Kiran 2026-12-28,
+conditional certify, approved 2026-12-29). `staleH` above is proved equal to it
+by `staleH_eq_stock`, under the store being well formed -- which is what makes
+the index the scan reads from trustworthy in the first place. -/
+def staleH_stock (st : FState) (X : HotIx) (c : Change R) : List (ChangeId × List Path) :=
+  let M := (mainOf st).dropLast
+  match c.deps with
+  | [f] =>
+    let k := X.mpos.getD f 0
+    if M[k]? = some f ∧ X.lin[k]? = some true then
+      staleByH (ixGet st) (fun p => X.ix.getD p []) (fun i => if i = c.id then none else some (X.mpos.getD i 0))
+        (fun i => X.spos.getD i 0) (k + 1) (Forge.Thin.thin c)
     else staleByF (Forge.Thin.storeOfT st) M (Forge.Thin.thin c)
   | _ => staleByF (Forge.Thin.storeOfT st) M (Forge.Thin.thin c)
+
+theorem staleH_eq_stock (st : FState) (I : st.Inv) (X : HotIx) (c : Change R) :
+    staleH st X c = staleH_stock st X c := by
+  unfold staleH staleH_stock
+  rcases c.deps with _ | ⟨f, _ | ⟨g, l⟩⟩ <;>
+    simp only [staleIxH_eq I] <;> rfl
 
 /-- `reportDataOnF` with `staleH`. -/
 def reportDataOnH (st : FState) (X : HotIx) (cid : ChangeId) : Except String (FState × Change R × Report) :=
@@ -176,8 +233,8 @@ theorem staleH_eq {d rd : Disk} (h : Twin d rd) {st : FState} (hl : FState.load 
         · rw [hgk.2 him]
           simp only [Nat.le_zero, Nat.add_one_ne_zero, false_iff, not_and]
           intro hm; exact absurd (by rw [hmain]; exact List.mem_append_left _ hm) him
-    · rfl
-  · rfl
+    · exact staleIxH_eq I _
+  · exact staleIxH_eq I _
 
 theorem reportDataH_eq {d rd : Disk} (h : Twin d rd) (cid : ChangeId) :
     reportDataH d.objs d.log cid = reportDataF d.objs d.log cid := by

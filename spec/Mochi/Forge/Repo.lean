@@ -359,7 +359,7 @@ theorem mapM_owner_spec {o : Lines.OpId → Option (Change R)} :
 theorem built_good {st : State} (h : Built st) : Good st.store := by
   induction h with
   | empty => exact BuiltInv.good_init
-  | snapshot _ hW hs ih => exact BuiltMain.good_snapshot ih hW hs
+  | snapshot _ hW hs ih => exact BuiltMain.good_snapshotFolded ih hW hs
   | merge _ hl ih => exact BuiltMain.good_merge ih hl
   | mergeHeads _ hm ih => exact BuiltMain.good_mergeHeads ih hm
   | chmods _ hm ih => exact BuiltMain.good_chmods ih hm

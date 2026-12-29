@@ -64,12 +64,31 @@ def staleHMemo (st : FState) (X : HotIx) (c : Change R) : List (ChangeId × List
     if M[k]? = some f ∧ X.lin[k]? = some true then
       staleByH (ixGet st) (fun p => X.ix.getD p []) (fun i => if i = c.id then none else some (X.mpos.getD i 0))
         (fun i => X.spos.getD i 0) (k + 1) (Forge.Thin.thin c)
+    else staleIxH st (Forge.Thin.thin c)
+  | _ => staleIxH st (Forge.Thin.thin c)
+
+/-- **The baseline kept under a stable name** (POLICY-A; Kiran 2026-12-28,
+conditional certify, approved 2026-12-29). -/
+def staleHMemo_stock (st : FState) (X : HotIx) (c : Change R) : List (ChangeId × List Path) :=
+  let M := (mainOf st).dropLast
+  match c.deps with
+  | [f] =>
+    let k := X.mpos.getD f 0
+    if M[k]? = some f ∧ X.lin[k]? = some true then
+      staleByH (ixGet st) (fun p => X.ix.getD p []) (fun i => if i = c.id then none else some (X.mpos.getD i 0))
+        (fun i => X.spos.getD i 0) (k + 1) (Forge.Thin.thin c)
     else staleMemo (Forge.Thin.storeOfT st) M (Forge.Thin.thin c)
   | _ => staleMemo (Forge.Thin.storeOfT st) M (Forge.Thin.thin c)
 
+theorem staleHMemo_eq_stock (st : FState) (I : st.Inv) (X : HotIx) (c : Change R) :
+    staleHMemo st X c = staleHMemo_stock st X c := by
+  unfold staleHMemo staleHMemo_stock
+  rcases c.deps with _ | ⟨f, _ | ⟨g, l⟩⟩ <;>
+    simp only [staleIxH_eq I, staleMemo_eq] <;> rfl
+
 theorem staleHMemo_eq (st : FState) (X : HotIx) (c : Change R) :
     staleHMemo st X c = staleH st X c := by
-  simp only [staleHMemo, staleH, staleMemo_eq]
+  simp only [staleHMemo, staleH]
   rfl
 
 def report (st : FState) (X : HotIx) (cid : ChangeId) : Except String (FState × Change R × Report) :=

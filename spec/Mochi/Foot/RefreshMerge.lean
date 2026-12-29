@@ -85,11 +85,11 @@ theorem stale_no_reads (R : Rd) (c : Change Mochi.Impl.R) (hc : c.reads = []) :
     intro _ _
     rfl
   cases hd : c.deps with
-  | nil => simp [ReportRd.stale, hd, ReportRd.staleF, staleByH, Forge.Thin.thin, hc, ReplyRd.scan_eq, hn]
+  | nil => simp [ReportRd.stale, hd, ReportRd.staleF, ReportRd.staleIx, staleIxG, staleByG, staleByH, Forge.Thin.thin, hc, ReplyRd.scan_eq, hn]
   | cons d ds =>
     cases ds with
-    | nil => simp [ReportRd.stale, hd, ReportRd.staleF, staleByH, Forge.Thin.thin, hc, ReplyRd.scan_eq, hn]
-    | cons e es => simp [ReportRd.stale, hd, ReportRd.staleF, staleByH, Forge.Thin.thin, hc, ReplyRd.scan_eq, hn]
+    | nil => simp [ReportRd.stale, hd, ReportRd.staleF, ReportRd.staleIx, staleIxG, staleByG, staleByH, Forge.Thin.thin, hc, ReplyRd.scan_eq, hn]
+    | cons e es => simp [ReportRd.stale, hd, ReportRd.staleF, ReportRd.staleIx, staleIxG, staleByG, staleByH, Forge.Thin.thin, hc, ReplyRd.scan_eq, hn]
 
 
 theorem merge_ready {R : Rd} {s : FState} {ob lb : ByteArray}

@@ -104,6 +104,41 @@ theorem snapshot_facts {v : View} {next : Nat} (hv : v.OK next) {W : Workspace}
       rw [hs', List.append_nil]
       exact hv.hist f
 
+/-- The folded snapshot's line ops at a file key are the snapshot's. -/
+theorem snapshotM_lopsAt (v : View) (W : Workspace) (cid : ChangeId) (deps : List ChangeId)
+    (info : Meta) (next : Nat) (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) (f : Nat) :
+    lopsAt (snapshotM v W cid deps info next rd ms).change (fileKey f)
+      = lopsAt (snapshot v W cid deps info next rd).change (fileKey f) := by
+  show (snapshotM v W cid deps info next rd ms).change.opsAt (fileKey f)
+      = (snapshot v W cid deps info next rd).change.opsAt (fileKey f)
+  exact snapshotM_opsAt v W cid deps info next rd ms "f" [toString f]
+
+/-- **`snapshot_facts` for the folded snapshot** (C31-R-modes-fold), derived from it rather
+than re-proved: the fold appends TREE edits only, so every line-op fact is literally the
+same one (`snapshotM_opsAt`) and the one tree-op disjunct only gets easier
+(`snapshotM_topsAt_sub`). -/
+theorem snapshotM_facts {v : View} {next : Nat} (hv : v.OK next) {W : Workspace}
+    (hW : W.WF) (cid : ChangeId) (deps : List ChangeId) (info : Meta) (rd : List (List String))
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    let c := (snapshotM v W cid deps info next rd ms).change
+    (∀ k ks, ∀ x ∈ (c.opsAt (k :: ks) : List Lines.Op), next ≤ x.id) ∧
+    (∀ k ks, ((c.opsAt (k :: ks) : List Lines.Op).map (·.id)).Nodup) ∧
+    (∀ f, ∀ x ∈ lopsAt c (fileKey f), f < next ∨ ∃ q ∈ topsAt c, q.id = f) ∧
+    (∀ f, Lines.Hist ((v.get (fileKey f)).asLines.ops ++ lopsAt c (fileKey f))) := by
+  intro c
+  obtain ⟨f1, f2, f3, f4⟩ := snapshot_facts hv hW cid deps info rd
+  refine ⟨fun k ks x hx => f1 k ks x ?_, fun k ks => ?_, fun f x hx => ?_, fun f => ?_⟩
+  · rwa [show c.opsAt (k :: ks) = _ from snapshotM_opsAt v W cid deps info next rd ms k ks] at hx
+  · rw [show c.opsAt (k :: ks) = _ from snapshotM_opsAt v W cid deps info next rd ms k ks]
+    exact f2 k ks
+  · have hx' : x ∈ lopsAt (snapshot v W cid deps info next rd).change (fileKey f) := by
+      rwa [snapshotM_lopsAt v W cid deps info next rd ms f] at hx
+    rcases f3 f x hx' with h | ⟨q, hq, hqf⟩
+    · exact Or.inl h
+    · exact Or.inr ⟨q, snapshotM_topsAt_sub v W cid deps info next rd ms hq, hqf⟩
+  · rw [show lopsAt c (fileKey f) = _ from snapshotM_lopsAt v W cid deps info next rd ms f]
+    exact f4 f
+
 /-- A path a change writes has an op there. -/
 theorem opsAt_ne_nil_of_writes {c : Change R} {p : Path} (h : p ∈ c.writes) : c.opsAt p ≠ [] := by
   obtain ⟨e, he, rfl⟩ := List.mem_map.1 h
@@ -139,6 +174,20 @@ theorem snapshot_shape {v : View} {next : Nat} (hv : v.OK next) {W : Workspace}
     split at he
     · next hk => exact ⟨e.1, hk.symm⟩
     · exact absurd he List.not_mem_nil
+
+/-- `snapshot_shape` for the folded snapshot (C31-R-modes-fold): the fold appends edits at
+the tree path `[]` only, which is already the left disjunct. -/
+theorem snapshotM_shape {v : View} {next : Nat} (hv : v.OK next) {W : Workspace}
+    (hW : W.WF) (cid : ChangeId) (deps : List ChangeId) (info : Meta) (rd : List (List String))
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    ∀ p ∈ (snapshotM v W cid deps info next rd ms).change.writes, p = [] ∨ ∃ f, p = fileKey f := by
+  obtain ⟨ts, hts, h0⟩ := snapshotM_edits v W cid deps info next rd ms
+  intro p hp
+  simp only [Change.writes, hts, List.map_append, List.mem_append] at hp
+  rcases hp with hp | hp
+  · exact snapshot_shape hv hW cid deps info rd p hp
+  · obtain ⟨e, he, rfl⟩ := List.mem_map.1 hp
+    exact Or.inl (h0 e he)
 
 end BuiltSnap
 end Mochi.Impl

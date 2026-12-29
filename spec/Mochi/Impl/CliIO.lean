@@ -102,6 +102,51 @@ theorem load_snapshot {d : Disk} {st st' : State} {W : Workspace} {on : Option C
       next => cases hs
     next => cases hs
 
+theorem load_snapshotFolded {d : Disk} {st st' : State} {W : Workspace} {on : Option ChangeId}
+    {ag it : String} {acts : List Action} (hl : d.load = .ok st)
+    {ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
+    (hs : doSnapshotFolded st W on ag it rd ms = .ok (st', acts)) : (d.performAll acts).load = .ok st' := by
+  unfold doSnapshotFolded at hs
+  have hl' : load d.objs d.log = .ok st := hl
+  cases on with
+  | none =>
+    simp only [bind, Except.bind, pure, Except.pure, Option.isNone_none, ↓reduceIte] at hs
+    split at hs
+    next h objs hput =>
+      split at hs
+      next s hs1 =>
+        split at hs
+        next => cases hs
+        next _ v hv =>
+          have hland : EStore.land st.nextChange s = some v := by
+            split at hv
+            next s2 hs2 => cases hv; exact hs2
+            next => cases hv
+          cases hs
+          simp only [Disk.load, performAll_snap]
+          refine load_extend hl' hput ?_
+          simp [replay, ObjStore.getObj_putObj objHash changeObjC hput, hs1, hland, bind,
+            Except.bind, pure, Except.pure]
+      next => cases hs
+    next => cases hs
+  | some i =>
+    simp only [bind, Except.bind, pure, Except.pure, Option.isNone_some, Bool.false_eq_true,
+      ↓reduceIte] at hs
+    split at hs
+    next =>
+      split at hs
+      next h objs hput =>
+        split at hs
+        next s hs1 =>
+          cases hs
+          simp only [Disk.load, performAll_snap]
+          refine load_extend hl' hput ?_
+          simp [replay, ObjStore.getObj_putObj objHash changeObjC hput, hs1, bind,
+            Except.bind, pure, Except.pure]
+        next => cases hs
+      next => cases hs
+    next => cases hs
+
 theorem load_merge {d : Disk} {st : State} {c : ChangeId} {s' : EStore} (hl : d.load = .ok st)
     (hc : st.store.land c = some s') :
     (d.performAll (run (.merge c) d.objs d.log [])).load =
@@ -213,7 +258,7 @@ theorem reach_built {d : Disk} (h : Reach d) : ∃ st, d.load = .ok st ∧ Built
         split
         · next st' acts hs =>
           exact ⟨st', load_snapshot hl hs,
-            .snapshot hb (wfB_sound (by simpa using hw)) hs⟩
+            Built.snapshotPlain hb (wfB_sound (by simpa using hw)) hs⟩
         · exact err _
     | log =>
       simp only [run, hl']

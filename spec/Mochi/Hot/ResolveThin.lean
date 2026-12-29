@@ -26,8 +26,31 @@ def stale (st : FState) (c : Change R) : List (ChangeId × List Path) :=
       staleByH (ixGet st) (fun p => ix.getD p [])
         (fun i => if i = c.id then none else some (mp.getD i 0))
         (fun i => sp.getD i 0) (k + 1) (Forge.Thin.thin c)
+    else staleIxH st (Forge.Thin.thin c)
+  | _ => staleIxH st (Forge.Thin.thin c)
+
+/-- **The baseline kept under a stable name** (POLICY-A; Kiran 2026-12-28,
+conditional certify, approved 2026-12-29). -/
+def stale_stock (st : FState) (c : Change R) : List (ChangeId × List Path) :=
+  let M := (mainOf st).dropLast
+  match c.deps with
+  | [f] =>
+    let mp := mainPos st
+    let k := mp.getD f 0
+    if M[k]? = some f ∧ (linBits st)[k]? = some true then
+      let ix := writersIx st
+      let sp := storePos st
+      staleByH (ixGet st) (fun p => ix.getD p [])
+        (fun i => if i = c.id then none else some (mp.getD i 0))
+        (fun i => sp.getD i 0) (k + 1) (Forge.Thin.thin c)
     else ResolveReach.staleMemo (Forge.Thin.storeOfT st) M (Forge.Thin.thin c)
   | _ => ResolveReach.staleMemo (Forge.Thin.storeOfT st) M (Forge.Thin.thin c)
+
+theorem stale_eq_stock (st : FState) (I : st.Inv) (c : Change R) :
+    stale st c = stale_stock st c := by
+  unfold stale stale_stock
+  rcases c.deps with _ | ⟨f, _ | ⟨g, l⟩⟩ <;>
+    simp only [staleIxH_eq I, ResolveReach.staleMemo_eq] <;> rfl
 
 theorem stale_eq (st : FState) (c : Change R) :
     stale st c = ResolveReach.staleHMemo st (HotIx.build st) c := rfl
