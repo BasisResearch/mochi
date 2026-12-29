@@ -49,7 +49,7 @@ theorem modeStep_empty (after : afterOnW st acts = some (.ok s))
 
 /-- The object in the append, including the edit IDs assigned by doChmods. -/
 def object (s : FState) (ops : List ModeOp) (ag it : String) : CObj :=
-  ⟨s.nextChange, s.frontier, [], ⟨ag, it⟩, ops.zipIdx.map fun ((f,p,k,m), j) =>
+  ⟨s.nextChange, s.newest, [], ⟨ag, it⟩, ops.zipIdx.map fun ((f,p,k,m), j) =>
     .tree (s.nextId + j) (.chmod f p k m), []⟩
 
 theorem append_eq {ops : List ModeOp}

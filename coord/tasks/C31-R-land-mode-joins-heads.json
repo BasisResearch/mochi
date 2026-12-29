@@ -1,0 +1,15 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-land-mode-joins-heads",
+  "title": "A landing's file modes joined every head of main, unchecked",
+  "owner": "usefulness",
+  "state": "active",
+  "dep": [],
+  "blocked_on": "",
+  "crit": true,
+  "detail": "Lead, 2026-12-29, top priority. HOST's land from --base 2230 made 2232 (one parent) and 2233, whose only edits are +x on two new scripts and whose parents are 2223, 2226, 2231 and 2232, one of them red. The mode change a landing adds took main's whole frontier as its parents, and the checked-join gate covers workspace new --base head, refresh, claim and release but not a landing. 98 earlier changes in Mochi's history are joins made this way. Now the mode change has one parent, main's newest change, which is the landing it follows (State.newest, FState.newest). Definitions changed: Cli.doChmods, FState.doChmods, BuiltMain.chObj, Fast.fchObj, ModeIntent.object, Duo.companion. Gate: tools/fuzz/regress/land_one_parent.sh (2230 and production's build fail it). Duo.parents and parents_eq are now unused; parents_eq is pinned, so they stay until someone approves deleting them. The mode change was also left behind by the next landing: the workspace's base was the edit's number, so landing again from the same workspace forked main beside the mode change. Mochi.Remote.LandBase now writes the last change the landing's batch made as the base. Known gap: when a landing's reply is lost and the client retries, the retry has no batch and still writes the edit's number, so the landing after that can fork main (it cannot join heads). Kiran approved the six definitions by fingerprint on 2026-12-29 (spec/pinned).",
+  "done_when": "Deployed, and no change after the deploy has several parents unless the checked merge made it.",
+  "ord": 200010
+ }
+]

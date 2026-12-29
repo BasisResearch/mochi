@@ -563,10 +563,70 @@ theorem base_tree_head {st st' : FState} {o : CObj} (I : st.Inv)
   rw [flatMap_congr' fun a ha => I.treeIds_idsAt (hreg a ha)]
   exact (sortIds_perm hperm).symm
 
+/-- Main's newest change is on main. -/
+theorem FState.newest_sub (st : FState) (d : ChangeId) (h : d ∈ st.newest) : d ∈ st.main.toList := by
+  unfold FState.newest at h
+  exact Array.mem_toList_iff.2 (Array.mem_of_back? (Option.mem_toList.1 h))
+
+/-- The tree at main's newest change. -/
+def FState.newestTree (st : FState) : FRC :=
+  match st.main.back? with
+  | some i => st.snapAt i []
+  | none => st.head.get []
+
+open FState in
+/-- `base_tree_head` for a change submitted on main's newest change: the base `expandEdits`
+uses at the tree path is the ids of that change's own tree. -/
+theorem base_tree_newest {st st' : FState} {o : CObj} (I : st.Inv)
+    (hoid : o.id = st.nextChange) (hodeps : o.deps = st.newest)
+    (hsub : st.submit o = some st') :
+    st'.base o.id [] = sortIds ((st.newestTree.treeOps.toList).map (·.id)) := by
+  unfold FState.newestTree
+  cases hb : st.main.back? with
+  | none =>
+    refine base_tree_head I hoid ?_ hsub
+    have he : st.main = #[] := Array.back?_eq_none_iff.1 hb
+    rw [hodeps]
+    simp [FState.newest, FState.frontier, he]
+  | some i =>
+    have hi : i ∈ st.main.toList := Array.mem_toList_iff.2 (Array.mem_of_back? hb)
+    have hd1 : o.deps = [i] := by rw [hodeps, FState.newest, hb]; rfl
+    have F := submit_facts hsub
+    have hdeps : ∀ d ∈ o.deps, st.changes.contains d = true := by
+      rw [hd1]; intro d hd; rw [List.mem_singleton.1 hd]; exact I.mainReg i hi
+    have hanc : ∀ a, a ∈ st'.env.anc.getD o.id {} ↔ ∃ d ∈ o.deps, a = d ∨ a ∈ st.env.anc.getD d {} :=
+      fun a => F.mem_anc_new a
+    have hreg : ∀ a ∈ (st'.env.anc.getD o.id {}).toList, st.changes.contains a = true :=
+      fun a ha => F.anc_new_reg I hdeps (Std.TreeSet.mem_toList.1 ha)
+    have hmem : ∀ x, x ∈ frcIds [] (st.snapAt i []) ↔
+        ∃ a ∈ st'.env.anc.getD o.id {}, x ∈ st.idsAt a [] := by
+      intro x
+      rw [I.snapIds i hi [] x]
+      constructor
+      · rintro ⟨c, hc, hx⟩
+        exact ⟨c, (hanc c).2 ⟨i, by rw [hd1]; exact List.mem_singleton_self i, hc⟩, hx⟩
+      · rintro ⟨a, ha, hx⟩
+        obtain ⟨d, hd, had⟩ := (hanc a).1 ha
+        rw [hd1, List.mem_singleton] at hd
+        subst hd
+        exact ⟨a, had, hx⟩
+    have hperm : (frcIds [] (st.snapAt i [])).Perm
+        ((st'.env.anc.getD o.id {}).toList.flatMap (st.idsAt · [])) := by
+      refine (List.perm_ext_iff_of_nodup (I.snap_fok i []).1.2
+        (I.idsAt_flat_nodup _ (treeSet_nodup _) hreg [])).2 fun x => ?_
+      refine (hmem x).trans ?_
+      rw [List.mem_flatMap]
+      simp only [Std.TreeSet.mem_toList]
+    rw [← F.ancTree_eq I hdeps]
+    unfold ancTreeOf
+    rw [← F.anc]
+    rw [flatMap_congr' fun a ha => I.treeIds_idsAt (hreg a ha)]
+    exact (sortIds_perm hperm).symm
+
 /-- The fast change a mode command makes: one tree edit per entry, at ids from `nextId`. -/
 def fchObj (st : FState) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
     (ag it : String) : CObj :=
-  ⟨st.nextChange, st.frontier, [], ⟨ag, it⟩,
+  ⟨st.nextChange, st.newest, [], ⟨ag, it⟩,
     ops.zipIdx.map fun ((f, p, n, k), j) => .tree (st.nextId + j) (.chmod f p n k), []⟩
 
 theorem fdoCH (st : FState) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
@@ -581,7 +641,7 @@ theorem fdoCH (st : FState) (ops : List (Tree.Inode × Tree.Parent × Tree.Name 
        say s!"change {st.nextChange} landed\n"]) := by
   unfold FState.doChmods
   simp only [bind, Except.bind, pure, Except.pure]
-  rw [show (⟨st.nextChange, st.frontier, [], ⟨ag, it⟩,
+  rw [show (⟨st.nextChange, st.newest, [], ⟨ag, it⟩,
     ops.zipIdx.map (fun x => CEdit.tree (st.nextId + x.2) (.chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2)),
     []⟩ : CObj) = fchObj st ops ag it from rfl, hput]
   simp only [FState.submit_objs, hsub, Option.map_some, FState.land_objs, hland]
@@ -591,7 +651,7 @@ theorem fdoCH_col (st : FState) (ops : List (Tree.Inode × Tree.Parent × Tree.N
     st.doChmods ops ag it = .error "hash collision" := by
   unfold FState.doChmods
   simp only [bind, Except.bind, pure, Except.pure]
-  rw [show (⟨st.nextChange, st.frontier, [], ⟨ag, it⟩,
+  rw [show (⟨st.nextChange, st.newest, [], ⟨ag, it⟩,
     ops.zipIdx.map (fun x => CEdit.tree (st.nextId + x.2) (.chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2)),
     []⟩ : CObj) = fchObj st ops ag it from rfl, hput]; rfl
 
@@ -606,10 +666,10 @@ theorem rdoCH (cs : State) (ops : List (Tree.Inode × Tree.Parent × Tree.Name �
        say s!"change {cs.nextChange} landed\n"]) := by
   unfold doChmods
   simp only [bind, Except.bind, pure, Except.pure]
-  rw [show (⟨⟨cs.nextChange, cs.frontier, ops.zipIdx.map (fun x =>
+  rw [show (⟨⟨cs.nextChange, cs.newest, ops.zipIdx.map (fun x =>
       (⟨[], (⟨cs.nextId + x.2, .chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2,
         ((List.range x.2).map (cs.nextId + ·)).reverse ++
-          sortIds (((cs.headView.get treePath).asTree.ops).map (·.id))⟩ : Tree.Op)⟩ : Edit repoRegistry)),
+          sortIds (((cs.newestView.get treePath).asTree.ops).map (·.id))⟩ : Tree.Op)⟩ : Edit repoRegistry)),
       [], ⟨ag, it⟩⟩, []⟩ : ChangeObj) = BuiltMain.chObj cs ops ag it from rfl, hput]
   simp only [BuiltMain.chObj] at hsub
   simp only [hsub, hland]
@@ -620,10 +680,10 @@ theorem rdoCH_col (cs : State) (ops : List (Tree.Inode × Tree.Parent × Tree.Na
     doChmods cs ops ag it = .error "hash collision" := by
   unfold doChmods
   simp only [bind, Except.bind, pure, Except.pure]
-  rw [show (⟨⟨cs.nextChange, cs.frontier, ops.zipIdx.map (fun x =>
+  rw [show (⟨⟨cs.nextChange, cs.newest, ops.zipIdx.map (fun x =>
       (⟨[], (⟨cs.nextId + x.2, .chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2,
         ((List.range x.2).map (cs.nextId + ·)).reverse ++
-          sortIds (((cs.headView.get treePath).asTree.ops).map (·.id))⟩ : Tree.Op)⟩ : Edit repoRegistry)),
+          sortIds (((cs.newestView.get treePath).asTree.ops).map (·.id))⟩ : Tree.Op)⟩ : Edit repoRegistry)),
       [], ⟨ag, it⟩⟩, []⟩ : ChangeObj) = BuiltMain.chObj cs ops ag it from rfl, hput]; rfl
 
 /-- **What the expansion makes of a mode change's edits**: each op keeps its id and raw, and
@@ -656,7 +716,7 @@ theorem expand_chmods (E : Path → List Nat) (o : CObj) (nid : Nat) :
 reference command make the same change and leave the twin invariant standing. The edits are
 tree ops at ids from `nextId`, so `sim_submit_core`'s freshness and distinctness are
 arithmetic, and the pasts the fast expansion derives are the ones the reference writes
-(`expand_chmods` with `base_tree_head`). -/
+(`expand_chmods` with `base_tree_newest`). -/
 theorem chStep {fd rd : Disk} {fst : FState} {cs : State}
     (hl : FState.load fd.objs fd.log = .ok fst) (hlr : Cli.load rd.objs rd.log = .ok cs)
     (hb : Built cs) (I : fst.Inv) (hr : fst.SRel cs.store)
@@ -671,20 +731,31 @@ theorem chStep {fd rd : Disk} {fst : FState} {cs : State}
       TwinInv (fd.performAll af) (rd.performAll ar) := by
   have hnc : cs.nextChange = fst.nextChange := by unfold State.nextChange; exact I.nextChange_ref hr
   have hni : cs.nextId = fst.nextId := by rw [BuiltBase.nextId_eq]; exact I.nextId_ref hr
-  have hfr : cs.frontier = fst.frontier := I.frontier_ref hr
+  have hfr : cs.newest = fst.newest := by
+    unfold State.newest FState.newest; rw [hr.main, Array.getLast?_toList]
   have hrun := built_run hb
   have hdisk : ∀ (x y : Bytes) (m : String), Disk.performAll fd [.append objFile x, .append logFile y, say m] =
       { objs := fd.objs ++ x, log := fd.log ++ y } := fun x y m => performAll_snap fd x y m
-  have hhead : ((cs.headView.get treePath).asTree.ops) = (fst.head.get []).treeOps.toList := by
-    show ((cs.store.head.get []).asTree.ops) = _
-    rw [hr.head []]
-    rfl
+  have hlast : cs.store.repo.main.getLast? = fst.main.back? := by
+    rw [hr.main, Array.getLast?_toList]
+  have hhead : ((cs.newestView.get treePath).asTree.ops) = fst.newestTree.treeOps.toList := by
+    unfold State.newestView FState.newestTree
+    rw [hlast]
+    cases fst.main.back? with
+    | none =>
+      show ((cs.store.head.get []).asTree.ops) = _
+      rw [hr.head []]
+      rfl
+    | some i =>
+      show ((cs.store.snapAt i []).asTree.ops) = _
+      rw [hr.snap i []]
+      rfl
   have hcont : fst.changes.contains (fchObj fst ops ag it).id = false := by
     cases hc : fst.changes.contains (fchObj fst ops ag it).id with
     | false => rfl
     | true => exact absurd (I.chg_lt hc) (Nat.lt_irrefl _)
   have hdeps : ∀ d ∈ (fchObj fst ops ag it).deps, fst.changes.contains d = true :=
-    fun d hd => I.mainReg d ((FState.mem_frontier fst d).1 hd).1
+    fun d hd => I.mainReg d (FState.newest_sub fst d hd)
   have hfresh : ∀ e ∈ (fchObj fst ops ag it).edits, fst.nextId ≤ e.id := by
     intro e he
     obtain ⟨x, -, hx⟩ := List.mem_map.1 he
@@ -703,8 +774,8 @@ theorem chStep {fd rd : Disk} {fst : FState} {cs : State}
   obtain ⟨I1, s1, hs1, hr1⟩ := sim_submit_core (o := fchObj fst ops ag it) I hr hfresh hnd hdeps hsub
   have hchg : st1.expandChange (fchObj fst ops ag it) = (BuiltMain.chObj cs ops ag it).change := by
     have hb0 : st1.base fst.nextChange []
-        = sortIds (((fst.head.get []).treeOps.toList).map (·.id)) :=
-      base_tree_head I rfl rfl hsub
+        = sortIds ((fst.newestTree.treeOps.toList).map (·.id)) :=
+      base_tree_newest I rfl rfl hsub
     show ((fchObj fst ops ag it).expand (st1.base (fchObj fst ops ag it).id)).change = _
     unfold CObj.expand BuiltMain.chObj
     simp only [fchObj, hnc, hfr, hni, hhead, hb0, List.zipIdx]
@@ -718,7 +789,7 @@ theorem chStep {fd rd : Disk} {fst : FState} {cs : State}
     | false => rfl
     | true => exact absurd (I.chg_lt (I.mainReg _ ((I.mainSet _).1 h))) (Nat.lt_irrefl _)
   obtain ⟨st2, hland⟩ := FState.land_some hc1 hnm (fun d hd => by
-    rw [F.mainSet]; exact (I.mainSet d).2 ((FState.mem_frontier fst d).1 hd).1)
+    rw [F.mainSet]; exact (I.mainSet d).2 (FState.newest_sub fst d hd))
   have hland' : st1.land fst.nextChange = some st2 := hland
   obtain ⟨I2, s2, hs2, hr2⟩ := FState.sim_land_core I1 hr1 hrun1 hland
   rw [show (fchObj fst ops ag it).id = fst.nextChange from rfl, ← hnc] at hs2

@@ -89,6 +89,16 @@ def State.frontier (st : State) : List ChangeId :=
   let landed := st.store.repo.landed
   st.store.repo.main.filter fun i => !landed.any (·.deps.contains i)
 
+/-- Main's newest change, as the parents of a change that continues it (none before the
+first). One change and never the frontier: only a checked merge may join main's heads. -/
+def State.newest (st : State) : List ChangeId := st.store.repo.main.getLast?.toList
+
+/-- The view at `newest`. -/
+def State.newestView (st : State) : View :=
+  match st.store.repo.main.getLast? with
+  | some i => st.changeView i
+  | none => st.headView
+
 /-! ## Commands -/
 
 inductive Cmd where
@@ -240,20 +250,21 @@ def doMergeHeads (st : State) (agent intent : String) : Except String (State × 
   pure (⟨objs, st.log ++ recs, s, o.texts ++ st.texts⟩, [.append objFile (frame (changeObjC.enc o)),
     .append logFile (writeRecords Codec.bytes recs), say s!"change {cid} landed\n"])
 
-/-- **A change whose only edits are mode changes** (C27-R-modes-land), the reference's own: the
-same shape as `merge-heads` -- deps are `main`'s frontier, submitted and landed at once -- with
-one tree op per entry at a fresh id, carrying the past the fast expansion derives: this
+/-- **A change whose only edits are mode changes** (C27-R-modes-land), the reference's own:
+submitted and landed at once on `main`'s NEWEST change -- the landing whose modes they are --
+and never on the frontier, which made a landing's `+x` a join of every head that no check had
+seen (2233: four parents, one of them red). It has one tree op per entry at a fresh id, carrying the past the fast expansion derives: this
 change's earlier ops newest first, then the view's tree op ids (`expand_chmods`). That order
 is `treeExp`'s, and it is what lets the ops of one change share one `seen` instead of each
 holding a copy of it. -/
 def doChmods (st : State) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
     (agent intent : String) : Except String (State × List Action) := do
   let cid := st.nextChange
-  let seen := sortIds (((st.headView.get treePath).asTree.ops).map (·.id))
+  let seen := sortIds (((st.newestView.get treePath).asTree.ops).map (·.id))
   let es : List (Edit repoRegistry) := ops.zipIdx.map fun ((f, p, n, k), j) =>
     ⟨[], (⟨st.nextId + j, .chmod f p n k,
       ((List.range j).map (st.nextId + ·)).reverse ++ seen⟩ : Tree.Op)⟩
-  let o : ChangeObj := ⟨⟨cid, st.frontier, es, [], ⟨agent, intent⟩⟩, []⟩
+  let o : ChangeObj := ⟨⟨cid, st.newest, es, [], ⟨agent, intent⟩⟩, []⟩
   let some (h, objs) := ObjStore.putObj objHash changeObjC o st.objs | throw "hash collision"
   let some s := st.store.submit o.change | throw "duplicate change id"
   let some s := s.land cid | throw "cannot land"

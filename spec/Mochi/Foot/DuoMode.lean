@@ -1,7 +1,7 @@
 import Mochi.Foot.ReplyTabPlan
 
-/-! A mode companion is an ordinary landed object with the full frontier
-of the content preview as parents, even when the content branched. -/
+/-! A mode companion is an ordinary landed object whose one parent is the
+content change it follows, so a landing never joins main's heads. -/
 namespace Mochi.Foot.Duo
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
 
@@ -27,14 +27,20 @@ theorem parents_eq {A : Rd} {u : FState} (hA : A.Agrees u)
   rw [← frontierRd_eq hA, parents, cachedDeps_eq cache A hc]
   rfl
 
-def companion (cache : KeyCache) (A : Rd) (ops : List ModeOp) (ag it : String) : CObj :=
-  ⟨A.nextChange, parents cache A, [], ⟨ag, s!"{it} (file modes)"⟩,
+def companion (_cache : KeyCache) (A : Rd) (ops : List ModeOp) (ag it : String) : CObj :=
+  ⟨A.nextChange, A.main.back?.toList, [], ⟨ag, s!"{it} (file modes)"⟩,
     ops.zipIdx.map fun ((f,p,n,k), j) => .tree (A.nextId + j) (.chmod f p n k), []⟩
 
 def modeActions (m : CObj) : List Action :=
   [.append objFile (frame (cobjC.enc m)),
    .append logFile (writeRecords Codec.bytes [.submit (objHash (cobjC.enc m)),.land m.id]),
    say s!"change {m.id} landed\n"]
+
+theorem newest_eq {A : Rd} {u : FState} (hA : A.Agrees u) : A.main.back?.toList = u.newest := by
+  rw [hA.main]; rfl
+
+theorem newest_main {u : FState} (I : u.Inv) : ∀ d ∈ u.newest, u.mainSet.contains d = true :=
+  fun d hd => (I.mainSet d).2 (FState.newest_sub u d hd)
 
 theorem mode_change {A : Rd} {u : FState} (I : u.Inv) (hA : A.Agrees u)
     (cache : KeyCache) (hc : cache.Valid A) (ops : List ModeOp) (ag it : String)
@@ -46,11 +52,15 @@ theorem mode_change {A : Rd} {u : FState} (I : u.Inv) (hA : A.Agrees u)
   let s0 : FState := {u with objs}
   have I0 : s0.Inv := I.with_ol objs u.log
   have hid : m.id = s0.nextChange := hA.nextChange
-  have hd : m.deps = s0.frontier := parents_eq hA cache hc
+  have hd : m.deps = u.newest := newest_eq hA
   obtain ⟨s1,hs⟩ := submit_exists_of_fresh s0 m (by rw [hid]; exact nextChange_fresh I0)
-  obtain ⟨s2,ht⟩ := snapshot_submit_ready I0 hid hd hs
+  have facts := submit_facts hs
+  obtain ⟨s2,ht⟩ := land_exists_of_ready s1 s0.nextChange m
+    (by rw [facts.changes, ← hid]; exact Std.HashMap.getElem?_insert_self)
+    (by rw [facts.mainSet]; exact nextChange_not_main I0)
+    (by rw [hd, facts.mainSet]; exact List.all_eq_true.mpr (newest_main I))
   have hp := putObj_of_absent u m (obj_absent_of_hasObj_false hA _ hh)
-  simp only [s0,objs,m,companion,hA.nextChange,hA.nextId,parents_eq hA cache hc] at hp hs ht ⊢
+  simp only [s0,objs,m,companion,hA.nextChange,hA.nextId,newest_eq hA] at hp hs ht ⊢
   simp only [modeChange,hne,Bool.false_eq_true,ite_false,FState.doChmods,hp,hs,ht]
   rfl
 
@@ -62,8 +72,8 @@ theorem companion_ok {A : Rd} {u : FState} {ob lb : ByteArray}
     ∃ v, u.extend [cobjC.enc m] (records m) = .ok v ∧ (PreviewRd.result A m).Agrees v ∧ v.Inv := by
   let m := companion cache A ops ag it
   have hd : ∀ d ∈ m.deps, u.mainSet.contains d = true := by
-    rw [show m.deps = u.frontier from parents_eq hA cache hc]
-    exact List.all_eq_true.mp (frontier_all_main I)
+    rw [show m.deps = u.newest from newest_eq hA]
+    exact newest_main I
   have hf : ∀ e ∈ m.edits, A.nextId ≤ e.id := by
     intro e he
     obtain ⟨⟨⟨f,p,n,k⟩,j⟩,_,rfl⟩ := List.mem_map.mp he

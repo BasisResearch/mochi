@@ -60,7 +60,7 @@ theorem built_depsIn {cs : Cli.State} (h : Built cs) :
       obtain ⟨c', hc', hid⟩ := hinv.mainIn d (frontier_sub st d hd)
       exact ⟨c', List.mem_append_left _ hc', hid⟩
   | @chmods st st' ag it ops acts hb hm ih =>
-    -- a mode change's deps are the frontier, as a merge-heads' (C27-R-modes-land)
+    -- a mode change's one dep is main's newest change (C27-R-modes-land)
     obtain ⟨hh, objs, s1, -, hs1, hl1, -, -⟩ := doChmods_eq hm
     have hinv := (built_inv hb).1
     rw [land_store hl1, submit_store hs1]
@@ -70,7 +70,7 @@ theorem built_depsIn {cs : Cli.State} (h : Built cs) :
       exact ⟨c', List.mem_append_left _ hc', hid⟩
     · rw [List.mem_singleton] at hx
       subst hx
-      obtain ⟨c', hc', hid⟩ := hinv.mainIn d (frontier_sub st d hd)
+      obtain ⟨c', hc', hid⟩ := hinv.mainIn d (newest_sub st d hd)
       exact ⟨c', List.mem_append_left _ hc', hid⟩
 
 /-! ## Runs only append -/

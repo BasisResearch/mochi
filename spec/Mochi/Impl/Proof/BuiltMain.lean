@@ -242,15 +242,19 @@ theorem good_mergeHeads {st st' : State} {ag it : String} {acts : List Action} (
   · rw [hnil] at ho; cases ho
   · rw [hnil] at ho; cases ho
 
-/-- The change a mode command makes (C27-R-modes-land): deps are the frontier, as `merge-heads`,
-and one tree op per entry at a fresh id. -/
+/-- The change a mode command makes (C27-R-modes-land): on main's newest change,
+with one tree op per entry at a fresh id. -/
 def chObj (st : State) (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
     (ag it : String) : ChangeObj :=
-  ⟨⟨st.nextChange, st.frontier, ops.zipIdx.map fun ((f, p, n, k), j) =>
+  ⟨⟨st.nextChange, st.newest, ops.zipIdx.map fun ((f, p, n, k), j) =>
       ⟨[], (⟨st.nextId + j, .chmod f p n k,
         ((List.range j).map (st.nextId + ·)).reverse ++
-          sortIds (((st.headView.get treePath).asTree.ops).map (·.id))⟩ : Tree.Op)⟩,
+          sortIds (((st.newestView.get treePath).asTree.ops).map (·.id))⟩ : Tree.Op)⟩,
         [], ⟨ag, it⟩⟩, []⟩
+
+theorem newest_sub (st : State) (d : ChangeId) (h : d ∈ st.newest) : d ∈ st.store.repo.main := by
+  unfold State.newest at h
+  exact List.mem_of_getLast? (Option.mem_toList.1 h)
 
 theorem doChmods_eq {st st' : State} {ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
     {ag it : String} {acts : List Action} (h : doChmods st ops ag it = .ok (st', acts)) :
@@ -294,7 +298,7 @@ theorem good_chmods {st st' : State} {ops : List (Tree.Inode × Tree.Parent × T
       simp only at hx
       subst hx
       rfl
-  refine good_land (good_submit G hs (fun d hd => (mem_front.1 hd).1) (fun p o ho => ?_)
+  refine good_land (good_submit G hs (fun d hd => newest_sub st d hd) (fun p o ho => ?_)
     (fun p => by rw [hnil]; exact List.nodup_nil) (fun f o ho => ?_)
     (fun f => ⟨[], by rw [hnil]; exact Lines.Hist.nil, fun o ho => absurd ho List.not_mem_nil⟩)) hl
   · rw [hnil] at ho; cases ho

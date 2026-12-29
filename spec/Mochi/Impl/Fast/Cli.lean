@@ -60,7 +60,8 @@ def doSnapshot (st : FState) (W : Workspace) (on : Option ChangeId) (agent inten
     say s!"change {cid}{if on.isNone then " landed" else " submitted"}\n"])
 
 /-- **A change that only sets modes** (C27-R-modes). Each entry is an inode, the place its
-author saw it at, and the kind it should have; the change lands on the head like any other.
+author saw it at, and the kind it should have; the change lands on main's newest change
+(`newest`), so it never joins heads.
 This is how a mode reaches the store without the snapshot having to carry one: `mogi import`
 reads git's modes and lands them here, and the mirror can land a CHANGED mode (including
 dropping a bit), which keepmodes could never do. With no entries it is a merge of the head
@@ -70,7 +71,7 @@ def doChmods (st : FState) (ms : List (Tree.Inode × Tree.Parent × Tree.Name ×
   let cid := st.nextChange
   let edits : List CEdit := ms.zipIdx.map fun ((f, p, n, k), j) =>
     .tree (st.nextId + j) (.chmod f p n k)
-  let o : CObj := ⟨cid, st.frontier, [], ⟨agent, intent⟩, edits, []⟩
+  let o : CObj := ⟨cid, st.newest, [], ⟨agent, intent⟩, edits, []⟩
   let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
   let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
   let some s := s.land cid | throw "cannot land"

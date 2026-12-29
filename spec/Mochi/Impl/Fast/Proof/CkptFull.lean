@@ -275,7 +275,7 @@ theorem doCH_ok {B B2 : FState} {ops : List (Tree.Inode × Tree.Parent × Tree.N
     obtain ⟨hh, objs⟩ := q
     unfold FState.doChmods at h
     simp only [bind, Except.bind, pure, Except.pure] at h
-    rw [show (⟨B.nextChange, B.frontier, [], ⟨ag, it⟩,
+    rw [show (⟨B.nextChange, B.newest, [], ⟨ag, it⟩,
       ops.zipIdx.map (fun x => CEdit.tree (B.nextId + x.2)
         (.chmod x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2)), []⟩ : CObj) = fchObj B ops ag it from rfl, hp] at h
     simp only [FState.submit_objs] at h
@@ -305,7 +305,7 @@ theorem fgood_chmods {O L : Bytes} {B B2 : FState} (G : FGood O L B)
     | false => rfl
     | true => exact absurd (I.chg_lt hc) (Nat.lt_irrefl _)
   have hdeps : ∀ d ∈ (fchObj B ops ag it).deps, B.changes.contains d = true :=
-    fun d hd => I.mainReg d ((FState.mem_frontier B d).1 hd).1
+    fun d hd => I.mainReg d (FState.newest_sub B d hd)
   have hfresh : ∀ e ∈ (fchObj B ops ag it).edits, B.nextId ≤ e.id := by
     intro e he
     obtain ⟨x, -, hx⟩ := List.mem_map.1 he

@@ -509,5 +509,8 @@ def frontier (st : FState) : List ChangeId :=
     ((st.changes[i]?.map (·.deps)).getD []).foldl (fun s d => s.insert d) s) {}
   st.main.toList.filter (!depd.contains ·)
 
+/-- Main's newest change, as the parents of a change that continues it (`Cli.State.newest`). -/
+def newest (st : FState) : List ChangeId := st.main.back?.toList
+
 end FState
 end Mochi.Impl.Fast

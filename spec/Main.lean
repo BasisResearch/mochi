@@ -1,6 +1,7 @@
 import Mochi.Shell.CoordIO
 import Mochi.Remote.ResolveRefusalPacked
 import Mochi.Remote.ResolveReplyEffectPacked
+import Mochi.Remote.LandBase
 import Mochi.Shell.LocalLandFlat
 import Mochi.Foot.LocalLandPolicy
 import Mochi.Foot.LocalLandPrepared
@@ -1101,8 +1102,8 @@ def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
   -- same actions as `runARWU` on their bytes), so a clone is not materialised
   -- as 133 million cons cells before the command is answered
   runStoreA
-    (fun ob lb => let (b, m) := Mochi.Remote.ResolveReplyEffect.pair cmd (Mochi.Remote.ResolveRefusalGuard.pair cmd (checkedA ob lb)); (b, m, []))
-    (fun co cl => let (b, m) := Mochi.Remote.ResolveReplyEffect.pair cmd (Mochi.Remote.ResolveRefusalGuard.pair cmd (checked co cl)); (b, m, []))
+    (fun ob lb => let (b, m) := Mochi.Remote.LandBase.pair cmd (Mochi.Remote.ResolveReplyEffect.pair cmd (Mochi.Remote.ResolveRefusalGuard.pair cmd (checkedA ob lb))); (b, m, []))
+    (fun co cl => let (b, m) := Mochi.Remote.LandBase.pair cmd (Mochi.Remote.ResolveReplyEffect.pair cmd (Mochi.Remote.ResolveRefusalGuard.pair cmd (checked co cl))); (b, m, []))
 
 /-! ## The local mapped reader (C27-R-client-ux item 1, second half)
 
@@ -1299,6 +1300,7 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
     | none => Mochi.Foot.clientPlanTab tab false none inp.now (.agent cmd' inp) S
   let p := Mochi.Remote.ResolveRefusalGuard.guard cmd p
   let p := Mochi.Remote.ResolveReplyEffect.annotate cmd p
+  let p := Mochi.Remote.LandBase.move cmd p
   let msgs := p.localActs cmd
   match p.batch with
   | none =>

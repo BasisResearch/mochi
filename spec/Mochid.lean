@@ -2,6 +2,7 @@ import Mochi.Foot.CheckoutDelta
 import Mochi.Shell.CoordIO
 import Mochi.Remote.ResolveRefusalPacked
 import Mochi.Remote.ResolveReplyEffectPacked
+import Mochi.Remote.LandBase
 import Mochi.Remote.ResolveSidesRd
 import Mochi.Remote.WorkspaceDiff
 import Mochi.Disk.BootLocated
@@ -333,6 +334,7 @@ def oneShot : IO UInt32 := do
             (Mochi.Remote.RepairGate.baseReq r) state (planR now ck r co cl))
         let p := Mochi.Remote.ResolveRefusalGuard.guardReq r p
         let p := Mochi.Remote.ResolveReplyEffect.forReq r p
+        let p := Mochi.Remote.LandBase.forReq r p
         match r with
         | .agent cmd inp =>
           if Mochi.Foot.RequiredMerge.mayPublish cmd then
@@ -2093,7 +2095,7 @@ def planHere (d : Daemon) (s : DStateT) (k : Nat × ReqB → DStateT) (job : Job
       | none => pure none
     else pure none
   let original := d.plan rows (← d.kept.get) (← d.tab.get)
-  let planner := fun now req S => Mochi.Remote.ResolveReplyEffect.forB req (original now req S)
+  let planner := fun now req S => Mochi.Remote.LandBase.forB req (Mochi.Remote.ResolveReplyEffect.forB req (original now req S))
   -- the continuation of the machine under *this* planner, not the rows-free one the
   -- loop matched on
   let k := match dNextT planner s with
@@ -2245,7 +2247,7 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
   if let some (k, rows) := fast then
     installBootRows d rows
     return ← worker d k cur pend
-  let planner := fun now req S => Mochi.Remote.ResolveReplyEffect.forB req (d.plan none none none now req S)
+  let planner := fun now req S => Mochi.Remote.LandBase.forB req (Mochi.Remote.ResolveReplyEffect.forB req (d.plan none none none now req S))
   let (act, rows) := if d.prov then Mochi.Remote.dNextRows planner s
     else (dNextT planner s, none)
   installBootRows d rows
@@ -2403,6 +2405,7 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     | .plan _ req p =>
       let p := Mochi.Remote.ResolveRefusalGuard.guardB req p
       let p := Mochi.Remote.ResolveReplyEffect.forB req p
+      let p := Mochi.Remote.LandBase.forB req p
       if tookMs > d.L.landHardMs then
         -- planned past the cap (the watchdog stops a plan still running; this one
         -- ended): refuse it, as if it never arrived; nothing was written
@@ -4801,7 +4804,7 @@ def prepareFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job)
 boundaries. A child plan enters via the proved constant-planner step. -/
 partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     (s : FootState) (cur : Option Job) (walMs : Nat := 0) : IO Unit := do
-  match Mochi.Remote.DaemonReplyB.next F (fun n r S => Mochi.Remote.ResolveReplyEffect.packedB r (Mochi.Remote.ResolveRefusalGuard.packedB r (Mochi.Remote.PlanReplyB.ofPlan (F.plan n r S)))) s with
+  match Mochi.Remote.DaemonReplyB.next F (fun n r S => Mochi.Remote.LandBase.packedB r (Mochi.Remote.ResolveReplyEffect.packedB r (Mochi.Remote.ResolveRefusalGuard.packedB r (Mochi.Remote.PlanReplyB.ofPlan (F.plan n r S))))) s with
   | .call x k =>
     let start ← IO.monoMsNow
     let ret ← sys x
@@ -4942,6 +4945,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     | .ok (.plan req p) =>
       let p := Mochi.Remote.ResolveRefusalGuard.packedB req p
       let p := Mochi.Remote.ResolveReplyEffect.packedB req p
+      let p := Mochi.Remote.LandBase.packedB req p
       journalStage d "commit"
       match Mochi.Remote.DaemonReplyB.next F (fun _ _ _ => p) s with
       | .wait k => workerFoot d f F (k (job.now,req)) (some job)

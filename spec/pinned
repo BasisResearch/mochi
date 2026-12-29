@@ -115,3 +115,16 @@ approve Mochi.Foot.TreePastGroups.go_eq
 # their statements byte-identical and keep their proofs. The fingerprint pins this approval to
 # this move: any further change to the constant needs its own line.
 approve-meaning Mochi.Impl.Cli.Built.snapshot c595fef3fddb4e15
+
+# C31-R-land-mode-joins-heads. Kiran 2026-12-29: "i approve one parent fix". A landing's file
+# modes are a second change; it took main's whole frontier as its parents, so it published a
+# join of every head that nothing had checked (2233). Its one parent is now main's newest
+# change, the landing it follows. That is a DELIBERATE change of meaning: with several heads
+# the parents differ, so there is no equality to certify. Every statement is byte-identical.
+# Each fingerprint approves this move only.
+approve-meaning Mochi.Impl.Fast.FState.doChmods d85e77f3be4c3872
+approve-meaning Mochi.Impl.Cli.doChmods b3460927126ca1fd
+approve-meaning Mochi.Foot.Duo.companion a2378e7b5f502f48
+approve-meaning Mochi.Impl.BuiltMain.chObj 75d05e4a76b698ac
+approve-meaning Mochi.Impl.Fast.fchObj 6cc23fdc1d467453
+approve-meaning Mochi.Impl.Agent.ModeIntent.object fff5ae4211b6787e
