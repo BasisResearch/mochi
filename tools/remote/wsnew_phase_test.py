@@ -38,8 +38,24 @@ PHASES = ("queue_ms", "dispatch_ms", "plan_ms", "wait_ms", "replan_ms", "commit_
 # store that remainder is about 1 ms, so this is 50x headroom and still tight
 # enough that dropping a phase from the line fails here.
 SLACK_MS = 50
-# What the dispatch of a workspace new may spend on a production-sized audit log.
-DISPATCH_BUDGET_MS = 600
+# What the dispatch of a workspace new may spend on a production-sized audit
+# log, as a MULTIPLE of what this machine takes to read and parse that same log
+# in this process right now (`parse_yardstick`). An absolute millisecond budget
+# cannot survive a shared box: with 16 CPU hogs on 12 cores the same unchanged
+# daemon dispatched in 850-1020 ms against a 600 ms budget, which is how 2209
+# and 2214 went red (639 ms and 680 ms) and took the release lane with them.
+# Measured either side of that load swing, min of three checkouts over min of
+# the yardstick: 402/252 = 1.60 quiet, 850/584 = 1.46 under the hogs. The ratio
+# is steady because both terms are the same work on the same starved CPU, while
+# the absolute figure moved 2.1x. A second parse of the log doubles the
+# numerator alone and lands at 2.9-3.2, so this sits between the two with about
+# a third of headroom on each side.
+DISPATCH_PARSE_RATIO = 2.2
+# How many times the yardstick reads the log, so it lasts long enough to span
+# scheduling quanta: one pass is ~22 ms here and samples that short can finish
+# inside a single slice and miss the contention entirely, where twelve passes
+# measured 252 ms with a 2% spread quiet and tracked the hogs faithfully.
+YARDSTICK_PASSES = 12
 # What serving the manifest may cost: it is the rows the daemon already holds.
 ROWS_BUDGET_MS = 400
 
@@ -258,6 +274,30 @@ def rows_header(raw):
     base, i = _nat(raw, 0)
     count, i = _nat(raw, i)
     return base, count
+
+
+def parse_yardstick(path, passes=None):
+    """How long THIS machine takes, right now, to read and parse `path`.
+
+    The reference the dispatch budget is measured against. It is deliberately
+    the same work the daemon's reservation check does -- read the audit log and
+    parse every line -- in this process, so that CPU starvation, page-cache
+    state and the file's own size all move the reference and the measurement
+    together. Minimum of three, because a scheduling spike can only ever make a
+    sample slower, so the fastest is the least polluted estimate.
+    """
+    passes = YARDSTICK_PASSES if passes is None else passes
+    best = None
+    for _ in range(3):
+        start = time.monotonic()
+        for _ in range(passes):
+            with open(path) as fh:
+                for line in fh:
+                    if line.strip():
+                        json.loads(line)
+        ms = (time.monotonic() - start) * 1000
+        best = ms if best is None else min(best, ms)
+    return best
 
 
 def audit_log(pairs, pad):
@@ -536,7 +576,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix="wsnew-guard-") as tmp:
         fx = Fixture(Path(tmp), a.mochi, a.mochid)
         (fx.store / ".mochi/events.jsonl").write_text(audit_log(3000, 2100))
-        log_mb = (fx.store / ".mochi/events.jsonl").stat().st_size / 1048576
+        audit_path = fx.store / ".mochi/events.jsonl"
+        log_mb = audit_path.stat().st_size / 1048576
+        # Read it once first so the comparison is not between a cold file and a
+        # warm one, then take the reference with nothing else of ours running.
+        parse_yardstick(audit_path, passes=1)
+        yard_before = parse_yardstick(audit_path)
         fx.start()
         try:
             for w in ("g1", "g2", "g3"):
@@ -547,15 +592,22 @@ def main():
 
         def guard_budget():
             check(len(guard_rows) == 3, "want three checkouts, got %d" % len(guard_rows))
-            worst = max(int(r["dispatch_ms"]) for r in guard_rows)
-            # Parsing each line once: 394-403 ms here for 12.4 MB. Parsing them
-            # twice, as before, was 782-805 ms, so this catches that regression.
-            # The headroom is 1.5x, which is thin for a slower machine; raise the
-            # budget rather than the parse count if it ever trips.
-            check(worst <= DISPATCH_BUDGET_MS,
-                  "dispatch spent %d ms on a %.1f MB audit log (budget %d ms); the "
-                  "reservation check is reading it more than once"
-                  % (worst, log_mb, DISPATCH_BUDGET_MS))
+            # The FASTEST checkout, not the slowest. A spike can only inflate a
+            # sample, so the minimum is the least polluted estimate of what the
+            # code costs; taking the worst of three made this a load detector,
+            # and that is what went red on 2209 and 2214.
+            best = min(int(r["dispatch_ms"]) for r in guard_rows)
+            # The reference is taken on both sides of the checkouts and the
+            # LARGER is used, so that load present while they ran is reflected
+            # in it even if it has since cleared. The alternative biases towards
+            # a false red, and a false red here stops every release.
+            yard = max(yard_before, parse_yardstick(audit_path))
+            ratio = best / yard
+            check(ratio <= DISPATCH_PARSE_RATIO,
+                  "dispatch spent %d ms on a %.1f MB audit log against a %d ms "
+                  "parse of the same log on this machine (ratio %.2f, limit %.2f); "
+                  "the reservation check is reading it more than once"
+                  % (best, log_mb, yard, ratio, DISPATCH_PARSE_RATIO))
         case("the name-reservation check reads the audit log once", guard_budget)
 
     if FAILED:
