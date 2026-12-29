@@ -34,7 +34,6 @@ def main():
     with forge_site.gather(repo, name, -1, keep_blame, keep_raw, replay=True) as got:
         out_dir = os.path.dirname(os.path.abspath(dest))
         stats = forge_site.write_files(out_dir, got)
-    got["page"]["hl"] = sorted(stats["coloured"])
     site = {"title": "Mochi forge", "generated": forge_site.time.strftime(
         "%Y-%m-%d %H:%M UTC", forge_site.time.gmtime()), "root": "#/", "api": None,
         "clone": os.environ.get("FORGE_CLONE"),
@@ -42,10 +41,11 @@ def main():
         "hlBase": "hl/" if stats["hl"] else None,
         "outlineBase": "outline/" if got["outline"] else None,
         "changeBase": "change/" if got["diffs"] else None,
+        "readsBase": "reads/" if got["reads"] else None, "partBase": "part/",
         "rawBase": "raw/" if got["raw"] else None,
         "bundleUrl": "bundle.json" if stats["bundle"] else None,
         "bundleBytes": stats["bundle"]}
-    size = forge_site.project_page(dest, name, got["page"], site)
+    size = forge_site.project_page(dest, name, stats["page"], site)
     cs = got["page"]["changes"]["changes"]
     print(f"wrote {dest}: {len(cs)} changes, {len(got['blame'])} blamed, "
           f"{len(got['outline'])} outlined, {len(got['raw'])} raw files, "

@@ -186,7 +186,12 @@ including landings with their flags, what each change edited, declarations,
 the obligation queue and progress), `histories` and `raws`, colours each
 file's lines with Pygments, and writes
 
-    <project>/index.html        the page, with every answer but the blames
+    <project>/index.html        the page, with a summary: counts, the newest
+                                   changes in brief, the root listing, the README
+    <project>/part/changes/<k>.json  the changes with ids from 100k, and their landings
+    <project>/part/dir/<dir>/_dir.json  a directory's entries, histories and last changes
+    <project>/part/{flags,paths,rest}.json  unclean landings; live paths; proofs and conflict sides
+    <project>/reads/<id>.json      what a landing read
     <project>/blame/<path>.json    one file's blame, fetched when it is opened
     <project>/hl/<path>.json       its lines' colours, from a real lexer;
                                    for Markdown also its fenced blocks'
@@ -197,9 +202,10 @@ file's lines with Pygments, and writes
     <project>/bundle.json          the whole bundle: the Download bundle link,
                                    and the line index the search box fetches
 
-so a page stays small however big the repository is: Mochi's own repository
-is a 212 kB page, 4.4 MB of raw files, 13 MB of colours (one file at a time)
-and a 7 MB bundle nobody loads unless they search. Serve the site over http;
+so a page stays small however big the repository is: with 1,708 changes and
+4,547 files Mochi's own page is 166 kB and the project list 139 kB, 125 kB of
+each the viewer itself (`forge_page_size.sh` fails over 300,000 bytes). A view
+fetches the parts it draws; Agents and Search fetch every change. Serve the site over http;
 `file://` fetches are refused by the browser. Colours need Pygments at build
 time; without it the code is plain and the script says so.
 

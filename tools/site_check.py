@@ -179,14 +179,18 @@ def routes_for(site_dir, project, extra):
     marker = '<script id="forge-data" type="application/json">'
     i = data.index(marker) + len(marker)
     d = json.loads(data[i:data.index("</script>", i)].replace("<\\/", "</"))
-    f = d["forge"]
-    files = (f["files"] or {}).get("files") or []
-    paths = ["/".join(x["path"]) for x in files]
-    lean = next((p for p in paths if p in f.get("outlineCount", {})), None)
+    f, here = d["forge"], os.path.join(site_dir, project)
+    paths = json.load(open(os.path.join(here, "part/paths.json"), encoding="utf-8"))["paths"]
+    lean = next((p for p in paths if os.path.exists(os.path.join(here, "outline", p + ".json"))), None)
     md = next((p for p in paths if re.search(r"\.(md|markdown)$", p, re.I) and "/" in p), None)
     other = next((p for p in paths if p != lean and p != md), None)
-    dirs = [k for k in f["dirs"] if k]
-    changes = [c["id"] for c in f["changes"]["changes"]]
+    dirs = sorted({os.path.dirname(p) for p in paths} - {""}, key=lambda p: (-p.count("/"), p))
+    changes = [c["id"] for c in f["recent"]["changes"]]
+    blocks = os.path.join(here, "part/changes")
+    first = min(int(b[:-5]) for b in os.listdir(blocks)) if changes else 0
+    if changes:                                     # the oldest one: not in the page itself
+        with open(os.path.join(blocks, f"{first}.json"), encoding="utf-8") as fh:
+            changes.insert(0, json.load(fh)["changes"][0]["id"])
     out = [("home", "#/")]
     if dirs:
         out.append(("tree", "#/tree/" + dirs[0]))
@@ -200,7 +204,7 @@ def routes_for(site_dir, project, extra):
         out.append(("file-outline", "#/blob/" + lean + "?outline=1&blame=1&lines=3-6"))
     out.append(("changes", "#/changes"))
     if changes:
-        out.append(("change", "#/change/" + str(changes[-1])))
+        out += [("change", "#/change/" + str(changes[-1])), ("change-oldest", "#/change/" + str(changes[0]))]
     out += [("history", "#/history/"), ("conflicts", "#/conflicts"), ("agents", "#/agents"),
             ("proofs", "#/proofs"), ("search", "#/search?q=the")]
     return out
@@ -271,7 +275,7 @@ def main(argv):
     httpd, log = serve(os.path.abspath(site_dir), port)
     base = f"http://127.0.0.1:{port}"
     ff = Firefox(browser(bpath), os.path.join(shots, ".profile"))
-    views = [("index", base + "/index.html")] + \
+    views = [("index", base + "/index.html"), ("index-search", base + "/index.html#/search?q=the")] + \
             [(n, f"{base}/{project}/index.html{r}") for n, r in routes_for(site_dir, project, extra)] + \
             [("404", base + "/404.html")]
     bad = []

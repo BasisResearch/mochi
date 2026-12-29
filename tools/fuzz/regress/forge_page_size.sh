@@ -1,44 +1,89 @@
 #!/bin/sh
-# A project's home page must stay small however much its landings read. On 2026-12-29 mochi's
-# was 17.4 MB, 13.8 MB of it every landing's read set, and took 9 to 17 s to open.
-# Here 40 landings read 300 files each: the page's data must stay under LIMIT, and each read
-# set must be in reads/<id>.json, as `mochi forge site` has it.
+# The forge's pages must stay small however big a project is. On 2026-12-29 mochi's was 17.4 MB,
+# 13.8 MB of it every landing's read set; without those it was still 3.4 MB, and the project
+# list 2.7 MB, with every change and file inside. Now a page embeds a summary and its newest
+# changes, and fetches the rest. Here a project has 3000 files, and 40 landings that read 300
+# files each and say a lot: both pages, whole, must stay under LIMIT, and what they leave out
+# must be in the files they fetch, as `mochi forge site` has it.
 # Usage: tools/fuzz/regress/forge_page_size.sh [MOCHI]
 set -eu
 R=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 M=${1:-$R/spec/.lake/build/bin/mochi}
-LIMIT=150000
+LIMIT=300000
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export MOCHI_TELEMETRY=0 MOCHI_DISK_FLOOR=0
-mkdir -p "$T/src/some/directory/deep" "$T/m"
-i=0; while [ $i -lt 300 ]; do echo $i > "$T/src/some/directory/deep/file-number-$i.txt"; i=$((i + 1)); done
+mkdir -p "$T/m"
+d=0; while [ $d -lt 10 ]; do
+  P=$T/src/a-directory-with-a-long-name/deep-$d; mkdir -p "$P"
+  i=0; while [ $i -lt 300 ]; do echo $i > "$P/a-file-with-quite-a-long-name-number-$i.txt"; i=$((i + 1)); done
+  d=$((d + 1))
+done
+echo '# A project' > "$T/src/README.md"
 cd "$T/m"
 "$M" init >/dev/null
 "$M" snapshot --agent setup "$T/src" >/dev/null
 "$M" workspace new w --base head >/dev/null
+LONG=$(printf 'a long account of the change %.0s' $(seq 100))
 i=0; while [ $i -lt 40 ]; do
   echo "edit $i" > ws/w/own.txt
-  (cd ws/w && find some -type f) > ws/w/.mochi/reads
-  "$M" land --agent w --intent "edit $i" w >/dev/null; i=$((i + 1))
+  (cd ws/w && find a-directory-with-a-long-name/deep-0 -type f) > ws/w/.mochi/reads
+  "$M" land --agent w --intent "edit $i: $LONG" w >/dev/null; i=$((i + 1))
 done
 "$M" forge site > "$T/site.json"
-MOCHI_BIN=$M python3 -B "$R/tools/forge_site.py" "$T/out" p="$T/m" --replay-flags > "$T/build.log" 2>&1 || {
+MOCHI_BIN=$M python3 -B "$R/tools/forge_site.py" "$T/out" p="$T/m" --front p --replay-flags > "$T/build.log" 2>&1 || {
   cat "$T/build.log"; echo "FAIL: the site did not build"; exit 1; }
 python3 -B - "$T" "$LIMIT" <<'PY'
 import json, re, sys
 from pathlib import Path
 top, limit = Path(sys.argv[1]), int(sys.argv[2])
-page = (top / "out/p/index.html").read_text()
-data = re.search(r'<script id="forge-data" type="application/json">(.*?)</script>', page, re.S).group(1)
-if len(data) > limit:
-    sizes = sorted(((len(json.dumps(v)), k) for k, v in json.loads(data)["forge"].items()), reverse=True)
-    sys.exit(f"FAIL: the home page embeds {len(data)} bytes of data, over {limit}; largest: {sizes[:3]}")
-shown = {x["change"]: x["reads"] for x in json.loads(data)["forge"]["landings"]}
-want = {x["change"]: x["reads"] for x in json.loads((top / "site.json").read_text())["landings"]}
-assert sum(len(r) == 300 for r in want.values()) == 40, "the fixture's landings do not carry their reads"
-assert shown == {c: len(r) for c, r in want.items()}, "the page's counts are wrong"
-for c, r in want.items():
-    f = top / f"out/p/reads/{c}.json"
+here, truth = top / "out/p", json.loads((top / "site.json").read_text())
+bundle, bad, sizes = truth["bundle"], [], []
+for name in ("p/index.html", "index.html"):
+    page = (top / "out" / name).read_text()
+    data = json.loads(re.search(r'<script id="forge-data" type="application/json">(.*?)</script>', page, re.S).group(1))
+    sizes.append(len(page.encode()))
+    if sizes[-1] > limit:
+        whole = data["forge"] or data["projects"][0]
+        parts = sorted(((len(json.dumps(v)), k) for k, v in whole.items()), reverse=True)
+        bad.append(f"{name} is {sizes[-1]} bytes, over {limit}; largest: {parts[:3]}")
+if bad:
+    sys.exit("FAIL: " + "; ".join(bad))
+listed = data["projects"][0]
+forge = json.loads(re.search(r'<script id="forge-data" type="application/json">(.*?)</script>',
+                             (here / "index.html").read_text(), re.S).group(1))["forge"]
+
+
+def part(name):
+    return json.loads((here / "part" / (name + ".json")).read_text())
+
+
+# what the page says of itself
+counts = forge["counts"]
+assert listed["counts"] == counts
+assert (counts["changes"], counts["landed"], counts["files"]) == (len(bundle["changes"]), 41, 3002), counts
+newest = sorted(c["id"] for c in bundle["changes"])[-30:]
+assert [c["id"] for c in forge["recent"]["changes"]] == newest
+# every change and landing, whole, in its block
+blocks = [part("changes/" + f.stem) for f in (here / "part/changes").iterdir()]
+got = {c["id"]: c for b in blocks for c in b["changes"]}
+assert got == {c["id"]: c for c in bundle["changes"]}, "the blocks do not hold the changes"
+reads = {x["change"]: x["reads"] for x in truth["landings"]}
+assert sum(len(r) == 300 for r in reads.values()) == 40, "the fixture's landings do not carry their reads"
+assert {x["change"]: x["reads"] for b in blocks for x in b["landings"]} == {c: len(r) for c, r in reads.items()}
+for c, r in reads.items():
+    f = here / f"reads/{c}.json"
     assert (json.loads(f.read_text())["reads"] if r else []) == r, f"reads/{c}.json differs"
-print(f"forge_page_size: ok ({len(data)} bytes of data, limit {limit})")
+# every file, by walking the listings from the one in the page
+paths, todo = [], [("", forge["root"])]
+while todo:
+    d, listing = todo.pop()
+    for e in listing["entries"]:
+        p = f"{d}/{e['name']}" if d else e["name"]
+        if e["dir"]:
+            todo.append((p, part(f"dir/{p}/_dir")))
+        else:
+            paths.append(p)
+            assert e["size"] is not None and e["history"], (p, e)
+assert sorted(paths) == part("paths")["paths"] == sorted("/".join(f["path"]) for f in bundle["files"])
+print(f"forge_page_size: ok (project page {sizes[0]} bytes, project list {sizes[1]}, limit {limit})")
 PY

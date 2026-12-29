@@ -79,6 +79,7 @@ What the forge looks like and why. `forge-ui-plan.md` is the task;
 | What a change edited | `forge site` `diffs` | change page, inserted and deleted lines | one click |
 | Landing flags (stale, conflicted) | `forge site` `landings` | marker on the change row and the lines it wrote | marker first, witness on hover |
 | Stale witnesses (which change, which paths) | `forge site` `landings.stale` | landing section of the change page | one click |
+| All but the newest changes, listings, progress | `forge site`, cut up as `part/` (docs/forge-api.md) | fetched by the view that shows it | when it is opened |
 | Read sets | `forge site` `landings.reads`, as `reads/<id>.json` | landing section of the change page | one click |
 | Conflicts on main | `conflicts` | conflicts page, file header, tree row | first screen where it applies |
 | Conflict sides | `forge site` `conflictSides` | conflicts page, per file | one click |

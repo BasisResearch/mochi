@@ -545,9 +545,89 @@ def write_bytes(dest, data):
     return len(data)
 
 
+# A page embeds a summary and its RECENT newest changes, in brief. The rest it fetches from
+# part/ when a view needs it, in pieces: changes by BLOCK of ids, files by directory. mochi's
+# page was 3.4 MB and the project list 2.7 MB on 2026-12-29 with it all inside
+# (forge_page_size.sh keeps both small).
+BLOCK, RECENT, INTENT = 100, 30, 300
+
+
+def counts_of(page):
+    """A project's numbers, for its tabs and its card in the project list."""
+    cs, dirs = page["changes"]["changes"], page["progress"]["dirs"]
+    files = page["files"]["files"]
+    return {"changes": len(cs), "landed": sum(bool(c["landed"]) for c in cs),
+            "last": max((c["id"] for c in cs), default=0),
+            "files": None if files is None else len(files),
+            "conflicts": sum(c["path"] is not None for c in page["conflicts"]["conflicts"]),
+            "theorems": sum(d["theorems"] for d in dirs), "sorry": sum(d["sorry"] for d in dirs),
+            "sorryAt": page["progress"].get("sorryAt"), "proofs": bool(dirs)}
+
+
+def listing(e):
+    """A project's entry in the project list, from its summary.json."""
+    # a summary from before 2026-12-30 has the full lists in place of the counts
+    return {**{k: e.get(k) for k in ("name", "title", "desc", "href", "agents")},
+            "counts": e.get("counts") or counts_of(e)}
+
+
+def brief(c):
+    text = c.get("intent") or ""
+    return {"id": c["id"], "agent": c.get("agent"), "landed": c["landed"], "deps": c["deps"],
+            "keys": len(c["writes"]), "intent": text if len(text) <= INTENT else text[:INTENT] + "…"}
+
+
+def split(page, coloured):
+    """What the page embeds, and the files under part/ that hold the rest."""
+    cs = sorted(page["changes"]["changes"], key=lambda c: c["id"])
+    by_id = {c["id"]: c for c in cs}
+    landings = page["landings"] or []
+    flags = {str(x["change"]): fl for x in landings if (fl := [f for f in x["flags"] if f != "clean"])}
+    files = page["files"]["files"] or []
+    live = {path_str(f["path"]) for f in files}
+    parts = {
+        "flags": {"flags": flags},
+        "paths": {"paths": sorted(live),
+                  "conflicted": sorted(path_str(f["path"]) for f in files if not f.get("clean"))},
+        "rest": {"conflictSides": page["conflictSides"], "obligations": page["obligations"],
+                 "progress": {**page["progress"], "shell": [
+                     f for f in page["progress"].get("shell") or [] if path_str(f["path"]) in live]}},
+    }
+    for c in cs:
+        parts.setdefault(f"changes/{c['id'] // BLOCK}", {"changes": [], "landings": []})["changes"].append(c)
+    for x in landings:
+        parts.setdefault(f"changes/{x['change'] // BLOCK}", {"changes": [], "landings": []})["landings"].append(x)
+    history, coloured = page["histories"], set(coloured)
+    for name, d in page["dirs"].items():
+        entries, last = d.get("entries"), history.get(name, [])[-1:]
+        if entries is not None:
+            entries = [dict(e) for e in entries]
+            for e in entries:
+                p = f"{name}/{e['name']}" if name else e["name"]
+                ids = history.get(p, [])
+                last += ids[-1:]
+                e["last"] = ids[-1] if ids else None
+                if not e["dir"]:
+                    e.update(history=ids, size=page["sizes"].get(p), decls=page["outlineCount"].get(p, 0),
+                             hl=p in coloured)
+        parts["dir/" + (name + "/" if name else "") + "_dir"] = {
+            "entries": entries, "history": history.get(name),
+            "changes": [brief(by_id[i]) for i in sorted(set(last)) if i in by_id]}
+    recent = cs[-RECENT:]
+    embedded = {"counts": counts_of(page), "conflicts": page["conflicts"], "blame": page["blame"],
+                "agents": agents_of(cs), "root": parts.get("dir/_dir"),
+                "recent": {"changes": [brief(c) for c in recent],
+                           "flags": {i: flags[i] for c in recent if (i := str(c["id"])) in flags}}}
+    return embedded, parts
+
+
+def agents_of(cs):
+    return sorted({c["agent"] for c in cs if c.get("agent") and c.get("landed")})
+
+
 def write_files(out_dir, got):
     """The files the page fetches: blame, colours, outlines, change edits, raw
-    bytes, and the whole bundle."""
+    bytes, the whole bundle, and part/ (`split`), whose embedded half is stats["page"]."""
     stats = {"raw": 0, "hl": 0, "plain": 0, "bundle": 0, "coloured": []}
     for path, nums in got["raw"].items():
         # `forge raws` gives a list of byte values; a checkout gives the bytes themselves.
@@ -575,6 +655,9 @@ def write_files(out_dir, got):
         write_json(os.path.join(out_dir, "reads", cid + ".json"), {"reads": paths})
     if got["bundle"] is not None:
         stats["bundle"] = write_json(os.path.join(out_dir, "bundle.json"), got["bundle"])
+    stats["page"], parts = split(got["page"], stats["coloured"])
+    for name, value in parts.items():
+        write_json(os.path.join(out_dir, "part", name + ".json"), value)
     return stats
 
 
@@ -713,17 +796,16 @@ def main(argv):
         if ws.returncode == 0:
             write_json(os.path.join(here, "workspaces.json"), json.loads(ws.stdout))
         page = got["page"]
-        page["hl"] = sorted(stats["coloured"])        # the files that have colours
         site = {"title": title, "generated": generated, "root": "../", "api": apis.get(name, api),
                 "clone": clones.get(name, clone), "blameBase": "blame/" if got["blame"] else None,
                 "hlBase": "hl/" if stats["hl"] else None,
                 "outlineBase": "outline/" if got["outline"] else None,
                 "changeBase": "change/" if got["diffs"] else None,
-                "readsBase": "reads/" if got["reads"] else None,
+                "readsBase": "reads/" if got["reads"] else None, "partBase": "part/",
                 "rawBase": "raw/" if got["raw"] else None,
                 "bundleUrl": "bundle.json" if stats["bundle"] else None,
                 "bundleBytes": stats["bundle"]}
-        size = project_page(os.path.join(here, "index.html"), name, page, site)
+        size = project_page(os.path.join(here, "index.html"), name, stats["page"], site)
         cs = page["changes"]["changes"]
         fs = page["files"]["files"]
         print(f"{name}: {len(cs)} changes, {len(fs or [])} files, {len(got['blame'])} blamed, "
@@ -738,10 +820,7 @@ def main(argv):
             "readme": {"path": rm, "lines": [ln["text"] for h in got["blame"][rm]["hunks"] for ln in h["lines"]]}
             if rm else None,
             "name": name, "title": name, "desc": descs.get(name, got["desc"]),
-            "href": name + "/", "changes": page["changes"], "files": page["files"],
-            "conflicts": page["conflicts"],
-            "agents": sorted({c["agent"] for c in cs if c.get("agent") and c.get("landed")}),
-            "progress": page["progress"],
+            "href": name + "/", "agents": stats["page"]["agents"], "counts": stats["page"]["counts"],
         }
         write_json(os.path.join(here, "summary.json"), entry)
         index_projects.append(entry)
@@ -749,7 +828,7 @@ def main(argv):
     # the front page: one project's README above the list (C30), its images from that project's raw/
     fp = next((e for e in index_projects if e.get("name") == front and e.get("readme")), None)
     front_data = dict(fp["readme"], project=front, href=fp.get("href") or front + "/") if fp else None
-    listed = [{k: v for k, v in e.items() if k != "readme"} for e in index_projects]
+    listed = [listing(e) for e in index_projects]
     size = write_page(os.path.join(out_dir, "index.html"), {
         "site": {"title": title, "generated": generated, "root": "#/", "api": api,
                  "clone": clone, "rawBase": front + "/raw/" if fp else None},

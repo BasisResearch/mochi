@@ -53,14 +53,17 @@ def page(*extra):
     assert out.returncode == 0, out.stdout + out.stderr
     data = re.search(r'<script id="forge-data" type="application/json">(.*?)</script>',
                      (top / "out/p/index.html").read_text(), re.S).group(1)
-    got = json.loads(data)["forge"]
+    assert "progress" not in json.loads(data)["forge"], "the page embeds what it should fetch"
+    got = json.loads((top / "out/p/part/rest.json").read_text())
+    got["counts"] = json.loads(data)["forge"]["counts"]
     return got, {d["dir"]: (d["sorry"], d["unchecked"]) for d in got["progress"]["dirs"]}
 
 
 text = {d["dir"]: d["sorry"] for d in json.loads((top / "site.json").read_text())["progress"]["dirs"]}
 assert text["spec/LeanFacts.lean"] > 0, "the fixture no longer trips the text rule, so it tests nothing"
 got, rows = page("--sorry", f"p={top / 'p-sorry.json'}")
-assert got["progress"]["sorryAt"] == 1
+assert got["progress"]["sorryAt"] == got["counts"]["sorryAt"] == 1
+assert got["counts"]["sorry"] == 2, got["counts"]
 assert rows["spec/LeanFacts.lean"] == (0, 0), ("a string and comments were counted", rows)
 assert rows["spec/Mochi/Real.lean"] == (2, 0), ("the real one and the theorem resting on it", rows)
 assert rows["spec/Loose.lean"] == (0, 1), ("a file Lean did not check must say so", rows)

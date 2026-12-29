@@ -27,20 +27,27 @@
     hl/<path>.json       colours per line         (Pygments, build time)
     outline/<path>.json  declarations             (Site.declsOf)
     change/<id>.json     what a change edited     (Site.diffOf)
-    reads/<id>.json      what a landing read      (landings.reads; the page has the count)
+    reads/<id>.json      what a landing read      (landings.reads; its record has the count)
+    part/changes/<k>.json  the changes with ids from 100k, whole, and their landings
+    part/dir/<dir>/_dir.json  a directory: its entries, their histories, sizes and last changes
+    part/flags.json      the landings that were not clean
+    part/paths.json      every live path, for the search
+    part/rest.json       conflict sides, obligations, progress
     raw/<path>           the file itself          (Views.raws)
     bundle.json          everything, for download and the search box
 
   Data shape:
 
   { "site": {"title","generated","root","api","clone","blameBase","hlBase",
-             "outlineBase","changeBase","readsBase","rawBase","bundleUrl","bundleBytes"},
-    "projects": [{"name","desc","href","changes","files","conflicts","agents","progress"}],
+             "outlineBase","changeBase","readsBase","partBase","rawBase","bundleUrl","bundleBytes"},
+    "projects": [{"name","desc","href","agents","counts"}],
     "front": {"project","href","path","lines"} | null   (the index: one project's README),
     "project": "<name>" | null,
-    "forge": {"changes","files","conflicts","blame","dirs","histories",
-              "landings","conflictSides","obligations","progress",
-              "outlineCount","sizes"} | null }
+    "forge": {"counts": {"changes","landed","last","files","conflicts","theorems","sorry",
+                         "sorryAt","proofs"},
+              "conflicts", "blame" (the README's), "agents",
+              "root" (the root's _dir.json),
+              "recent": {"changes" (the newest, in brief), "flags"}} | null }
 -->
 <style>
   /* GitHub's Primer, in Mochi's colours. Light is the default whatever the
@@ -508,47 +515,97 @@ const site = () => (D && D.site) || {};
 const F = () => (D && D.forge) || null;
 const projects = () => (D && D.projects) || [];
 const answerList = (a, key) => (a && Array.isArray(a[key]) ? a[key] : []);
-const changesOf = a => answerList(a, "changes");
-const filesOf = a => (a && a.files !== undefined ? a.files : null);
 const conflictsOf = a => answerList(a, "conflicts");
 
 const pathStr = p => (Array.isArray(p) ? p.join("/") : typeof p === "string" ? p : "");
 const parts = s => (s === "" ? [] : s.split("/"));
-const liveFiles = () => filesOf(F() && F().files) || [];
-const fileByPath = p => liveFiles().find(f => pathStr(f.path) === p) || null;
-const changeById = id => changesOf(F() && F().changes).find(c => c.id === id) || null;
-const sizeOf = p => { const s = F() && F().sizes; return s && s[p] !== undefined ? s[p] : null; };
-const declCount = p => { const o = F() && F().outlineCount; return (o && o[p]) || 0; };
-const historyIds = p => {
-  const h = F() && F().histories;
-  return h && Object.prototype.hasOwnProperty.call(h, p) ? h[p] : null;
+const counts = () => (F() && F().counts) || {};
+
+/* The page embeds a summary, the newest changes in brief and the root listing. What else a
+   view needs is asked for when it is drawn (`want`), and the page is drawn again when it comes.
+   In these, `undefined` is "not here yet" and `null` is "there is none". */
+const LOADING = undefined;
+const part = key => {
+  const a = want("part", key, site().partBase, ".json");
+  return a === "loading" ? LOADING : a && a.fetchError ? null : a;
 };
-const lastChangeOf = p => {
-  const ids = historyIds(p);
-  return ids && ids.length ? changeById(ids[ids.length - 1]) : null;
-};
-const entriesOf = d => {
-  const ds = F() && F().dirs;
-  const a = ds && Object.prototype.hasOwnProperty.call(ds, d) ? ds[d] : null;
-  return a ? (a.entries === undefined ? null : a.entries) : undefined;
-};
-/* Landings, by change: the flags the engine recorded, what the change read,
-   and which changes it had not seen (`Forge/Site.lean`). */
-let landingMap = null;
-const landingOf = id => {
-  if (!landingMap) {
-    landingMap = new Map();
-    for (const l of (F() && F().landings) || []) landingMap.set(l.change, l);
+const failed = key => { const a = store.part.get(key); return (a && a.fetchError) || null; };
+
+/* a directory's listing, and a path's entry in its parent's: found from the root down, so a
+   path that is not there asks for nothing that is not there */
+const dirOf = d => (d === "" ? (F() && F().root) || null : part("dir/" + d + "/_dir"));
+function entryOf(p) {
+  let d = "", e = null;
+  for (const name of parts(p)) {
+    if (e && !e.dir) return null;
+    const l = dirOf(d);
+    if (!l) return l;
+    e = (l.entries || []).find(x => x.name === name);
+    if (!e) return null;
+    d = d ? d + "/" + name : name;
   }
-  return landingMap.get(id) || null;
+  return e;
+}
+const fileByPath = p => { const e = entryOf(p); return e && e.dir ? null : e; };
+const sizeOf = p => { const e = entryOf(p); return e && e.size !== undefined ? e.size : null; };
+const declCount = p => { const e = entryOf(p); return (e && e.decls) || 0; };
+/* the directory at a path: null when it is not one */
+const treeOf = p => {
+  if (p === "") return dirOf("");
+  const e = entryOf(p);
+  return e && e.dir ? dirOf(p) : e === LOADING ? LOADING : null;
 };
+const historyIds = p => {
+  const e = p === "" ? { dir: true } : entryOf(p);
+  const l = e && e.dir ? dirOf(p) : e;
+  return l ? l.history || null : l;
+};
+
+/* changes: the newest are embedded in brief; the whole record is in its block of ids */
+const BLOCK = 100;
+let whole = new Map(), landings = new Map(), absorbed = new Set();
+const blockOf = id => Math.floor(id / BLOCK);
+function absorb(a) {
+  for (const c of a.changes) whole.set(c.id, c);
+  for (const l of a.landings || []) landings.set(l.change, l);
+  absorbed.add(a);
+}
+function block(k) {
+  const a = part("changes/" + k);
+  if (a && !absorbed.has(a)) absorb(a);
+  return a;
+}
+function changeById(id) {
+  if (whole.has(id)) return whole.get(id);
+  if (!(id >= 0 && id <= counts().last)) return null;
+  const b = block(blockOf(id));
+  return b ? whole.get(id) || null : b;
+}
+const recent = () => (F() && F().recent) || { changes: [], flags: {} };
+const recentById = id => recent().changes.find(c => c.id === id) || null;
+const briefById = id => recentById(id) || changeById(id);
+/* every change: undefined while a block is on its way */
+function allChanges() {
+  const bs = [];
+  if (site().partBase) for (let k = 0; k <= blockOf(counts().last || 0); k++) bs.push(block(k));
+  return bs.includes(LOADING) ? LOADING : [...whole.values()].sort((a, b) => a.id - b.id);
+}
+const keysOf = c => (c.keys === undefined ? c.writes.length : c.keys);
+
+/* A landing's record: its flags, how much it read, and which changes it had not seen. */
+const landingOf = id => { changeById(id); return landings.get(id) || null; };
 /* The engine records `clean` as a flag of its own; what a reader wants to
    see is the other ones. */
-const flagsOf = id => {
-  const l = landingOf(id);
-  return ((l && l.flags) || []).filter(f => f !== "clean");
-};
-const landedClean = id => { const l = landingOf(id); return !!l && flagsOf(id).length === 0; };
+function flagsOf(id) {
+  if (recentById(id)) return recent().flags[id] || [];
+  const l = landings.get(id);
+  if (l) return (l.flags || []).filter(f => f !== "clean");
+  const a = part("flags");
+  return (a && a.flags[id]) || [];
+}
+const loadingCard = what => el("div", { class: "card" },
+  el("div", { class: "pad muted" }, "Loading " + what + "…"));
+const failedNote = why => el("div", { class: "note bad" }, "This did not load (" + why + ").");
 
 /* `mogi import` records git's whole author header as the agent
    ("Kiran <mail@…> 1796617674 -0500") and "git <sha>" as the intent, never
@@ -563,6 +620,7 @@ function agentName(a) {
 /* A deploy workspace lands the site, not the work. It keeps its changes and
    its name on them, and stays out of the agent counts. */
 const isDeploy = a => /^deploy-/.test(a || "");
+const agentNames = as => [...new Set((as || []).filter(a => !isDeploy(a)).map(agentName).filter(Boolean))];
 function intentOf(c) {
   const m = GIT_INTENT.exec((c && c.intent) || "");
   return m ? { text: (m[2] || "").split("\n")[0], sha: m[1] } : { text: (c && c.intent) || "", sha: null };
@@ -594,15 +652,18 @@ const bytes = n => (n === null || n === undefined ? ""
    Answers already seen are kept in localStorage against this snapshot's
    stamp, so coming back to a file paints it at once instead of flashing.
    A new snapshot has a new stamp, so nothing stale survives. */
-const store = { blame: new Map(), reads: new Map(), hl: new Map(), outline: new Map(), change: new Map(), fileat: new Map() };
+const store = { part: new Map(), blame: new Map(), reads: new Map(), hl: new Map(), outline: new Map(), change: new Map(), fileat: new Map() };
 const CACHE = "mochi-forge-cache";
 const CACHE_ITEM = 200000, CACHE_TOTAL = 3000000;
 let cache = { stamp: null, items: {} };
-try {
-  const c = JSON.parse(localStorage.getItem(CACHE) || "null");
-  if (c && c.stamp === (site().generated || "")) cache = c;
-  else cache.stamp = site().generated || "";
-} catch (e) { /* no storage, no cache */ }
+/* once the page's data is read: the stamp is in it */
+function loadCache() {
+  cache = { stamp: site().generated || "", items: {} };
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE) || "null");
+    if (c && c.stamp === cache.stamp) cache = c;
+  } catch (e) { /* no storage, no cache */ }
+}
 function remember(url, json) {
   if (JSON.stringify(json).length > CACHE_ITEM) return;
   cache.items[url] = json;
@@ -615,6 +676,8 @@ function remember(url, json) {
     localStorage.setItem(CACHE, text);
   } catch (e) { cache.items = {}; }      // no room, or no storage
 }
+let drawing = null;                        // answers that arrive together are drawn once
+const later = () => { if (drawing === null) drawing = setTimeout(() => { drawing = null; render(); }, 20); };
 function want(kind, key, base, suffix) {
   const m = store[kind];
   if (m.has(key)) return m.get(key);
@@ -622,9 +685,11 @@ function want(kind, key, base, suffix) {
   const url = base + key.split("/").map(encodeURIComponent).join("/") + (suffix || "");
   if (cache.items[url]) { m.set(key, cache.items[url]); return cache.items[url]; }
   m.set(key, "loading");
-  fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error(r.status + " " + r.statusText)))
-    .then(a => { m.set(key, a); remember(url, a); render(); })
-    .catch(e => { m.set(key, { fetchError: String(e.message || e) }); render(); });
+  // a part belongs to this snapshot: no copy an earlier one left in the browser
+  fetch(kind === "part" ? url + "?at=" + encodeURIComponent(site().generated || "") : url)
+    .then(r => r.ok ? r.json() : Promise.reject(new Error(r.status + " " + r.statusText)))
+    .then(a => { remember(url, a); m.set(key, a); later(); })
+    .catch(e => { m.set(key, { fetchError: String(e.message || e) }); later(); });
   return "loading";
 }
 const blameOf = p => {
@@ -634,7 +699,7 @@ const blameOf = p => {
 };
 /* Only files a lexer knows have colours; the rest stay plain, and the page
    does not ask for a file that is not there. */
-const hasColours = p => { const h = F() && F().hl; return Array.isArray(h) ? h.includes(p) : true; };
+const hasColours = p => { const e = entryOf(p); return !!(e && e.hl); };
 const hlOf = p => (hasColours(p) ? want("hl", p, site().hlBase, ".json") : null);
 const outlineOf = p => (declCount(p) ? want("outline", p, site().outlineBase, ".json") : null);
 const editsOf = id => want("change", String(id), site().changeBase, ".json");
@@ -780,7 +845,7 @@ function fileLink(from, target, kids) {
     if (lm) return link(blobHref(p, Object.assign(base, { lines: [+lm[1], +(lm[2] || lm[1])] })), ...kids);
     return link(blobHref(p, Object.assign(base, { at: fr ? slugify(fr) : null })), ...kids);
   }
-  if (entriesOf(p) !== undefined) return link(href("tree", p), ...kids);
+  if (treeOf(p)) return link(href("tree", p), ...kids);
   const u = rawUrl(p);
   return u ? link(u, ...kids) : el("span", {}, ...kids);
 }
@@ -1366,20 +1431,16 @@ function renderChrome() {
   const tabs = document.getElementById("tabs");
   tabs.replaceChildren();
   if (!F()) return;
-  const cs = changesOf(F().changes);
-  const cf = conflictsOf(F().conflicts).filter(c => c.path !== null);
-  const agents = new Set(cs.filter(c => c.landed && !isDeploy(c.agent))
-    .map(c => agentName(c.agent)).filter(Boolean));
-  const prog = (F().progress && F().progress.dirs) || [];
-  const open = prog.reduce((n, d) => n + d.sorry, 0) + ((F().obligations || []).length ? 0 : 0);
+  const n = counts();
+  const agents = agentNames(F().agents);
   const items = [
     ["Code", hrefRoot(), null, ["home", "tree", "blob"]],
-    ["Changes", href("changes"), cs.length, ["changes", "change"]],
+    ["Changes", href("changes"), n.changes, ["changes", "change"]],
     ["History", href("history", ""), (historyIds("") || []).length, ["history"]],
-    ["Conflicts", href("conflicts"), cf.length, ["conflicts"]],
-    ["Agents", href("agents"), agents.size, ["agents"]],
+    ["Conflicts", href("conflicts"), n.conflicts, ["conflicts"]],
+    ["Agents", href("agents"), agents.length, ["agents"]],
   ];
-  if (prog.length) items.push(["Proofs", href("proofs"), open || null, ["proofs"]]);
+  if (n.proofs) items.push(["Proofs", href("proofs"), n.sorry || null, ["proofs"]]);
   items.push(["Search", href("search", "", R.q ? "q=" + encodeURIComponent(R.q) : ""), null, ["search"]]);
   for (const [name, h, n, views] of items) {
     const a = link(h, name, n === null || n === undefined ? null : el("span", { class: "n" }, n));
@@ -1450,16 +1511,13 @@ function agentList(agents, n, prefix) {
     (prefix || "") + shown);
 }
 
-function progressBar(prog) {
-  const dirs = (prog && prog.dirs) || [];
-  const thm = dirs.reduce((n, d) => n + d.theorems, 0);
-  const sry = dirs.reduce((n, d) => n + d.sorry, 0);
+function progressBar({ theorems: thm, sorry: sry, sorryAt }) {
   if (!thm && !sry) return null;
   const bar = el("div", { class: "bar2" });
   bar.append(el("i", { class: "proved", style: `width:${100 * (thm - sry) / Math.max(thm, 1)}%` }),
     el("i", { class: "open", style: `width:${100 * sry / Math.max(thm, 1)}%` }));
   return frag(bar, el("div", { class: "muted" },
-    el("b", {}, thm), " theorems, ", prog.sorryAt == null ? "sorries not checked" : frag(el("b", {}, sry), " open")));
+    el("b", {}, thm), " theorems, ", sorryAt == null ? "sorries not checked" : frag(el("b", {}, sry), " open")));
 }
 
 /* The front page's README (one project's, chosen by the build: `front`), above the list, as
@@ -1488,20 +1546,17 @@ function viewProjects(main) {
   main.append(el("p", { class: "lede" }, "Repositories on this forge."));
   const grid = el("div", { class: "grid" });
   for (const p of projects()) {
-    const cs = changesOf(p.changes), fs = filesOf(p.files);
-    const cf = conflictsOf(p.conflicts).filter(c => c.path !== null);
-    const names = [...new Set((p.agents || []).filter(a => !isDeploy(a))
-      .map(agentName).filter(Boolean))];
+    const n = p.counts, names = agentNames(p.agents);
     grid.append(el("div", { class: "card proj" },
       el("h2", {}, link(p.href || p.name + "/", p.name)),
       el("p", { class: "desc" }, p.desc || ""),
       el("div", { class: "stats" },
-        el("span", {}, el("b", {}, cs.length), " changes"),
-        el("span", {}, el("b", {}, cs.filter(c => c.landed).length), " landed"),
-        el("span", {}, el("b", {}, fs ? fs.length : "–"), " files"),
-        el("span", { class: cf.length ? "bad" : "" }, el("b", {}, cf.length), " conflicted")),
+        el("span", {}, el("b", {}, n.changes), " changes"),
+        el("span", {}, el("b", {}, n.landed), " landed"),
+        el("span", {}, el("b", {}, n.files === null ? "–" : n.files), " files"),
+        el("span", { class: n.conflicts ? "bad" : "" }, el("b", {}, n.conflicts), " conflicted")),
       names.length ? agentList(names, 3, "agents: ") : null,
-      p.progress ? el("div", { style: "margin-top:10px" }, progressBar(p.progress)) : null));
+      n.theorems || n.sorry ? el("div", { style: "margin-top:10px" }, progressBar(n)) : null));
   }
   main.append(grid);
   if (!projects().length) main.append(el("div", { class: "empty" }, "No projects here."));
@@ -1511,11 +1566,20 @@ function crossProjectSearch(q) {
   const card = el("div", { class: "card" });
   card.append(el("div", { class: "head" }, "All projects: ", el("code", {}, q)));
   const body = el("div", { class: "pad" });
-  let hits = 0;
+  let hits = 0, loading = false;
   for (const p of projects()) {
-    const fs = filesOf(p.files) || [];
-    const paths = fs.filter(f => pathStr(f.path).includes(q));
-    const cs = changesOf(p.changes).filter(c =>
+    // that project's own parts, as its page would fetch them
+    const get = key => want("part", (p.href || p.name + "/") + "part/" + key, "./", ".json");
+    const got = [get("paths")];
+    for (let k = 0; k <= blockOf(p.counts.last); k++) got.push(get("changes/" + k));
+    if (got.includes("loading")) { loading = true; continue; }
+    if (got[0].fetchError) {
+      hits++;
+      body.append(el("p", { class: "muted" }, p.name + " could not be searched (" + got[0].fetchError + ")."));
+      continue;
+    }
+    const paths = got[0].paths.filter(f => f.includes(q));
+    const cs = got.slice(1).flatMap(b => b.changes || []).filter(c =>
       String(c.id) === q || (c.agent || "").includes(q) || (c.intent || "").includes(q));
     if (!paths.length && !cs.length) continue;
     hits += paths.length + cs.length;
@@ -1523,8 +1587,8 @@ function crossProjectSearch(q) {
     const ul = el("ul", { style: "margin:0 0 6px 0; padding-left:20px" });
     for (const f of paths.slice(0, 20)) {
       ul.append(el("li", {}, link((p.href || p.name + "/") + "#/blob/" +
-        pathStr(f.path).split("/").map(encodeURIComponent).join("/"),
-        el("span", { class: "mono" }, pathStr(f.path)))));
+        f.split("/").map(encodeURIComponent).join("/"),
+        el("span", { class: "mono" }, f))));
     }
     for (const c of cs.slice(0, 20)) {
       ul.append(el("li", {}, link((p.href || p.name + "/") + "#/change/" + c.id, "change " + c.id),
@@ -1532,13 +1596,12 @@ function crossProjectSearch(q) {
     }
     body.append(ul);
   }
-  if (!hits) body.append(el("div", { class: "muted" }, "No match."));
+  if (loading || !hits) body.append(el("div", { class: "muted" }, loading ? "Searching…" : "No match."));
   card.append(body);
   return card;
 }
 
-function fileRow(name, path, isDir, clean) {
-  const c = lastChangeOf(path);
+function fileRow(name, path, isDir, clean, c) {
   const fl = c ? flagsOf(c.id) : [];
   return el("tr", {},
     el("td", { class: "c-name" },
@@ -1554,18 +1617,23 @@ function fileRow(name, path, isDir, clean) {
 }
 
 function entriesTable(dir) {
-  const es = entriesOf(dir);
-  if (es === undefined) {
+  const l = treeOf(dir);
+  if (l === LOADING) return loadingCard("the listing");
+  const why = failed("dir/" + dir + "/_dir");
+  if (why) return failedNote(why);
+  if (l === null) {
     return el("div", { class: "note" }, "No listing for ", el("code", {}, dir || "/"),
       " here. Run ", el("code", {}, "mochi forge tree " + dir), ".");
   }
+  const es = l.entries;
   if (es === null) {
     return el("div", { class: "note bad" },
       "The tree is conflicted on main, so no path is known. The inodes are under Conflicts.");
   }
+  const by = new Map((l.changes || []).map(c => [c.id, c]));
   const card = el("div", { class: "card" });
-  const last = lastChangeOf(dir);
-  const ids = historyIds(dir) || [];
+  const ids = l.history || [];
+  const last = by.get(ids[ids.length - 1]);
   card.append(el("div", { class: "latest" },
     last ? frag(el("span", { class: "who", title: last.agent || "" }, agentName(last.agent) || "(no agent)"),
       intentEl(last, "msg"),
@@ -1587,7 +1655,7 @@ function entriesTable(dir) {
     a.dir === b.dir ? a.name.localeCompare(b.name) : (a.dir ? -1 : 1));
   for (const e of sorted) {
     const p = dir === "" ? e.name : dir + "/" + e.name;
-    tb.append(fileRow(e.name, p, e.dir, e.dir ? undefined : e.clean));
+    tb.append(fileRow(e.name, p, e.dir, e.dir ? undefined : e.clean, by.get(e.last)));
   }
   t.append(tb);
   card.append(t);
@@ -1627,28 +1695,24 @@ function readmeCard(dir) {
 }
 
 function aboutCard() {
-  const cs = changesOf(F().changes), fs = filesOf(F().files);
-  const cf = conflictsOf(F().conflicts).filter(c => c.path !== null);
-  const landed = cs.filter(c => c.landed);
-  const agents = [...new Set(landed.filter(c => !isDeploy(c.agent))
-    .map(c => agentName(c.agent)).filter(Boolean))];
+  const n = counts(), agents = agentNames(F().agents);
   const card = el("div", { class: "block" });
   card.append(el("h3", {}, "About"));
   card.append(el("div", { class: "stats", style: "flex-direction:column;gap:4px" },
-    el("span", {}, el("b", {}, cs.length), " changes, ", el("b", {}, landed.length), " landed"),
-    el("span", {}, el("b", {}, fs ? fs.length : "–"), " live files"),
-    el("span", { class: cf.length ? "bad" : "" }, el("b", {}, cf.length), " conflicted files"),
+    el("span", {}, el("b", {}, n.changes), " changes, ", el("b", {}, n.landed), " landed"),
+    el("span", {}, el("b", {}, n.files === null ? "–" : n.files), " live files"),
+    el("span", { class: n.conflicts ? "bad" : "" }, el("b", {}, n.conflicts), " conflicted files"),
     el("span", {}, link(href("agents"), el("b", {}, agents.length), " agents"))));
-  const pb = progressBar(F().progress);
+  const pb = progressBar(n);
   if (pb) card.append(el("div", { style: "margin-top:12px" }, pb));
   if (agents.length) card.append(agentList(agents, 6));
   return card;
 }
 
 function recentCard() {
-  const ids = historyIds("") || [];
-  const cs = ids.length ? ids.map(changeById).filter(Boolean)
-    : changesOf(F().changes).filter(c => c.landed);
+  const ids = historyIds("") || [];          // those that wrote a file
+  const cs = ids.length ? ids.slice(-6).map(briefById).filter(Boolean)
+    : recent().changes.filter(c => c.landed);
   const card = el("div", { class: "block" });
   card.append(el("h3", {}, "Latest landings"));
   for (const c of cs.slice(-6).reverse()) {
@@ -1733,6 +1797,7 @@ function fileHeader(path, info) {
 function viewBlob(main) {
   const p = R.path;
   const f = fileByPath(p);
+  if (f === LOADING) { main.append(loadingCard("the file")); return; }
   const raw = rawUrl(p);
   const asImage = IMG_EXT.test(p) && raw && !R.src;
   const b = asImage ? null : blameOf(p);
@@ -1851,7 +1916,8 @@ function viewBlob(main) {
   const tb = el("tbody", {});
   let n = 0;
   for (const h of b.hunks) {
-    const c = changeById(h.change);
+    const c = whole.get(h.change) || recentById(h.change) ||
+      { id: h.change, agent: h.agent, intent: h.intent };
     const fl = flagsOf(h.change);
     h.lines.forEach((ln, k) => {
       n++;
@@ -1859,7 +1925,7 @@ function viewBlob(main) {
       const sel = R.lines && num >= R.lines[0] && num <= R.lines[1];
       const row = el("tr", { id: "L" + num, class: sel ? "sel" : null });
       const prov = el("td", { class: "prov", style: `--hue:${hue(h.change)}` });
-      prov.onmouseenter = ev => showCard(ev, c || { id: h.change, agent: h.agent, intent: h.intent },
+      prov.onmouseenter = ev => showCard(ev, c,
         "line " + num + " · id " + ln.id);
       prov.onmouseleave = hideCard;
       row.append(prov);
@@ -1927,7 +1993,7 @@ function changeRow(c) {
     el("td", { class: "shrink num muted" }, c.deps.length ? c.deps.join(", ") : "root"),
     el("td", { class: "shrink" }, el("span", { class: c.landed ? "tag ok" : "tag" },
       c.landed ? "landed" : "submitted")),
-    el("td", { class: "shrink num muted" }, c.writes.length));
+    el("td", { class: "shrink num muted" }, keysOf(c)));
 }
 
 function changeTable(cs) {
@@ -1941,13 +2007,33 @@ function changeTable(cs) {
   return t;
 }
 
+/* The changes with ids from `changesFrom` up: first the embedded ones, then a block more per click. */
+let changesFrom = null;
 function viewChanges(main) {
-  const cs = changesOf(F().changes);
+  const n = counts(), first = recent().changes.length ? recent().changes[0].id : 0;
+  const from = changesFrom === null ? first : changesFrom;
+  const cs = new Map(recent().changes.map(c => [c.id, c]));
+  let loading = false, why = null;
+  if (site().partBase && from < first) {
+    for (let k = blockOf(from); k <= blockOf(first - 1); k++) {
+      const b = block(k);
+      if (b === LOADING) loading = true;
+      else if (!b) why = failed("changes/" + k);
+    }
+  }
+  for (const c of whole.values()) if (c.id >= from) cs.set(c.id, c);
   const card = el("div", { class: "card" });
   card.append(el("div", { class: "head" }, "Changes", el("span", { class: "spacer" }),
     el("span", { class: "muted", style: "font-weight:400" },
-      cs.length + " submitted · " + cs.filter(c => c.landed).length + " landed")));
-  card.append(changeTable([...cs].reverse()));
+      n.changes + " submitted · " + n.landed + " landed")));
+  card.append(changeTable([...cs.values()].sort((a, b) => b.id - a.id)));
+  if (why) card.append(el("div", { class: "pad" }, failedNote(why)));
+  if (loading) card.append(el("div", { class: "pad muted" }, "Loading…"));
+  else if (cs.size < n.changes && site().partBase) {
+    card.append(el("div", { class: "pad" }, el("button", { class: "ghost", id: "older",
+      onclick: () => { changesFrom = blockOf(from - 1) * BLOCK; render(); } },
+      "Older changes (" + (n.changes - cs.size) + " more)")));
+  }
   main.append(card);
 }
 
@@ -1993,6 +2079,9 @@ function landingSection(c) {
 
 function viewChange(main) {
   const c = changeById(R.id);
+  if (c === LOADING) { main.append(loadingCard("change " + R.id)); return; }
+  const why = failed("changes/" + blockOf(R.id));
+  if (!c && why) { main.append(failedNote(why)); return; }
   if (!c) {
     main.append(el("div", { class: "card" }, el("div", { class: "head" }, "change " + R.id),
       el("div", { class: "pad" }, el("div", { class: "note" }, "No change with that id."))));
@@ -2010,7 +2099,7 @@ function viewChange(main) {
     el("div", { class: "stats" },
       el("span", { title: c.agent || "" }, "agent ", el("b", {}, agentName(c.agent) || "–")),
       el("span", {}, "after ", el("b", {}, c.deps.length ? c.deps.join(", ") : "root")),
-      el("span", {}, el("b", {}, c.writes.length), " keys written")),
+      el("span", {}, el("b", {}, keysOf(c)), " keys written")),
     c.deps.length ? el("p", { style: "margin:10px 0 0" }, "depends on: ",
       ...c.deps.map((d, i) => frag(i ? ", " : "", link(href("change", String(d)), "change " + d)))) : null));
   const ls = landingSection(c);
@@ -2092,8 +2181,10 @@ function viewChange(main) {
   main.append(keys);
 }
 
+const historyShown = new Map();            // path: how many of its changes are listed
 function viewHistory(main) {
   const ids = historyIds(R.path);
+  if (ids === LOADING) { main.append(loadingCard("the history")); return; }
   const card = el("div", { class: "card" });
   card.append(el("div", { class: "head" }, "History of ",
     el("span", { class: "mono" }, R.path === "" ? "/" : R.path),
@@ -2103,9 +2194,17 @@ function viewHistory(main) {
     card.append(el("div", { class: "pad" }, el("div", { class: "note" },
       "No history for that path here. Run ", el("code", {}, "mochi forge history " + R.path), ".")));
   } else {
-    const cs = ids.map(changeById).filter(Boolean);
+    const n = historyShown.get(R.path) || 50;
+    const got = ids.slice(-n).map(briefById), cs = got.filter(Boolean);
     card.append(changeTable([...cs].reverse()));
-    if (!cs.length) card.append(el("div", { class: "empty" }, "Nothing landed under this path."));
+    if (got.includes(LOADING)) card.append(el("div", { class: "pad muted" }, "Loading…"));
+    else if (got.includes(null)) card.append(el("div", { class: "pad" }, failedNote("some of these changes")));
+    if (ids.length > n) {
+      card.append(el("div", { class: "pad" }, el("button", { class: "ghost", id: "older",
+        onclick: () => { historyShown.set(R.path, n + BLOCK); render(); } },
+        "Older changes (" + (ids.length - n) + " more)")));
+    }
+    if (!ids.length) card.append(el("div", { class: "empty" }, "Nothing landed under this path."));
   }
   main.append(card);
   if (ids !== null) {
@@ -2118,7 +2217,7 @@ function viewConflicts(main) {
   const all = conflictsOf(F().conflicts);
   const cf = all.filter(c => c.path !== null);
   const dead = all.filter(c => c.path === null);
-  const sides = (F().conflictSides || []);
+  const rest = part("rest"), sides = (rest && rest.conflictSides) || [];
   const card = el("div", { class: "card" });
   card.append(el("div", { class: "head" }, "Conflicts", el("span", { class: "spacer" }),
     el("span", { class: "muted", style: "font-weight:400" },
@@ -2149,6 +2248,8 @@ function viewConflicts(main) {
       card.append(d);
     }
   }
+  if (cf.length && rest === LOADING) card.append(el("div", { class: "pad muted" }, "Loading the sides…"));
+  if (cf.length && failed("rest")) card.append(el("div", { class: "pad" }, failedNote(failed("rest"))));
   main.append(card);
   if (dead.length) {
     const d = el("div", { class: "card", style: "margin-top:18px" });
@@ -2167,7 +2268,8 @@ function viewConflicts(main) {
 }
 
 function viewAgents(main) {
-  const cs = changesOf(F().changes);
+  const cs = allChanges();
+  if (cs === LOADING) { main.append(loadingCard("the changes")); return; }
   const by = new Map();
   let deploys = 0;
   for (const c of cs) {
@@ -2209,7 +2311,9 @@ function viewAgents(main) {
 /* ---- search ---- */
 
 function snapshotSearch(q) {
-  const paths = liveFiles().filter(f => pathStr(f.path).includes(q));
+  const ps = part("paths"), all = allChanges();
+  const bad = new Set((ps && ps.conflicted) || []);
+  const paths = ((ps && ps.paths) || []).filter(p => p.includes(q)).map(p => ({ path: p, clean: !bad.has(p) }));
   const lines = [];
   const bl = Object.assign({}, (F() && F().blame) || {});
   for (const [k, v] of store.blame) if (v && v.hunks) bl[k] = v;
@@ -2231,9 +2335,9 @@ function snapshotSearch(q) {
     }
     if (cut) break;
   }
-  const changes = changesOf(F().changes).filter(c =>
+  const changes = (all || []).filter(c =>
     String(c.id) === q || (c.agent || "").includes(q) || (c.intent || "").includes(q));
-  return { paths, lines, changes, truncated: cut };
+  return { paths, lines, changes, truncated: cut, loading: ps === LOADING || all === LOADING };
 }
 
 function hitList(lines) {
@@ -2281,6 +2385,7 @@ function viewSearch(main) {
     el("span", {}, el("b", {}, res.paths.length), " paths"),
     el("span", {}, el("b", {}, res.lines.length), " lines"),
     el("span", {}, el("b", {}, res.changes.length), " changes")));
+  if (res.loading) body.append(el("p", { class: "muted" }, "Loading paths and changes…"));
   if (corpus !== "ready") {
     const row = el("p", { style: "margin:12px 0 0" });
     if (corpus === "loading") row.append(el("span", { class: "muted" }, "Loading the line index…"));
@@ -2315,7 +2420,7 @@ function viewSearch(main) {
       "Lines"));
     card.append(hitList(res.lines));
   }
-  if (!res.paths.length && !res.lines.length && !res.changes.length && corpus === "ready") {
+  if (!res.paths.length && !res.lines.length && !res.changes.length && corpus === "ready" && !res.loading) {
     card.append(el("div", { class: "empty" }, "No match."));
   }
   main.append(card);
@@ -2326,14 +2431,16 @@ function viewSearch(main) {
 /* ---- proofs ---- */
 
 function viewProofs(main) {
-  const prog = (F().progress && F().progress.dirs) || [];
-  const shell = (F().progress && F().progress.shell) || [];
-  const obl = F().obligations || [];
+  const rest = part("rest");
+  if (rest === LOADING) { main.append(loadingCard("the proofs")); return; }
+  if (failed("rest")) { main.append(failedNote(failed("rest"))); return; }
+  const progress = (rest && rest.progress) || {}, prog = progress.dirs || [], shell = progress.shell || [];
+  const obl = (rest && rest.obligations) || [];
   main.append(el("h1", { class: "page" }, "Proofs"));
   main.append(el("p", { class: "lede" },
-    "What is proved here, and what is open. ", F().progress.sorryAt == null
+    "What is proved here, and what is open. ", progress.sorryAt == null
       ? "Lean has not checked this project for sorry."
-      : "The sorry column is Lean's own: declarations that depend on sorryAx, at change " + F().progress.sorryAt + "."));
+      : "The sorry column is Lean's own: declarations that depend on sorryAx, at change " + progress.sorryAt + "."));
   if (!prog.length) {
     main.append(el("div", { class: "note" }, "No declarations here."));
     return;
@@ -2381,8 +2488,7 @@ function viewProofs(main) {
   }
   main.append(q);
 
-  const shellHere = shell.filter(f => fileByPath(pathStr(f.path)));
-  if (shellHere.length) {
+  if (shell.length) {
     const s = el("div", { class: "card", style: "margin-top:18px" });
     s.append(el("div", { class: "head" }, "The unverified shell"));
     const st = el("table", {});
@@ -2390,7 +2496,7 @@ function viewProofs(main) {
       el("th", { class: "num" }, "declarations"))));
     const stb = el("tbody", {});
     let lines = 0;
-    for (const f of shellHere) {
+    for (const f of shell) {
       const p = pathStr(f.path);
       lines += f.lines || 0;
       stb.append(el("tr", {}, el("td", {}, link(blobHref(p, { lines: null }),
@@ -2400,7 +2506,7 @@ function viewProofs(main) {
     }
     st.append(stb);
     s.append(st);
-    s.append(el("div", { class: "pad muted" }, shellHere.length + " files, " + lines +
+    s.append(el("div", { class: "pad muted" }, shell.length + " files, " + lines +
       " lines, trusted and not proved: the list is docs/TCB.md's tcb-files block, read from main."));
     main.append(s);
   }
@@ -2496,9 +2602,8 @@ document.getElementById("open").onchange = async e => {
   if (!f) return;
   try {
     const raw = JSON.parse(await f.text());
-    D = raw && raw.forge !== undefined ? raw
-      : { site: { title: "Mochi forge" }, project: f.name, forge: adapt(raw) };
-    landingMap = null;
+    open_(raw && raw.forge !== undefined ? raw
+      : { site: { title: "Mochi forge" }, project: f.name, forge: adapt(raw) });
     render();
   } catch (err) { alert("Not a forge bundle: " + err.message); }
 };
@@ -2508,19 +2613,36 @@ function adapt(b) {
   if (!b || !Array.isArray(b.blames)) return null;
   const blame = {};
   for (const x of b.blames) blame[x.path] = x;
-  const dirs = {};
-  for (const d of b.dirs || []) dirs[d.dir] = d;
-  return { changes: { changes: b.changes }, files: { files: b.files },
-           conflicts: { conflicts: b.conflicts }, blame, dirs, histories: {},
-           landings: [], conflictSides: [], obligations: [], progress: { dirs: [], shell: [] },
-           outlineCount: {}, sizes: {} };
+  const flat = p => pathStr(p), files = b.files || [];
+  const landed = b.changes.filter(c => c.landed);
+  const dirs = new Map((b.dirs || []).map(d => [d.dir, { entries: d.entries, history: null, changes: [] }]));
+  return { blame, conflicts: { conflicts: b.conflicts }, agents: landed.map(c => c.agent),
+           root: dirs.get("") || null, recent: { changes: b.changes, flags: {} },
+           counts: { changes: b.changes.length, landed: landed.length, files: b.files ? files.length : null,
+                     last: Math.max(0, ...b.changes.map(c => c.id)), theorems: 0, sorry: 0, sorryAt: null,
+                     conflicts: conflictsOf(b).filter(c => c.path !== null).length, proofs: false },
+           // what a site has in files
+           parts: [["paths", { paths: files.map(x => flat(x.path)), conflicted: files.filter(x => !x.clean).map(x => flat(x.path)) }],
+                   ...[...dirs].map(([d, l]) => ["dir/" + d + "/_dir", l])],
+           changes: b.changes };
+}
+
+/* The page's data, or a bundle's in its place: nothing kept from the last one. */
+function open_(d) {
+  D = d;
+  for (const m of Object.values(store)) m.clear();
+  whole = new Map(); landings = new Map(); absorbed.clear(); changesFrom = null; historyShown.clear();
+  loadCache();
+  const f = F();
+  if (f && f.parts) for (const [k, v] of f.parts) store.part.set(k, v);
+  if (f && f.changes) absorb({ changes: f.changes });
 }
 
 addEventListener("hashchange", render);
 addEventListener("resize", () => document.documentElement.style.setProperty("--chrome",
   document.querySelector("header.top").offsetHeight + "px"));
 try {
-  D = JSON.parse(document.getElementById("forge-data").textContent);
+  open_(JSON.parse(document.getElementById("forge-data").textContent));
 } catch (err) { D = null; }
 render();
 </script>
