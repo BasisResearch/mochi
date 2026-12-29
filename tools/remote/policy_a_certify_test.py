@@ -23,6 +23,17 @@ which is exactly what a "mentions both" or dependency-set test would wave throug
   m  permuted         `∀ a b, m a b = m_stock b a`       (true here, arguments reordered)
   s  sorry            `s = s_stock` by sorry             (sorryAx)
   n  no stock         no `n_stock` in the tree at all
+
+ACCEPTED under Kiran's decision of 2026-12-28, "conditional certify": an equality may
+assume a well formed store, because an implementation that reads an index equals the one
+that scans the store only when the index agrees with it.
+  p  conditional       `∀ R st (hR : Rd.Agrees R st) c, p R c = p_stock R c`
+  r  both invariants   the same with `FState.Inv st` as well
+
+REFUSED, and each is why the allowlist is a list and not "any hypothesis":
+  q  other hypothesis  TRUE and well shaped, but `Mochi.Other` is not admitted
+  v  vacuous           `∀ (h : False), v n = v_stock n` -- would certify anything
+  w  permuted under a  an admitted hypothesis does not excuse reordered arguments
 """
 import json
 import os
@@ -34,7 +45,18 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 
-BASIC = '''namespace Mochi
+BASIC = '''-- The well-formedness propositions POLICY-A admits as hypotheses (Kiran
+-- 2026-12-28, conditional certify). `certifiesEqUnder` matches them by NAME, so
+-- the fixture declares the real names rather than importing the real tree.
+structure Mochi.Foot.Rd.Agrees (R : Nat) (st : Nat) : Prop where
+  ok : True
+structure Mochi.Impl.Fast.FState.Inv (st : Nat) : Prop where
+  ok : True
+-- Not on the allowlist. A true, well-shaped equality under THIS must still be refused.
+structure Mochi.Other (R : Nat) : Prop where
+  ok : True
+
+namespace Mochi
 
 -- accepted: the plain equality
 def f_stock (n : Nat) : Nat := n + 0
@@ -74,12 +96,44 @@ theorem s_eq : s = s_stock := by sorry
 -- refused: no stock definition at all
 def n (x : Nat) : Nat := x
 
+-- accepted: the equality assumes a well formed store. `st` is a binder the
+-- constant is NOT applied to, and that is allowed because `Rd.Agrees R st`
+-- mentions it: it is the hypothesis's own parameter.
+def p_stock (R c : Nat) : Nat := R + c + 0
+def p (R c : Nat) : Nat := R + c
+theorem p_eq (R st : Nat) (hR : Mochi.Foot.Rd.Agrees R st) (c : Nat) :
+    p R c = p_stock R c := by simp [p, p_stock]
+
+-- accepted: both admitted propositions at once, which is the real shape
+def r_stock (R c : Nat) : Nat := R + c + 0
+def r (R c : Nat) : Nat := R + c
+theorem r_eq (R st : Nat) (hR : Mochi.Foot.Rd.Agrees R st) (I : Mochi.Impl.Fast.FState.Inv st)
+    (c : Nat) : r R c = r_stock R c := by simp [r, r_stock]
+
+-- refused: TRUE and well shaped, but the hypothesis is not on the allowlist
+def q_stock (R c : Nat) : Nat := R + c + 0
+def q (R c : Nat) : Nat := R + c
+theorem q_eq (R : Nat) (hq : Mochi.Other R) (c : Nat) : q R c = q_stock R c := by
+  simp [q, q_stock]
+
+-- refused: a vacuous hypothesis would otherwise certify anything at all
+def v_stock (n : Nat) : Nat := n + 0
+def v (n : Nat) : Nat := n + 1
+theorem v_eq (h : False) (n : Nat) : v n = v_stock n := by cases h
+
+-- refused: an admitted hypothesis does not excuse permuted arguments
+def w_stock (a b : Nat) : Nat := a + b
+def w (a b : Nat) : Nat := b + a
+theorem w_eq (R st : Nat) (hR : Mochi.Foot.Rd.Agrees R st) (a b : Nat) :
+    w a b = w_stock b a := by simp [w, w_stock, Nat.add_comm]
+
 end Mochi
 '''
 
-ACCEPT = ["Mochi.f", "Mochi.g", "Mochi.h", "Mochi.i"]
+ACCEPT = ["Mochi.f", "Mochi.g", "Mochi.h", "Mochi.i", "Mochi.p", "Mochi.r"]
 REFUSE = {"Mochi.k": "pointwise", "Mochi.m": "pointwise", "Mochi.s": "POLICY-A",
-          "Mochi.n": "stock definition"}
+          "Mochi.n": "stock definition", "Mochi.q": "pointwise", "Mochi.v": "pointwise",
+          "Mochi.w": "pointwise"}
 
 
 def main():
@@ -156,7 +210,8 @@ def main():
         if bad:
             print("REPRODUCED: " + "; ".join(bad))
             return 1
-    print("policy_a_certify_test: ok (4 accepted, 4 refused, on a compiled tree)")
+    print("policy_a_certify_test: ok (%d accepted, %d refused, on a compiled tree)"
+          % (len(ACCEPT), len(REFUSE)))
     return 0
 
 

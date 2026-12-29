@@ -444,6 +444,121 @@ partial def certifiesEq (nm stock : Name) : Expr → Nat → Bool
       || (appliedToBinders stock k lhs && appliedToBinders nm k rhs)
   | _, _ => false
 
+/-! ### Equalities that assume a well formed store
+
+Kiran, 2026-12-28, "conditional certify". An implementation that reads an
+INDEX -- the writers of a key, a change's ancestors, a position on `main` --
+is equal to the one that scans the store only when the index agrees with the
+store it indexes. `Rd` is an interface, so for an `Rd` whose `writers`
+disagrees with its own `storeOrder` the two genuinely differ, and the
+unconditional equality `certifiesEq` asks for is not merely unproved but
+false. The equality that holds carries `R.Agrees st` and `st.Inv`.
+
+So a hypothesis is admitted when its type's head is one of a FIXED allowlist
+of well-formedness propositions, and nothing else. Everything the old check
+guarded still holds: the equation must still be the constant applied to
+exactly the remaining binders, in order, so a partial application, permuted
+arguments, or one side applied to something else still fails, and the axiom
+restriction is untouched. What is NOT covered, and what `meaning_unguarded`
+below is for, is a theorem that does not itself assume these invariants: its
+meaning is certified only for well formed stores. -/
+
+/-- The well-formedness hypotheses a certified equality may assume. -/
+def storeInvNames : List Name :=
+  [`Mochi.Foot.Rd.Agrees, `Mochi.Impl.Fast.FState.Inv, `Mochi.Foot.CacheShape]
+
+/-- Is this binder's type one of the allowed well-formedness propositions? -/
+def allowedHyp (allow : List Name) (ty : Expr) : Bool :=
+  match ty.getAppFn with
+  | .const n _ => allow.contains n
+  | _ => false
+
+/-- `e` is `nm` applied to exactly the de Bruijn indices `idxs`, in order. Every
+argument must be a bound variable, which is what keeps a partial application to a
+VALUE (`f 0 = f_stock 0`) out: that states equality at one point. Applying to
+fewer binders than the arity is harmless by contrast, because the arguments are
+all universally quantified. -/
+def appliedToBvars (nm : Name) (idxs : List Nat) (e : Expr) : Bool := Id.run do
+  let args := e.getAppArgs
+  unless args.size == idxs.length do return false
+  match e.getAppFn with
+  | .const n _ =>
+    unless n == nm do return false
+    for i in [0:idxs.length] do
+      unless args[i]! == Expr.bvar idxs[i]! do return false
+    return true
+  | _ => return false
+
+/-- The bound variables occurring free in `e`, as de Bruijn indices relative to
+the binder depth `e` sits at. -/
+partial def looseBvars (e : Expr) (depth : Nat) (acc : Std.HashSet Nat) : Std.HashSet Nat :=
+  match e with
+  | .bvar i => if i ≥ depth then acc.insert (i - depth) else acc
+  | .app f a => looseBvars a depth (looseBvars f depth acc)
+  | .lam _ t b _ => looseBvars b (depth + 1) (looseBvars t depth acc)
+  | .forallE _ t b _ => looseBvars b (depth + 1) (looseBvars t depth acc)
+  | .letE _ t v b _ => looseBvars b (depth + 1) (looseBvars v depth (looseBvars t depth acc))
+  | .mdata _ b => looseBvars b depth acc
+  | .proj _ _ b => looseBvars b depth acc
+  | _ => acc
+
+/-- Like `certifiesEq`, but binders whose type is one of `allow` are admitted as
+hypotheses: the equation is the constant applied to the remaining binders.
+
+Kiran, 2026-12-28, "conditional certify". Three things still have to hold, and
+each of them is a case this would otherwise wave through:
+
+* the arguments must be bound variables in binder order and the SAME list on
+  both sides, so a partial application to a value and permuted arguments are
+  refused exactly as before;
+* a binder the constant is not applied to must be either one of the allowed
+  propositions or something one of them MENTIONS -- `st` in `R.Agrees st` is a
+  parameter of the hypothesis, not a free rider. Without this a vacuous
+  `∀ (h : False), f = f_stock` would certify anything;
+* the axioms are checked by the caller exactly as before.
+
+With `allow = []` every binder must be an argument, which is `certifiesEq`. -/
+partial def certifiesEqUnder (allow : List Name) (nm stock : Name) (ty : Expr) : Bool :=
+  let rec peel (e : Expr) (tys : List Expr) : Bool :=
+    match e with
+    | .forallE _ bty body _ => peel body (tys ++ [bty])
+    | .app (.app (.app (.const ``Eq _) _) lhs) rhs =>
+      let k := tys.length
+      -- The i-th binder (outermost = 0) is `bvar (k - 1 - i)` inside the body.
+      let idxOf (i : Nat) : Nat := k - 1 - i
+      let hypIdx : List Nat := tys.zipIdx.filterMap fun (t, i) =>
+        if allowedHyp allow t then some (idxOf i) else none
+      -- What the admitted hypotheses mention, as indices at the body's depth.
+      let mentioned : Std.HashSet Nat := tys.zipIdx.foldl (fun acc (t, i) =>
+        if allowedHyp allow t then
+          (looseBvars t 0 {}).fold (fun acc j =>
+            -- `j` is relative to the binder's own position: depth `i`.
+            if j < i then acc.insert (idxOf (i - 1 - j)) else acc) acc
+        else acc) {}
+      let ok : Std.HashSet Nat := hypIdx.foldl (fun s x => s.insert x) mentioned
+      let shape (args : List Nat) : Bool :=
+        -- strictly decreasing: the binders in the order they were written
+        let decreasing := (args.zip (args.drop 1)).all fun (a, b) => a > b
+        decreasing && (List.range k).all fun i =>
+          args.contains (idxOf i) || ok.contains (idxOf i)
+      let tryWith (args : List Nat) : Bool :=
+        shape args &&
+          ((appliedToBvars nm args lhs && appliedToBvars stock args rhs)
+           || (appliedToBvars stock args lhs && appliedToBvars nm args rhs))
+      -- The candidate argument list is read off whichever side is the constant.
+      let argsOf (e : Expr) : Option (List Nat) :=
+        match e.getAppFn with
+        | .const n _ =>
+          if n == nm || n == stock then
+            e.getAppArgs.toList.mapM fun a => match a with | .bvar i => some i | _ => none
+          else none
+        | _ => none
+      match argsOf lhs with
+      | some args => tryWith args
+      | none => false
+    | _ => false
+  peel ty []
+
 /-- The module a declaration is written in, by the namespace convention this tree follows:
 `Mochi.Foot.EverydayIndexed.plan` is written in `Mochi/Foot/EverydayIndexed.lean`. Tries the
 longest prefix first, so a declaration in `Mochi/Foot/Check/P1.lean` is not mistaken for one in
@@ -535,7 +650,7 @@ name, or that it is written in the module its namespace names")]]
         ("reason", s!"no stock definition {nameStr stock}: POLICY-A needs the baseline kept \
 in the tree under that name so the equality is checkable")]]
       continue
-    match thms.find? (fun (_, ty) => certifiesEq nm stock ty 0) with
+    match thms.find? (fun (_, ty) => certifiesEqUnder storeInvNames nm stock ty) with
     | none =>
       uncertified := uncertified ++ [Json.mkObj [("name", raw),
         ("reason", s!"no theorem of this tree states {nameStr nm} = {nameStr stock}, either \
@@ -555,12 +670,94 @@ does not allow (no sorry, no new axioms, no native_decide)")]]
     ("certified", Json.arr certified.toArray), ("uncertified", Json.arr uncertified.toArray)]))
   return (if uncertified.isEmpty then 0 else 3)
 
+/-! ## POLICY-A by cause: which changed definitions moved a theorem's meaning
+
+Kiran, 2026-12-28, "certify by cause". `meaning_changed` names THEOREMS, and a
+theorem has no `_stock` twin, so asking `certify` about one can never succeed.
+What can be justified is the DEFINITION whose change moved it. These compute,
+for each flagged theorem, the changed constants it reaches, so the gate can ask
+for a proved equality once per definition instead of once per theorem.
+
+Reachability is taken in the OLD environment, which is where `Fp.flagged` grows
+its closure (`fix Eo _ (changedSet Eo En)`). Two consequences worth naming: a
+constant the new tree ADDS is never a cause, because nothing old mentions it;
+and a constant the new tree DELETES is one, which is right -- a theorem whose
+meaning moved because something it mentions is gone has no proved equality to
+be justified by, and must stay uncertified. -/
+
+/-- Who mentions whom, inverted: `rev[d]` is every constant whose node lists `d`. -/
+def revEdges (E : Facts.Fp.Nodes) : Std.HashMap String (List String) :=
+  E.toList.foldl (fun m (a, nd) =>
+    nd.deps.foldl (fun m d => m.insert d (a :: m.getD d [])) m) {}
+
+/-- Every constant that reaches `start` through `rev`, `start` included. Fuelled
+by the node count because the mention graph may be cyclic (mutual definitions). -/
+partial def reaches (rev : Std.HashMap String (List String)) (fuel : Nat) (start : String) :
+    Std.HashSet String :=
+  let rec go (fuel : Nat) (seen : Std.HashSet String) (todo : List String) : Std.HashSet String :=
+    match fuel, todo with
+    | 0, _ => seen
+    | _, [] => seen
+    | k + 1, a :: rest =>
+      if seen.contains a then go k seen rest
+      else go k (seen.insert a) (rev.getD a [] ++ rest)
+  go fuel {} [start]
+
+/-- Constants that establish a well formed store without naming the invariant:
+a state the loader returned is invariant, and most of the tree says so that way
+rather than by carrying `st.Inv`. Counted as guarded for the disclosure below,
+and named here so the reader can see what is being counted. -/
+def storeLoaderNames : List Name :=
+  [`Mochi.Impl.Fast.FState.load, `Mochi.Impl.Fast.FState.loadB]
+
+/-- The flagged theorems that assume nothing about the store being well formed,
+even transitively.
+
+Kiran asked for this directly, and it is the honest price of "conditional
+certify": where the equality behind a meaning change holds only for a well
+formed store, a theorem that assumes no such thing has had its meaning
+certified only on that assumption, and for a malformed store -- an `Rd` whose
+index disagrees with its own `storeOrder` -- nothing here says its meaning is
+unchanged.
+
+Membership is TRANSITIVE on purpose. A first cut asked only whether the
+statement mentions one of the names, and over-counted badly: `planLandF_onState`
+assumes `FState.loadB o l = .ok st`, which establishes the invariant without
+naming it, and `reads_part` is `PartSound2 ...`, a bundled predicate carrying
+`Rd.Agrees` and `st.Inv` inside it. Both are guarded in substance. So a theorem
+counts as guarded when any constant its statement reaches mentions one of the
+invariants, or when it reaches a loader whose result is a well formed state. -/
+def meaningUnguarded (Eo : Facts.Fp.Nodes) (allow loaders : List Name)
+    (flagged : List String) : List String :=
+  let rev := revEdges Eo
+  let fuel := Eo.size + 1
+  let guarded : Std.HashSet String :=
+    (allow ++ loaders).foldl (fun s n =>
+      (reaches rev fuel (nameStr n)).fold (fun s x => s.insert x) s) {}
+  flagged.filter fun t => !guarded.contains t
+
+/-- For each flagged theorem, the changed constants of OLD its node reaches. A
+theorem with an empty list is one whose cause this could not attribute; the gate
+must refuse it rather than wave it through. -/
+def meaningCauses (Eo En : Facts.Fp.Nodes) (flagged : List String) :
+    List (String × List String) :=
+  let changed := (Facts.Fp.changedSet Eo En).toList.filter fun n => (Eo[n]?).isSome
+  let rev := revEdges Eo
+  let fuel := Eo.size + 1
+  let fl : Std.HashSet String := Std.HashSet.ofList flagged
+  -- One reverse walk per changed definition, not per theorem: the changed set is
+  -- small (single digits in practice) and the flagged list is in the hundreds.
+  let hits : List (String × List String) := changed.map fun d =>
+    (d, ((reaches rev fuel d).toList.filter fl.contains))
+  flagged.map fun t => (t, (hits.filterMap fun (d, ts) => if ts.contains t then some d else none))
+
 /-- `tree-check OLD NEW [APPROVALS]`: what changed between two `tree-nodes` outputs, as JSON:
 `statements_changed`, written theorems of OLD whose statement (type, universe parameters) differs
 or which are gone; `spec_defs_changed`, written definitions under `Mochi/Spec` of OLD whose node
 differs or which are gone; `meaning_changed`, theorems of OLD whose statement is the same but whose
 fingerprint changed through a definition they mention (`Fp.flagged`; information: an
-implementation refined under a proved equality shows here); and the theorems NEW adds. Approved
+implementation refined under a proved equality shows here), with `meaning_causes` giving the
+changed definitions behind each of them; and the theorems NEW adds. Approved
 names (APPROVALS' `approve NAME` lines) are reported apart. Exit 0 when the first two are empty
 but for approvals, 3 otherwise, 4 when it cannot compare. -/
 def treeCheck (old new : System.FilePath) (appr : Option System.FilePath) : IO UInt32 := do
@@ -593,6 +790,14 @@ def treeCheck (old new : System.FilePath) (appr : Option System.FilePath) : IO U
     ("spec_defs_changed", toJson (specChanged.filter (!approved.contains ·))),
     ("approved_changed", toJson ((stmtChanged ++ specChanged).filter approved.contains)),
     ("meaning_changed", toJson meaning), ("meaning_exact", exact),
+    -- POLICY-A by cause (Kiran 2026-12-28): the changed DEFINITIONS behind each
+    -- flagged theorem, so the gate can ask for one proved equality per
+    -- definition instead of one per theorem, which cannot exist.
+    ("meaning_causes", Json.mkObj ((meaningCauses Eo En meaning).map
+      fun (t, ds) => (t, toJson ds))),
+    -- Kiran 2026-12-28, conditional certify: which of these are certified only
+    -- for a well formed store, because they do not assume one themselves.
+    ("meaning_unguarded", toJson (meaningUnguarded Eo storeInvNames storeLoaderNames meaning)),
     ("theorems_added", toJson added)]))
   return (if bad.isEmpty then 0 else 3)
 

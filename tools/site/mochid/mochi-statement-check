@@ -252,25 +252,72 @@ def log_changes():
     return while_restarting(lambda: remote(['log']), 'mochi log failed')
 
 
-def certify_meaning(build, names):
-    """POLICY-A: ask leanfacts whether each meaning change has a proved equality to stock.
+def certify_meaning(build, meaning, causes):
+    """POLICY-A by cause: does a proved equality justify each meaning change?
 
-    Kiran's decision of 2026-12-23: a changed definition is acceptable when the tree keeps the
-    baseline under `NAME_stock` and proves the new one equal to it -- plainly or pointwise,
-    either orientation -- using standard axioms only. `leanfacts certify` does the shape and
-    axiom check against the real environment, because the statement is a HASH in the nodes
-    files and cannot be matched there.
+    Kiran's decision of 2026-12-23 is that a changed definition is acceptable
+    when the tree keeps the baseline under `NAME_stock` and proves the new one
+    equal to it, using standard axioms alone. Her decision of 2026-12-28,
+    "certify by cause", settles how that reaches `meaning_changed`, which names
+    THEOREMS: a theorem has no `_stock` twin, so asking `leanfacts certify`
+    about one could never succeed and every meaning change was refused however
+    well justified. What carries the equality is the DEFINITION whose change
+    moved the theorem, and `tree-check` now reports those per theorem as
+    `meaning_causes`.
+
+    So each definition is certified once, by the same `leanfacts certify` as
+    before -- the shape and axiom check still run against the real environment
+    -- and a theorem is justified exactly when EVERY changed definition in its
+    closure is. A theorem with no recorded cause is refused: nothing was shown
+    about why its meaning moved, and silence is not a certificate.
     """
-    p = run([lf, 'certify', str(build), *names], stdout=subprocess.PIPE,
+    wanted = sorted({d for t in meaning for d in causes.get(t) or ()})
+    unattributed = [t for t in meaning if not (causes.get(t) or ())]
+    no_cause = [dict(name=t, causes=[],
+                     reason='tree-check attributed no changed definition to it, so there is '
+                            'nothing to prove an equality about; POLICY-A refuses it')
+                for t in unattributed]
+    if not wanted:
+        return dict(certified=[], uncertified=no_cause,
+                    definitions_certified=[], definitions_uncertified=[])
+    p = run([lf, 'certify', str(build), *wanted], stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True, env=lean_env(build))
     try:
         report = json.loads(p.stdout)
     except ValueError:
-        # No answer is not a certificate: every name stays uncertified, with the reason.
-        return dict(certified=[], uncertified=[
-            dict(name=n, reason='leanfacts certify did not answer (exit %d): %s'
-                 % (p.returncode, (p.stderr or '').strip()[-200:])) for n in names])
-    return report
+        # No answer is not a certificate: every cause stays uncertified, with the reason.
+        why = 'leanfacts certify did not answer (exit %d): %s' % (
+            p.returncode, (p.stderr or '').strip()[-200:])
+        return dict(certified=[],
+                    uncertified=no_cause + [dict(name=t, causes=list(causes.get(t) or ()),
+                                                 reason=why)
+                                            for t in meaning if t not in unattributed],
+                    definitions_certified=[],
+                    definitions_uncertified=[dict(name=d, reason=why) for d in wanted])
+    rows = {r.get('name'): r for r in report.get('certified') or [] if isinstance(r, dict)}
+    bad = {u.get('name'): u.get('reason') for u in report.get('uncertified') or []
+           if isinstance(u, dict)}
+    certified, uncertified = [], list(no_cause)
+    for t in meaning:
+        cs = list(causes.get(t) or ())
+        if not cs:
+            continue
+        missing = [d for d in cs if d not in rows]
+        if missing:
+            uncertified.append(dict(
+                name=t, causes=cs,
+                reason='these changed definitions in its closure have no proved equality to '
+                       'stock: ' + '; '.join('%s (%s)' % (d, bad.get(d, 'not certified'))
+                                             for d in missing)))
+        else:
+            # POLICY-A point 4: the record names the declaration AND what justifies it,
+            # which for a theorem is the equality behind every one of its causes.
+            certified.append(dict(name=t, causes=cs,
+                                  theorem=', '.join(rows[d].get('theorem') or '' for d in cs),
+                                  via=[rows[d] for d in cs]))
+    return dict(certified=certified, uncertified=uncertified,
+                definitions_certified=sorted(rows),
+                definitions_uncertified=sorted(set(wanted) - set(rows)))
 
 
 def settled_contexts():
@@ -665,16 +712,30 @@ try:
                             and not verdict.get('statements_changed')
                             and not verdict.get('spec_defs_changed')
                             and not verdict.get('approved_changed')):
-                        report = certify_meaning(w / 'build', meaning)
+                        causes = verdict.get('meaning_causes')
+                        causes = causes if isinstance(causes, dict) else {}
+                        report = certify_meaning(w / 'build', meaning, causes)
                         verdict['meaning_certified'] = report.get('certified') or []
                         if report.get('uncertified'):
                             verdict['meaning_uncertified'] = report['uncertified']
-                        print('mochi-statement-check: POLICY-A: %d of %d meaning change(s) '
-                              'certified by a proved equality%s'
+                        # The definitions are the unit the equality is proved about, so
+                        # name them in the journal: "725 theorems certified" says much
+                        # less than "the one definition behind them was".
+                        verdict['meaning_definitions_certified'] = \
+                            report.get('definitions_certified') or []
+                        if report.get('definitions_uncertified'):
+                            verdict['meaning_definitions_uncertified'] = \
+                                report['definitions_uncertified']
+                        print('mochi-statement-check: POLICY-A by cause: %d of %d meaning '
+                              'change(s) certified, from %d of %d changed definition(s) with a '
+                              'proved equality to stock%s'
                               % (len(verdict['meaning_certified']), len(meaning),
+                                 len(report.get('definitions_certified') or []),
+                                 len(report.get('definitions_certified') or [])
+                                 + len(report.get('definitions_uncertified') or []),
                                  '' if not report.get('uncertified') else
                                  '; NOT certified: ' + ', '.join(
-                                     str(u.get('name')) for u in report['uncertified'])),
+                                     str(u.get('name')) for u in report['uncertified'][:8])),
                               flush=True)
                     verdict['ok'] = rc == 0 and verdict.get('ok') is True
                     verdict['exit'] = rc if rc or verdict['ok'] else 4
