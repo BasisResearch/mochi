@@ -1,0 +1,15 @@
+[
+ {
+  "group": "USE",
+  "id": "USE-recorder-deploy",
+  "title": "Replace the telemetry recorder on vibux with the tree's version",
+  "owner": "usefulness",
+  "state": "active",
+  "dep": [],
+  "blocked_on": "",
+  "crit": false,
+  "detail": "Approved by the lead 2026-12-29, after the fix lands, that one service only. Back up ~/mochi-host/telemetry/cli_metrics.py and state/client-metrics/requests.db, copy tools/health/telemetry/cli_metrics.py over the first, set STATE_DIRECTORY to ~/mochi-host/state/client-metrics in a drop-in for mochi-host-client-metrics.service, restart that service. It adds two nullable columns and loses reports for a few seconds. mochid and mosshid are not touched. Until then failures stay invisible.",
+  "done_when": "The lead has answered, and if yes a failing command from a released client is in the table.",
+  "ord": 200002
+ }
+]

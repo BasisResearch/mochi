@@ -183,6 +183,40 @@ So A is stated with those five constructors excluded BY NAME rather than weakene
 exclusion list is itself the finding: it is a machine-checked census of where the
 reference planner promises "nothing was changed" and changes something. -/
 
+/-- `exitOf` over a concatenation: the right side decides if it sets an exit, else the
+left. The one fact every wrapper needs -- a batch in front of a reply cannot change the
+reply's exit. -/
+theorem foldExit_eq : ∀ (B : List Action) (a : Option Nat),
+    B.foldl (fun r x => match x with | .exit n => some n | _ => r) a
+      = (match B.foldl (fun r x => match x with | .exit n => some n | _ => r) none with
+         | some k => some k | none => a) := by
+  intro B
+  induction B with
+  | nil => intro a; rfl
+  | cons x xs ih =>
+    intro a
+    match x with
+    | .exit m =>
+      simp only [List.foldl_cons]
+      rw [ih (some m)]
+      cases xs.foldl (fun r x => match x with | .exit n => some n | _ => r) none <;> rfl
+    | .out _ | .err _ | .mkdir _ | .append _ _ | .write _ _ | .appendAfter _ _ | .rmtree _ =>
+      simp only [List.foldl_cons]
+      exact ih a
+
+theorem exitOf_append (A B : List Action) :
+    exitOf (A ++ B) = (match exitOf B with | some k => some k | none => exitOf A) := by
+  simp only [exitOf, List.foldl_append]
+  exact foldExit_eq B _
+
+/-- A failed command returned exactly its diagnostic, with no batch attached. -/
+def FailOrOk (json : Bool) (acts : List Action) : Prop :=
+  (∃ msg, acts = failA json msg) ∨ exitOf acts = some exitOk
+
+theorem FailOrOk.reply {json acts} (h : FailOrOk json acts) :
+    acts.all replyOnly = true ∨ exitOf acts = some exitOk :=
+  h.imp_left fun ⟨_, eq⟩ => eq.symm ▸ failA_replyOnly _ _
+
 /-- A checkout always succeeds: it is the only action list `workspace new` ends with that
 does not refuse. -/
 theorem exitOf_checkoutActs (n : Nat) (j : Bool) (ws : String) (st : FState) (v : FView)
@@ -193,7 +227,7 @@ theorem exitOf_checkoutActs (n : Nat) (j : Bool) (ws : String) (st : FState) (v 
 theorem exitOf_append_checkoutActs (A : List Action) (now : Nat) (json : Bool) (ws : String)
     (st : FState) (v : FView) (dir : String) (marker : Base) :
     exitOf (A ++ checkoutActs now json ws st v dir marker) = some exitOk := by
-  simp [checkoutActs, exitOf, List.foldl_append]
+  rw [exitOf_append, exitOf_checkoutActs]
 
 /-- **`headWorkspace` either refuses with the reply alone or succeeds.** The multi-head
 path builds a `mergeHeads` batch before it knows whether the checkout will work, and
@@ -201,21 +235,26 @@ used to put it in the reply either way -- the `noOut ... ++ failA` shape of
 C27-R-refuse-after-append. It now goes through `mergeThen`, which drops the batch unless
 the continuation exits `exitOk`, so every refusing outcome is a bare `failA`. Stated as
 a disjunction with no hypotheses so that `split` can take the two matches apart. -/
-theorem headWorkspace_replyOnly_or_ok (inp : Input) (json : Bool) (nm : String)
+theorem headWorkspace_outcome (inp : Input) (json : Bool) (nm : String)
     (o l : Bytes) (st : FState) :
-    (headWorkspace inp json nm o l st).all replyOnly = true
-      ∨ exitOf (headWorkspace inp json nm o l st) = some exitOk := by
+    FailOrOk json (headWorkspace inp json nm o l st) := by
   unfold headWorkspace
   split
   · exact Or.inr (exitOf_checkoutActs ..)
   · dsimp only
     split
-    · exact Or.inl (failA_replyOnly _ _)
+    · exact Or.inl ⟨_, rfl⟩
     · split
-      · exact Or.inl (failA_replyOnly _ _)
+      · exact Or.inl ⟨_, rfl⟩
       · refine Or.inr ?_
         simp only [mergeThen, exitOf_checkoutActs, beq_self_eq_true, ↓reduceIte]
         exact exitOf_append_checkoutActs ..
+
+theorem headWorkspace_replyOnly_or_ok (inp : Input) (json : Bool) (nm : String)
+    (o l : Bytes) (st : FState) :
+    (headWorkspace inp json nm o l st).all replyOnly = true
+      ∨ exitOf (headWorkspace inp json nm o l st) = some exitOk :=
+  (headWorkspace_outcome inp json nm o l st).reply
 
 /-! ### The read-only view (C31-G7-head-view) -/
 
@@ -225,19 +264,24 @@ theorem exitOf_checkoutMark (n : Nat) (j : Bool) (ws : String) (st : FState) (v 
 
 /-- A view either only replies or exits `exitOk`: it never lands anything, so there
 is no third case. -/
-theorem headView_replyOnly_or_ok (inp : Input) (json : Bool) (nm : String)
+theorem headView_outcome (inp : Input) (json : Bool) (nm : String)
     (o l : Bytes) (st : FState) :
-    (headView inp json nm o l st).all replyOnly = true
-      ∨ exitOf (headView inp json nm o l st) = some exitOk := by
+    FailOrOk json (headView inp json nm o l st) := by
   unfold headView
   split
   · exact Or.inr (exitOf_checkoutMark ..)
   · dsimp only
     split
-    · exact Or.inl (failA_replyOnly _ _)
+    · exact Or.inl ⟨_, rfl⟩
     · split
-      · exact Or.inl (failA_replyOnly _ _)
+      · exact Or.inl ⟨_, rfl⟩
       · exact Or.inr (exitOf_checkoutMark ..)
+
+theorem headView_replyOnly_or_ok (inp : Input) (json : Bool) (nm : String)
+    (o l : Bytes) (st : FState) :
+    (headView inp json nm o l st).all replyOnly = true
+      ∨ exitOf (headView inp json nm o l st) = some exitOk :=
+  (headView_outcome inp json nm o l st).reply
 
 /-- Three trailing actions rather than one or two (`CliProof.exitOf_append_exit`,
 `exitOf_append_exit2`): the shape `noteWith` ends with, a line of output, the event and
@@ -252,20 +296,25 @@ the bad batch, the reload error and the "not {kind}ed after landing" internal er
 return a bare `failA` and drop the `mergeHeads` batch they had built. The `intent` is
 generalised away first because it is an `if` on `kind` that `split` would otherwise take
 apart before the one that matters. -/
-theorem noteWith_replyOnly_or_ok (inp : Input) (json : Bool) (o l : Bytes)
+theorem noteWith_outcome (inp : Input) (json : Bool) (o l : Bytes)
     (a kind ob : String) (want : Option String) :
-    (noteWith inp json o l a kind ob want).all replyOnly = true
-      ∨ exitOf (noteWith inp json o l a kind ob want) = some exitOk := by
+    FailOrOk json (noteWith inp json o l a kind ob want) := by
   unfold noteWith
   dsimp only
   generalize (if kind = "claim" then claimIntent ob else releaseIntent ob) = intent
   split
-  · exact Or.inl (failA_replyOnly _ _)
+  · exact Or.inl ⟨_, rfl⟩
   · split
-    · exact Or.inl (failA_replyOnly _ _)
+    · exact Or.inl ⟨_, rfl⟩
     · split
-      · exact Or.inl (failA_replyOnly _ _)
+      · exact Or.inl ⟨_, rfl⟩
       · exact Or.inr (exitOf_append_exit3 ..)
+
+theorem noteWith_replyOnly_or_ok (inp : Input) (json : Bool) (o l : Bytes)
+    (a kind ob : String) (want : Option String) :
+    (noteWith inp json o l a kind ob want).all replyOnly = true
+      ∨ exitOf (noteWith inp json o l a kind ob want) = some exitOk :=
+  (noteWith_outcome inp json o l a kind ob want).reply
 
 /-- `claim` adds one refusal of its own (another agent holds it) and one success that
 never reaches the store at all (this agent already holds it, so it only prints). -/

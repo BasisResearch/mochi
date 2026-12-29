@@ -78,3 +78,19 @@ for invalid in (b"land 5 6 0 7 foo error", b"land 5 6 1 7 foo/bar error",
     except ValueError:
         pass
 print("diagnostics OK")
+
+# Facts sit between the fixed fields and a failure's project and message.
+assert c.parse(b"land 9 8 0 7 net=5 reads=3 hook=1 stale=15") == ("land",9,8,0,7,None,None,5,3,1,15,None)
+assert c.parse(b"land 9 8 3 7 net=5 kensa flags: stale=1") == ("land",9,8,3,7,"kensa","flags: stale=1",5,None,None,None,None)
+for invalid in (b"land 9 8 0 7 other=5", b"land 9 8 0 7 net=x", b"land 9 8 0 7 net=5 kensa failed"):
+    try:
+        c.parse(invalid)
+        assert False
+    except ValueError:
+        pass
+with sqlite3.connect(":memory:") as db:
+    c.initialize(db)
+    c.record(db, 1, c.parse(b"land 9 8 0 7 stale=15"))
+    c.record(db, 2, c.parse(b"land 9 8 0 7"))
+    assert list(db.execute("SELECT at,stale,net FROM samples")) == [(1, 15, None), (2, None, None)]
+print("facts OK")

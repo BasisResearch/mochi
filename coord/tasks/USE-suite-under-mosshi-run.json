@@ -1,0 +1,15 @@
+[
+ {
+  "group": "USE",
+  "id": "USE-suite-under-mosshi-run",
+  "title": "The full suite fails when it is started through mosshi-run",
+  "owner": "usefulness",
+  "state": "active",
+  "dep": [],
+  "blocked_on": "",
+  "crit": false,
+  "detail": "2026-12-29: statement_check.sh failed two timeout cases (20.7 s and 21.2 s against a 5 s limit). The session inherits INVOCATION_ID from systemd, so mochi-statement-check calls the real systemd-run, which waits on a password prompt until its 20 s limit. With `env -u INVOCATION_ID` both cases pass. Lead, 2026-12-29: make run_all.sh immune. It now unsets the variable before anything runs.",
+  "done_when": "run_all.sh passes when started through mosshi-run with no extra environment.",
+  "ord": 200003
+ }
+]

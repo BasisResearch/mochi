@@ -8,7 +8,9 @@ All mochid and mochid-project units contribute anonymous summaries. The CLI
 panel is independent of the registry. Updated clients send one best-effort
 HTTPS POST on normal completion, including local and private stores. Set
 MOCHI_TELEMETRY=0 to disable. Payload fields are a fixed operation label,
-elapsed ms, peak RSS in MiB, exit code and client build. On nonzero exits, newer clients also send the hosted project label when known
+elapsed ms, peak RSS in MiB, exit code and client build, then numeric facts
+where known: net, reads, hook, stale, cache (see FACTS in cli_metrics.py). Unnumbered (test or
+development) builds do not report. A landing that exits 3 sends its `flags:` line. On nonzero exits, newer clients also send the hosted project label when known
 and up to 240 characters of diagnostic text. These public messages can contain
 workspace names, paths or other project data. Filtering common credential
 markers is best effort. Disable reporting for sensitive work. Update the Caddy

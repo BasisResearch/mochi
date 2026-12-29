@@ -4,6 +4,7 @@ import Mochi.BuildCache.Consistent
 import Mochi.Shell.Cas
 import Std.Time
 import Mochi.Remote.Upgrade
+import Mochi.Shell.Telemetry
 
 /-!
 # `mochi build-cache`: the shell (C15a, trusted; `docs/TCB.md`)
@@ -279,6 +280,7 @@ def get (src : Source) : IO UInt32 := do
   noteUsed (mine / "used") good.toList
   noteUsed (← toolchainLog) [← toolchainName root]
   let t1 ← IO.monoMsNow
+  Mochi.Shell.Telemetry.put "cache" (if good.isEmpty then 0 else 1)
   if good.isEmpty && !idx.isEmpty then
     let ws : WS := fun p => m[p]?
     let tcIdx := if m[toolchainIn]?.isSome then tcOnly idx else idx

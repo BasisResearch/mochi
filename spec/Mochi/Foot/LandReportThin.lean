@@ -60,20 +60,17 @@ theorem reply_thin (cache : KeyCache) (R : Rd) (inp : Input) (json : Bool) (ws d
     (dropped : List (List String × String)) (retry : Bool) (c : Change Mochi.Impl.R) (r : Report) :
     PreviewRd.replyDirectKeys cache R inp json ws dir cid extra dropped retry (Thin.thin c) r =
       PreviewRd.replyDirectKeys cache R inp json ws dir cid extra dropped retry c r := by
-  have he := h c r
   unfold PreviewRd.replyDirectKeys replyKeys
   simp only [ResolveThin.declReads_thin,ResolveThin.span_thin,ResolveThin.witnesses_thin,
     droppedOwn_thin,removesB_thin,Thin.writes_thin,hunks_thin,
-    ResolveThin.reportJ_thin_c,ResolveThin.events_thin_c,PreviewRd.extraOf,he]
+    ResolveThin.reportJ_thin_c,ResolveThin.events_thin_c,PreviewRd.extraOf,h c r]
   rfl
 
 theorem callback_thin (inp : Input) (files : WorkspaceB) (json : Bool) (gr)
     (fc : List (List String × List (Fields.Key × Option Fields.Val × Option Fields.Val)))
     (un : List (List String)) (mg : List (List String × String)) (R : Rd) :
-    ExtraThin (NativeLand.callback inp files json gr fc un mg R) := by
-  intro c r
-  rfl
-
+    ExtraThin (NativeLand.callback inp files json gr fc un mg R) :=
+  fun _ _ => rfl
 
 /-- Apply the existing indexed declaration-read algorithm to mapped views. -/
 def declReadsIndexed (v : ReplyRd.View) (c : Change R)
@@ -152,14 +149,12 @@ theorem landResult_eq (cache : KeyCache) (A : Rd) (o : CObj) (inp : Input)
     landResult cache A o inp json ws dir on dropped extra h =
       PreviewRd.landResultKeys cache A o inp json ws dir on dropped extra := by
   unfold landResult PreviewRd.landResultKeys
-  simp only [replyDirect_eq]
   rw [report_eq]
-  cases hr : ReportRd.reportKeys cache A o.id with
-  | error e => rfl
+  cases ReportRd.reportKeys cache A o.id with
+  | error => rfl
   | ok pair =>
-    obtain ⟨c,r⟩ := pair
-    simp only [Except.map]
-    rw [reply_thin _ _ _ _ _ _ _ _ (h A)]
+    rcases pair with ⟨c, r⟩
+    simp only [Except.map, replyDirect_eq, reply_thin _ _ _ _ _ _ _ _ (h A)]
 
 def landCertified (cache : KeyCache) (A : Rd) (o : CObj) (inp : Input)
     (json : Bool) (ws dir : String) (on : Option ChangeId)

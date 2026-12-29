@@ -49,32 +49,6 @@ theorem ite_le5 {c : Prop} [Decidable c] {a b : Nat} (ha : a ≤ 5) (hb : b ≤ 
 theorem landExit_le (r : Report) : landExit r ≤ 5 := by
   unfold landExit; exact ite_le5 (by decide) (by decide)
 
-/-- `exitOf` over a concatenation: the right side decides if it sets an exit, else the
-left. The one fact every wrapper needs -- a batch in front of a reply cannot change the
-reply's exit. -/
-theorem foldExit_eq : ∀ (B : List Action) (a : Option Nat),
-    B.foldl (fun r x => match x with | .exit n => some n | _ => r) a
-      = (match B.foldl (fun r x => match x with | .exit n => some n | _ => r) none with
-         | some k => some k | none => a) := by
-  intro B
-  induction B with
-  | nil => intro a; rfl
-  | cons x xs ih =>
-    intro a
-    match x with
-    | .exit m =>
-      simp only [List.foldl_cons]
-      rw [ih (some m)]
-      cases xs.foldl (fun r x => match x with | .exit n => some n | _ => r) none <;> rfl
-    | .out _ | .err _ | .mkdir _ | .append _ _ | .write _ _ | .appendAfter _ _ | .rmtree _ =>
-      simp only [List.foldl_cons]
-      exact ih a
-
-theorem exitOf_append (A B : List Action) :
-    exitOf (A ++ B) = (match exitOf B with | some k => some k | none => exitOf A) := by
-  simp only [exitOf, List.foldl_append]
-  exact foldExit_eq B _
-
 /-- A suffix that sets no exit leaves the whole list's exit the prefix's: the mode
 change a landing adds (C27-R-modes-land) keeps the landing's reply code. -/
 theorem exitSet_append_left {A B : List Action} (hA : ExitSet A) (hB : exitOf B = none) :
@@ -92,6 +66,11 @@ theorem exitSet_exit {A : List Action} {k : Nat} (h : k ≤ 5) : ExitSet (A ++ [
 
 theorem exitSet_failA (json : Bool) (msg : String) : ExitSet (failA json msg) :=
   ⟨exitFailed, by cases json <;> simp [failA, exitOf], by decide⟩
+
+theorem FailOrOk.exitSet {json acts} (h : FailOrOk json acts) : ExitSet acts := by
+  rcases h with ⟨msg, rfl⟩ | ok
+  · exact exitSet_failA _ _
+  · exact ⟨exitOk, ok, by decide⟩
 
 theorem exitSet_checkoutActs (now : Nat) (json : Bool) (ws : String) (st : FState)
     (v : FView) (dir : String) (marker : Base) :
@@ -128,47 +107,21 @@ theorem exitSet_statusActs (json : Bool) (ws : String) (inp : Input) (st : FStat
 in the same `.exit exitOk`, the marker having nothing to do with it. -/
 theorem exitSet_checkoutMark (now : Nat) (json : Bool) (ws : String) (st : FState)
     (v : FView) (dir : String) (m : Marker) : ExitSet (checkoutMark now json ws st v dir m) :=
-  ⟨exitOk, by simp [checkoutMark, exitOf, List.foldl_append], by decide⟩
+  ⟨exitOk, exitOf_checkoutMark .., by decide⟩
 
 /-- A view reports `exitOk` or a refusal, never anything else. -/
 theorem exitSet_headView (inp : Input) (json : Bool) (nm : String)
-    (o l : Bytes) (st : FState) : ExitSet (headView inp json nm o l st) := by
-  unfold headView
-  split
-  · exact exitSet_checkoutMark _ _ _ _ _ _ _
-  · dsimp only
-    split
-    · exact exitSet_failA _ _
-    · split
-      · exact exitSet_failA _ _
-      · exact exitSet_checkoutMark _ _ _ _ _ _ _
+    (o l : Bytes) (st : FState) : ExitSet (headView inp json nm o l st) :=
+  (headView_outcome inp json nm o l st).exitSet
 
 theorem exitSet_headWorkspace (inp : Input) (json : Bool) (nm : String)
-    (o l : Bytes) (st : FState) : ExitSet (headWorkspace inp json nm o l st) := by
-  unfold headWorkspace
-  split
-  · exact exitSet_checkoutActs _ _ _ _ _ _ _
-  · dsimp only
-    split
-    · exact exitSet_failA _ _
-    · split
-      · exact exitSet_failA _ _
-      · simp only [mergeThen, exitOf_checkoutActs, beq_self_eq_true, ↓reduceIte]
-        exact exitSet_append (exitSet_checkoutActs _ _ _ _ _ _ _)
+    (o l : Bytes) (st : FState) : ExitSet (headWorkspace inp json nm o l st) :=
+  (headWorkspace_outcome inp json nm o l st).exitSet
 
 theorem exitSet_noteWith (inp : Input) (json : Bool) (o l : Bytes)
     (a kind ob : String) (want : Option String) :
-    ExitSet (noteWith inp json o l a kind ob want) := by
-  unfold noteWith
-  dsimp only
-  generalize (if kind = "claim" then claimIntent ob else releaseIntent ob) = intent
-  split
-  · exact exitSet_failA _ _
-  · split
-    · exact exitSet_failA _ _
-    · split
-      · exact exitSet_failA _ _
-      · exact ⟨exitOk, exitOf_append_exit3 _ _ _ _, by decide⟩
+    ExitSet (noteWith inp json o l a kind ob want) :=
+  (noteWith_outcome inp json o l a kind ob want).exitSet
 
 theorem exitSet_claimActs (inp : Input) (json : Bool) (o l : Bytes) (st : FState)
     (ob a : String) : ExitSet (claimActs inp json o l st ob a) := by

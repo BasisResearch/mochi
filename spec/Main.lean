@@ -81,6 +81,7 @@ import Mochi.Shell.RemoteGet
 import Mochi.Fields.ResolvePlan
 import Mochi.Remote.ResolveRetry
 import Mochi.Shell.Tool
+import Mochi.Shell.Telemetry
 
 /-!
 # The `mochi` executable: the I/O shell
@@ -865,6 +866,9 @@ def agentInputB (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Remote.InputB := do
       let reads ← match captured with
         | some (rs, _) => pure (String.join (rs.map fun r => "/".intercalate r ++ "\n")).toUTF8
         | none => readArr (Mochi.Impl.Agent.readsFile d)
+      if let .land .. := cmd then
+        Mochi.Shell.Telemetry.put "reads" (reads.foldl (fun n c => if c == 10 then n + 1 else n) 0)
+        Mochi.Shell.Telemetry.put "hook" (if captured.isSome then 1 else 0)
       let pinned ← readArr Mochi.Impl.Agent.pinnedFile
       if let .land .. := cmd then
         if (Mochi.Facts.parsePolicy (Mochi.Remote.bl pinned)).on then statementCheck d
@@ -1454,7 +1458,8 @@ def maxTimeS : IO String := do
 /-- POST `body` to `url` with `curl`; the response body, or an error. The
 token (`remoteToken`) is sent as a bearer token (through a private header
 file, not the command line). -/
-def httpPost (url : String) (body : ByteArray) (limit : Array String := #[]) : IO (Except String ByteArray) := do
+def httpPost (url : String) (body : ByteArray) (limit : Array String := #[]) : IO (Except String ByteArray) :=
+    Mochi.Shell.Telemetry.timed "net" do
   let tok ← remoteToken url
   let hdr ← match tok with
     | some t =>
@@ -1501,7 +1506,8 @@ def getArgs (limit : Array String) (mt : String) : Array String :=
 #guard (getArgs #["--max-time", "1.000"] "2400").size == 9
 
 /-- C31-G6: GET a forge read (`URL/api/forge/Q`) with curl; the body, or an error. -/
-def forgeGet (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) := do
+def forgeGet (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) :=
+    Mochi.Shell.Telemetry.timed "net" do
   try
     let mt ← maxTimeS
     let child ← spawnGet (getArgs limit mt) url
@@ -1549,7 +1555,8 @@ def headNumberOf (url : String) (limit : Array String := #[]) : IO (Option Nat) 
 
 /-- The CLI read endpoints can return arbitrary file bytes. Keep stdout binary;
 curl's negotiated HTTP content decoding does not change the response body. -/
-def forgeGetB (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) := do
+def forgeGetB (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) :=
+    Mochi.Shell.Telemetry.timed "net" do
   try
     let mt ← maxTimeS
     let child ← spawnGet (getArgs limit mt) url
@@ -2283,6 +2290,31 @@ theorem typedFollowUpB_eq (url cmd inp ms code) :
   cases cmd <;> try rfl
   case land _ _ _ _ j => cases j <;> rfl
 
+/-- Before a landing: how many files main changed since its base that it still holds at the
+base's version without having edited them. Unknown (no fact, no note) when the workspace
+kept no manifest or the server publishes none for main's head, as while main is forked. -/
+def noteStaleCopies (url ws : String) (inp : Mochi.Remote.InputB) : IO Unit := do
+  let some (.change n) := Mochi.Impl.Agent.Base.parse inp.base.toList | return
+  let some head ← headNumberOf url | return
+  if head == n then Mochi.Shell.Telemetry.put "stale" 0; return
+  let some (m, base) ← readRows ws | return
+  if m != n then return
+  let some (k, fs) ← readStatusBasis url ws | return
+  if k != n then return
+  let site := if url.endsWith "/" then (url.dropEnd 1).toString else url
+  let .ok raw ← forgeGetB s!"{site}/api/cli/rows/{head}" | return
+  let some (_, rs) := Mochi.Remote.StatusRefs.rowsB.decode raw | return
+  let mine := Std.HashMap.ofList inp.files
+  let was := Std.HashMap.ofList fs
+  let stale := Mochi.Shell.Telemetry.staleCopies base (rs.map fun r => (r.2.1, r.2.2))
+    fun p => mine[p]? != was[p]?
+  Mochi.Shell.Telemetry.put "stale" stale.length
+  unless stale.isEmpty do
+    let names := ", ".intercalate ((stale.take 5).map ("/".intercalate ·))
+    let more := if stale.length > 5 then s!" and {stale.length - 5} more" else ""
+    (← IO.getStderr).putStr
+      s!"note: main changed {stale.length} file(s) since change {n} that you did not edit: {names}{more}. This change's own tree keeps the old versions; `mochi refresh {ws}` before landing avoids that.\n"
+
 def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false)
     (adoptWorkspace : Bool := false) (projectOverride : Bool := false)
     (reuseWs : Option String := none) : IO UInt32 := do
@@ -2347,6 +2379,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
   let inp ← match cmd with
     | .status ws _ => statusInputB ws
     | _ => agentInputB cmd
+  if let .land lws _ _ _ _ := cmd then noteStaleCopies url lws inp
   -- C31-R-wsnew-delta: the input is read first -- a fresh checkout sends an
   -- empty one, and `agentInputB` reads the workspace directory, so staging the
   -- tree before this would make the daemon answer "workspace already exists"
@@ -3790,7 +3823,12 @@ private def observeCli (run : IO UInt32) : IO UInt32 := do
     out.putStr s
     let jsonStart := "{\"ok\":false,\"error\":\""
     if s.startsWith jsonStart then
-      failureLine.set (((s.drop jsonStart.length).take 512).takeWhile (· != '"')).toString }
+      failureLine.set (((s.drop jsonStart.length).take 512).takeWhile (· != '"')).toString
+    -- a landing's verdict ("flags: stale") is on stdout; it says why the exit is not 0
+    for line in (s.take 512).toString.splitOn "\n" do
+      if line.startsWith "flags: " then
+        failureLine.set line
+        break }
   IO.withStderr stderr (IO.withStdout stdout run)
 
 private def diagnostic (s : String) : String := Id.run do
@@ -3813,9 +3851,13 @@ private def reportTiming (args : List String) (elapsed : Nat) (code : UInt32) : 
     | [] => "other"
   if args.head? == some "version" || args.head? == some "--version" then return
   if (← IO.getEnv "MOCHI_TELEMETRY") == some "0" then return
+  -- An unnumbered build is a test or development run: it belongs to no release, and the
+  -- suites' runs outnumbered agents' reports 15 to 1 in the recorder's bounded table.
+  if Mochi.buildChange == 0 then return
   let peak ← cliPeakMB
   let build := Mochi.Remote.buildLine.trimAscii.toString
-  let base := s!"{op} {elapsed} {peak} {code} {build}"
+  let base := s!"{op} {elapsed} {peak} {code} {build}" ++
+    Mochi.Shell.Telemetry.render (← Mochi.Shell.Telemetry.facts.get)
   let body ← if code == 0 then pure base else do
     let url := (← reportRemote.get) <|> (Mochi.Remote.takeRemote args).1
     let project := (url.map projectLabel).getD "unknown"

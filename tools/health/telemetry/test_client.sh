@@ -22,11 +22,16 @@ def main : IO Unit := do
     IO.println "{\"ok\":false,\"error\":\"time cap\",\"exit\":1}"
     return 1
   unless (← failureLine.get) == "time cap" do throw (IO.userError "json")
+  let _ ← observeCli do
+    IO.print "change 41 landed\nflags: stale\nstale: change 40 wrote util.py\n"
+    return 3
+  unless (← failureLine.get) == "flags: stale" do throw (IO.userError "flags")
 LEAN
 } > "$tmp/Test.lean"
 lean --root="$tmp" -c "$tmp/Test.c" "$tmp/Test.lean"
 leanc -o "$tmp/test" "$tmp/Test.c"
 "$tmp/test" >"$tmp/out" 2>"$tmp/err" || { cat "$tmp/err" "$tmp/out"; exit 1; }
 printf '%s\n' 'note: merging' 'workspace already exists' | cmp - "$tmp/err"
-printf '%s\n' 'ordinary output' '{"ok":false,"error":"time cap","exit":1}' | cmp - "$tmp/out"
+printf '%s\n' 'ordinary output' '{"ok":false,"error":"time cap","exit":1}' \
+  'change 41 landed' 'flags: stale' 'stale: change 40 wrote util.py' | cmp - "$tmp/out"
 echo "CLI diagnostics OK"

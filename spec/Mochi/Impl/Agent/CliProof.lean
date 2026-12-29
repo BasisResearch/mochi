@@ -1352,19 +1352,16 @@ command, which is where the bug was. -/
 /-- A list whose last `exit` is `k` still has it after anything is put in front. -/
 theorem foldl_exit_init {k : Nat} : ∀ (ys : List Action) (init : Option Nat),
     ys.foldl (fun r a => match a with | .exit n => some n | _ => r) none = some k →
-    ys.foldl (fun r a => match a with | .exit n => some n | _ => r) init = some k
-  | [], _, h => by simp [List.foldl] at h
-  | a :: ys, init, h => by
-    cases a <;> simp only [List.foldl_cons] at h ⊢ <;>
-      first
-        | exact h
-        | exact foldl_exit_init ys _ h
+    ys.foldl (fun r a => match a with | .exit n => some n | _ => r) init = some k := by
+  intro ys init h
+  refine (foldExit_eq ys init).trans ?_
+  change exitOf ys = some k at h
+  change (match exitOf ys with | some n => some n | none => init) = some k
+  rw [h]
 
 theorem exitOf_append_right (xs ys : List Action) (k : Nat) (h : exitOf ys = some k) :
     exitOf (xs ++ ys) = some k := by
-  unfold exitOf at h ⊢
-  rw [List.foldl_append]
-  exact foldl_exit_init ys _ h
+  rw [exitOf_append, h]
 
 theorem printB_replyOnly : ∀ a : Action, printB a = replyOnly a
   | .out _ | .err _ | .exit _ => rfl
@@ -1453,6 +1450,11 @@ theorem refresh_refusal_prints (inp : Input) (j : Bool) (ws : String) (o l : Byt
               (fun hx' => refreshOn_prints_of_refusal _ _ _ _ _ _ _ _ hx') hx
 
 set_option maxHeartbeats 1000000 in
+private theorem prints_of_failure {j acts} (h : FailOrOk j acts)
+    (hx : exitOf acts ≠ some exitOk) : acts.all printB = true := by
+  obtain ⟨msg, rfl⟩ := Or.resolve_right h hx
+  exact failA_prints j msg
+
 /-- **A refused `mochi workspace new` only prints**, the command and not the inner function.
 `workspace new --base head` has `refresh`'s shape -- with several heads it lands a merge change
 and then checks out -- and had its bug too: the bad-batch and the two reload-error paths
@@ -1474,15 +1476,7 @@ theorem wsNew_refusal_prints (n : String) (b : Option ChangeId) (j : Bool) (inp 
   · split
     · intro hx; exact absurd (exitOf_checkoutActs ..) hx
     · intro _; exact failA_prints _ _
-  · unfold headWorkspace
-    dsimp only
-    split
-    · intro hx; exact absurd (exitOf_checkoutActs ..) hx
-    · split
-      · intro _; exact failA_prints _ _
-      · split
-        · intro _; exact failA_prints _ _
-        · exact fun hx => mergeThen_prints (fun hx' => absurd (exitOf_checkoutActs ..) hx') hx
+  · exact prints_of_failure (headWorkspace_outcome ..)
 
 theorem wsNew_refusal_no_effect (n : String) (b : Option ChangeId) (j : Bool) (inp : Input)
     (o l : Bytes) (st : FState)
@@ -1505,17 +1499,7 @@ theorem noteWith_prints_of_refusal (inp : Input) (j : Bool) (o l : Bytes)
     (a kind ob : String) (want : Option String)
     (hx : exitOf (noteWith inp j o l a kind ob want) ≠ some exitOk) :
     (noteWith inp j o l a kind ob want).all printB = true := by
-  revert hx
-  unfold noteWith
-  dsimp only
-  generalize (if kind = "claim" then claimIntent ob else releaseIntent ob) = I
-  split
-  · intro _; exact failA_prints _ _
-  split
-  · intro _; exact failA_prints _ _
-  split
-  · intro _; exact failA_prints _ _
-  · intro hx; exact absurd (by simp [exitOf]) hx
+  exact prints_of_failure (noteWith_outcome ..) hx
 
 theorem noteWith_refusal_no_effect (inp : Input) (j : Bool) (o l : Bytes)
     (a kind ob : String) (want : Option String)

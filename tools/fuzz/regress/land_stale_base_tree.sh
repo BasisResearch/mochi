@@ -123,6 +123,26 @@ else
   rc=1
 fi
 
+# 4b. Without the refresh, the client says which files the landing holds old copies of, and
+#     only those: not the workspace's own edit, and nothing at all from a base at head.
+$M workspace new noted --base head --remote "$U" >/dev/null 2>&1 || fail_setup "workspace new noted"
+$M workspace new mover --base head --remote "$U" >/dev/null 2>&1 || fail_setup "workspace new mover"
+printf 'B3\n' > ws/mover/b.txt
+printf 'C1\n' > ws/mover/c.txt
+ATHEAD=$(MOCHI_LAND_REFRESH=0 $M land --agent mover --intent "change b, add c" mover --remote "$U" 2>&1) \
+  || fail_setup "the moving land failed"
+printf 'A3\n' > ws/noted/a.txt
+BEHIND=$(MOCHI_LAND_REFRESH=0 $M land --agent noted --intent "change a from behind head" noted --remote "$U" 2>&1)
+if printf '%s\n' "$ATHEAD" | grep -q 'you did not edit'; then
+  echo "REPRODUCED: a land from head was told it holds old copies"; rc=1
+elif printf '%s\n' "$BEHIND" | grep -q 'main changed 2 file(s) since change [0-9]* that you did not edit: b.txt, c.txt\.'; then
+  echo "ok: a land from behind head names b.txt and c.txt, and a land from head names nothing"
+else
+  echo "REPRODUCED: a land from behind head did not name exactly b.txt and c.txt:"
+  printf '%s\n' "$BEHIND" | head -5 | sed 's/^/      /'
+  rc=1
+fi
+
 # 5. THE LOCAL PATH, with no daemon and no --remote. It is a separate entry (`agent` in
 #    Main.lean, reached from the `| none =>` branch when there is no remote) and it had the old
 #    behaviour until the compose was added there too. Eight regression scripts land this way, so

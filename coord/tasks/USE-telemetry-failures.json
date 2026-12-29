@@ -1,0 +1,15 @@
+[
+ {
+  "group": "USE",
+  "id": "USE-telemetry-failures",
+  "title": "Client telemetry shows every operation succeeding because failures are rejected",
+  "owner": "usefulness",
+  "state": "active",
+  "dep": [],
+  "blocked_on": "",
+  "crit": false,
+  "detail": "Measured 2026-12-29 on vibux: 100,101 rows, all code 0. A failing client appends a project and a message; the recorder installed on vibux accepts exactly 5 fields and 80 bytes, so it answers 400. The recorder in tools/health/telemetry accepts both. 93,792 of the rows (93.7%) came from unnumbered test builds. This change: unnumbered builds do not report, a landing that exits 3 sends its `flags:` line, and the recorder takes its directory from STATE_DIRECTORY so vibux can run the tree's file. Reports also carry numeric facts: net (ms waiting on the server, network included), reads and hook (a landing's read-set size, and 1 if the hook captured it), cache (1 if build-cache get matched), stale (files main changed since the base that the landing did not edit). For stale the client also prints a note naming up to five files, asked for by the lead after 2220 was landed from 2216 and its tree went red; the fact is absent when no manifest is available, as while main is forked. Still to add: a daily per-build p50/p90 check.",
+  "done_when": "Non-zero exits from released clients appear in the vibux table with a message, and the daily check runs.",
+  "ord": 200001
+ }
+]

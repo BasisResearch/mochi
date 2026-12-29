@@ -3,6 +3,10 @@
 # private stores. A known failure must still reproduce its bug; XPASS is red.
 set -eu
 LC_ALL=C; export LC_ALL
+# systemd sets this for every child of a service, mosshi-run sessions included. The statement
+# checker reads it as "a unit started me" and calls the real systemd-run, which waits on a
+# password prompt and fails its 5 s cases (USE-suite-under-mosshi-run).
+unset INVOCATION_ID
 RG_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 RG_ROOT=$(CDPATH= cd -- "$RG_DIR/../../.." && pwd)
 RG_WORK=$(mktemp -d)

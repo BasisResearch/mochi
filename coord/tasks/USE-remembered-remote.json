@@ -1,0 +1,15 @@
+[
+ {
+  "group": "USE",
+  "id": "USE-remembered-remote",
+  "title": "history, blame and show N ask for --remote in a workspace that remembers it",
+  "owner": "usefulness",
+  "state": "task",
+  "dep": [],
+  "blocked_on": "",
+  "crit": false,
+  "detail": "Ten or fewer usage errors in 4 days of vibux transcripts, a few seconds each. The workspace holds .mochi/remote and `workspace status` uses it; these read forms refuse.",
+  "done_when": "Inside a workspace the three forms read the remembered remote.",
+  "ord": 200004
+ }
+]

@@ -1,20 +1,32 @@
 """Bounded CLI reports. Public reports are untrusted and separate from daemon logs."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+import os
 import re
 import sqlite3
 import time
 
-DB = Path('/var/lib/mochi-client-metrics/requests.db')
+DB = Path(os.environ.get('STATE_DIRECTORY', '/var/lib/mochi-client-metrics')) / 'requests.db'
 OPS = frozenset("""workspace-new workspace-rm workspace-status workspace-list workspace-gc
 workspace init snapshot land refresh resolve conflicts diff log history blame show search
 status pull mirror build-cache obligations claim release upgrade merge checkout branch
 push clone other""".split())
 LIMIT = 100000
+# net: ms waiting on the server; reads: declared by a landing; hook: 1 if captured by the hook;
+# stale: files main changed that the landing holds an old copy of; cache: 1 if build-cache get hit
+FACTS = ('net', 'reads', 'hook', 'stale', 'cache')
 
 
 def parse(body):
-    fields = body.decode('utf8').split(' ', 6)
+    head, rest = re.fullmatch(r'((?:[^ ]+ ){4}[^ ]+)((?: .*)?)', body.decode('utf8'), re.S).groups()
+    # numeric facts come between the fixed fields and a failure's project and message
+    facts = dict.fromkeys(FACTS)
+    while fact := re.match(r' ([a-z]+)=([0-9]{1,10})(?= |$)', rest):
+        if fact[1] not in facts:
+            raise ValueError
+        facts[fact[1]] = int(fact[2])
+        rest = rest[fact.end():]
+    fields = (head + rest).split(' ', 6)
     extra = ()
     if len(fields) == 7:
         project, message = fields[5:]
@@ -32,6 +44,8 @@ def parse(body):
         raise ValueError
     if extra and not code:
         raise ValueError
+    if any(v is not None for v in facts.values()):
+        extra = (extra or (None, None)) + tuple(facts.values())
     return (fields[0], ms, rss, code, build) + extra
 
 
@@ -39,16 +53,16 @@ def initialize(db):
     with db:
         db.execute("CREATE TABLE IF NOT EXISTS samples(id INTEGER PRIMARY KEY,at,op,ms,rss,code,build)")
         columns = {r[1] for r in db.execute("PRAGMA table_info(samples)")}
-        for name in ("project", "message"):
+        for name, kind in [("project", "TEXT"), ("message", "TEXT")] + [(f, "INTEGER") for f in FACTS]:
             if name not in columns:
-                db.execute(f"ALTER TABLE samples ADD COLUMN {name} TEXT")
+                db.execute(f"ALTER TABLE samples ADD COLUMN {name} {kind}")
 
 
 def record(db, at, fields):
-    if len(fields) == 5:
-        fields = (*fields, None, None)
+    fields = (*fields, *[None] * (7 + len(FACTS) - len(fields)))
     with db:
-        row = db.execute("INSERT INTO samples VALUES(NULL,?,?,?,?,?,?,?,?)", (at, *fields))
+        row = db.execute("INSERT INTO samples(at,op,ms,rss,code,build,project,message,{}) VALUES({})".format(
+            ','.join(FACTS), ','.join('?' * (8 + len(FACTS)))), (at, *fields))
         if row.lastrowid % 256 == 0:
             db.execute("DELETE FROM samples WHERE id <= ?", (row.lastrowid - LIMIT,))
 
