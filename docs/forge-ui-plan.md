@@ -232,8 +232,36 @@ Firefox (the viewer draws no kept line). Cove: answer 3.6 GB -> 718 MB, cold
 `Forge/SiteLines.lean` (C16-R-pyparse): `mochi forge site --lines` prints the
 answer's head (its `diffs` empty), then one line per landed change's diff
 (`siteLinesG_eq`), which put back are the answer (`siteJTH_split`);
-`site-inc --lines --cache-out FILE` writes the cache to FILE instead of printing
-it (`siteIncLinesG_eq`). `tools/forge_site.py` writes mochi's answer to a file
+The original `site-inc --lines` kept the JSON diff rows described by
+`siteIncLinesG_eq`. The non-lines JSON interface still uses that format.
+
+The page builder now passes a private binary cache to
+`site-inc --no-flags --lines --cache-out FILE`. The mapped renderer in
+`Mochi/Shell/ForgeSite.lean` reuses the index only if the log matches the
+previous prefix and the object prefix matches its stored checksum. A missing,
+old-format or damaged index starts a cold build. The file is replaced by
+rename after the complete pass. It is trusted local derived data, like the
+kept flags table. Keep it outside the public web root.
+
+* The suffix supplies new object offsets, metadata, writer lists and owners.
+  The head tree uses tree edits from the change summaries.
+* A file record depends on the inode, path and ordered main writers.
+  It stores blame, raw bytes and declaration syntax. Resolved rows also
+  depend on the ordered names and paths of each candidate group used by
+  that file. A declaration introduced elsewhere can change an old use.
+  Readers release the cache mapping after each 32 MiB window of records.
+* A diff depends on its immutable change and current paths of its file keys.
+  A landing's read and stale keys depend on the preceding main prefix.
+  Names and flags are rendered against the current snapshot.
+* `--assets-out DIR` writes raw files and blame JSON by inode and a
+  `histories` file. The streamed bundle then has an empty blame array.
+  The builder reinserts the encoded rows when writing `bundle.json`.
+  It keeps Pygments output in `FILE.hl`, keyed by path, content and lexer
+  version. The host needs no daemon checkout on this path.
+
+The standard line stream still contains the complete answer. A conflicted
+tree or document, or a request for flag replay without a matching table,
+uses the existing full site query. `tools/forge_site.py` writes mochi's answer to a file
 and reads it one line at a time, so Python never holds the whole answer; Mochi
 and kitty 1k sites byte-identical to before (cached and not). That file is about
 1 GB for a large project and TMPDIR on the server is a 63 GB RAM disk, so

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>me.kirancodes.mochi-build-worker</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/kirancodes/.local/bin/mochi-build-worker</string>
+    <string>serve</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/Users/kirancodes/.elan/bin:/Users/kirancodes/.local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+    <key>MOCHI_BUILD_PROFILE</key><string>/Users/kirancodes/.config/mochi/build-worker.json</string>
+  </dict>
+  <key>KeepAlive</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>ThrottleInterval</key><integer>10</integer>
+</dict>
+</plist>

@@ -1,0 +1,15 @@
+[Unit]
+Description=Mochi Lake worker
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/mochi/build-worker.env
+ExecStart=%h/.local/bin/mochi-build-worker serve
+Restart=on-failure
+RestartSec=10
+Nice=10
+UMask=0077
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

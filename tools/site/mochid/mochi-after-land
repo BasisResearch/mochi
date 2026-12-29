@@ -13,8 +13,8 @@
 # projects take turns (flock). The GitHub mirror is secondary and runs on its own timer
 # (mochi-github-sync). The site is built from a snapshot of the store (mochi-project-env),
 # because the mochid daemon holds the store lock while it runs; repeats while the log keeps
-# changing, so the last landing is never missed. Raws and histories come from the project's
-# mochid when it is at the snapshot's state (forge_site.py --daemon), not a second and third load.
+# changing, so the last landing is never missed. The cached renderer produces raws and
+# histories from that snapshot in the same pass.
 set -u
 . "${MOCHI_BIN_DIR:-/srv/mochid/bin}/mochi-project-env"
 project "${1:-mochi}" || exit 1
@@ -47,7 +47,7 @@ mkdir -p "$CDIR" 2>/dev/null || true
 CAP=-1; [ "$NAME" = mochi ] || CAP=500
 # a big imported history is built from the store's mapped tables (forge_site.py --disk,
 # `mochi forge site-disk`, C16-R-disk): Cove under 1 GB, where loading the store needs 20 GB.
-# mochi keeps its diff cache (site-inc), which recomputes only new changes
+# mochi uses the mapped site-inc cache and gets its raw bytes in that pass
 DISK=; [ "$NAME" = mochi ] || DISK="--disk $NAME"
 stamp() { stat -c '%s %Y' "$STORE/.mochi/log"; }
 exec 9>>"$WWW/.site-lock"; flock 9
@@ -61,25 +61,15 @@ while :; do
     n=0; while [ "$STORE/.mochi-flags" -ot "$STORE/.mochi/log" ] && [ $n -lt 20 ]; do sleep 1; n=$((n + 1)); done
   fi
   S=$(mktemp -d); snapshot "$S"
-  # C31-R-forge-raws-memory: the raw file bytes come from a NUMBERED CHECKOUT, not from
-  # `mochi forge raws`. That query encodes every byte of every live file as its own list
-  # element and holds the whole tree at once: measured on a clone of the live store, 39.9
-  # MB across 4,412 files peaks at 12,055 MB, against 64 MB and 645 ms to read the same
-  # bytes off a checkout -- 188x. The `--daemon` route was meant to avoid the local load
-  # and does not: on this box `forge:raws` is refused at the 120 s read cap, so the build
-  # fell back to the local path on EVERY landing (12 min CPU, 14 G peak per rebuild).
-  # forge_site.py falls back to `forge raws` unless the directory holds EVERY live path,
-  # so the checkout has to be of the same tree the bundle describes: main's joined live
-  # state, which is `viewws`, not one numbered head. While kensa's main was forked, `--base
-  # 657` held 1,876 of the 2,077 files the daemon called live, the fallback ran on every
-  # landing at 19,928 MB, and the unit's 16 G cap killed it (2026-12-26). `headws` is the
-  # fallback for a daemon too old to serve a view; it is right whenever main is not forked.
+  # site-inc writes raw bytes directly from the same documents as the
+  # blames. Only uncached builds still need a checkout from the daemon.
   RAWFROM=
   RT=$(mktemp -d)
-  # a failed viewws can leave ws/raws behind, which would fail headws on the same name
-  if ! viewws "$RT" raws; then rm -rf "$RT"; RT=$(mktemp -d); headws "$RT" raws; fi
-  if [ -d "$RT/ws/raws" ]; then RAWFROM="--raw-from $NAME=$RT/ws/raws"; else
-    echo "mochi-after-land $NAME: no checkout for raw bytes; forge_site.py will read them from \`forge raws\`" >&2
+  if [ -z "$CACHE" ] || [ -n "$DISK" ]; then
+    if ! viewws "$RT" raws; then rm -rf "$RT"; RT=$(mktemp -d); headws "$RT" raws; fi
+    if [ -d "$RT/ws/raws" ]; then RAWFROM="--raw-from $NAME=$RT/ws/raws"; else
+      echo "mochi-after-land $NAME: no checkout for raw bytes; using forge raws" >&2
+    fi
   fi
   # the index lists every project in registry order: this one built, the others from their summaries
   # Only PUBLIC projects are named on the index: a private project's existence is not

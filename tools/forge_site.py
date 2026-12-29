@@ -8,7 +8,8 @@ lines with a real lexer (tools/forge_hl.py), and splits the answers into the
 files the page fetches as it needs them. It computes no fact of its own, and
 neither does the page.
 
-Per project it runs three queries, each one load of the store:
+With --cache a single mapped pass returns the site, histories and raw
+files. Without a cache there are three forge queries per project:
 
     mochi forge site       changes, files, conflicts, blame, the tree, what
                            each change edited, landings with their flags,
@@ -57,8 +58,8 @@ Usage:
                        raws` unless DIR holds every live path
     --daemon NAME=URL  read raws and histories from a project's running mochid (URL without
                        /api) when it is at the snapshot's state; otherwise from `mochi forge`
-    --cache NAME=FILE  keep each landed change's diff lines in FILE between builds
-                       (`mochi forge site-inc`): a build recomputes only new changes' diffs
+    --cache NAME=FILE  reuse mapped change, diff, file and read records across builds
+                       (`mochi forge site-inc`), with lexer results at FILE.hl
     --no-blame         no blame files: no file view, no line search
     --no-raw           no raw files: a README's images will not load
     --sorry NAME=FILE  Lean's own report of the project's declarations that depend on
@@ -84,7 +85,11 @@ it the files are plain and this script says so.
 """
 import atexit
 import contextlib
+import hashlib
 import json
+import shutil
+import sqlite3
+from pathlib import Path
 import os
 import signal
 import urllib.request
@@ -135,7 +140,10 @@ def _drop_tmp(path):
     """Remove one answer file and stop tracking it."""
     _HELD.discard(path)
     try:
-        os.remove(path)
+        if path.endswith(".assets"):
+            shutil.rmtree(path)
+        else:
+            os.remove(path)
     except FileNotFoundError:
         pass
 
@@ -332,22 +340,32 @@ class Diffs:
         self.path = path
         self.keep = None                     # the change ids to write, or None for all
         self.ids = []
-        with open(path, encoding="utf-8") as f:
-            f.readline()                     # the head
+        with open(path, "rb") as f:
+            f.readline()
             for line in f:
-                self.ids.append(str(json.loads(line)["change"]))
+                self.ids.append(self.change_id(line))
+
+    @staticmethod
+    def change_id(line):
+        # Forge.Site emits the numeric change first. Avoid decoding the
+        # entire diff (sometimes tens of MB) to find its filename.
+        m = re.match(rb'\{"change":([0-9]+),', line)
+        return m[1].decode() if m else str(json.loads(line)["change"])
 
     def __len__(self):
         return len(self.ids) if self.keep is None else len(self.keep)
 
-    def items(self):
-        with open(self.path, encoding="utf-8") as f:
+    def encoded(self):
+        with open(self.path, "rb") as f:
             f.readline()
             for line in f:
-                d = json.loads(line)
-                cid = str(d["change"])
+                cid = self.change_id(line)
                 if self.keep is None or cid in self.keep:
-                    yield cid, d
+                    yield cid, line.rstrip(b"\n")
+
+    def items(self):
+        for cid, line in self.encoded():
+            yield cid, json.loads(line)
 
 
 def site_answer(repo, flags, cache, tmp, disk=False):
@@ -365,10 +383,11 @@ def site_answer(repo, flags, cache, tmp, disk=False):
     if cache is not None and not disk:
         if os.path.exists(cache):
             q += ["--cache", os.path.abspath(cache)]
-        # mochi writes the next build's cache itself (`Forge/SiteLines.lean`), through cache.tmp
-        q += ["--cache-out", os.path.abspath(cache)]
+        q += ["--cache-out", os.path.abspath(cache), "--assets-out", os.path.abspath(tmp + ".assets")]
     with open(tmp, "wb") as out:
         r = run_mochi(["forge", *q], cwd=repo, stdout=out, stderr=subprocess.PIPE)
+    if r.stderr:
+        print(r.stderr.decode(errors="replace").rstrip(), file=sys.stderr)
     if r.returncode != 0:
         return None, r.returncode
     with open(tmp, encoding="utf-8") as f:
@@ -388,11 +407,16 @@ def gather(repo, name, change_cap=-1, keep_blame=True, keep_raw=True, daemon=Non
     `got` is in memory and outlives it."""
     tmp = os.path.join(TMPDIR, f"site-{os.getpid()}-{name}.jsonl")
     _hold_tmp(tmp)
+    if cache is not None:
+        os.mkdir(tmp + ".assets", 0o700)
+        _hold_tmp(tmp + ".assets")
     try:
         yield _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache,
                       replay, disk, raw_tree)
     finally:
         _drop_tmp(tmp)
+        if cache is not None:
+            _drop_tmp(tmp + ".assets")
 
 
 def _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache, replay, disk,
@@ -424,16 +448,31 @@ def _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache, re
     b = s["bundle"]
     # every path's full history (`histories-path`, C16-R-follow): a file deleted and created
     # again at a path keeps its earlier changes
-    served = daemon_reads(daemon, b["changes"], ["raws", "histories-path"]) if daemon else None
-    if daemon and served is None:
+    assets = Path(tmp + ".assets")
+    split_assets = cache is not None and (assets / "histories").is_file()
+    # The mapped renderer has the exact documents for this snapshot.
+    # Never request raws from the daemon when using those or a checkout.
+    qs = ["histories-path"] if raw_tree or not keep_raw else ["raws", "histories-path"]
+    served = daemon_reads(daemon, b["changes"], qs) if daemon and not split_assets else None
+    if daemon and not split_assets and served is None:
         notes.append(f"{daemon}: not at the snapshot's state or not reachable; raws and histories read locally")
-    ask = (lambda q: served[q]) if served else (lambda q: forge(repo, q))
+
+    def ask(q):
+        return served[q] if served and q in served else forge(repo, q)
+
     blame = {x["path"]: x for x in b["blames"]}
+    if split_assets and keep_blame:
+        for f in b["files"]:
+            path = path_str(f["path"])
+            row = (assets / (str(f["inode"]) + ".json")).read_bytes()
+            blame[path] = json.loads(row) if path in README_NAMES else row
     if not keep_blame:
         notes.append("--no-blame: no file view and no line search")
         blame = {}
     raw = {}
-    if keep_raw:
+    if keep_raw and split_assets:
+        raw = {path_str(f["path"]): (assets / str(f["inode"])).read_bytes() for f in b["files"]}
+    elif keep_raw:
         # EXACTLY the paths `raws` returns bytes for: `filesOut` marks each file clean
         # (`FileInfo.clean`, i.e. `(src.doc f).isSome`) and `raws` gives `None` for the
         # rest, so a conflicted file must not pick up a checkout's first side here.
@@ -457,8 +496,8 @@ def _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache, re
     # with --disk and no daemon at the snapshot's state, from the mapped tables too
     # (`histories-path-disk`: the same bytes, C16-R-disk S3)
     hq = "histories-path-disk" if disk and not served else "histories-path"
-    histories = {path_str(h["path"]): h["changes"]
-                 for h in (served["histories-path"] if served else forge(repo, hq))["histories"]}
+    history = json.loads((assets / "histories").read_bytes()) if split_assets else ask(hq)
+    histories = {path_str(h["path"]): h["changes"] for h in history["histories"]}
 
     # what each change edited, one file each
     diffs = Diffs(tmp)
@@ -499,7 +538,7 @@ def _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache, re
         "outlineCount": {p: len(rows) for p, rows in outline.items()},
         "sizes": {p: len(nums) for p, nums in raw.items()},
     }
-    return {"page": page, "notes": notes, "desc": readme_desc(blame),
+    return {"page": page, "notes": notes, "cache": cache if split_assets else None, "desc": readme_desc(blame),
             "bundle": b if keep_blame else None, "blame": blame, "raw": raw,
             "diffs": diffs, "reads": reads, "outline": outline}
 
@@ -533,8 +572,8 @@ def apply_sorries(got, report):
 
 def write_json(dest, value):
     os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
-    with open(dest, "w", encoding="utf-8") as f:
-        json.dump(value, f, ensure_ascii=False, separators=(",", ":"))
+    with open(dest, "wb") as f:
+        f.write(encoded(value))
     return os.path.getsize(dest)
 
 
@@ -625,36 +664,90 @@ def agents_of(cs):
     return sorted({c["agent"] for c in cs if c.get("agent") and c.get("landed")})
 
 
+def encoded(value):
+    if isinstance(value, bytes):
+        return value
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+def write_bundle(dest, bundle, blame):
+    # Use the renderer's already encoded hunks for the download too.
+    with open(dest, "wb") as f:
+        f.write(b"{")
+        for i, (key, value) in enumerate(bundle.items()):
+            if i:
+                f.write(b",")
+            f.write(encoded(key) + b":")
+            if key == "blames":
+                f.write(b"[")
+                for j, row in enumerate(blame.values()):
+                    if j:
+                        f.write(b",")
+                    f.write(encoded(row))
+                f.write(b"]")
+            else:
+                f.write(encoded(value))
+        f.write(b"}")
+        return f.tell()
+
+
+@contextlib.contextmanager
+def colours(cache):
+    """Memoize lexer output by path, bytes and highlighter version."""
+    if not cache or not forge_hl.HAVE_PYGMENTS:
+        yield None
+        return
+    import pygments
+    version = hashlib.sha256(Path(forge_hl.__file__).read_bytes() + pygments.__version__.encode()).digest()
+    with contextlib.closing(sqlite3.connect(cache + ".hl")) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS hl(path PRIMARY KEY, digest, answer)")
+        db.execute("CREATE TEMP TABLE live(path PRIMARY KEY)")
+        yield db, version
+        db.execute("DELETE FROM hl WHERE path NOT IN (SELECT path FROM live)")
+
+
+def highlight(path, data, memo):
+    if memo:
+        db, version = memo
+        db.execute("INSERT INTO live VALUES (?)", (path,))
+        digest = hashlib.sha256(version + data).digest()
+        row = db.execute("SELECT answer FROM hl WHERE path=? AND digest=?", (path, digest)).fetchone()
+        if row:
+            return row[0]
+    lines = forge_hl.tokenize(path, data)
+    fenced = forge_hl.fences(data) if MARKDOWN.search(path) else {}
+    answer = None
+    if lines is not None or fenced:
+        answer = encoded({"lines": lines, **({"fences": fenced} if fenced else {})})
+    if memo:
+        db.execute("INSERT OR REPLACE INTO hl VALUES(?,?,?)", (path, digest, answer))
+    return answer
+
+
 def write_files(out_dir, got):
     """The files the page fetches: blame, colours, outlines, change edits, raw
     bytes, the whole bundle, and part/ (`split`), whose embedded half is stats["page"]."""
     stats = {"raw": 0, "hl": 0, "plain": 0, "bundle": 0, "coloured": []}
-    for path, nums in got["raw"].items():
-        # `forge raws` gives a list of byte values; a checkout gives the bytes themselves.
-        data = nums if isinstance(nums, (bytes, bytearray)) else bytes(nums)
-        stats["raw"] += write_bytes(os.path.join(out_dir, "raw", path), data)
-        lines = forge_hl.tokenize(path, data)
-        # a Markdown file also carries its fenced code blocks, coloured by the
-        # language each one names, for the rendered view
-        fenced = forge_hl.fences(data) if MARKDOWN.search(path) else {}
-        if lines is None and not fenced:
-            stats["plain"] += 1
-        else:
-            stats["coloured"].append(path)
-            answer = {"lines": lines}
-            if fenced:
-                answer["fences"] = fenced
-            stats["hl"] += write_json(os.path.join(out_dir, "hl", path + ".json"), answer)
+    with colours(got.get("cache")) as memo:
+        for path, nums in got["raw"].items():
+            data = bytes(nums)
+            stats["raw"] += write_bytes(os.path.join(out_dir, "raw", path), data)
+            answer = highlight(path, data, memo)
+            if answer is None:
+                stats["plain"] += 1
+            else:
+                stats["coloured"].append(path)
+                stats["hl"] += write_bytes(os.path.join(out_dir, "hl", path + ".json"), answer)
     for path, answer in got["blame"].items():
         write_json(os.path.join(out_dir, "blame", path + ".json"), answer)
     for path, rows in got["outline"].items():
         write_json(os.path.join(out_dir, "outline", path + ".json"), {"decls": rows})
-    for cid, answer in got["diffs"].items():
+    for cid, answer in got["diffs"].encoded():
         write_json(os.path.join(out_dir, "change", cid + ".json"), answer)
     for cid, paths in got["reads"].items():
         write_json(os.path.join(out_dir, "reads", cid + ".json"), {"reads": paths})
     if got["bundle"] is not None:
-        stats["bundle"] = write_json(os.path.join(out_dir, "bundle.json"), got["bundle"])
+        stats["bundle"] = write_bundle(os.path.join(out_dir, "bundle.json"), got["bundle"], got["blame"])
     stats["page"], parts = split(got["page"], stats["coloured"])
     for name, value in parts.items():
         write_json(os.path.join(out_dir, "part", name + ".json"), value)

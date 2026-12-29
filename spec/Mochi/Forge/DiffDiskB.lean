@@ -390,9 +390,9 @@ theorem rowsH_eq (o : CObj) (p : Path) (s : CS) :
   rw [hunkUp_eq, labelsOf_lab1, ← labA_eq]
   simp
 
-/-- `filePB` with the file's rows as hunks. -/
-def filePH (V : DiskV) (inP : ChangeId → Bool) (gr : ChangeId → Option Mochi.Remote.Flat.Groups) (capP : Nat)
-    (o : CObj) (e : Change R) (s : PCache × List (Nat × List (Nat × LineKind))) (k : Path) :
+/-- Each file only needs its own line ops from the change being displayed. -/
+def fileWithOps (V : DiskV) (inP : ChangeId → Bool) (gr : ChangeId → Option Mochi.Remote.Flat.Groups) (capP : Nat)
+    (o : CObj) (ops : Path → List Lines.Op) (s : PCache × List (Nat × List (Nat × LineKind))) (k : Path) :
     PCache × List (Nat × List (Nat × LineKind)) :=
   match k with
   | ["f", n] => match n.toNat? with
@@ -401,10 +401,19 @@ def filePH (V : DiskV) (inP : ChangeId → Bool) (gr : ChangeId → Option Mochi
       let r := placeK gr capP s.1 (fileKey f) W
       (r.2, match r.1 with
         | some t =>
-          (f, hunkA 3 (labA (lab1 (insSet e (fileKey f)) (delSet e (fileKey f))) t.c)) :: s.2
+          let ls := ops (fileKey f)
+          let ins := (ls.filterMap fun x => if isIns x then some x.id else none).foldl (·.insert ·) ({} : Std.HashSet Nat)
+          let del := (ls.filterMap fun x => match x.raw with | .del n => some n | _ => none).foldl (·.insert ·) ({} : Std.HashSet Nat)
+          (f, hunkA 3 (labA (lab1 ins del) t.c)) :: s.2
         | none => s.2)
     | none => s
   | _ => s
+
+/-- `filePB` with the file's rows as hunks. -/
+def filePH (V : DiskV) (inP : ChangeId → Bool) (gr : ChangeId → Option Mochi.Remote.Flat.Groups) (capP : Nat)
+    (o : CObj) (e : Change R) (s : PCache × List (Nat × List (Nat × LineKind))) (k : Path) :
+    PCache × List (Nat × List (Nat × LineKind)) :=
+  fileWithOps V inP gr capP o (lopsAt e) s k
 
 theorem filePH_fold (V : DiskV) (inP : ChangeId → Bool) (gr : ChangeId → Option Mochi.Remote.Flat.Groups)
     (capP : Nat) (o : CObj) : ∀ (ks : List Path) (pc : PCache) (acc acc' : List (Nat × List (Nat × LineKind))),
@@ -418,7 +427,7 @@ theorem filePH_fold (V : DiskV) (inP : ChangeId → Bool) (gr : ChangeId → Opt
     have step : (filePH V inP gr capP o (expandT o) (pc, acc') k).1 = (filePB V inP gr capP o (pc, acc) k).1 ∧
         (filePH V inP gr capP o (expandT o) (pc, acc') k).2 =
           (filePB V inP gr capP o (pc, acc) k).2.map (fun x => (x.1, hunkF 3 x.2)) := by
-      unfold filePH filePB
+      unfold filePH fileWithOps filePB
       split
       · rename_i n
         cases hn : n.toNat? with
@@ -429,7 +438,7 @@ theorem filePH_fold (V : DiskV) (inP : ChangeId → Bool) (gr : ChangeId → Opt
           obtain ⟨r1, r2⟩ := r
           cases r1 with
           | none => simp [h]
-          | some t => simp [h, rowsH_eq]
+          | some t => simp [h]; exact rowsH_eq o (fileKey f) t.c
       · first | (split <;> simp_all) | simp_all
     obtain ⟨s1, s2⟩ := step
     have := filePH_fold V inP gr capP o ks (filePB V inP gr capP o (pc, acc) k).1
@@ -443,14 +452,20 @@ def filesDPH (V : DiskV) (inP : ChangeId → Bool) (gr : ChangeId → Option Moc
     (pc : PCache) (o : CObj) : PCache × DiffL :=
   -- the page's change expanded once, not once per file
   let e : Change R := expandT o
-  let r := (Agent.keys e).foldl (filePH V inP gr capP o e) (pc, [])
+  -- A large import used to filter every edit twice for each file.
+  let groups := groupF e
+  let r := (Agent.keys e).foldl (fileWithOps V inP gr capP o (fun p => groups.getD p [])) (pc, [])
   (r.1, r.2.reverse)
 
 theorem filesDPH_eq (V : DiskV) (inP : ChangeId → Bool) (gr : ChangeId → Option Mochi.Remote.Flat.Groups)
     (capP : Nat) (pc : PCache) (o : CObj) :
     filesDPH V inP gr capP pc o = ((filesDPB V inP gr capP pc o).1, hunkRowsF 3 (filesDPB V inP gr capP pc o).2) := by
   obtain ⟨h1, h2⟩ := filePH_fold V inP gr capP o (Agent.keys (expandT o : Change R)) pc [] [] rfl
+  have ops : (fun p => (groupF (expandT o : Change R)).getD p []) =
+      lopsAt (expandT o : Change R) := funext (groupF_get _)
   unfold filesDPH filesDPB hunkRowsF
+  simp only [ops]
+  unfold filePH at h1 h2
   simp only [h1, h2, List.map_reverse]
 
 /-- `stepP` with each file's rows as hunks in two passes. -/

@@ -37,6 +37,7 @@ import Mochi.Forge.HeadDiskRun
 import Mochi.Forge.HistDisk
 import Mochi.Forge.RestDisk
 import Mochi.Forge.LandDisk
+import Mochi.Shell.ForgeSite
 import Mochi.Forge.DiffDiskB
 import Mochi.Forge.PrepP
 import Mochi.Disk.MirrorCli
@@ -434,17 +435,19 @@ store's files a key at a time (`Forge.HeadRun`), never loading the store: what i
 `site-disk --no-flags --lines` (S4): all of `site --no-flags --lines`, the head line from
 `Forge.HeadRun.headAll` (`headAll_line`) and then each landed change's diff as `diffs-disk` prints
 them, with the live files' paths from the head tree (`diffsM_eq`). -/
-def headDiskM (hist : Bool) (site : Bool := false) (noFlags : Bool := true) : IO UInt32 := do
+def headDiskM (hist : Bool) (site : Bool := false) (noFlags : Bool := true)
+    (cache : ForgeSite.Cache := ForgeSite.empty) (assets : Option System.FilePath := none) : IO UInt32 := do
+  let start ← IO.monoMsNow
   let err (m : String) : IO UInt32 := do (← IO.getStderr).putStr s!"error: {m}\n"; return 1
   unless ← pathExistsR mochiDir do return ← err "no .mochi here (run `mochi init`)"
   let objF : System.FilePath := System.FilePath.mk mochiDir / "objects"
   let tmp ← IO.FS.createTempDir
-  let prepIO : IO (Option (Mochi.Forge.Site.Prep × Nat)) := do
+  let prepIO : IO (Option (ForgeSite.Setup × Nat)) := do
     let lb ← IO.FS.readBinFile (System.FilePath.mk mochiDir / "log")
     let ob ← IO.FS.readBinFile objF
-    -- `prepP` is `prep` with its hashing and decoding in parts side by side (`Forge.Site.prepP_eq`)
     let np := ((← IO.getEnv "MOCHI_DISK_PREP").bind String.toNat?).getD 8
-    let P := Mochi.Forge.Site.prepP np ob lb
+    let setup ← ForgeSite.prepare cache np ob lb
+    let P := setup.P
     let sp := Mochi.Disk.spanRows 0 P.deps
     let fd := Mochi.Disk.flatDeps P.deps
     let ok := Mochi.Forge.Site.fitsB (Mochi.Disk.ixCells P.ix) && decide ((Mochi.Disk.ixCells P.ix).length < 256 ^ 8) &&
@@ -454,8 +457,11 @@ def headDiskM (hist : Bool) (site : Bool := false) (noFlags : Bool := true) : IO
     IO.FS.writeBinFile (tmp / "ix") (Mochi.Disk.encIx P.ix)
     IO.FS.writeBinFile (tmp / "dx") (Mochi.Disk.encIx sp)
     IO.FS.writeBinFile (tmp / "ex") (Mochi.Disk.encTM Mochi.Disk.tabMagic fd)
-    return some (P, ob.size)
-  let some (P, osz) ← prepIO | do IO.FS.removeDirAll tmp; err "a table cell does not fit in 64 bits"
+    return some (setup, ob.size)
+  let some (setup, osz) ← prepIO | do IO.FS.removeDirAll tmp; err "a table cell does not fit in 64 bits"
+  let P := setup.P
+  let cache := setup.cache
+  ForgeSite.mark s!"{setup.added}/{P.ix.length} objects" start
   let om ← Mochi.Disk.Mmap.open objF.toString
   let xm ← Mochi.Disk.Mmap.open (tmp / "ix").toString
   let dx ← Mochi.Disk.Mmap.open (tmp / "dx").toString
@@ -474,11 +480,12 @@ def headDiskM (hist : Bool) (site : Bool := false) (noFlags : Bool := true) : IO
   let errS ← IO.getStderr
   errS.putStr s!"head-disk: ancestry {(← IO.monoMsNow) - t0} ms\n"
   let V := Mochi.Forge.Site.diskV om xm dx ex P.W P.own.rows
-  let X := Mochi.Forge.HeadRun.headInD get L (Mochi.Disk.depsAtM dx ex) P.main (P.W.toList.map (·.1))
+  let small := {H with get := fun i => setup.summaries[i]?}
+  let X := Mochi.Forge.HeadRun.headInD small.get L (Mochi.Disk.depsAtM dx ex) P.main (P.W.toList.map (·.1))
   if hist then
     -- `Forge.HeadRun.histPD`: `histories-path`'s answer (`HeadRun.histDisk_eq`)
     let out ← IO.getStdout
-    out.putStr (Mochi.Forge.HeadRun.histPD H X)
+    out.putStr (Mochi.Forge.HeadRun.histPD small X)
     out.flush
     errS.putStr s!"histories-path-disk: done {(← IO.monoMsNow) - t0} ms\n"
     return 0
@@ -495,15 +502,14 @@ def headDiskM (hist : Bool) (site : Bool := false) (noFlags : Bool := true) : IO
       | some rows => pure (some (Mochi.Forge.Site.landT P.main rows))
       | none =>
         if noFlags then pure none
-        else return ← err "no kept flags table for this store (.mochi-flags); use --no-flags"
-    let T := Mochi.Forge.HeadTree.treeDB H.get H.pb (Mochi.Forge.HeadRun.mainW H [])
-    let pm := ((Mochi.Impl.TreeK.flatten ⟨T⟩).map (Mochi.Impl.liveFiles T)).map Mochi.Forge.Site.pathMap
-    -- `Forge.HeadRun.headAll`: the head line, its landings from `tlD` (`HeadRun.siteDisk_head`)
-    let some line := Mochi.Forge.HeadRun.headAll H V X cap capT (Mochi.Forge.HeadRun.tlD H T pm fl)
-      | return ← err "a live file is conflicted, and site-disk does not print conflicted files' sides; use `mochi forge site`"
+        else return 3
+    let T := Mochi.Forge.HeadTree.treeDB small.get H.pb (Mochi.Forge.HeadRun.mainW H [])
+    let some tree := Mochi.Impl.TreeK.flatten ⟨T⟩ | return 3
+    let fs := Mochi.Impl.liveFiles T tree
+    let pm := some (Mochi.Forge.Site.pathMap fs)
+    ForgeSite.mark "tree" start
+    unless ← ForgeSite.head cache H small V X cap capT fl T fs assets start do return 3
     let out ← IO.getStdout
-    out.putStr line
-    errS.putStr s!"site-disk: head line {(← IO.monoMsNow) - t0} ms\n"
     -- the diffs, as `diffs-disk` prints them (`Forge.Site.diffsM_eq`, `diffsDC_eq`), with the live
     -- files' paths from the head tree (`Forge.HeadRun.files_treeH`: `Repo.files`)
     let capP := ((← IO.getEnv "MOCHI_DISK_FILES").bind String.toNat?).getD 4000
@@ -514,15 +520,24 @@ def headDiskM (hist : Bool) (site : Bool := false) (noFlags : Bool := true) : IO
     -- The main changes are cut into `MOCHI_DISK_JOBS` parts (`cutN_flatten`), each written by its
     -- own worker from empty caches to a file, and the files copied out in the parts' order: the
     -- pages are the whole pass's (`Forge.Site.diffsDCP_split`).
-    let jobs := ((← IO.getEnv "MOCHI_DISK_JOBS").bind String.toNat?).getD 1
+    let requested ← IO.getEnv "MOCHI_DISK_JOBS"
+    let jobs := if cache.enabled then 1 else (requested.bind String.toNat?).getD 1
+    let missing ← IO.mkRef 0
     let part (l : List Mochi.ChangeId) (h : IO.FS.Stream) : IO Unit := do
       let mut c : Mochi.Forge.Site.CacheS × Std.HashMap Mochi.ChangeId (Std.HashMap Nat ByteArray) :=
         (⟨{}, {}, 0, {}⟩, {})
       for i in l do
-        let r := Mochi.Forge.Site.stepG V H.pb pm cap capT capP c i
-        c := r.1
-        if let some j := r.2 then
-          h.write (Mochi.Forge.Site.lineSF j).toUTF8
+        let key := ForgeSite.diffKey small.get pm i
+        let line ← match ← cache.get key with
+          | some b => pure b
+          | none =>
+            let r := Mochi.Forge.Site.stepG V H.pb pm cap capT capP c i
+            c := r.1
+            let some j := r.2 | throw (IO.userError "missing forge change")
+            if jobs ≤ 1 then missing.modify (· + 1)
+            pure (Mochi.Forge.Site.lineSF j).toUTF8
+        cache.put key line
+        h.write line
     let parts := Mochi.Forge.Site.cutN (max jobs 1) (L.filter isMain)
     if parts.length ≤ 1 then
       part (L.filter isMain) out
@@ -544,7 +559,8 @@ def headDiskM (hist : Bool) (site : Bool := false) (noFlags : Bool := true) : IO
       finally
         IO.FS.removeDirAll dir
     out.flush
-    errS.putStr s!"site-disk: done {(← IO.monoMsNow) - t0} ms\n"
+    let count ← missing.get
+    ForgeSite.mark (if jobs ≤ 1 then s!"{count} diffs" else "diffs") start
     return 0
   -- `Forge.HeadRun.headStrD`: the start of `site --lines`' head line (`HeadRun.headDisk_prefix`, with
   -- `prepB_eq`; its one open hypothesis is C27-S3's `headFold_eq` at line keys)
@@ -595,10 +611,18 @@ def forge (qs : List String) : IO UInt32 := do
         | r => r
       (r.1, r.2.filterMap fun a => match a with | .act x => some x | _ => none)
     return ← runStoreT text
-  -- `mochi forge site [--no-flags] --lines` (C16-R-pyparse): the answer's head (diffs empty), then one
-  -- line per landed change's diff (`Forge.Site.siteLinesG_eq`; `siteJTH_split`: together the answer),
-  -- so a reader never holds the whole answer
-  if qs == ["site", "--lines"] || qs == ["site", "--no-flags", "--lines"] then
+  let opt := fun (name : String) => (qs.dropWhile (· != name))[1]?
+  let incLines := qs.head? == some "site-inc" && qs.contains "--lines"
+  if incLines then
+    let some dest := opt "--cache-out" | do
+      (← IO.getStderr).putStr "error: site-inc --lines needs --cache-out FILE\n"; return 2
+    let assets := (opt "--assets-out").map System.FilePath.mk
+    -- The mapped answer needs a clean tree and either kept flags or --no-flags.
+    -- Leave the existing site query responsible for conflict sides and replay.
+    let rc ← ForgeSite.withCache (opt "--cache") dest fun cache =>
+      headDiskM false true (qs.contains "--no-flags") cache assets
+    if rc != 3 then return rc
+  if incLines || qs == ["site", "--lines"] || qs == ["site", "--no-flags", "--lines"] then
     let kept ← readKept
     let serve := Mochi.Forge.Site.siteLinesG (Mochi.Forge.Site.hunkRowsF 3) (qs.contains "--no-flags") kept
     unless ← pathExistsR mochiDir do
@@ -629,6 +653,7 @@ def forge (qs : List String) : IO UInt32 := do
         | r => r
       (r.1, r.2.filterMap fun a => match a with | .act x => some x | _ => none)
     return ← runStoreT text
+  -- The non-lines JSON interface keeps the public cache described in SiteI.
   -- `mochi forge site-inc [--no-flags] [--cache FILE]` (C16-R-scale): the site answer and every
   -- landed change's diff lines (`{"site": .., "cache": ..}`), reusing FILE's lines (a previous
   -- answer's "cache") where `Forge.Site.checkB` shows they still hold (`siteIncJF_eq`, `serveSiteIncFB_eq`, `serveSiteIncFS_eq`)
@@ -648,25 +673,6 @@ def forge (qs : List String) : IO UInt32 := do
         else pure none
       | none => pure none
     let ck := (← readArr (inStore Mochi.Crash.headF)).toList
-    -- `--lines --cache-out OUT` (C16-R-pyparse): the site part as `site --lines` prints it, and the
-    -- cache written to OUT (through OUT.tmp, then renamed), not printed (`Forge.Site.siteIncLinesG_eq`)
-    if rest.contains "--lines" then
-      let some outF := (match rest.dropWhile (· != "--cache-out") with
-        | _ :: f :: _ => some f
-        | _ => none) | do
-        (← IO.getStderr).putStr "error: site-inc --lines needs --cache-out FILE\n"; return 2
-      let serve := Mochi.Forge.Site.siteIncLinesG (Mochi.Forge.Site.hunkRowsF 3) noFlags kept prev
-      let text : Bytes → Bytes → Option (List String × String) × List Action := fun co cl =>
-        let r := match serve ck cl none with
-          | (none, [.needObjects]) => serve ck cl (some co)
-          | r => r
-        (r.1, r.2.filterMap fun a => match a with | .act x => some x | _ => none)
-      let out : List String × String → IO Unit := fun (ls, cache) => do
-        let tmp := outF ++ ".tmp"
-        IO.FS.writeBinFile tmp cache.toUTF8
-        IO.FS.rename tmp outF
-        writeLines ls
-      return ← runStoreW out text
     -- `siteIncTextG (hunkRowsF 3)`: the site part as hunks (`Forge.Site.siteIncTextG_eq`,
     -- `siteIncJFG_eq`); the cache keeps whole rows. Before (b):
     -- `siteIncTextF` is `siteIncTextT` (`Forge.Site.siteIncTextF_eq`), which is `siteIncTextD`
@@ -3907,7 +3913,7 @@ private def reportTiming (args : List String) (elapsed : Nat) (code : UInt32) : 
     | cmd :: _ =>
         if ["init","snapshot","land","refresh","resolve","conflicts","diff","log","history",
             "blame","show","search","status","pull","mirror","build-cache","obligations",
-            "claim","release","upgrade","merge","checkout","branch","push","clone"].contains cmd
+            "claim","release","upgrade","merge","checkout","branch","push","clone","forge"].contains cmd
         then cmd else "other"
     | [] => "other"
   if args.head? == some "version" || args.head? == some "--version" then return
