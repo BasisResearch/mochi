@@ -47,6 +47,76 @@ def meaning_ok(verdict):
     return set(meaning) <= certified_names(verdict)
 
 
+def certify_causes(facts, build, verdict, env, root):
+    """Fill in POLICY-A certificates for a `tree-check` verdict, in place.
+
+    Kiran 2026-12-28 "certify by cause" and 2026-12-29 "conditional certify" are
+    implemented in `mochi-statement-check`, which is what judges a LANDED head.
+    The merge path judges a JOINED TREE, and it gets its verdict by running
+    `leanfacts tree-check` here -- and tree-check never emits
+    `meaning_certified`, because certification is a separate step that asks the
+    real environment. So `meaning_ok` saw a non-empty `meaning_changed` with no
+    certificates and refused every certified refinement, which is how a join of
+    a head carrying 725 certified meaning changes was refused while all five of
+    its `_stock` equalities verified.
+
+    Same rule as the landed path: certify the DEFINITIONS in each flagged
+    theorem's `meaning_causes` once each, and a theorem counts only when every
+    one of its causes does. A theorem with no recorded cause is never certified.
+
+    (The landed path keeps its own copy of this roll-up because
+    `mochi-statement-check` runs from a heredoc on the box with no importable
+    siblings. The two must stay in step; de-duplicating them needs the box's
+    install layout to change, which is not this change.)
+    """
+    meaning = verdict.get("meaning_changed") or []
+    if not meaning:
+        return verdict
+    causes = verdict.get("meaning_causes")
+    causes = causes if isinstance(causes, dict) else {}
+    wanted = sorted({d for t in meaning for d in causes.get(t) or ()})
+    if not wanted:
+        verdict["meaning_uncertified"] = [
+            dict(name=t, causes=[], reason="tree-check attributed no changed definition to it")
+            for t in meaning]
+        return verdict
+    # cwd is the TREE, not the repo root: elan picks the toolchain from the working
+    # directory, so running this from the root selects the default one and `certify`
+    # refuses with "asks for leanprover/lean4:v4.34.1 but is running against ...v4.29.1".
+    # Its own docstring warns about this and it cost one join run to rediscover.
+    done = subprocess.run([str(facts), "certify", ".", *wanted],
+                          cwd=str(build), env=env, capture_output=True, text=True)
+    try:
+        report = json.loads(done.stdout)
+    except ValueError:
+        why = "leanfacts certify did not answer (exit %d): %s" % (
+            done.returncode, (done.stderr or "").strip()[-200:])
+        verdict["meaning_uncertified"] = [dict(name=t, reason=why) for t in meaning]
+        return verdict
+    rows = {r.get("name"): r for r in report.get("certified") or [] if isinstance(r, dict)}
+    bad = {u.get("name"): u.get("reason") for u in report.get("uncertified") or []
+           if isinstance(u, dict)}
+    certified, uncertified = [], []
+    for t in meaning:
+        cs = list(causes.get(t) or ())
+        missing = [d for d in cs if d not in rows]
+        if cs and not missing:
+            certified.append(dict(name=t, causes=cs,
+                                  theorem=", ".join(rows[d].get("theorem") or "" for d in cs),
+                                  via=[rows[d] for d in cs]))
+        else:
+            uncertified.append(dict(
+                name=t, causes=cs,
+                reason="no changed definition was attributed to it" if not cs else
+                "these changed definitions have no proved equality to stock: "
+                + "; ".join("%s (%s)" % (d, bad.get(d, "not certified")) for d in missing)))
+    verdict["meaning_certified"] = certified
+    if uncertified:
+        verdict["meaning_uncertified"] = uncertified
+    verdict["meaning_definitions_certified"] = sorted(rows)
+    return verdict
+
+
 def clean(verdict):
     # `meaning_exact` stays required: it says the fingerprint fixpoint converged, and an
     # imprecise `meaning_changed` list is not one worth certifying against.
@@ -279,6 +349,12 @@ def main():
                     print(checked.stdout + checked.stderr, file=sys.stderr)
                     raise RuntimeError(f"joined-tree statement check failed ({checked.returncode}) from {number}; no publisher sent")
                 verdict = json.loads(checked.stdout)
+                # POLICY-A reaches the merge path too: a meaning change justified by a
+                # proved equality to stock counts as clean here exactly as it does for a
+                # landed head. The joined tree is already built above, so `certify` can
+                # ask the real environment about it.
+                certify_causes(facts, spec, verdict, env, root)
+                report.write_text(json.dumps(verdict, indent=1) + "\n")
                 if not clean(verdict):
                     raise RuntimeError(f"joined-tree check from {number} is not an exact empty delta; no publisher sent")
                 checks.append(dict(at=number, verdict=verdict))

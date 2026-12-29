@@ -1,0 +1,15 @@
+[
+ {
+  "group": "USE",
+  "id": "C31-R-land-holds-writer",
+  "title": "A landing that is planning held the only writer",
+  "owner": "usefulness",
+  "state": "active",
+  "dep": [],
+  "blocked_on": "",
+  "crit": true,
+  "detail": "Lead, 2026-12-29, top priority. On the footprint path only refresh planned outside the writer; a land or resolve planned while holding it (requests 434 and 488: 392 s and 506 s), and over 14 hours other writes waited about 1,000 s in total. Now a land or resolve takes a planning turn (one at a time, in arrival order), plans, and joins the writer's queue only with a finished plan, which is accepted when main is still the generation it was planned on. When main has moved it is planned ahead once more; only a second move makes the writer plan it, as before. Mochid.lean only. Lands still wait for each other and planning is no faster. Gate: tools/fuzz/regress/land_plans_off_writer.sh (2228 fails it).",
+  "done_when": "Deployed, and the journal shows no write queued behind a planning land.",
+  "ord": 200009
+ }
+]

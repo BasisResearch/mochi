@@ -82,6 +82,7 @@ import Mochi.Fields.ResolvePlan
 import Mochi.Remote.ResolveRetry
 import Mochi.Shell.Tool
 import Mochi.Shell.Telemetry
+import Mochi.Shell.Help
 
 /-!
 # The `mochi` executable: the I/O shell
@@ -1542,17 +1543,6 @@ def projectIdOf (url : String) (limit : Array String := #[]) : IO (Option String
     return some t
   | .error _ => return none
 
-/-- C31-R-stale-base-tree: `main`'s head number, from one cheap read (`URL/api/cli/log-all/1`,
-about 20 ms on this fleet). Used to decide whether a land needs a refresh first, so a workspace
-already at head pays only this read and never the refresh. `none` when the server does not
-answer or the reply does not start with a number, and `none` always means "do not interfere". -/
-def headNumberOf (url : String) (limit : Array String := #[]) : IO (Option Nat) := do
-  match ← forgeGet s!"{url}/api/cli/log-all/1" limit with
-  | .ok b =>
-    let t := ((String.fromUTF8? b).getD "").trimAscii.toString
-    pure ((t.splitOn " ").head?.bind String.toNat?)
-  | .error _ => pure none
-
 /-- The CLI read endpoints can return arbitrary file bytes. Keep stdout binary;
 curl's negotiated HTTP content decoding does not change the response body. -/
 def forgeGetB (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) :=
@@ -1709,24 +1699,48 @@ def refusedOld (url : String) (b : ByteArray) : IO (Option UInt32) := do
   | .error e => err.putStr s!"error: the upgrade failed: {e}\n"; return some 1
   | .ok exe => rerun.set (some exe); return some 1
 
-def joinedServer (url : String) : IO Bool := do
+/-- Why a merge may not be published to `url`, read off its answer to `/api/checked-merge`:
+curl's exit code and error, the HTTP status and the body. `none`: the server enforces the
+joined-tree gate. A daemon too old to know the path says `not found`, or anything but the gate's own line; the front server answers
+for a project that does not exist, with a 404 that is not the daemon's. -/
+def joinedRefusal (url : String) (exit : UInt32) (err status body : String) : Option String :=
+  let body := body.trimAscii.toString
+  let said := if body.isEmpty || (body.splitOn "<").length > 1 then "" else s!": {body.take 200}"
+  if exit != 0 then some s!"could not reach {url} ({err.trimAscii})"
+  else if status == "200" && body == "mochi checked merge 2" then none
+  else if status == "404" && body != "not found" then
+    some s!"there is no Mochi project at {url} (HTTP 404); check the --remote URL"
+  else if status == "404" || status == "200" then
+    some s!"the server at {url} is too old: it cannot enforce the joined-tree statement gate; upgrade it before publishing a merge"
+  else some s!"{url} answered HTTP {status}{said}"
+
+#guard joinedRefusal "U" 0 "" "200" "mochi checked merge 2\n" == none
+#guard joinedRefusal "U" 0 "" "404" "" == some "there is no Mochi project at U (HTTP 404); check the --remote URL"
+#guard ((joinedRefusal "U" 0 "" "404" "not found\n").getD "").startsWith "the server at U is too old"
+#guard ((joinedRefusal "U" 0 "" "200" "old server\n").getD "").startsWith "the server at U is too old"
+#guard joinedRefusal "U" 0 "" "502" "<html>Bad Gateway</html>" == some "U answered HTTP 502"
+#guard joinedRefusal "U" 7 "curl: (7) refused\n" "000" "" == some "could not reach U (curl: (7) refused)"
+
+/-- Ask `url` whether it enforces the joined-tree gate; the refusal to print when not. -/
+def joinedServer (url : String) : IO (Option String) := do
+  let refused (why : String) := s!"refused: {why}; nothing sent\n"
   try
     let url := if url.endsWith "/" then url.dropEnd 1 |>.toString else url
-    let child ← spawnGet #["-fsS", "--max-time", "30"] (url ++ "/api/checked-merge")
+    let child ← spawnGet #["-sS", "--max-time", "30", "-w", "\n%{http_code}"] (url ++ "/api/checked-merge")
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readToEnd
-    discard <| IO.ofExcept errTask.get
-    return (← child.wait) == 0 && out == "mochi checked merge 2\n"
-  catch _ => return false
+    let err ← IO.ofExcept errTask.get
+    let parts := out.splitOn "\n"
+    return (joinedRefusal url (← child.wait) err (parts.getLast?.getD "")
+      ("\n".intercalate parts.dropLast)).map refused
+  catch e => return some (refused s!"could not ask {url} ({e})")
 
 /-- One agent request to the remote: the reply's actions, not yet performed
 (`none`: the request failed, and the reason was printed). -/
 def remoteSend (url : String) (cmd : Mochi.Impl.Agent.ACmd) (inp : Mochi.Impl.Agent.Input) :
     IO (Option (List Action)) := do
   if Mochi.Foot.RequiredMerge.publisher cmd then
-    unless ← joinedServer url do
-      return some (Mochi.Impl.Agent.failA cmd.json
-        "refused: this server cannot enforce the joined-tree statement gate; upgrade it before publishing a merge; nothing sent\n")
+    if let some why ← joinedServer url then return some (Mochi.Impl.Agent.failA cmd.json why)
   let token ← CoordIO.tokenFor cmd
   let target := Mochi.Remote.endpoint url ++ (token.elim "" fun n => "?" ++ Mochi.Coord.leaseParam n)
   match ← httpPost target (Mochi.Remote.encodeReq (.agent cmd inp)).toByteArray with
@@ -2078,6 +2092,52 @@ def readRows (ws : String) : IO (Option (Nat × Mochi.Remote.StatusRefs.Held)) :
     return some (n, rs.map fun r => (r.2.1, r.2.2))
   catch _ => return none
 
+/-- C31-R-stale-base-tree: `main`'s head number, so that a workspace already at the head pays
+one read before a land and never a refresh. Asked for change 1's manifest, the server refuses
+in one line that names the head, without forking a child; a server that does not answer so is
+asked for the newest line of the log. `none` always means "do not interfere". -/
+def headNumberOf (url : String) (limit : Array String := #[]) : IO (Option Nat) := do
+  let site := if url.endsWith "/" then (url.dropEnd 1).toString else url
+  let number (t : String) := (t.takeWhile Char.isDigit).toString.toNat?
+  let refusal ← match ← forgeGetB s!"{site}/api/cli/rows/1" limit with
+    | .ok raw => return (Mochi.Remote.StatusRefs.rowsB.decode raw).map (·.1)
+    | .error e => pure e
+  if let some k := (refusal.splitOn "the published rows are at change ")[1]?.bind number then return some k
+  match ← forgeGet s!"{site}/api/cli/log-all/1" limit with
+  | .ok b => return number ((String.fromUTF8? b).getD "").trimAscii.toString
+  | .error _ => return none
+
+/-- Main's head and, unless that is `n`, the manifest the server publishes for it (2.6 MB for
+Mochi, so not asked for at the head). -/
+def headRows (url : String) (n : Nat) : IO (Option (Nat × Mochi.Remote.StatusRefs.Held)) := do
+  let some k ← headNumberOf url | return none
+  if k == n then return some (k, [])
+  let site := if url.endsWith "/" then (url.dropEnd 1).toString else url
+  let .ok raw ← forgeGetB s!"{site}/api/cli/rows/{k}" | return none
+  return (Mochi.Remote.StatusRefs.rowsB.decode raw).map fun (k, rs) => (k, rs.map fun r => (r.2.1, r.2.2))
+
+/-- Before a landing: how many files main changed since its base that it still holds at the
+base's version without having edited them. Unknown (no fact, no note) when the workspace
+kept no manifest or the server publishes none for main's head, as while main is forked. -/
+def noteStaleCopies (url ws : String) (inp : Mochi.Remote.InputB)
+    (headManifest : Option (Nat × Mochi.Remote.StatusRefs.Held)) : IO Unit := do
+  let some (.change n) := Mochi.Impl.Agent.Base.parse inp.base.toList | return
+  let some (k, head) := headManifest | return
+  if k == n then Mochi.Shell.Telemetry.put "stale" 0; return
+  let some (m, base) ← readRows ws | return
+  if m != n then return
+  let some (b, fs) ← readStatusBasis url ws | return
+  if b != n then return
+  let mine := Std.HashMap.ofList inp.files
+  let was := Std.HashMap.ofList fs
+  let stale := Mochi.Shell.Telemetry.staleCopies base head fun p => mine[p]? != was[p]?
+  Mochi.Shell.Telemetry.put "stale" stale.length
+  unless stale.isEmpty do
+    let names := ", ".intercalate ((stale.take 5).map ("/".intercalate ·))
+    let more := if stale.length > 5 then s!" and {stale.length - 5} more" else ""
+    (← IO.getStderr).putStr
+      s!"note: main changed {stale.length} file(s) since change {n} that you did not edit: {names}{more}. This change's own tree keeps the old versions; `mochi refresh {ws}` before landing avoids that.\n"
+
 /-- Materialise a checkout from what a local workspace already holds
 (C31-R-wsnew-delta): its base's dictionary, which is that base's canonical
 content and NOT that workspace's working tree, so an agent's own edits can
@@ -2290,39 +2350,41 @@ theorem typedFollowUpB_eq (url cmd inp ms code) :
   cases cmd <;> try rfl
   case land _ _ _ _ j => cases j <;> rfl
 
-/-- Before a landing: how many files main changed since its base that it still holds at the
-base's version without having edited them. Unknown (no fact, no note) when the workspace
-kept no manifest or the server publishes none for main's head, as while main is forked. -/
-def noteStaleCopies (url ws : String) (inp : Mochi.Remote.InputB) : IO Unit := do
-  let some (.change n) := Mochi.Impl.Agent.Base.parse inp.base.toList | return
-  let some head ← headNumberOf url | return
-  if head == n then Mochi.Shell.Telemetry.put "stale" 0; return
-  let some (m, base) ← readRows ws | return
-  if m != n then return
-  let some (k, fs) ← readStatusBasis url ws | return
-  if k != n then return
-  let site := if url.endsWith "/" then (url.dropEnd 1).toString else url
-  let .ok raw ← forgeGetB s!"{site}/api/cli/rows/{head}" | return
-  let some (_, rs) := Mochi.Remote.StatusRefs.rowsB.decode raw | return
-  let mine := Std.HashMap.ofList inp.files
-  let was := Std.HashMap.ofList fs
-  let stale := Mochi.Shell.Telemetry.staleCopies base (rs.map fun r => (r.2.1, r.2.2))
-    fun p => mine[p]? != was[p]?
-  Mochi.Shell.Telemetry.put "stale" stale.length
-  unless stale.isEmpty do
-    let names := ", ".intercalate ((stale.take 5).map ("/".intercalate ·))
-    let more := if stale.length > 5 then s!" and {stale.length - 5} more" else ""
-    (← IO.getStderr).putStr
-      s!"note: main changed {stale.length} file(s) since change {n} that you did not edit: {names}{more}. This change's own tree keeps the old versions; `mochi refresh {ws}` before landing avoids that.\n"
+/-- `WS/.mochi/from-head`: this workspace was checked out from HEAD, not from an
+explicit `--base N`.
+
+It has to be its own file because `Base` cannot answer the question after the
+first landing: a checkout from head starts as `Base.head frontier`, but
+`Agent.Cli` rewrites the base to `Base.change cid` when the workspace lands
+(one landing is how a workspace gets its number), so from that moment a
+from-head workspace is indistinguishable from a deliberate fork. All three
+silent reversions -- 2189, 2208 and 2220 -- were from-head workspaces that had
+already landed once, which is exactly the case that distinction loses.
+
+Written here in the CLI rather than in `Agent.Cli`'s action list on purpose:
+the action lists are proved (`wsNew_refusal_no_effect` and friends), and this
+is a local note about how the checkout was asked for, not part of what the
+command does to the store. -/
+def fromHeadMark (dir : String) : System.FilePath := dir ++ "/.mochi/from-head"
+
+/-- Record a successful `--base head` checkout. Called from BOTH land paths:
+`remoteAgent` returns before `run`'s own post-checkout block, so there is no one
+place that sees both, and writing it in only one left the other with the old
+behaviour -- which `land_stale_base_tree.sh`'s fifth case caught. -/
+def noteFromHead (cmd : Mochi.Impl.Agent.ACmd) : IO Unit := do
+  if let .wsNew n none _ := cmd then
+    let dir := Mochi.Impl.Agent.wsDir n
+    if ← isDirR ((dir : System.FilePath) / mochiDir) then
+      try retryIntr (IO.FS.writeFile (fromHeadMark dir) "head\n") catch _ => pure ()
+
 
 def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false)
     (adoptWorkspace : Bool := false) (projectOverride : Bool := false)
     (reuseWs : Option String := none) : IO UInt32 := do
   reportRemote.set (some url)
   if Mochi.Foot.RequiredMerge.publisher cmd then
-    unless ← joinedServer url do
-      let acts := Mochi.Impl.Agent.failA cmd.json
-        "refused: this server cannot enforce the joined-tree statement gate; upgrade it before publishing a merge; nothing sent\n"
+    if let some why ← joinedServer url then
+      let acts := Mochi.Impl.Agent.failA cmd.json why
       return codeOf acts (← performAll acts)
   -- C27-R-cross-project-land: a workspace recorded against one project, given another
   -- project's --remote, used to land its whole tree into that project with exit 0. The
@@ -2334,6 +2396,13 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
       let secs := (← IO.getEnv "MOCHI_GC_STATUS_SECONDS").bind String.toNat?
       let start ← IO.monoMsNow
       pure (secs.map fun n => start + n * 1000)
+    | _ => pure none
+  -- asked for beside the project check and the reading of the workspace, so a land hardly waits
+  let headManifest ← match cmd with
+    | .land ws .. => do
+      match Mochi.Impl.Agent.Base.parse (← readOrEmpty (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir ws))) with
+      | some (.change n) => some <$> IO.asTask (prio := .dedicated) (headRows url n)
+      | _ => pure none
     | _ => pure none
   let project ← projectIdOf url (← statusLimit deadline)
   if let some acts ← Mochi.Shell.ProjectGuard.check cmd url project projectOverride then
@@ -2358,9 +2427,10 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
   -- CONDITIONALLY because refresh plans in 30-45 s on this fleet: a workspace already at head
   -- pays one ~20 ms head read and nothing else. It must also run BEFORE `agentInputB` reads the
   -- workspace, or the files sent would still be the stale ones.
-  -- MOCHI_LAND_REFRESH=0 turns it off.
   if let .land lws _ _ _ _ := cmd then
-    if !lws.contains '/' && (← IO.getEnv "MOCHI_LAND_REFRESH") == some "1" then
+    -- No switch. A workspace checked out from head composes onto head, always;
+    -- `--base N` keeps its documented meaning and is left exactly as it was.
+    if !lws.contains '/' && (← pathExistsR (fromHeadMark (Mochi.Impl.Agent.wsDir lws))) then
       let dir := Mochi.Impl.Agent.wsDir lws
       let base0 ← readOrEmpty (Mochi.Impl.Agent.baseFile dir)
       let baseN := ((String.fromUTF8? ⟨base0.toArray⟩).getD "").trimAscii.toString
@@ -2368,7 +2438,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
         -- Only a NUMBERED base can be compared; anything else is left exactly as it was.
         if let some n := baseN.toNat? then
           if n != head then
-            (← IO.getStderr).putStr s!"mochi: ws/{lws} is based on {n} and main is at {head}; refreshing before the land so the landed change's tree is head's plus your edits (MOCHI_LAND_REFRESH=0 turns this off)\n"
+            (← IO.getStderr).putStr s!"mochi: ws/{lws} is based on {n} and main is at {head}; refreshing before the land so the landed change's tree is head's plus your edits\n"
             unless ← refreshForResolve url lws do
               -- A genuine conflict on a path both lanes touched. Send the land anyway, as
               -- before: no new refusals, and a conflicted landing is how the agent is handed
@@ -2379,7 +2449,8 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
   let inp ← match cmd with
     | .status ws _ => statusInputB ws
     | _ => agentInputB cmd
-  if let .land lws _ _ _ _ := cmd then noteStaleCopies url lws inp
+  if let (.land ws .., some t) := (cmd, headManifest) then
+    if let .ok r := t.get then noteStaleCopies url ws inp r
   -- C31-R-wsnew-delta: the input is read first -- a fresh checkout sends an
   -- empty one, and `agentInputB` reads the workspace directory, so staging the
   -- tree before this would make the daemon answer "workspace already exists"
@@ -2456,6 +2527,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     if ok && codeA == 0 then
       -- A large checkout may exceed the 128 MiB dictionary limit. Skip
       -- speculative transfer. Status still has its usual uncached path.
+      noteFromHead cmd
       if let .wsNew ws .. := cmd then
         if b.size ≤ 128 * 1024 * 1024 then
           -- the bytes just delivered, or the canonical GET when they are not the base's
@@ -3264,22 +3336,6 @@ def run (args : List String) : IO UInt32 := do
   let args := if isRm then rmArgs else args
   -- Removal admission is local to the client: remote workspaces live here,
   -- and a refusal must happen before dispatching the destructive command.
-  -- `mochi --help`: asked for, so it goes to stdout and succeeds; a parse
-  -- failure still prints usage on stderr with exit 2. The third line names the
-  -- commands the other two do not: a new user otherwise learns `clone` only
-  -- from `pull`'s error message (dogfooding, C27-R-client-ux).
-  if args == ["--help"] || args == ["-h"] || args == ["help"] then
-    let out ← IO.getStdout
-    out.putStr usage
-    out.putStr Mochi.Impl.Agent.usageA
-    out.putStr ("usage: mochi clone [--head|--checkpoint] URL [DIR] | pull [URL] | " ++
-      "fetch-history | upgrade | build-cache ... | forge QUERY\n")
-    out.putStr "install client: curl -fsSL https://mochi.kirancodes.me/dl/install.sh | sh\n"
-    out.putStr "workspace new: existing store-side names require --adopt or --from WS; choose a new name for an independent workspace.\n"
-    out.putStr "usage: mochi diff [WS] [--json] [--remote URL]  (against the workspace base; WS optional inside ws/NAME)\n"
-    out.putStr "usage: mochi workspace rm NAME [--discard-unlanded] [--json] [--remote URL]\n"
-    out.putStr Mochi.Shell.NextAction.usage
-    return 0
   if let (url, "diff" :: rest) := Mochi.Remote.takeRemote args then
     let json := rest.contains "--json"
     let rest := rest.filter (· != "--json")
@@ -3288,7 +3344,7 @@ def run (args : List String) : IO UInt32 := do
       | [w] => pure (if w.startsWith "--" then none else some w)
       | _ => pure none
     let some ws := ws | do
-      (← IO.getStderr).putStr "usage: mochi diff [WS] [--json] [--remote URL]; give WS or run inside ws/NAME\n"
+      (← IO.getStderr).putStr (Mochi.Shell.Help.forArgs ["diff"])
       return 2
     return ← workspaceDiff url ws json projectOverride
   -- remote commands (C18)
@@ -3315,7 +3371,7 @@ def run (args : List String) : IO UInt32 := do
     let url ← match rest with
       | [u] => pure (some u)
       | _ => savedRemote
-    let some url := url | do (← IO.getStderr).putStr "usage: mochi pull [URL]\n"; return 2
+    let some url := url | do (← IO.getStderr).putStr (Mochi.Shell.Help.forArgs ["pull"]); return 2
     return ← pull url
   | "build-cache" :: rest => return ← Mochi.Shell.BuildCache.main rest
   | "toolchain" :: rest => return ← Mochi.Shell.Toolchains.main rest
@@ -3417,7 +3473,7 @@ def run (args : List String) : IO UInt32 := do
   let args := if showAll then args.filter (· != "--all") else args
   if let (some url, rest) := Mochi.Remote.takeRemote args then
     let some cmd := Mochi.Impl.Agent.parseA rest | do
-      (← IO.getStderr).putStr Mochi.Impl.Agent.usageA; return 2
+      (← IO.getStderr).putStr (Mochi.Shell.Help.forArgs rest); return 2
     -- C31-R-wsnew-delta: lay the new checkout down from what a local workspace
     -- already holds, and tell the daemon so, so the reply carries only what
     -- differs. Any mismatch leaves `reuseHeld` none and the whole-tree checkout.
@@ -3514,16 +3570,16 @@ def run (args : List String) : IO UInt32 := do
         -- the store lock. Two sequential calls each take and release it.
         --
         -- Conditional on the same ground as the remote half, so a workspace already at head
-        -- pays only the head read. MOCHI_LAND_REFRESH=0 turns it off, the same switch.
+        -- pays only the head read. No switch: see the remote half above.
         let mut pre : UInt32 := 0
         if let .land lws _ _ _ _ := cmd then
-          if !lws.contains '/' && (← IO.getEnv "MOCHI_LAND_REFRESH") == some "1" then
+          if !lws.contains '/' && (← pathExistsR (fromHeadMark (Mochi.Impl.Agent.wsDir lws))) then
             let base0 ← readOrEmpty (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir lws))
             let baseN := ((String.fromUTF8? ⟨base0.toArray⟩).getD "").trimAscii.toString
             if let some head ← localHeadNumber then
               if let some n := baseN.toNat? then
                 if n != head then
-                  (← IO.getStderr).putStr s!"mochi: ws/{lws} is based on {n} and main is at {head}; refreshing before the land so the landed change's tree is head's plus your edits (MOCHI_LAND_REFRESH=0 turns this off)\n"
+                  (← IO.getStderr).putStr s!"mochi: ws/{lws} is based on {n} and main is at {head}; refreshing before the land so the landed change's tree is head's plus your edits\n"
                   pre ← agent (.refresh lws false)
                   if pre != 0 then
                     -- The refresh could not finish, which means a GENUINE conflict on a path
@@ -3536,6 +3592,9 @@ def run (args : List String) : IO UInt32 := do
                     (← IO.getStderr).putStr s!"mochi: the pre-land refresh did not finish, so ws/{lws} lands from its own base as before; settle it with mochi refresh and mochi resolve\n"
         let _ := pre
         agent cmd
+    -- C31-R-stale-base-tree: a checkout asked for at HEAD is remembered, so a later land
+    -- composes onto head instead of recording a fork.
+    if code == 0 then noteFromHead cmd
     if let .wsNew n .. := cmd then
       if code == 0 then
         -- C27-R-project-id: a LOCAL workspace records the project it belongs to as well.
@@ -3560,7 +3619,7 @@ def run (args : List String) : IO UInt32 := do
     return ← runStore (fun co cl => (none, Mochi.Search.run rest co cl, []))
   if let "forge" :: qs := args then return ← forge qs
   let some cmd := parse args | do
-    (← IO.getStderr).putStr usage; (← IO.getStderr).putStr Mochi.Impl.Agent.usageA; return 2
+    (← IO.getStderr).putStr (Mochi.Shell.Help.forArgs args); return 2
   -- `log` and `show` from the mapped reads before anything is loaded
   if ← mappedLocal mapFlags then
     if ← pathExistsR mochiDir then
@@ -3921,6 +3980,7 @@ def main (args : List String) : IO UInt32 := do
   if args == ["--check-release"] then
     try checkRelease true catch _ => return 1
     return 0
+  if let some ws := Mochi.Shell.Help.asked args then return ← Mochi.Shell.Help.answer ws
   -- a filter over one reply on stdin: before telemetry, the lock and the release check
   if let "next" :: rest := args then return ← Mochi.Shell.NextAction.main rest
   let start ← IO.monoMsNow

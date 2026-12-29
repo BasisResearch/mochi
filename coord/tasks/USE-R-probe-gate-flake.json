@@ -1,0 +1,15 @@
+[
+ {
+  "group": "USE",
+  "id": "USE-R-probe-gate-flake",
+  "title": "child_cap_probe_cost.sh can fail at random",
+  "owner": "unassigned",
+  "state": "task",
+  "dep": [],
+  "blocked_on": "",
+  "crit": false,
+  "detail": "2026-12-29: failed once in a full suite run (part C: smaps_rollup opened 1 time for a child far below the cap; the landing took 219 ms, 2 probe ticks). It then passed 30 of 30 with the same client, 25 of 25 with the released client on a byte-identical mochid, and 6 of 6 with the released client on a busy machine, so the failure has not been reproduced. Likely cause, read from the code and not demonstrated: over_cap on the 100 ms timer runs with probe_when_unknown = 1, so a child that has just exited reads 0 from statm and is probed through smaps_rollup once. The delivery path already returns early for that case. A random red here also turns an auto-merge join red.",
+  "done_when": "The cause is demonstrated, for example with a delay between the child's exit and the tick, and the gate then passes repeatedly.",
+  "ord": 200008
+ }
+]

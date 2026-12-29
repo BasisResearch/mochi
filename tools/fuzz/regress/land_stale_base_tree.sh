@@ -39,10 +39,12 @@ cleanup() {
 trap cleanup EXIT INT TERM
 unset MOCHI_REMOTE MOCHI_TOKEN MOCHI_AUTO_UPGRADE MOCHI_UPGRADED MOCHI_MAPPED MOCHI_FOOTPRINT MOCHID_FOOTPRINT
 MOCHI_DISK_FLOOR=0; export MOCHI_DISK_FLOOR
-# This test is ABOUT the pre-land refresh, which is OPT-IN (default off): hermetic fixtures
-# build their own env and can never see a switch set by the runner, and the compose must not
-# override `--base N`, whose documented meaning is a deliberate fork.
-MOCHI_LAND_REFRESH=1; export MOCHI_LAND_REFRESH
+# The compose is the DEFAULT now and has no switch (C31-R-stale-base-tree, after the third
+# silent reversion: 2189, 2208, 2220). It applies to a workspace CHECKED OUT FROM HEAD and
+# never to `--base N`, whose documented meaning is a deliberate fork -- so lane two below is
+# created with `--base head` and becomes stale the way a real one does, by landing and then
+# having head move under it. It used to be created with `--base N0`, which asserted the
+# opposite of this file's own stated contract and of the decided rule.
 
 mkdir -p "$T/store" || fail_setup "cannot make the store dir"
 ( cd "$T/store" && $M init >/dev/null 2>&1 ) || fail_setup "mochi init failed"
@@ -64,7 +66,14 @@ $M land --agent seed --intent "seed a and b" seed --remote "$U" >/dev/null 2>&1 
 N0=$($M log -n 1 --remote "$U" | awk '{print $1}')
 [ -n "$N0" ] || fail_setup "no seed change"
 
-# Lane one advances b.txt, so head moves past N0.
+# Lane two is checked out FIRST, at head, while head is still N0 -- that is the shape that bit
+# us three times (2189, 2208, 2220): a from-head workspace that head then moves under. It is
+# created before lane one lands, because created afterwards it would start AT N1 and not be
+# stale at all.
+$M workspace new mine --base head --remote "$U" >/dev/null 2>&1 || fail_setup "workspace new mine"
+[ -f ws/mine/.mochi/from-head ] || fail_setup "a --base head checkout did not record .mochi/from-head"
+
+# Lane one advances b.txt, so head moves past N0 under lane two.
 $M workspace new other --base "$N0" --remote "$U" >/dev/null 2>&1 || fail_setup "workspace new other"
 printf 'B2-newer\n' > ws/other/b.txt
 $M land --agent other --intent "change b only" other --remote "$U" >/dev/null 2>&1 \
@@ -72,8 +81,7 @@ $M land --agent other --intent "change b only" other --remote "$U" >/dev/null 2>
 N1=$($M log -n 1 --remote "$U" | awk '{print $1}')
 [ "$N1" != "$N0" ] || fail_setup "b.txt's landing did not advance the head"
 
-# Lane two is STALE: still based on N0, and it only ever touches a.txt.
-$M workspace new mine --base "$N0" --remote "$U" >/dev/null 2>&1 || fail_setup "workspace new mine"
+# Lane two only ever touches a.txt, and never opens b.txt.
 printf 'A2\n' > ws/mine/a.txt
 LAND=$($M land --agent mine --intent "change a only, from a base behind head" mine --remote "$U" 2>&1)
 N2=$(printf '%s\n' "$LAND" | grep -oE 'change [0-9]+ landed' | grep -oE '[0-9]+' | head -1)
@@ -125,7 +133,9 @@ fi
 
 # 4b. Without the refresh, the client says which files the landing holds old copies of, and
 #     only those: not the workspace's own edit, and nothing at all from a base at head.
-$M workspace new noted --base head --remote "$U" >/dev/null 2>&1 || fail_setup "workspace new noted"
+#     A numbered base is a deliberate fork, which no land composes onto head.
+AT=$($M log -n 1 --remote "$U" | awk '{print $1}')
+$M workspace new noted --base "$AT" --remote "$U" >/dev/null 2>&1 || fail_setup "workspace new noted"
 $M workspace new mover --base head --remote "$U" >/dev/null 2>&1 || fail_setup "workspace new mover"
 printf 'B3\n' > ws/mover/b.txt
 printf 'C1\n' > ws/mover/c.txt
@@ -159,8 +169,11 @@ L="$T/local"; mkdir -p "$L" || fail_setup "cannot make the local dir"
   printf 'B1\n' > ws/seed/b.txt
   $M land --agent seed --intent "seed a and b" seed >/dev/null 2>&1 || exit 2
   L0=$($M log -n 1 | awk '{print $1}')
+  # `mine` is checked out FROM HEAD while head is still L0, the same shape as the remote
+  # lane above: `--base L0` would be a deliberate fork, which the rule leaves alone.
+  $M workspace new mine --base head >/dev/null 2>&1 || exit 2
+  [ -f ws/mine/.mochi/from-head ] || exit 2
   $M workspace new other --base "$L0" >/dev/null 2>&1 || exit 2
-  $M workspace new mine  --base "$L0" >/dev/null 2>&1 || exit 2
   printf 'B2-newer\n' > ws/other/b.txt
   $M land --agent other --intent "change b only" other >/dev/null 2>&1 || exit 2
   printf 'A2\n' > ws/mine/a.txt

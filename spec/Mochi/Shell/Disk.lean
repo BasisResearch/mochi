@@ -279,9 +279,12 @@ def parseGc : List String → GcOpts → Option GcOpts
   | "--remote" :: u :: r, o => parseGc r { o with remote := some u }
   | _, _ => none
 
+def gcUsage : String :=
+  "usage: mochi workspace gc [--idle DAYS] [--grace HOURS] [--status-timeout SECONDS] [--discard-unlanded] [--dry-run] [--remote URL]\n"
+
 def gc (args : List String) : IO UInt32 := do
   let some o := parseGc args {} | do
-    err "usage: mochi workspace gc [--idle DAYS] [--grace HOURS] [--status-timeout SECONDS] [--discard-unlanded] [--dry-run] [--remote URL]\n"; return 2
+    err gcUsage; return 2
   let remote ← match o.remote with
     | some u => pure (some u)
     | none => do
@@ -359,6 +362,9 @@ def rowsOfJ (j : Forge.Json.J) : List Workspaces.Row :=
       Workspaces.numF x "last_change", (Workspaces.numF x "lands").getD 0⟩
   | _ => []
 
+def listUsage : String :=
+  "usage: mochi workspace list [--idle DAYS] [--json] [--remote URL]\n"
+
 def list (args : List String) : IO UInt32 := do
   let (json, args) := (args.contains "--json", args.filter (· != "--json"))
   let (remote, args) := match args.idxOf? "--remote" with
@@ -368,7 +374,7 @@ def list (args : List String) : IO UInt32 := do
     | [] => pure (some 7)
     | ["--idle", d] => pure d.toNat?
     | _ => pure none
-  let some idle := idle | do err "usage: mochi workspace list [--idle DAYS] [--json] [--remote URL]\n"; return 2
+  let some idle := idle | do err listUsage; return 2
   let rs ← match remote with
     | some u =>
       -- the server's list, published by the forge site after every landing

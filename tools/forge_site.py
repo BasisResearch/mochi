@@ -26,6 +26,7 @@ and writes:
                                    for Markdown, its fenced blocks' colours)
     <project>/outline/<path>.json  its declarations, with `sorry` marks
     <project>/change/<id>.json     what one change edited
+    <project>/reads/<id>.json      what one landing read (the page has only how many paths)
     <project>/raw/<path>           the file itself, byte for byte
     <project>/bundle.json          everything, for Download bundle and for the
                                    search box's line index
@@ -60,6 +61,9 @@ Usage:
                        (`mochi forge site-inc`): a build recomputes only new changes' diffs
     --no-blame         no blame files: no file view, no line search
     --no-raw           no raw files: a README's images will not load
+    --sorry NAME=FILE  Lean's own report of the project's declarations that depend on
+                       `sorryAx` (`leanfacts sorries`, published by mochi-statement-check).
+                       Without it the page says sorries are not checked; text is never counted
     --disk NAME        build the project's answer with `mochi forge site-disk` (C16-R-disk): from
                        the store's mapped tables instead of loading it, so its memory follows
                        the largest file's history (Cove: under 1 GB, where loading needs 20 GB).
@@ -269,6 +273,16 @@ def raw_from_tree(tree, paths):
     return out
 
 
+def read_report(path):
+    """The JSON at `path`, or None (no report, so nothing is claimed)."""
+    try:
+        with open(path or os.devnull, encoding="utf-8") as f:
+            return json.loads(f.read() or "null")
+    except (OSError, ValueError) as e:
+        print(f"note: no sorry report: {e}")
+        return None
+
+
 def path_str(p):
     return "/".join(p) if isinstance(p, list) else p
 
@@ -463,6 +477,13 @@ def _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache, re
     for rows in outline.values():
         rows.sort(key=lambda r: r["line"])
 
+    # Read sets are fetched by the change page: they were 13.8 MB of mochi's 17.3 MB page
+    # on 2026-12-29 (forge_page_size.sh keeps them, and anything like them, out of it).
+    landings, reads = s["landings"], {}
+    if landings is not None:
+        reads = {str(x["change"]): x["reads"] for x in landings if x["reads"]}
+        landings = [{**x, "reads": len(x["reads"])} for x in landings]
+
     readme = next((n for n in README_NAMES if n in blame), None)
     page = {
         "changes": {"changes": b["changes"]},
@@ -471,7 +492,7 @@ def _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache, re
         "blame": {readme: blame[readme]} if readme else {},
         "dirs": {d["dir"]: d for d in b.get("dirs", [])},
         "histories": histories,
-        "landings": s["landings"],
+        "landings": landings,
         "conflictSides": s["conflictSides"],
         "obligations": s["obligations"],
         "progress": s["progress"],
@@ -480,7 +501,34 @@ def _gather(repo, name, tmp, change_cap, keep_blame, keep_raw, daemon, cache, re
     }
     return {"page": page, "notes": notes, "desc": readme_desc(blame),
             "bundle": b if keep_blame else None, "blame": blame, "raw": raw,
-            "diffs": diffs, "outline": outline}
+            "diffs": diffs, "reads": reads, "outline": outline}
+
+
+def dir_key(path):
+    """`Forge.Site.dirKey`: the progress table's row for a path."""
+    p = path.split("/")
+    return "/".join(p[:3] if p[:2] == ["spec", "Mochi"] else p[:2])
+
+
+def apply_sorries(got, report):
+    """Replace the answer's `sorry` marks, which go by the word in the text, by Lean's
+    report: {at, files, sorries: [{path, name, line, kind}]}, or None when there is none."""
+    page = got["page"]
+    rows = report["sorries"] if report else []
+    seen = set(report["files"]) if report else set()
+    lean = [path_str(f["path"]) for f in (page["files"]["files"] or [])]
+    lean = [p for p in lean if p.endswith(".lean")]
+    page["progress"]["sorryAt"] = report["at"] if report else None
+    for d in page["progress"]["dirs"]:
+        mine = [p for p in lean if dir_key(p) == d["dir"]]
+        d["sorry"] = sum(dir_key(r["path"]) == d["dir"] for r in rows)
+        d["unchecked"] = sum(p not in seen for p in mine)
+    open_at = {(r["path"], r["name"]) for r in rows}
+    for path, decls in got["outline"].items():
+        for d in decls:
+            d["sorry"] = (path, d["name"]) in open_at
+    page["obligations"] = [o for o in page["obligations"] or []
+                           if (path_str(o["path"]), o["decl"]) in open_at]
 
 
 def write_json(dest, value):
@@ -523,6 +571,8 @@ def write_files(out_dir, got):
         write_json(os.path.join(out_dir, "outline", path + ".json"), {"decls": rows})
     for cid, answer in got["diffs"].items():
         write_json(os.path.join(out_dir, "change", cid + ".json"), answer)
+    for cid, paths in got["reads"].items():
+        write_json(os.path.join(out_dir, "reads", cid + ".json"), {"reads": paths})
     if got["bundle"] is not None:
         stats["bundle"] = write_json(os.path.join(out_dir, "bundle.json"), got["bundle"])
     return stats
@@ -575,6 +625,7 @@ def main(argv):
     change_cap, keep_blame, keep_raw, clone, replay = -1, True, True, None, False
     clones, front, daemons, caches, apis, disks = {}, "mochi", {}, {}, {}, set()
     raw_trees = {}
+    sorries = {}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -610,6 +661,9 @@ def main(argv):
         elif a == "--cache":
             k, _, v = argv[i + 1].partition("=")
             caches[k] = v; i += 2
+        elif a == "--sorry":
+            k, _, v = argv[i + 1].partition("=")
+            sorries[k] = v; i += 2
         elif a == "--front":
             front = argv[i + 1]; i += 2
         elif a == "--no-blame":
@@ -650,6 +704,7 @@ def main(argv):
         with gather(repo, name, change_cap, keep_blame, keep_raw, daemons.get(name),
                     caches.get(name), replay, name in disks,
                     raw_tree=raw_trees.get(name)) as got:
+            apply_sorries(got, read_report(sorries.get(name)))
             here = os.path.join(out_dir, name)
             stats = write_files(here, got)
         # every workspace the store knows and which are stale (docs/disk.md): the
@@ -664,6 +719,7 @@ def main(argv):
                 "hlBase": "hl/" if stats["hl"] else None,
                 "outlineBase": "outline/" if got["outline"] else None,
                 "changeBase": "change/" if got["diffs"] else None,
+                "readsBase": "reads/" if got["reads"] else None,
                 "rawBase": "raw/" if got["raw"] else None,
                 "bundleUrl": "bundle.json" if stats["bundle"] else None,
                 "bundleBytes": stats["bundle"]}

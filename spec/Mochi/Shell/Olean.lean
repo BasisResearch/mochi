@@ -127,6 +127,45 @@ unsafe def repoWritten (pkg : System.FilePath) (fs : List SrcFile) :
         out := out.push (Facts.kindOf c, Facts.nameStr c.name, f.1)
   return some out.toList
 
+/-- The written declarations of `fs` that depend on `sorryAx`, through any of the repository's
+constants: file, line, kind and name. This is Lean's elaborated term, not the text, so the word
+in a comment or a string is nothing. A name two programs both define (`main`) is each file's own. -/
+unsafe def repoSorries (pkg : System.FilePath) (fs : List SrcFile) :
+    IO (Option (List (List String × Nat × Facts.Kind × String))) := do
+  let mut cs : Array (Nat × ConstantInfo × Option Nat) := #[]
+  let mut ids : Std.HashMap Name (List Nat) := {}
+  let mut files : Array (List String) := #[]
+  for f in fs do
+    let some md ← moduleData pkg f.1 | return none
+    let lines := declLines md
+    for c in md.constants do
+      ids := ids.insert c.name (cs.size :: ids.getD c.name [])
+      cs := cs.push (files.size, c, (lines[c.name]?).map (·.1))
+    files := files.push f.1
+  let mut users : Std.HashMap Nat (List Nat) := {}
+  let mut todo : List Nat := []
+  let mut bad : Std.HashSet Nat := {}
+  for i in [0:cs.size] do
+    let (m, c, _) := cs[i]!
+    -- each constant once: `refsOf` repeats one per occurrence, which is tens of GB here
+    for r in c.getUsedConstantsAsSet do
+      if r == ``sorryAx then
+        unless bad.contains i do bad := bad.insert i; todo := i :: todo
+      let js := ids.getD r []
+      let own := js.filter fun j => cs[j]!.1 == m
+      for j in (if own.isEmpty then js else own) do users := users.insert j (i :: users.getD j [])
+  while !todo.isEmpty do
+    let i := todo.head!
+    todo := todo.tail!
+    for u in users.getD i [] do
+      unless bad.contains u do bad := bad.insert u; todo := u :: todo
+  let mut out := #[]
+  for i in [0:cs.size] do
+    if bad.contains i then
+      if let (m, c, some l) := cs[i]! then
+        out := out.push (files[m]!, l, Facts.kindOf c, Facts.nameStr ((privateToUserName? c.name).getD c.name))
+  return some out.toList
+
 /-- Lake's own verdict on the build: `lake build --no-build` exits 0 when
 nothing would be rebuilt, 3 when something would. -/
 def freshBuild (pkg : System.FilePath) : IO Bool := do

@@ -944,6 +944,7 @@ taken from it.
 | Entry | What it does | Logic of its own |
 |---|---|---|
 | `moduleConstants`, `repoNodes` | Read each repository module's constants with `Lean.readModuleData`/`readModuleDataParts` (the public `.olean`, `.olean.server` and `.olean.private` together under the module system) and call the proved `Facts.Fp.nodeOf` on each | choosing the private part, which holds every constant with its body |
+| `repoSorries` | The written declarations that depend on `sorryAx`, through any of the repository's constants, from the same `.olean` files (`ConstantInfo.getUsedConstantsAsSet`). Display only: the forge's counts. No gate or verdict reads it. |
 | `freshBuild` | `lake build --no-build` in the workspace: Lake's verdict that nothing would be rebuilt (exit 0) | none (Lake's) |
 | `envKey` (`FactsBase.envKeyOf`) | The environment the nodes are relative to: the base file's key, re-checked against every imported `.olean` now | the key |
 | `encodeNodes`, `decodeNodes`, `writeNodes` | The nodes file (`.mochi/nodes`, `WS/.mochi/nodes`), read back before it is kept | the codec, checked on every write |
@@ -997,6 +998,7 @@ the read set (fewer stale flags), never changes what lands.
 | `walkWs` | Every `.lean` file under a workspace (`.mochi` and `.lake` not entered), as `mochi`'s `walk` does. A workspace's facts come from its files, not from the store: the agent's edits are not in the store yet. |
 | `write` | `leanfacts DIR write` elaborates `main` and writes `.mochi/facts`; `leanfacts DIR write WS` elaborates workspace `WS` and writes `WS/.mochi/facts`; `leanfacts DIR write-all WS` does both in one process, reading the imported base once and computing `main`'s `factsOf` on a task while the workspace elaborates (a pure function, so where it runs changes nothing). Each is `Facts.renderFactsFile` of the proved `Facts.factsOf` and the change the facts are labelled with (`main`'s tip, or the workspace's base from `.mochi/base`). These are the gate inputs `mochi land` reads; nothing else writes them, and `facts_eq_f_log` is why any agent can recompute and check them. |
 | `gate` | `leanfacts DIR gate` recomputes the gate for the last landing exactly, from the store: the Lean files of `main` without the landing and of the head (the proved `Facts.gateSources`), elaborated, through `Facts.gateVerdictAt`. Prints the verdict, exits 3 if flagged, and leaves `main`'s facts in `.mochi/facts` for the next landing. |
+| `sorriesMain` | `leanfacts sorries BUILT OUT MODULE...` writes `Shell.Olean.repoSorries` of those modules as JSON, with the files it covered. Refuses (exit 4) when Lake says the build is not current. Display only. |
 | `main` | Loads the store with `Fast.FState.load`, takes the Lean files from C9's `Search.fastSource` (`facts_twin`: the source the log replays to), and prints the answer of one proved query: `facts`, `obligations`, `axioms`, `deps`, `uses`, or the P1-P3 `gate` report between two landed changes. Read-only: it writes nothing but the olean cache under `.mochi/facts-cache`. |
 
 ## Wasm read side (spike, `spec/MochiWasm.lean`; `docs/wasm-spike.md`)

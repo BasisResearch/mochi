@@ -63,7 +63,7 @@ def readBytes (p : System.FilePath) : IO Bytes := do
   if ← p.pathExists then return (← IO.FS.readBinFile p).toList else return []
 
 def usage : String :=
-  "usage: leanfacts DIR write [WS] | write-all WS | nodes-main BUILT | export-lean OUT | tree-nodes BUILT PREFIX OUT | tree-check OLD NEW [APPROVALS] | statements WS [BUILT] | promote WS | gate | facts | obligations | defs NAME | axioms NAME | \
+  "usage: leanfacts DIR write [WS] | write-all WS | nodes-main BUILT | export-lean OUT | tree-nodes BUILT PREFIX OUT | sorries BUILT OUT MODULE... | tree-check OLD NEW [APPROVALS] | statements WS [BUILT] | promote WS | gate | facts | obligations | defs NAME | axioms NAME | \
 deps NAME | dependents NAME | uses NAME | sorries | dump | gate-between A B\n"
 
 /-- Where the olean cache and the incremental cache live. -/
@@ -389,6 +389,24 @@ unsafe def treeNodes (built : System.FilePath) (pre : String) (out : System.File
   let decls := written.map fun d => s!"{kindTag d.1}\t{d.2.1}\t{"/".intercalate d.2.2}"
   IO.FS.writeFile (out.toString ++ ".decls") (String.join (decls.map (· ++ "\n")))
   IO.println s!"wrote {out}: {E.size} constants, {decls.length} written declarations"
+  return 0
+
+/-- `sorries BUILT OUT MODULE...`: which declarations of these built modules depend on `sorryAx`,
+as JSON: the files looked at, and each such declaration. The forge counts from this. -/
+unsafe def sorriesMain (built : System.FilePath) (out : System.FilePath) (mods : List String) : IO UInt32 := do
+  let src := (← walkWs built []).filter fun f => mods.contains (".".intercalate (Facts.modName f.1))
+  if src.length != mods.eraseDups.length then
+    IO.eprintln "leanfacts: a module has no source file here"; return 4
+  if !(← freshModules built mods) then
+    IO.eprintln s!"leanfacts: the build in {built} is not current (lake build --no-build)"; return 4
+  let some rows ← Mochi.Shell.Olean.repoSorries built src | do
+    IO.eprintln s!"leanfacts: a module of {built} has no .olean"; return 4
+  let path (p : List String) : Json := "/".intercalate p
+  IO.FS.writeFile out <| Json.compress <| Json.mkObj
+    [("files", .arr (src.map fun f => path f.1).toArray),
+     ("sorries", .arr (rows.map fun (f, l, k, n) => Json.mkObj
+       [("path", path f), ("line", l), ("kind", kindTag k), ("name", n)]).toArray)]
+  IO.println s!"wrote {out}: {src.length} files, {rows.length} declarations depend on sorryAx"
   return 0
 
 /-! ## POLICY-A: a meaning change certified by a proved equality to the stock definition
@@ -751,6 +769,43 @@ def meaningCauses (Eo En : Facts.Fp.Nodes) (flagged : List String) :
     (d, ((reaches rev fuel d).toList.filter fl.contains))
   flagged.map fun t => (t, (hits.filterMap fun (d, ts) => if ts.contains t then some d else none))
 
+/-! ### An approved meaning change, pinned to the exact move
+
+Kiran, 2026-12-30: "let's make my approval part of the code". Certification asks for a proved
+equality to a `_stock` twin, which can only exist where the new definition really is the old
+one. A DELIBERATE behaviour change has no such equality -- after C31-R-modes-fold
+`Mochi.Impl.Cli.Built.snapshot` admits a landing that sets modes, which the old constructor
+could not, and the equation cannot even be STATED because the two have different types -- so it
+can be justified only by a recorded decision.
+
+`approve-meaning NAME FINGERPRINT` is that decision, and the fingerprint pins it to NAME's NEW
+node, so it approves THIS move and stays red on the next one.
+
+It lives in `pinned`, which travels with the tree, and that is the point. An approval recorded
+as a baseline POINTER -- a `green.json` advanced to the approving change -- is honoured only by
+checks that happen to pick that baseline; a join against an earlier common ancestor re-derives
+the same meaning changes and refuses. Recording it in the tree means every comparison whose new
+side contains the change also contains its approval.
+
+The fingerprint is a hash of the whole node (kind, universe parameters, type, body, mentions),
+so any further edit to the constant needs its own line. Like every other hash here it is keyed
+to the toolchain, which `tree-check` already refuses to compare across. -/
+
+/-- A constant's node, as one string: changing any part of it is a different move. -/
+def nodeFingerprint (nd : Facts.Fp.FNode) : String :=
+  let canon := kindTag nd.kind ++ "|" ++ "/".intercalate nd.levels ++ "|" ++ nd.stmt ++ "|" ++
+    nd.body.getD "-" ++ "|" ++ "/".intercalate nd.deps
+  String.mk (Nat.toDigits 16 (hash canon).toNat)
+
+/-- The `approve-meaning NAME FINGERPRINT` lines of an approvals file. Deliberately parsed
+here rather than in `PolicyFile`: `parsePolicy` is a pinned definition of `spec/Mochi`, and a
+gate change should not itself move a statement. -/
+def parseApprovedMeaning (b : Bytes) : List (String × String) :=
+  (Mochi.Impl.splitLines b).filterMap fun line =>
+    match (Search.words line).map Search.decode with
+    | ["approve-meaning", n, fp] => some (n, fp)
+    | _ => none
+
 /-- `tree-check OLD NEW [APPROVALS]`: what changed between two `tree-nodes` outputs, as JSON:
 `statements_changed`, written theorems of OLD whose statement (type, universe parameters) differs
 or which are gone; `spec_defs_changed`, written definitions under `Mochi/Spec` of OLD whose node
@@ -773,6 +828,9 @@ def treeCheck (old new : System.FilePath) (appr : Option System.FilePath) : IO U
   let approved ← match appr with
     | some a => if ← a.pathExists then pure (parsePolicy (← readBytes a)).approved else pure []
     | none => pure []
+  let approvedMeaning ← match appr with
+    | some a => if ← a.pathExists then pure (parseApprovedMeaning (← readBytes a)) else pure []
+    | none => pure []
   let thms := (dOld.filter (·.1 == "theorem")).map (·.2.1)
   let stmtChanged := thms.filter fun n => match Eo[n]?, En[n]? with
     | some a, some b => a.stmt != b.stmt || a.levels != b.levels
@@ -781,7 +839,19 @@ def treeCheck (old new : System.FilePath) (appr : Option System.FilePath) : IO U
   let specDefs := (dOld.filter fun (k, _, f) => k != "theorem" && k != "axiom" && f.startsWith "Mochi/Spec/").map (·.2.1)
   let specChanged := specDefs.filter fun n => Eo[n]? != En[n]?
   let (fl, exact) := Facts.Fp.flagged Eo En thms
-  let meaning := fl.filter fun n => !stmtChanged.contains n
+  let meaningAll := fl.filter fun n => !stmtChanged.contains n
+  let causes := meaningCauses Eo En meaningAll
+  -- A cause is approved when a line names it AND carries the fingerprint of its new node, so
+  -- the approval does not carry to a later, different change of the same constant.
+  let causeOk : String → Bool := fun d => match En[d]? with
+    | some nd => approvedMeaning.any fun (n, fp) => n == d && fp == nodeFingerprint nd
+    | none => false
+  -- A theorem is approved when EVERY cause behind it is, and when it has at least one: an
+  -- unattributed theorem stays refused, exactly as certification refuses it. Silence is not
+  -- an approval any more than it is a certificate.
+  let meaningApproved := causes.filterMap fun (t, ds) =>
+    if !ds.isEmpty && ds.all causeOk then some t else none
+  let meaning := meaningAll.filter fun n => !meaningApproved.contains n
   let oldNames := dOld.map (·.2.1)
   let added := (dNew.filter fun (k, n, _) => k == "theorem" && !oldNames.contains n).map (·.2.1)
   let bad := (stmtChanged ++ specChanged).filter fun n => !approved.contains n
@@ -793,8 +863,14 @@ def treeCheck (old new : System.FilePath) (appr : Option System.FilePath) : IO U
     -- POLICY-A by cause (Kiran 2026-12-28): the changed DEFINITIONS behind each
     -- flagged theorem, so the gate can ask for one proved equality per
     -- definition instead of one per theorem, which cannot exist.
-    ("meaning_causes", Json.mkObj ((meaningCauses Eo En meaning).map
+    ("meaning_causes", Json.mkObj (((causes.filter fun (t, _) => meaning.contains t)).map
       fun (t, ds) => (t, toJson ds))),
+    -- Kiran 2026-12-30: an approved meaning change, pinned to this move by fingerprint.
+    -- Reported, never silent, and the fingerprints are published so the line can be written.
+    ("meaning_approved", toJson meaningApproved),
+    ("meaning_cause_fingerprints", Json.mkObj
+      (((causes.flatMap (·.2)).eraseDups).filterMap fun d =>
+        (En[d]?).map fun nd => (d, Json.str (nodeFingerprint nd)))),
     -- Kiran 2026-12-28, conditional certify: which of these are certified only
     -- for a well formed store, because they do not assume one themselves.
     ("meaning_unguarded", toJson (meaningUnguarded Eo storeInvNames storeLoaderNames meaning)),
@@ -811,6 +887,7 @@ where main' (args : List String) : IO UInt32 := do
   initSearchPath (← sysroot)
   match args with
   | ["tree-nodes", built, pre, out] => treeNodes built pre out
+  | "sorries" :: built :: out :: m :: ms => sorriesMain built out (m :: ms)
   | ["tree-check", old, new] => treeCheck old new none
   | ["tree-check", old, new, appr] => treeCheck old new (some appr)
   | "certify" :: built :: names => certify built names

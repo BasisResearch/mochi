@@ -423,7 +423,37 @@ def lean_env(build):
                            f'this revision cannot be built (expected {binpath})')
     return dict(env, PATH=path, HOME=str(w), LEAN_NUM_THREADS=threads, MOCHI_CACHE=cache)
 
+last_build = {}     # `at`: the numbered change whose tree w/build holds, built
+
+
+def publish_sorries():
+    """What Lean says is unfinished in the tree just built, for the forge
+    (docs/forge-design.md): the library, and the programs that are not part of it. Runs
+    after every verdict is out, and only prints when it fails: it judges nothing."""
+    if 'at' not in last_build:
+        return
+    build, out = w / 'build', w / 'sorries.json'
+    mods = ['Mochi'] + sorted(str(p.relative_to(build).with_suffix('')).replace('/', '.')
+                              for p in (build / 'Mochi').rglob('*.lean'))
+    programs = [m for m in ('LeanFacts', 'Main', 'Mochid', 'Mogi') if (build / (m + '.lean')).exists()]
+    try:
+        env = lean_env(build)
+        if programs:
+            subprocess.run(['lake', 'build', *programs], cwd=build, env=env, check=True, timeout=900,
+                           capture_output=True, text=True)
+        subprocess.run([lf, 'sorries', str(build), str(out), *mods, *programs], env=env, check=True,
+                       timeout=300, capture_output=True, text=True)
+        found = json.loads(out.read_text())
+        compact(public.parent / 'mochi-sorry.json', dict(
+            at=last_build['at'], files=['spec/' + f for f in found['files']],
+            sorries=[dict(d, path='spec/' + d['path']) for d in found['sorries']]))
+    except Exception as error:
+        print('mochi-statement-check: no sorry report for', last_build['at'], '(' + str(error)[:300] + ')',
+              (getattr(error, 'stderr', None) or '')[-300:], file=sys.stderr, flush=True)
+
+
 def nodes(src, label):
+    last_build.clear()
     build = w / 'build'
     build.mkdir(exist_ok=True)
     # Same-second, same-size edits must not reuse stale sources/artifacts.
@@ -440,6 +470,7 @@ def nodes(src, label):
                        stdout=log, stderr=subprocess.STDOUT, check=True)
         run([lf, 'tree-nodes', str(build), 'Mochi', str(out)], env=benv,
                        stdout=log, stderr=subprocess.STDOUT, check=True)
+    last_build['done'] = True
     return out
 
 
@@ -765,6 +796,8 @@ try:
                     if verdict['ok'] and whole:
                         green = save_green(head, out, tree_sha)
                     publish(verdict, head, base, started, number)
+                    if last_build.pop('done', None):
+                        last_build['at'] = number
                     done[number] = head['context']
                     all_ok = all_ok and verdict['ok']
                     print('mochi-statement-check: numbered', number, 'from', base,
@@ -830,6 +863,8 @@ try:
             break
         print('mochi-statement-check: main gained %s during round %d (checked %s); '
               'checking the new head(s)' % (fresh, rounds, checked_this_round), flush=True)
+    signal.setitimer(signal.ITIMER_REAL, 0)     # the deadline is for the verdicts
+    publish_sorries()
     sys.exit(0 if all_ok else 1)
 except Exception as error:
     signal.setitimer(signal.ITIMER_REAL, 0)

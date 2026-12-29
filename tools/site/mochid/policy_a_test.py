@@ -29,9 +29,12 @@ def verdict(**over):
 
 # Collected, not raised: every case gets its turn, so one run names every fault.
 FAILED = []
+# How many cases actually ran, so the summary cannot drift from the list again.
+RAN = [0]
 
 
 def check(name, v, expected):
+    RAN[0] += 1
     got = cm.clean(v)
     if got is not expected:
         FAILED.append(name)
@@ -115,10 +118,56 @@ def main():
     else:
         print("  ok  an uncertified head is not green to numbered_green")
 
+    # THE MERGE PATH, which judges a JOINED TREE rather than a landed head. It gets its
+    # verdict straight from `leanfacts tree-check`, which never emits `meaning_certified`
+    # -- certification is a separate step against the real environment. Before
+    # `certify_causes` ran there, every certified refinement was refused at the join while
+    # its `_stock` equalities verified, which is what blocked the 2220 fork.
+    import subprocess as _sp
+
+    class _Done:
+        def __init__(self, out, rc=0, err=""):
+            self.stdout, self.returncode, self.stderr = out, rc, err
+
+    def fake_certify(answer):
+        def run(args, **kw):
+            return _Done(json.dumps(answer))
+        return run
+
+    def via(name):
+        return dict(name=name, stock=name + "_stock", theorem=name + "_eq_stock",
+                    axioms=["propext"])
+
+    real_run = _sp.run
+    try:
+        # all causes covered -> the join is clean
+        _sp.run = fake_certify({"certified": [via("Mochi.stale")], "uncertified": []})
+        v = verdict(meaning_changed=["Mochi.a_eq", "Mochi.b_eq"],
+                    meaning_causes={"Mochi.a_eq": ["Mochi.stale"], "Mochi.b_eq": ["Mochi.stale"]})
+        cm.certify_causes("leanfacts", "build", v, {}, ".")
+        check("the merge path accepts a certified meaning change", v, True)
+
+        # one cause short -> the join is still refused
+        _sp.run = fake_certify({"certified": [via("Mochi.stale")],
+                                "uncertified": [dict(name="Mochi.other", reason="no stock")]})
+        v = verdict(meaning_changed=["Mochi.a_eq", "Mochi.b_eq"],
+                    meaning_causes={"Mochi.a_eq": ["Mochi.stale"],
+                                    "Mochi.b_eq": ["Mochi.stale", "Mochi.other"]})
+        cm.certify_causes("leanfacts", "build", v, {}, ".")
+        check("the merge path refuses when one cause lacks a proved equality", v, False)
+
+        # no attribution -> refused; silence is not a certificate
+        _sp.run = fake_certify({"certified": [], "uncertified": []})
+        v = verdict(meaning_changed=["Mochi.a_eq"], meaning_causes={})
+        cm.certify_causes("leanfacts", "build", v, {}, ".")
+        check("the merge path refuses an unattributed meaning change", v, False)
+    finally:
+        _sp.run = real_run
+
     if FAILED:
         print("policy_a_test: %d case(s) FAILED: %s" % (len(FAILED), "; ".join(FAILED)))
         return 1
-    print("policy_a_test: ok (16 cases)")
+    print("policy_a_test: ok (%d cases)" % RAN[0])
     return 0
 
 

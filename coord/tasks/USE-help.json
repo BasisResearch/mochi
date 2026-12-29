@@ -1,0 +1,15 @@
+[
+ {
+  "group": "USE",
+  "id": "USE-help",
+  "title": "--help works on every command, and wrong arguments get that command's usage",
+  "owner": "usefulness",
+  "state": "active",
+  "dep": [],
+  "blocked_on": "",
+  "crit": false,
+  "detail": "From the first recorded failures, 2026-12-29: `mochi land --help` answered that --help is not a workspace, and `mochi log` with bad arguments printed the usage of every other command. One table, Mochi.Shell.Help, serves --help, `mochi help X` and parse errors. Gate: tools/fuzz/regress/help_every_command.sh.",
+  "done_when": "Landed, and released clients stop reporting these failures.",
+  "ord": 200006
+ }
+]

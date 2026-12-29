@@ -80,6 +80,11 @@ if a[0] == 'tree-nodes':
     out.write_text((src / 'model.json').read_text())
     pathlib.Path(str(out) + '.decls').write_text('written declarations')
     sys.exit(0)
+if a[0] == 'sorries':
+    if s.get('sorries_exit'): sys.exit(s['sorries_exit'])
+    pathlib.Path(a[2]).write_text(json.dumps(dict(files=['Mochi.lean'], sorries=[
+        dict(path='Mochi.lean', line=1, kind='theorem', name='open' + str(s['head']))])))
+    sys.exit(0)
 if a[0] == 'tree-check':
     if pathlib.Path(os.environ['PATH'].split(':')[0]) != p / 'lean/test---lean/bin':
         sys.exit('tree-check did not inherit the checked toolchain')
@@ -191,6 +196,18 @@ class StatementCheck(unittest.TestCase):
 
     def green(self):
         return json.loads((self.work / 'green.json').read_text())
+
+    def test_sorry_report_names_its_change_and_never_decides_the_verdict(self):
+        report = self.public.parent / 'mochi-sorry.json'
+        self.state(1, {'T': 'a'}); self.run_check()
+        self.state(2, {'T': 'a', 'U': 'b'}); self.run_check()
+        got = json.loads(report.read_text())
+        self.assertEqual((got['at'], got['files']), (2, ['spec/Mochi.lean']))
+        self.assertEqual(got['sorries'], [dict(path='spec/Mochi.lean', line=1, kind='theorem', name='open2')])
+        # A report that fails leaves the last good one, and the verdict is still green.
+        self.state(3, {'T': 'a', 'U': 'b', 'V': 'c'}, sorries_exit=4)
+        self.assertTrue(self.run_check()['ok'])
+        self.assertEqual(json.loads(report.read_text()), got)
 
     def test_actual_main_includes_concurrent_landing(self):
         original = {'old': 'unchanged', **{'RefreshStructure.' + str(i): 'type' for i in range(21)}}

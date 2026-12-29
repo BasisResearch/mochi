@@ -1,0 +1,15 @@
+[
+ {
+  "group": "USE",
+  "id": "USE-merge-refusal-reason",
+  "title": "A merge the client may not publish is refused for the reason that applies",
+  "owner": "usefulness",
+  "state": "active",
+  "dep": [],
+  "blocked_on": "",
+  "crit": false,
+  "detail": "Lead, 2026-12-29: joinedServer read every failure of /api/checked-merge as a server that needs upgrading, a 404 for a missing project included; the Pro's tools job hit that 7,600 times from 2026-12-17 against /skills. It now says no such project, could not reach, too old, or the server's own refusal. Gate: tools/fuzz/regress/merge_refusal_reason.sh.",
+  "done_when": "Landed, and the message seen from a released client.",
+  "ord": 200007
+ }
+]

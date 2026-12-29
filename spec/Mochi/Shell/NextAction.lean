@@ -123,8 +123,8 @@ def parse (b : ByteArray) : Option J :=
   | _, _ => none
 
 def usage : String :=
-  "usage: mochi COMMAND ... --json | mochi next [--workspace WS] [--limit N]  " ++
-  s!"(the next commands from one land, resolve, refresh, conflicts, conflict or status reply; N ≤ {maxLimit})\n"
+  "usage: mochi next [--workspace WS] [--limit N] < REPLY.json  " ++
+  s!"(the next commands from one land, resolve, refresh, conflicts, conflict or status reply made with --json; N ≤ {maxLimit})\n"
 
 def parseOpts (o : Opts) : List String → Option Opts
   | [] => some o

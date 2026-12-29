@@ -98,6 +98,8 @@ def verifyFile (url dir f : String) : IO Bool := do
     IO.println s!"mirror: {f}: {b.size} bytes, whole-file hash {if ok then "matches the server's" else "DIFFERS from the server's (or the server has grown: sync first)"}"
     return ok
 
+def mirrorUsage : String := "usage: mochi mirror DIR --remote URL [--verify]\n"
+
 def mirrorMain (args : List String) : IO UInt32 := do
   let rec go : List String → Option String → Option String → Bool → Option String × Option String × Bool
     | [], d, u, v => (d, u, v)
@@ -105,7 +107,7 @@ def mirrorMain (args : List String) : IO UInt32 := do
     | "--verify" :: r, d, u, _ => go r d u true
     | x :: r, _, u, v => go r (some x) u v
   let (some dir, some url, verify) := go args none none false
-    | IO.eprintln "usage: mochi mirror DIR --remote URL [--verify]"; return 2
+    | IO.eprint mirrorUsage; return 2
   let url := if url.endsWith "/" then (url.dropEnd 1).toString else url
   IO.FS.createDirAll dir
   if verify then

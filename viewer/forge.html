@@ -27,13 +27,14 @@
     hl/<path>.json       colours per line         (Pygments, build time)
     outline/<path>.json  declarations             (Site.declsOf)
     change/<id>.json     what a change edited     (Site.diffOf)
+    reads/<id>.json      what a landing read      (landings.reads; the page has the count)
     raw/<path>           the file itself          (Views.raws)
     bundle.json          everything, for download and the search box
 
   Data shape:
 
   { "site": {"title","generated","root","api","clone","blameBase","hlBase",
-             "outlineBase","changeBase","rawBase","bundleUrl","bundleBytes"},
+             "outlineBase","changeBase","readsBase","rawBase","bundleUrl","bundleBytes"},
     "projects": [{"name","desc","href","changes","files","conflicts","agents","progress"}],
     "front": {"project","href","path","lines"} | null   (the index: one project's README),
     "project": "<name>" | null,
@@ -593,7 +594,7 @@ const bytes = n => (n === null || n === undefined ? ""
    Answers already seen are kept in localStorage against this snapshot's
    stamp, so coming back to a file paints it at once instead of flashing.
    A new snapshot has a new stamp, so nothing stale survives. */
-const store = { blame: new Map(), hl: new Map(), outline: new Map(), change: new Map(), fileat: new Map() };
+const store = { blame: new Map(), reads: new Map(), hl: new Map(), outline: new Map(), change: new Map(), fileat: new Map() };
 const CACHE = "mochi-forge-cache";
 const CACHE_ITEM = 200000, CACHE_TOTAL = 3000000;
 let cache = { stamp: null, items: {} };
@@ -637,6 +638,7 @@ const hasColours = p => { const h = F() && F().hl; return Array.isArray(h) ? h.i
 const hlOf = p => (hasColours(p) ? want("hl", p, site().hlBase, ".json") : null);
 const outlineOf = p => (declCount(p) ? want("outline", p, site().outlineBase, ".json") : null);
 const editsOf = id => want("change", String(id), site().changeBase, ".json");
+const readsOf = id => want("reads", String(id), site().readsBase, ".json");
 /* A file's lines at a change, from the project's live forge (`GET /api/forge/file-at/C/F`, C16-R-fileat):
    a change's snapshot never changes, so the answer is cached like the files above. */
 const fileAtOf = (c, f) => want("fileat", c + "/" + f, site().api ? site().api.replace(/\/$/, "") + "/api/forge/file-at/" : null, "");
@@ -1457,7 +1459,7 @@ function progressBar(prog) {
   bar.append(el("i", { class: "proved", style: `width:${100 * (thm - sry) / Math.max(thm, 1)}%` }),
     el("i", { class: "open", style: `width:${100 * sry / Math.max(thm, 1)}%` }));
   return frag(bar, el("div", { class: "muted" },
-    el("b", {}, thm), " theorems, ", el("b", {}, sry), sry === 1 ? " open" : " open"));
+    el("b", {}, thm), " theorems, ", prog.sorryAt == null ? "sorries not checked" : frag(el("b", {}, sry), " open")));
 }
 
 /* The front page's README (one project's, chosen by the build: `front`), above the list, as
@@ -1959,14 +1961,17 @@ function landingSection(c) {
     shown.length ? frag(...shown.map(f => el("span", { class: "tag " + (f === "stale" ? "warn" : "bad") }, f)))
                  : el("span", { class: "tag ok" }, "clean")));
   const body = el("div", { class: "body" });
-  const reads = l.reads || [];
+  const n = l.reads || 0, got = n ? readsOf(c.id) : null;
   body.append(el("p", { class: "muted", style: "margin:0 0 8px" },
-    reads.length ? frag("It read ", el("b", {}, reads.length), reads.length === 1 ? " path" : " paths", ": ")
-                 : "It recorded no reads."));
-  if (reads.length) {
+    n ? frag("It read ", el("b", {}, n), n === 1 ? " path" : " paths", ": ") : "It recorded no reads."));
+  if (got && got.reads) {
     const ul = el("ul", { style: "margin:0 0 12px;padding-left:20px" });
-    for (const r of reads.slice(0, 40)) ul.append(el("li", {}, el("code", {}, r)));
+    for (const r of got.reads.slice(0, 40)) ul.append(el("li", {}, el("code", {}, r)));
+    if (n > 40) ul.append(el("li", {}, el("a", { href: site().readsBase + c.id + ".json" }, "all " + n)));
     body.append(ul);
+  } else if (n) {
+    body.append(el("p", { class: "muted" }, got === "loading" ? "Loading…"
+      : "The list could not be loaded" + (got && got.fetchError ? ": " + got.fetchError : ".")));
   }
   const stale = l.stale || [];
   if (stale.length) {
@@ -2326,7 +2331,9 @@ function viewProofs(main) {
   const obl = F().obligations || [];
   main.append(el("h1", { class: "page" }, "Proofs"));
   main.append(el("p", { class: "lede" },
-    "What is proved here, and what is open. Mochi reads this off its own declarations."));
+    "What is proved here, and what is open. ", F().progress.sorryAt == null
+      ? "Lean has not checked this project for sorry."
+      : "The sorry column is Lean's own: declarations that depend on sorryAx, at change " + F().progress.sorryAt + "."));
   if (!prog.length) {
     main.append(el("div", { class: "note" }, "No declarations here."));
     return;
@@ -2343,7 +2350,9 @@ function viewProofs(main) {
       el("td", {}, link(href("tree", d.dir), el("span", { class: "mono" }, d.dir || "/"))),
       el("td", { class: "num" }, d.theorems),
       el("td", { class: "num muted" }, d.other),
-      el("td", { class: "num" }, d.sorry ? el("span", { class: "tag pink" }, d.sorry) : "")));
+      el("td", { class: "num" }, d.sorry ? el("span", { class: "tag pink" }, d.sorry) : "",
+        d.unchecked ? el("span", { class: "muted", title: d.unchecked + " Lean files Lean did not check for sorry" },
+          " not checked") : "")));
   }
   t.append(tb);
   card.append(t);

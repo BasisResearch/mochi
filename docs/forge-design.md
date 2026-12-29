@@ -79,12 +79,12 @@ What the forge looks like and why. `forge-ui-plan.md` is the task;
 | What a change edited | `forge site` `diffs` | change page, inserted and deleted lines | one click |
 | Landing flags (stale, conflicted) | `forge site` `landings` | marker on the change row and the lines it wrote | marker first, witness on hover |
 | Stale witnesses (which change, which paths) | `forge site` `landings.stale` | landing section of the change page | one click |
-| Read sets | `forge site` `landings.reads` | landing section of the change page | one click |
+| Read sets | `forge site` `landings.reads`, as `reads/<id>.json` | landing section of the change page | one click |
 | Conflicts on main | `conflicts` | conflicts page, file header, tree row | first screen where it applies |
 | Conflict sides | `forge site` `conflictSides` | conflicts page, per file | one click |
 | Declarations, kind, line | `forge site` `decls` | file outline, jump | one click (a panel) |
 | What a declaration uses | `forge site` `decls.uses` | outline entry | hover |
-| `sorry` per declaration | `forge site` `decls` | gutter marker, outline, proofs page | marker first |
+| `sorry` per declaration, and the counts | `statements/NAME-sorry.json`: Lean's list of declarations that depend on `sorryAx` (`leanfacts sorries`, written by `mochi-statement-check`), never the text | gutter marker, outline, proofs page, with the change it was checked at; "not checked" without one | marker first |
 | Obligation queue and holders | `forge site` `obligations` | proofs page | first screen of that page |
 | Proof progress per directory | `forge site` `progress` | proofs page | first screen of that page |
 | File bytes | `raws` | `raw/`, images, downloads | invisible, it just works |

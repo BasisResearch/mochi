@@ -1,0 +1,15 @@
+[
+ {
+  "group": "USE",
+  "id": "USE-land-report",
+  "title": "The land report and mochi show compare against the parent on main, and full changes are kept for files the agent used",
+  "owner": "usefulness",
+  "state": "task",
+  "dep": [],
+  "blocked_on": "",
+  "crit": false,
+  "detail": "On hold until Perf's land rule (compose onto head) lands. Lead, 2026-12-29: the whole report is usefulness's, including the half Perf handed over: `mochi show N` and the land report list changes against the parent on main, not the workspace base. Second half: change 2225's report was 73.7 KB, 67 KB of it changes to 22 files reached only through imports. Proposed: full changes for files the agent edited or recorded as read, names only for the rest. Two weeks of vibux transcripts hold 11 stale reports (median 3.8 KB, largest 27 KB), so measure again first. The pinned statements over reportHunks would move: the list of names goes to the lead before any landing. Once this rebuilds Impl/Cli.lean and Impl/Agent/Cli.lean anyway, also delete `usage` and `usageA` there: Mochi.Shell.Help replaced them.",
+  "done_when": "After Perf's change is released: sizes measured again, the design agreed, both halves landed.",
+  "ord": 200005
+ }
+]

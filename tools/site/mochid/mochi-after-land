@@ -89,10 +89,12 @@ while :; do
     [ "${p:-public}" = public ] || continue
     if [ "$n" = "$NAME" ]; then echo "$n=$S"; elif [ -f "$WWW/$n/summary.json" ]; then echo "--listed $n=$WWW/$n/summary.json"; fi
   done)
+  # the page counts `sorry` from Lean's axiom report, which the statement check writes
+  SORRY=; [ -f "$WWW/statements/$NAME-sorry.json" ] && SORRY="--sorry $NAME=$WWW/statements/$NAME-sorry.json"
   # each mochi call capped below the unit's MemoryMax (24G), so one that outgrows it fails alone
   if (cd "$S" && MOCHI_BIN=$SITEBIN MOCHI_CALL_CAP=${MOCHI_CALL_CAP:-20G} python3 "$SRC/tools/forge_site.py" "$B" $specs \
       --title "Mochi forge" --clone "$NAME=$URL" --api "$NAME=$URL" --changes $CAP \
-      --daemon "$NAME=http://127.0.0.1:$PORT" $RAWFROM $CACHE $DISK >/dev/null); then
+      --daemon "$NAME=http://127.0.0.1:$PORT" $RAWFROM $CACHE $DISK $SORRY >/dev/null); then
     if [ "$NAME" = mochi ]; then cat > "$B/forge.html" <<'HTML'
 <!doctype html>
 <meta charset="utf-8">

@@ -105,3 +105,13 @@ approve Mochi.Forge.HeadTree.cutB_contains
 approve Mochi.Foot.TreePastGroups.put_ok
 approve Mochi.Foot.TreePastGroups.top_eq
 approve Mochi.Foot.TreePastGroups.go_eq
+
+# C31-R-modes-fold (HOST, change 2218). Kiran 2026-12-29 decision (b), "yes reset the baseline
+# to the new main", and 2026-12-30, "let's make my approval part of the code". The fold makes a
+# landing carry its own file modes, so `Built.snapshot` now takes `doSnapshotFolded` and the
+# invariant covers a landing that sets modes. That is a DELIBERATE change of meaning: the new
+# constructor admits stores the old one could not, so there is no equality to certify -- the
+# equation cannot even be stated, the two have different types. All 43 affected theorems keep
+# their statements byte-identical and keep their proofs. The fingerprint pins this approval to
+# this move: any further change to the constant needs its own line.
+approve-meaning Mochi.Impl.Cli.Built.snapshot c595fef3fddb4e15

@@ -596,6 +596,8 @@ structure Daemon where
   restartPending : Std.Mutex Bool
   mappedQ : Std.Mutex (MappedWriter.Queue Job)
   mappedWake : Std.CloseableChannel Unit
+  /-- Tickets issued and served for planning a landing ahead of the writer (`withPlanTurn`). -/
+  planTurn : Std.Mutex (Nat × Nat)
   /-- C27-R-planlane: the planning attempts running now, id ↦ when it started
   (monotonic ms), resident memory then, its job, and whether it is in a child.
   This replaces the single `planning` slot, which could only describe one attempt
@@ -4678,6 +4680,27 @@ def stopFootJob (job : Job) (why msg : String) : IO Unit := do
   job.noteRefusal why
   job.answer.resolve (renderB job.rt (.fail msg))
 
+/-- A landing plans for minutes and commits in milliseconds, so it plans before it joins the
+writer's queue: planned by the writer it held every other write for as long (2229: 392 s and
+506 s, with removals and checkouts behind it). -/
+def planAhead (d : Daemon) (reqB : ReqB) : Bool :=
+  d.child && match reqB with
+    | .agent (.land ..) _ | .agent (.resolve ..) _ => true
+    | _ => false
+
+/-- One landing at a time, in arrival order, from its plan to its answer. So a landing is
+never planned on a main that the landing before it is about to move, and there is one such
+planning child, as there was when the writer planned. -/
+def withPlanTurn (d : Daemon) (act : IO Unit) : IO Unit := do
+  let mine ← d.planTurn.atomically (m := IO) (β := Nat) do
+    let (issued, served) ← get
+    set (issued + 1, served)
+    return issued
+  try
+    while (← d.planTurn.atomically (m := IO) (β := Nat) do return (← get).2) != mine do IO.sleep 5
+    act
+  finally d.planTurn.atomically (m := IO) (β := Unit) (modify fun (i, n) => (i, n + 1))
+
 /-- One pool reservation per preparation. Expiry and lack of capacity
 are terminal. A moved generation is handled at writer dispatch. -/
 def submitFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) : IO Unit := do
@@ -4738,6 +4761,21 @@ def submitFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) 
     | .ok (.plan req p) =>
       ticket := some start
       ready := {job with mappedPlan := some (P.gen,req,p)}
+  if planAhead d job.reqB then
+    let rows := if usesRows job.req then P.rows else none
+    let attempt ← planFoot d {f with flat := P.flat} P.snapshot rows job
+    let result := match ← job.refused.get with
+      | some why => Except.error why
+      | none => attempt
+    match result with
+    | .error what =>
+      logD (plannedEndLine (reqKind job.req) what)
+      return ← stopFootJob job what (capRefusal job.req what ++ "(the server kept running)\n")
+    | .ok (.ws ..) => pure ()
+    | .ok (.plan req p) =>
+      let ms ← job.planMs.get
+      job.phase.set s!" plan_ms={(job.hotPrior.map Prod.fst).getD ms} replan_ms={if job.hotPrior.isSome then ms else 0} off_lane=true"
+      ready := {job with mappedPlan := some (P.gen,req,p)}
   unless ← enqueueFoot d ready ticket do
     stopFootJob job "queue-full" "Writer busy or preparation overtaken. Nothing written. Retry later.\n"
 
@@ -4745,14 +4783,19 @@ def submitFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) 
 watchdog replies first. The first preparation has returned and released
 its slot before the replacement begins. Reuse the original request only. -/
 def prepareFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) : IO Unit := do
-  unless MappedWriter.offLane job.reqB do return ← submitFoot d f P job
-  let wake ← IO.Promise.new
-  submitFoot d f P {job with mappedRetry := some wake}
-  let some queue ← IO.waitAny [wake.result?, job.answer.result?.map (fun _ => none) (sync := true)]
-    | return
-  let some latest ← f.pub.get
-    | return ← stopFootJob job "unavailable" "No snapshot for refresh. Nothing written. Retry later.\n"
-  submitFoot d f latest {job with hotPrior := some (← job.planMs.get, queue)}
+  let twice (P : FootPublication) : IO Unit := do
+    let wake ← IO.Promise.new
+    submitFoot d f P {job with mappedRetry := some wake}
+    let some queue ← IO.waitAny [wake.result?, job.answer.result?.map (fun _ => none) (sync := true)]
+      | return
+    let some latest ← f.pub.get
+      | return ← stopFootJob job "unavailable" s!"No snapshot for {reqKind job.req}. Nothing written. Retry later.\n"
+    submitFoot d f latest {job with hotPrior := some (← job.planMs.get, queue)}
+  if MappedWriter.offLane job.reqB then twice P
+  else if planAhead d job.reqB then withPlanTurn d do
+    twice ((← f.pub.get).getD P)
+    discard <| IO.wait job.answer.result?
+  else submitFoot d f P job
 
 /-- The new snapshot machine uses exactly the old WAL calls and durability
 boundaries. A child plan enters via the proved constant-planner step. -/
@@ -4767,6 +4810,12 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
   | .emit _ k => workerFoot d f F k cur walMs
   | .recv _ k => workerFoot d f F k cur walMs
   | .wait _ =>
+    let planHere current S rows (job : Job) (turn start : Nat) : IO (Except String FootCandidate) := do
+      journalStage d "plan"
+      let r ← planFoot d current S rows job
+      let stop ← IO.monoMsNow
+      job.phase.modify fun s => s ++ s!" dispatch_ms={start - turn} plan_ms={stop - start}"
+      pure r
     finishTurn d
     let some job ← receiveFoot d | return
     let turn ← IO.monoMsNow
@@ -4854,11 +4903,20 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
         job.phase.modify fun s => s ++ s!" dispatch_ms={start - turn}"
         pure (.ok (.plan req plan))
       | .ordinary =>
-        journalStage d "plan"
-        let r ← planFoot d current S rows job
-        let stop ← IO.monoMsNow
-        job.phase.modify fun s => s ++ s!" dispatch_ms={start - turn} plan_ms={stop - start}"
-        pure r
+        -- A landing's plan made ahead (`planAhead`) is what planning here would give while
+        -- main is still the generation it was planned on. When main has moved it is planned
+        -- ahead once more, and only a second move makes the writer plan it.
+        match job.mappedPlan with
+        | some (gen,req,plan) =>
+          if pub.map (·.gen) == some gen then
+            job.phase.modify fun s => s ++ s!" dispatch_ms={start - turn}"
+            pure (.ok (.plan req plan))
+          else if let some wake := job.mappedRetry then
+            journalStage d "stale"
+            wake.resolve queue
+            return ← workerFoot d f F s none
+          else planHere current S rows job turn start
+        | none => planHere current S rows job turn start
     let result : Except String FootCandidate := match ← job.refused.get with | some why => .error why | none => result
     match result with
     | .error "stale" =>
@@ -5840,7 +5898,7 @@ refusing this base at once from now on (C31-R-status-nonhead-base (c))"
             let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) checkedHead (Mochi.Coord.targetToken h.target) rid (autoOf h) held
             -- A watchdog may resolve the promise while a parent-side
             -- preparation is still running. Keep admission until retirement.
-            if MappedWriter.offLane reqB || readOnlyCmd job.req then
+            if MappedWriter.offLane reqB || planAhead d reqB || readOnlyCmd job.req then
               let prep ← IO.asTask (prio := .dedicated) do
                 try prepareFoot d f P job
                 catch _ => stopFootJob job "preparation" "Planning failed before submission. Nothing written.\n"
@@ -5913,6 +5971,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let restartPending ← Std.Mutex.new false
   let mappedQ ← Std.Mutex.new ({} : MappedWriter.Queue Job)
   let mappedWake ← Std.CloseableChannel.new (α := Unit)
+  let planTurn ← Std.Mutex.new (0, 0)
   let attempts ← IO.mkRef ({} : Std.HashMap Nat (Nat × Option Nat × Job × Bool × Nat × Option String))
   let pub ← IO.mkRef (none : Option Pub)
   let nextGen ← IO.mkRef 0
@@ -5969,7 +6028,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   -- C31-R-one-serve: the replan memo is always kept; `--no-replan-reuse` only made plans
   -- slower.
   let keepMemo := true
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, writerWatch, restartPending, mappedQ, mappedWake, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, confAt, confM, oblAt, basisWant, basisWake, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
+  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, writerWatch, restartPending, mappedQ, mappedWake, planTurn, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, confAt, confM, oblAt, basisWant, basisWake, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 
 /-- Opt-in mapped daemon. Recovery precedes every mapping, and the store
