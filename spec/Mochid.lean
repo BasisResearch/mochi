@@ -1,3 +1,4 @@
+import Mochi.Shell.Build
 import Mochi.Foot.CheckoutDelta
 import Mochi.Shell.CoordIO
 import Mochi.Remote.ResolveRefusalPacked
@@ -6243,6 +6244,7 @@ def main (args : List String) : IO UInt32 := do
   -- (mapped) was replaced by `mappedServeOptIn [] none = false` (loaded) and kept beside it
   -- "intact", referenced by nothing but its own proofs. Production has served mapped and
   -- hot since 2026-12-17, so the choice only ever selected a path nobody wanted.
+  | ["build-store"] => Mochi.Shell.Build.invoke "serve" []
   | "serve" :: rest => serveFoot rest
   | ["profile-resolve", request, out] => ResolveDiskProfile.run request out
   | ["profile-resolve-roots", request, out] => ResolveDiskProfile.run request out none true

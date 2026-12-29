@@ -67,8 +67,14 @@ $M land --agent bob --intent "bob edits b" bob >/dev/null 2>&1   # exit 3: confl
 $M merge-heads --agent lead --intent "join the two heads" >/dev/null 2>&1 || fail "merge-heads"
 CONF=$($M log -n 1 | awk '{print $1}')
 case "$CONF" in ''|*[!0-9]*) fail "no head after merge-heads ($CONF)" ;; esac
-$M conflicts >/dev/null 2>&1
-[ $? = 4 ] || fail "the fixture's conflict is no longer open; it cannot make a basis unobtainable"
+$M conflicts --json > "$T/report" || fail "listing conflicts"
+python3 - "$T/report" <<'CHECK' || fail "the fixture needs an open file conflict on lib.py"
+import json, sys
+with open(sys.argv[1]) as f:
+    report = json.load(f)
+if not any(i["kind"] == "file" and i["open"] and i["path"] == "lib.py" for i in report["items"]):
+    sys.exit(1)
+CHECK
 
 echo tok > "$T/token"; MOCHI_TOKEN=tok; export MOCHI_TOKEN
 PORT=$(python3 "$R/tools/remote/free_port.py" 2>/dev/null) || fail "no free port"

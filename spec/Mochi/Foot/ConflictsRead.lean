@@ -120,20 +120,13 @@ theorem items_eq {R : Rd} {st : FState} (h : R.Agrees st) (I : st.Inv)
 def acts (R : Rd) (rows : List (ChangeId × List Flag)) (json : Bool) : List Action :=
   match items R rows with
   | .error e => failA json e
-  | .ok its =>
-    let code := if its.any (·.isOpen) then exitOpen else exitOk
-    (if json then
-      [outJ (.obj [("ok", .bool true), ("items", .arr (its.map (·.json))),
-        ("open", .arr ((its.filter (·.isOpen)).map fun it => .str it.id)), ("exit", .num code)])]
-    else if its.isEmpty then [say "nothing to resolve\n"]
-    else its.flatMap fun it => it.text.map fun t => say (t ++ "\n")) ++ [.exit code]
+  | .ok its => conflictListing json its
 
 theorem acts_eq {R : Rd} {st : FState} {rows : List (ChangeId × List Flag)}
     (h : R.Agrees st) (I : st.Inv) (T : Agent.TabOK st rows) (json : Bool) :
     acts R rows json = conflictsActs json st := by
   unfold acts conflictsActs
-  rw [items_eq h I, itemsC_eq, itemsT_eq T]
-  rfl
+  rw [items_eq h I, itemsC_eq, itemsT_eq T]; rfl
 
 /-- Preserve the existing refresh-before-resolve hint policy too. -/
 def finish (json : Bool) (messages : List Action) : Mochi.Remote.Plan :=

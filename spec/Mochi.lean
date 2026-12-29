@@ -176,6 +176,7 @@ import Mochi.Forge.Follow
 import Mochi.Remote.HistoriesP
 import Mochi.Impl.Agent.ResolveReads
 import Mochi.Impl.Agent.ReachF
+import Mochi.BuildCache.Sound
 import Mochi.BuildCache.Core
 import Mochi.BuildCache.Proof
 import Mochi.BuildCache.Multi

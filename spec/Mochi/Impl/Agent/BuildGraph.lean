@@ -287,7 +287,7 @@ theorem readKeys_mono {tops : List Tree.Op} {ns ns' : List (List String)} (h : �
   unfold readKeys at hk ⊢
   split at hk
   · simp at hk
-  · simp only [List.mem_filterMap] at hk ⊢
+  · simp only [List.mem_map] at hk ⊢
     obtain ⟨q, hq, hk⟩ := hk
     exact ⟨q, h q hq, hk⟩
 

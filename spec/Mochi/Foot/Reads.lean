@@ -577,13 +577,7 @@ theorem readItems_eq {R : Rd} {st : FState} (hR : R.Agrees st) (hi : st.Inv)
 def itemsActs (json : Bool) (its : Except String (List Item)) : List Action :=
   match its with
   | .error e => failA json e
-  | .ok its =>
-    let code := if its.any (·.isOpen) then exitOpen else exitOk
-    (if json then
-      [outJ (.obj [("ok", .bool true), ("items", .arr (its.map (·.json))),
-        ("open", .arr ((its.filter (·.isOpen)).map fun it => .str it.id)), ("exit", .num code)])]
-    else if its.isEmpty then [say "nothing to resolve\n"]
-    else its.flatMap fun it => it.text.map fun t => say (t ++ "\n")) ++ [.exit code]
+  | .ok its => conflictListing json its
 
 theorem itemsActs_eq (st : FState) (j : Bool) (rows : List (ChangeId × List Flag)) :
     itemsActs j (itemsC rows st) = conflictsActsI (itemsC rows) j st := rfl

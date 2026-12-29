@@ -24,7 +24,7 @@ open Mochi Mochi.Impl Mochi.Impl.TreeK
     let tm := firstMap t
     let paths := firstMap (t.filterMap fun e =>
       (pathOfM tm (t.length + 1) (.inode e.1)).map fun p => (p, fileKey e.1))
-    names.filterMap fun q => paths[q]?
+    names.map fun q => observedKey q paths[q]?
 
 theorem lookup_named {α β γ : Type} [BEq β] [LawfulBEq β]
     (name : α → Option β) (value : α → γ) (q : β) (xs : List α) :
@@ -51,8 +51,9 @@ theorem readKeysIndexed_eq (tops : List Tree.Op) (names : List (List String)) :
   | none => rfl
   | some t =>
     simp only [pathOfM_eq, firstMap_get]
-    apply congrArg (fun f => names.filterMap f)
+    apply congrArg (fun f => names.map f)
     funext q
+    apply congrArg (observedKey q)
     exact lookup_named (fun e : Tree.Inode × Tree.Loc => pathOf t (t.length+1) (.inode e.1))
       (fun e => fileKey e.1) q t
 

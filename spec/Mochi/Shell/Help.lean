@@ -1,4 +1,5 @@
 import Mochi.Shell.Disk
+import Mochi.Shell.Build
 import Mochi.Shell.BuildCache
 import Mochi.Shell.Toolchains
 import Mochi.Shell.Upgrade
@@ -39,7 +40,7 @@ def entries : List Entry := [
   entry "refresh" "NAME [--json] [--remote URL]" "move the workspace onto main, keeping your edits",
   entry "resolve" "ID... --workspace NAME [--intent TEXT] [--read PATH]... [--json] [--remote URL]"
     "settle the flags ID (L12, F7) with the workspace's files. Exit 5: something you named is still open",
-  entry "conflicts" "[--all] [--json] [--remote URL]" "what is open on main; --all adds what was resolved. Exit 4: something is open",
+  entry "conflicts" "[--all] [--json] [--remote URL]" "open files and stale reviews. --all includes resolved items and full intents. A successful listing exits 0",
   entry "log" "[-n N] [--json] [--remote URL]" "the newest N changes (20 without -n)",
   entry "show" "N|PATH [--json] [--remote URL]" "a change (N, needs a remote) or a file on main (PATH). In a local store also: mochi show [--at N] [PATH]",
   entry "history" "PATH [--json] --remote URL" "the changes that wrote PATH",
@@ -50,6 +51,7 @@ def entries : List Entry := [
   entry "release" "O --workspace NAME [--json] [--remote URL]" "give obligation O back",
   { words := ["conflict"], usage := Mochi.Coord.usage, does := "share out the work of settling conflicts" },
   { words := ["next"], usage := NextAction.usage },
+  entry "build" "[OPTIONS] [TARGET ...]" "build the current Lake package through Mochi",
   { words := ["build-cache"], usage := BuildCache.usage, does := "fetch or store a Lean package's build outputs" },
   { words := ["toolchain"], usage := Toolchains.usage },
   entry "status" "" "the disk space workspaces and caches use",
@@ -72,10 +74,12 @@ def Entry.text (e : Entry) : String :=
 /-- The entries under `ws`: one command, or the family `workspace`. -/
 def under (ws : List String) : List Entry := entries.filter (ws.isPrefixOf ·.words)
 
-def overview : String :=
+def overviewOf (commands : List Entry) : String :=
   "usage: mochi COMMAND ...   (mochi COMMAND --help says what it does)\n" ++
-  String.join (entries.map fun e => (e.usage.drop 7).toString) ++
+  String.join (commands.map fun e => (e.usage.drop 7).toString) ++
   "install client: curl -fsSL https://mochi.kirancodes.me/dl/install.sh | sh\n"
+
+def overview : String := overviewOf entries
 
 /-- The command help is asked for: `help LAND`, or `--help` straight after the command.
 Anywhere later it may be an option's value (`land --intent --help NAME`). -/
@@ -94,7 +98,14 @@ def forArgs (args : List String) : String :=
   | [] => (match args with | w :: _ => s!"error: no command {w}\n" | [] => "") ++ overview
 
 def answer (ws : List String) : IO UInt32 := do
-  if ws.isEmpty then (← IO.getStdout).putStr overview; return 0
+  let active ← Build.enabled
+  if active && ws.head? == some "build-cache" then
+    (← IO.getStderr).putStrLn "error: use mochi build"
+    return 2
+  if ws.isEmpty then
+    let hidden := if active then "build-cache" else "build"
+    (← IO.getStdout).putStr (overviewOf (entries.filter fun e => e.words.head? != some hidden))
+    return 0
   let es := under ws
   if es.isEmpty then (← IO.getStderr).putStr (forArgs ws); return 2
   (← IO.getStdout).putStr (String.join (es.map (·.text))); return 0

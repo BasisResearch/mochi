@@ -69,7 +69,7 @@ has "$out" '"flags":\["stale"\]'; has "$out" '"stale":\[{"change":2,"workspace":
 has "$out" '"reads":\["lib.py","main.py"\]'
 [ ! -s ws/bob/.mochi/reads ] || fail "captured reads not cleared"
 [ "$(cat ws/bob/.mochi/base)" = 3 ] || fail "base moves to the landed change"
-run $M conflicts --json; code 4; has "$out" '"open":\["L3"\]'
+run $M conflicts --json; code 0; has "$out" '"open":\["L3"\]'
 
 # both edit b() on their own bases: a conflict
 sed -i.bak 's/return 2/return 20/' ws/alice/lib.py; rm ws/alice/lib.py.bak
@@ -77,7 +77,7 @@ sed -i.bak 's/return 2/return 30/' ws/bob/lib.py; rm ws/bob/lib.py.bak
 echo lib.py > ws/bob/.mochi/reads
 run $M land alice; code 0
 run $M land bob; code 3; has "$out" "conflicted: lib.py"
-run $M conflicts; code 4; has "$out" "F1 conflicted file: lib.py"; has "$out" "L5 flagged"
+run $M conflicts; code 0; has "$out" "F1 conflicted file: lib.py"; has "$out" "L5 flagged"
 
 # the resolver: head workspace with both sides, resolve, land
 run $M workspace new res --base head --json; code 0; has "$out" '"conflicted":\["lib.py"\]'
@@ -98,7 +98,7 @@ printf 'def a():\n    return 10\n\n\ndef b():\n    return 50\n' > ws/res/lib.py
 printf 'lib.py\nmain.py\n' > ws/res/.mochi/reads
 run $M resolve F1 L3 L5 --workspace res --json; code 0
 has "$out" '"resolved":\["F1","L3","L5"\]'; has "$out" '"open":\[\]'
-run $M conflicts; code 0
+run $M conflicts --all; code 0
 has "$out" "L3 flagged: change 3 (by bob): stale; resolved by change 8"
 [ "$($M show lib.py | tail -1)" = "    return 50" ] || fail "resolved content"
 
@@ -213,7 +213,7 @@ has "$out" '"p4_dropped":\[{"path":"D.lean","theorem":"D.one"}\]'
 run $M conflicts; code 0
 # a definition conflict is not proof-irrelevant: it stays for the resolver
 run $M land d; code 0; run $M land e --json; code 3; has "$out" '"p4_dropped":\[\]'
-run $M conflicts; code 4; has "$out" "conflicted file: D.lean"
+run $M conflicts; code 0; has "$out" "conflicted file: D.lean"
 grep -q '"event":"p4","workspace":"b"' .mochi/events.jsonl || fail "p4 event"
 cd ..
 
@@ -250,8 +250,8 @@ run $M resolve "$F" L3 --workspace r --json; code 5; has "$out" '"committed":fal
 [ "$before" = "$(store_sum)" ] || fail "failed resolve committed"
 # Construct historical change 6 explicitly to retain dropped-edit detection.
 core_fixture r "resolve $F L3" F.txt
-run $M conflicts --json; code 4; has "$out" '"kind":"dropped"'; has "$out" '"changes":\[5\]'
-run $M conflicts; code 4; has "$out" "$F dropped edits: F.txt"; has "$out" "+ a3"
+run $M conflicts --json; code 0; has "$out" '"kind":"dropped"'; has "$out" '"changes":\[5\]'
+run $M conflicts; code 0; has "$out" "$F dropped edits: F.txt"; has "$out" "+ a3"
 run $M workspace new s --base head; code 0
 printf 'a123\nb\n' > ws/s/F.txt
 # Resolving a subset is atomic: even the closable L6 stays uncommitted.
@@ -287,14 +287,14 @@ before=$(store_sum)
 run $M resolve F1 L3 --workspace a2fix --json; code 5; has "$out" '"committed":false'
 [ "$before" = "$(store_sum)" ] || fail "dropped resolve committed"
 core_fixture a2fix "resolve F1 L3" o.py
-run $M conflicts --json; code 4; has "$out" '"kind":"dropped"'; has "$out" 'def three'
+run $M conflicts --json; code 0; has "$out" '"kind":"dropped"'; has "$out" 'def three'
 r3_all() { printf 'import x\n\ndef a():\n    return 1\n\ndef one():\n    return 1\n\ndef two():\n    return 2\n\ndef three():\n    return 3\n\ndef z():\n    return 26\n'; }
 r3_all > ws/a3fix/o.py
 before=$(store_sum)
 run $M resolve F1 L5 --workspace a3fix --json; code 3; has "$out" '"committed":false'
 [ "$before" = "$(store_sum)" ] || fail "tree-conflicting resolve committed"
 core_fixture a3fix "resolve F1 L5" o.py
-run $M conflicts --json; code 4; has "$out" '"kind":"tree"'
+run $M conflicts --json; code 0; has "$out" '"kind":"tree"'
 run $M workspace new fresh --base head; code 0
 ls ws/fresh | grep -q '^o.py~F' || fail "no second entry for the tree conflict"
 r3_all > ws/fresh/o.py; for f in ws/fresh/o.py~F*; do rm -- "$f"; done
@@ -325,7 +325,7 @@ for w in a b; do run $M workspace new $w --base 1; code 0; done
 printf 'hello\n' > ws/a/x.txt; run $M land a; code 0
 printf 'hello\n' > ws/b/x.txt # independently add the same path from an old base
 run $M land b; code 3; has "$out" "conflicted: (the directory tree)"
-run $M conflicts; code 4; has "$out" "tree conflict: x.txt"
+run $M conflicts; code 0; has "$out" "tree conflict: x.txt"
 # 699's signature: two entries at the one path (ids are inodes, so count them)
 [ "$(printf '%s\n' "$out" | grep -c 'tree conflict: x.txt')" = 2 ] ||
   fail "expected two entries at x.txt: $out"
@@ -383,7 +383,7 @@ run $M init; run $M snapshot --agent setup src
 for w in a b; do run $M workspace new $w --base 1; code 0; done
 printf 'a1\nb\n' > ws/a/f.txt; run $M land a; code 0
 printf 'a2\nb\n' > ws/b/f.txt; run $M land b; code 3
-run $M conflicts; code 4; has "$out" "conflicted file: f.txt"
+run $M conflicts; code 0; has "$out" "conflicted file: f.txt"
 # the agent's work, on a base that already carries the conflict
 run $M workspace new mine --base head; code 0
 printf 'MY EDIT\n' > ws/mine/keep.txt
@@ -410,7 +410,7 @@ run $M land fresh; code 0
 [ "$($M show added.txt)" = "my new file" ] || fail "added.txt did not land"
 run $M show gone.txt; code 1                      # the removal landed
 # and the conflict is exactly where it was: open, untouched, both sides
-run $M conflicts; code 4; has "$out" "conflicted file: f.txt"
+run $M conflicts; code 0; has "$out" "conflicted file: f.txt"
 cd ..
 echo "move to a clean base: every edit carried, nothing else, the conflict untouched: ok"
 
@@ -483,7 +483,7 @@ run $M workspace new ok1 --base head; code 0
 echo ok1 > ws/ok1/ok1.txt; run $M land ok1 --json; code 0; has "$out" '"flags":\["clean"\]'
 [ "$($M show ok1.txt)" = "ok1" ] || fail "the landing from a conflicted base did not land its own file"
 set +e; err=$($M show main.py 2>&1 >/dev/null); rc=$?; set -e; code 1; has "$err" "is conflicted"
-run $M conflicts --json; code 4
+run $M conflicts --json; code 0
 has "$out" "\"id\":\"$F\""; has "$out" '"path":"main.py"'; has "$out" '"open":true'
 # both sides are still there, byte for byte, as a fresh checkout writes them
 run $M workspace new chk --base head; code 0

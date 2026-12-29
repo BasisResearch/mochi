@@ -180,7 +180,7 @@ def liveKeyQ (fo : Option (List (Nat × List String))) : Path → Bool
 
 def rereadBQ (src : Repo.Src) (fo : Option (List (Nat × List String))) (reads : List Path) (k : Path) : Bool :=
   decide (k ∈ reads) || (!liveKeyQ fo k && match keyPathQ src fo k with
-    | some p => reads.any fun q => liveKeyQ fo q && keyPathQ src fo q == some p
+    | some p => reads.any fun q => observedPath (keyPathQ src fo) q == some p
     | none => false)
 
 def showKeyQ (src : Repo.Src) (fo : Option (List (Nat × List String))) : Path → String
@@ -748,7 +748,7 @@ theorem contains_ofList' {α} [BEq α] [Hashable α] [LawfulBEq α] (l : List α
   rw [Std.HashSet.contains_ofList]
   exact Bool.eq_iff_iff.2 (by simp)
 
-/-- A change's reads: as a set, and as the set of live files they name. -/
+/-- A change's reads: as a set, and as the set of observed paths, including retired files. -/
 structure RS where
   set : Std.HashSet Path
   live : Std.HashSet (List String)
@@ -756,7 +756,7 @@ structure RS where
 /-- Both sets for one change, built once per view. -/
 def rsOf (src : Repo.Src) (fo : Option (List (Nat × List String))) (r : Change R) : RS :=
   ⟨Std.HashSet.ofList r.reads,
-   Std.HashSet.ofList (r.reads.filterMap fun q => if liveKeyQ fo q then keyPathQ src fo q else none)⟩
+   Std.HashSet.ofList (r.reads.filterMap (observedPath (keyPathQ src fo)))⟩
 
 theorem contains_liveOf (src : Repo.Src) (fo : Option (List (Nat × List String)))
     (reads : List Path) (p : List String) :
@@ -795,7 +795,9 @@ theorem rereadBY_eq (src : Repo.Src) (fo : Option (List (Nat × List String)))
   rw [contains_ofList']
   cases h : keyPathQ src fo k with
   | none => simp
-  | some p => simp only [contains_liveOf]
+  | some p =>
+    rw [Bool.eq_iff_iff]
+    simp [contains_ofList', List.any_eq_true, List.mem_filterMap]
 
 /-- The same as functions, so it rewrites under `List.all`. -/
 theorem rereadBY_eq' (src : Repo.Src) (fo : Option (List (Nat × List String))) (r : Change R) :

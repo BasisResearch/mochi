@@ -31,7 +31,7 @@ The explicit reuse flags never authorize overwriting an existing local checkout.
 | `mochi workspace new NAME --base N\|head --adopt` | Explicitly reuses a reserved name. `--from OLD` also authorizes reuse while carrying OLD's unlanded edits. |
 | `mochi land [--intent I] [--read PATH]... WS` | Records the workspace as a change on its base, lands it, prints its flags and moves the base to the new change. The read set is described below; C17's proof gate is below too. |
 | `mochi refresh WS` | Moves the workspace onto the head of `main`, keeping its edits, without landing: the files become what `land` would make `main` (computed in memory), and the base the head. Lists the hunks of the files the base change read that changed, and the other changed files by name. A file the workspace edited at a path `main` has removed, or removed and **re-created** (a new key, so a landing of that edit could reach no file on main -- `recreated`), is **kept, not deleted and not overwritten** -- its bytes are in no change, since the workspace never landed them -- and named under `kept`: land them to open them as conflict items, or delete the file if main's removal is right (C27-R-refresh-drops-edit; `refresh_removes_only_base`). Refused (workspace **and store** untouched: with several heads the merge change is kept only when the refresh succeeds, `mergeThen`) if the edits conflict with `main` (exit 3, with both sides), if `main` already has an open conflict that is not from these edits and the workspace has edits (exit 4, with its `F` items: resolve them first, or land as is), if the workspace's own base has conflicts and it has edits (exit 1), or if a file read since the last landing changed (exit 1: land first). A workspace with no edits moves onto any `main`, a conflicted one included. See below. |
-| `mochi conflicts` | Lists every item: conflicted files on `main` (`F<inode>`) and flagged landings (`L<change>`), each open or resolved. With `--remote`, the text shows the open ones and a count of the resolved ones it hid; `--all` shows them too, and `--json` always has every item (C31-G10). |
+| `mochi conflicts` | Lists open files (`F<inode>`) and reviews (`L<change>`). A successful listing exits 0. Use `--all` for full intents and resolved flags. JSON includes every item and the open ids. |
 | `mochi blame PATH`, `mochi history PATH`, `mochi log [-n N]` (with `--remote`) | The forge's reads as commands (C31-G6): each line of PATH with the change and agent that wrote it; the changes that wrote PATH, newest first; the last N landed changes (20 by default). `--json` prints the forge's answer. History follows the file's inode, so a file a landing removed and re-created starts its history there. |
 | `mochi resolve ID... --workspace WS [--intent I] [--read PATH]...` | Lands the resolver's workspace as `land` does, and reports whether each named item is now resolved. Its reads include, at their paths on `main`, everything each named landing `L<c>` read (`Agent.flagReads`), so a resolve with no edits and no `--read` closes a stale flag. |
 | `mochi obligations` | Lists the open `sorry` obligations on `main` (`NAME@STATEMENT-HASH`) and who holds each (C14 P6). |
@@ -52,7 +52,9 @@ A conflicted file is written as one side. Every side is in `ws/NAME/.mochi/confl
 
 On Linux, with the fanotify capture running (`tools/linux/mochi-reads`, `MOCHI_READS_LOG`), the captured reads replace `WS/.mochi/reads`: the files opened in the workspace by processes other than `mochi` since the workspace was made or last landed (`ReadCapture.sliceReadSet`; `docs/linux.md`, section 3), so the agent's claims are not needed. `workspace new` writes `WS/.mochi/created` and `WS/.mochi/start`, and each landing records its barrier in `WS/.mochi/start`: where the next landing's reads begin.
 
-**Resolution.** A stale landing is resolved once a landed change has seen it and every change it had not seen, and has read again each path it was flagged on: the flagged file, or, if a resolve has since re-created that file (as it does any conflicted file), the file now at the path the flag shows (`Agent/Resolve.lean`: `resolvedBy_sound`, `resolvedBy_complete`, `reread_dead`, `showKey_keyPath`). A conflicted landing, or a conflicted file, is resolved once its files are clean on `main` and none of its edits are dropped (below).
+**Resolution.** A review must descend from the flagged landing and all its unseen writers. It must read each flagged file again. A live file requires the exact inode. For a retired inode, the reviewer can check the replacement at its last path or record that the path is absent. The latter is recorded as an `@absent` read only on a flattenable tree. An unrelated descendant cannot supply this evidence. Retiring the replacement preserves the review at that path. See `reviewed_closes` and `resolution_persists` in `Agent/Resolve.lean`. File, tree and dropped-edit conflicts remain separate obligations.
+
+A stale review alone does not mean a file is conflicted. For automation, read the JSON `items` array and check `open` and `kind` (`file`, `tree`, `dropped`, or `landing`). Avoid searching free-form intents for conflict text. To get the next group to resolve, use `mochi conflicts --json | mochi next`.
 
 **Dropped edits, tree conflicts, and conflicted bases** (`Agent/Dropped.lean`; E1 run e1-pilot-C-W1-k3-s00-r3). The lines theory never writes an op against a conflicted document, so a landing re-creates each conflicted file of its base under a new inode and removes the old one. A landing that the resolver had not seen may have added lines to that old inode; they are then in no file of `main`. Three rules keep that from being silent:
 
@@ -99,11 +101,11 @@ The value it acts on is the one the proved JSON parser gives (`NextAction.accept
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Success. `land`/`resolve`: landed clean, and every named item is resolved. `conflicts`: nothing open. |
+| 0 | Success. `land`/`resolve`: landed clean, and every named item is resolved. `conflicts` returned the list, possibly nonempty. |
 | 1 | Failed; nothing was changed (not a workspace, unknown change or item, a store error, or a `land`/`resolve` refused because its base has a conflict it does not name). |
 | 2 | Usage error. |
 | 3 | `land`/`resolve`: landed, and the landing is flagged stale or conflicted. `refresh`: refused, the edits conflict with `main`. |
-| 4 | `conflicts`: some item is open. `refresh`: refused, `main` has an open conflict (not from the workspace's edits), so there is no single `main` to refresh onto. |
+| 4 | `refresh`: refused, `main` has an open conflict (not from the workspace's edits), so there is no single `main` to refresh onto. |
 | 5 | A resolve was refused or a closed retry requires review. Inspect remaining IDs and reconciliation. |
 | 6 | A claim is contended or expired, or the requested wait timed out. |
 
@@ -172,7 +174,7 @@ refresh        {"ok":true,"workspace":"bob","from":3,"base":5,"changed":[{"path"
 obligations    {"ok":true,"obligations":[{"id":"D.one@9c00…","decl":"D.one","path":"D.lean","line":3,"holder":null}],
                 "unclaimed":[...],"exit":4}
 claim/release  {"ok":true,"obligation":"D.one@9c00…","holder":"a1","change":2,"exit":0}
-conflicts      {"ok":true,"items":[ITEM...],"open":["L3"],"exit":4}
+conflicts      {"ok":true,"items":[ITEM...],"open":["L3"],"exit":0}
   file item    {"id":"F1","kind":"file","path":"lib.py","open":true}
   landing item {"id":"L5","kind":"landing","change":5,"workspace":"bob","flags":["stale","conflicted"],
                 "stale":[...],"open":false,"resolved_by":6}

@@ -56,10 +56,9 @@ def ACmd.isRead : ACmd → Bool
   | _ => false
 
 /-- The exits a refusal uses. Named positively rather than as "anything but ok and
-flagged", because `exitOpen` is a SUCCESS that carries news: `conflicts` and
-`obligations` return it from a reply whose own field is `("ok", .bool true)`
-(`Impl/Agent/Cli.lean:866`, `:2109`). Excluding only ok and flagged would make the
-refusal theorem true of those two for the wrong reason, and would break silently for
+flagged", because `exitOpen` is a SUCCESS that carries news: `obligations`
+returns it from a reply whose own field is `("ok", .bool true)`.
+Excluding only ok and flagged would make the refusal theorem true of that query for the wrong reason, and would break silently for
 the first command that both reports open items and writes. -/
 def refusalCode (n : Nat) : Bool :=
   n == exitFailed || n == exitUsage || n == exitUnresolved
@@ -101,7 +100,7 @@ theorem conflictsActs_replyOnly (json : Bool) (st : FState) :
      intro x hx
      cases x <;> try rfl
      all_goals
-       (exfalso; revert hx; unfold conflictsActs
+       (exfalso; revert hx; unfold conflictsActs conflictListing
         repeat' split
         all_goals simp [outJ, say, failA]))
 
@@ -599,8 +598,8 @@ theorem refreshActs_replyOnly_or_ok (inp : Input) (json : Bool) (ws : String) (o
 and without `refusalUnproved`, is in `LandRefusalCoherent.lean`.
 
 **A: a refusal has no effect.** Any exit in `refusalCode` -- `exitFailed`,
-`exitUsage`, `exitUnresolved`, and deliberately not `exitOpen`, which `conflicts` and
-`obligations` return from a successful read -- leaves no store append, no workspace
+`exitUsage`, `exitUnresolved`, and deliberately not `exitOpen`, which
+`obligations` returns from a successful read -- leaves no store append, no workspace
 write, no removal and no event. Stated on `runAOn`, the whole command (S0a). -/
 theorem refusal_has_no_effect_of_unproved (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState)
     (hc : ACmd.refusalCommits cmd = false) (hu : ACmd.refusalUnproved cmd = false)

@@ -437,7 +437,7 @@ theorem checkoutMark_all (n : Nat) (j : Bool) (ws : String) (st : FState) (v : F
     simp
 
 theorem conflictsActs_all (j : Bool) (st : FState) : (conflictsActs j st).all neutralB = true := by
-  unfold conflictsActs
+  unfold conflictsActs conflictListing
   split
   · exact failA_all _ _
   · simp only [List.all_append, List.all_cons, List.all_nil, neutralB_exit, Bool.and_true]

@@ -278,12 +278,16 @@ def Build.make (b : Build) (v : View) (W : Workspace) (path : List String) : Bui
   | some bytes => b.lineOps v f [] (splitLines bytes)
   | none => b
 
-/-- The read set: the keys of the live entries of the tree `tops` at the
-paths `names` (paths with no live entry are dropped). -/
+/-- A checked absence is an observation too. It cannot alias a file or the tree.
+An unflattenable tree supplies no evidence, even of absence. -/
+def observedKey (p : List String) (key : Option Path) : Path :=
+  key.getD ("@absent" :: p)
+
+/-- The requested observations in a clean base tree. -/
 def readKeys (tops : List Tree.Op) (names : List (List String)) : List Path :=
   match TreeK.flatten ⟨tops⟩ with
   | none => []
-  | some t => names.filterMap fun q =>
+  | some t => names.map fun q => observedKey q <|
       (t.find? fun e => pathOf t (t.length + 1) (.inode e.1) == some q).map (fileKey ·.1)
 
 /-- The snapshot change turning view `v` into workspace `W`, recording as its

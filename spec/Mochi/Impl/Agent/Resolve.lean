@@ -1,4 +1,4 @@
-import Mochi.Impl.Agent.Cli
+import Mochi.Impl.Agent.ResolveReads
 
 /-!
 # Resolving a stale landing: sound, and always possible
@@ -15,8 +15,8 @@ key that is no longer live. In the pilot this left `L5` and `L7` open after
 `main` was correct, and three agents spent about 2.3M tokens on them.
 
 The rule is now `Reread`: the flagged key itself, or, when that key is no
-longer a live file on `main`, the live file now at its last path, which is
-the path the flag shows (`showKey_keyPath`).
+longer a live file on `main`, a checked observation at its last path. This includes a replacement
+that has since retired and a recorded absence at the path the flag shows (`showKey_keyPath`).
 
 * `rereadB_iff`: the check is `Reread`.
 * `resolvedBy_sound`: a resolving change is landed, saw `c` and every
@@ -46,15 +46,14 @@ theorem rereadB_iff (src : Repo.Src) (reads : List Path) (k : Path) :
       | some p =>
         rw [hp] at h
         obtain ⟨q, hq, h⟩ := List.any_eq_true.1 h
-        simp only [Bool.and_eq_true, beq_iff_eq] at h
-        exact ⟨p, q, rfl, hq, h.1, h.2⟩
+        exact ⟨p, q, rfl, hq, beq_iff_eq.mp h⟩
   · intro h
     simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true, Bool.not_eq_true']
-    rcases h with h | ⟨hl, p, q, hp, hq, hlq, hpq⟩
+    rcases h with h | ⟨hl, p, q, hp, hq, hpq⟩
     · exact .inl h
     · refine .inr ⟨hl, ?_⟩
       rw [hp]
-      exact List.any_eq_true.2 ⟨q, hq, by simp [hlq, hpq]⟩
+      exact List.any_eq_true.2 ⟨q, hq, beq_iff_eq.mpr hpq⟩
 
 /-- What a resolving change `r` of landing `c` with witnesses `wit` satisfies. -/
 def Resolves (src : Repo.Src) (S : List (Change R)) (M : List ChangeId) (c : Change R)
@@ -109,7 +108,16 @@ live file now at its last path. -/
 theorem reread_dead {src : Repo.Src} {reads : List Path} {k q : Path} {p : List String}
     (hk : liveKey src k = false) (hp : keyPath src k = some p) (hq : q ∈ reads)
     (hlq : liveKey src q = true) (hpq : keyPath src q = some p) : Reread src reads k :=
-  .inr ⟨hk, p, q, hp, hq, hlq, hpq⟩
+  .inr ⟨hk, p, q, hp, hq, by
+    have h : q.head? ≠ some "@absent" := by
+      rintro he
+      cases q with
+      | nil => cases he
+      | cons x xs =>
+        have hx : x = "@absent" := Option.some.inj he
+        subst x
+        simp [liveKey] at hlq
+    simp [observedPath, h, hpq]⟩
 
 /-- A live key's path is its path on `main`. -/
 theorem keyPath_live {src : Repo.Src} {k : Path} (h : liveKey src k = true) :
@@ -140,5 +148,90 @@ theorem showKey_keyPath {src : Repo.Src} {k : Path} {p : List String} (h : keyPa
       · simp [h]
     · cases h
   · cases h
+
+/-- A review reads each flagged path on the resolver's base. The view
+must agree with the reported paths. A present file gives its inode, an
+absent one gives the snapshot's negative observation. -/
+def Reviewed (src : Repo.Src) (reads : List Path) (k : Path) : Prop :=
+  ∃ p key, keyPath src k = some p ∧
+    (liveKey src k = true → key = some k) ∧
+    (∀ q, key = some q → liveKey src q = true ∧ keyPath src q = some p) ∧
+    Mochi.Impl.observedKey p key ∈ reads
+
+/-- At a clean base, lookup by name and lookup by live key agree.
+The snapshot records a negative observation when lookup returns none. -/
+structure ReviewView (src : Repo.Src) where
+  lookup : Path → Option Path
+  exactKey : ∀ k p, liveKey src k = true → keyPath src k = some p → lookup p = some k
+  sound : ∀ p q, lookup p = some q → liveKey src q = true ∧ keyPath src q = some p
+  snapshot : ∀ p, readKeys src.tree [p] = [observedKey p (lookup p)]
+
+/-- Naming a landing supplies a covering read set for every one of its
+path-bearing stale keys on a consistent base, including deleted paths.
+The resolver may also record arbitrary other reads. -/
+theorem flagReads_cover {st : Mochi.Impl.Fast.FState} (view : ReviewView (srcOfF st))
+    {ids : List String} {id : String} {c : ChangeId} {k : Path} {reads : List Path}
+    (named : id ∈ ids) (landing : landingOfId id = some c) (stale : k ∈ readsOf st c)
+    (path : (keyPath (srcOfF st) k).isSome)
+    (recorded : ∀ q ∈ readKeys (srcOfF st).tree (flagReadsF st ids), q ∈ reads) :
+    Reviewed (srcOfF st) reads k := by
+  obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp path
+  refine ⟨p, view.lookup p, hp, fun hl => view.exactKey k p hl hp, view.sound p, ?_⟩
+  apply recorded
+  rw [flagReadsF_eq]
+  apply readKeys_mono (ns := [p])
+  · intro x hx
+    obtain rfl := List.mem_singleton.mp hx
+    exact mem_flagReads named landing stale hp
+  · rw [view.snapshot]
+    exact List.mem_singleton.mpr rfl
+
+#print axioms flagReads_cover
+/-- A single covered publication closes the whole stale obligation, for
+any number of paths, replacements and concurrent writers. -/
+theorem reviewed_closes {src : Repo.Src} {S : List (Change R)} {M : List ChangeId}
+    {c r : Change R} {wit : List (ChangeId × List Path)}
+    (hr : r ∈ S) (hm : r.id ∈ M) (hc : reachB (depPairs S) r.id c.id = true)
+    (seen : ∀ x ∈ wit, reachB (depPairs S) r.id x.1 = true)
+    (read : ∀ x ∈ wit, ∀ k ∈ x.2, Reviewed src r.reads k) :
+    (resolvedBy src S M c wit).isSome = true := by
+  apply resolvedBy_complete hr
+  refine ⟨hm, hc, fun x hx => ⟨seen x hx, ?_⟩⟩
+  intro k hk
+  obtain ⟨p, key, hp, same, live, mem⟩ := read x hx k hk
+  cases hl : liveKey src k with
+  | true =>
+    rw [same hl] at mem
+    exact reread_self src mem
+  | false =>
+    cases key with
+    | none => exact .inr ⟨hl, p, _, hp, mem, rfl⟩
+    | some q => exact reread_dead hl hp mem (live q rfl).1 (live q rfl).2
+
+/-- Preserve a completed review under history extension. The original
+landing and its witnesses keep their causal edges. Replacing or removing
+the reviewing inode may change liveness, but keeps its last path. -/
+theorem resolution_persists {src dst : Repo.Src} {S T : List (Change R)}
+    {M N : List ChangeId} {c : Change R} {wit : List (ChangeId × List Path)}
+    {i : ChangeId} (done : resolvedBy src S M c wit = some i)
+    (kept : ∀ r ∈ S, r ∈ T) (landed : ∀ j ∈ M, j ∈ N)
+    (past : ∀ a b, reachB (depPairs S) a b = true → reachB (depPairs T) a b = true)
+    (paths : ∀ k p, keyPath src k = some p → keyPath dst k = some p)
+    (retired : ∀ x ∈ wit, ∀ k ∈ x.2, liveKey src k = false → liveKey dst k = false) :
+    (resolvedBy dst T N c wit).isSome = true := by
+  obtain ⟨r, hr, _, hm, hc, cover⟩ := resolvedBy_sound done
+  apply resolvedBy_complete (kept r hr)
+  refine ⟨landed _ hm, past _ _ hc, fun x hx => ⟨past _ _ (cover x hx).1, ?_⟩⟩
+  intro k hk
+  rcases (cover x hx).2 k hk with mem | ⟨hl, p, q, hp, hq, evidence⟩
+  · exact reread_self dst mem
+  · refine .inr ⟨retired x hx k hk hl, p, q, paths _ _ hp, hq, ?_⟩
+    unfold observedPath at evidence ⊢
+    split at evidence <;> rename_i h
+    · simp only [h, ↓reduceIte, evidence]
+    · exact (ite_eq_right h).trans (paths _ _ evidence)
+
+#print axioms reviewed_closes
+#print axioms resolution_persists
 
 end Mochi.Impl.Agent

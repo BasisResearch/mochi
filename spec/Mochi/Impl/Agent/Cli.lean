@@ -733,22 +733,25 @@ def liveKey (src : Repo.Src) : Path → Bool
     | none => false
   | _ => false
 
-/-- A read set reads flagged key `k` again: it has `k`, or `k` is no longer a
-live file on `main` (a resolve re-creates a conflicted file under a new key,
-so the old key can never be read again) and it has the live file now at `k`'s
-last path. -/
+/-- A file read remains evidence at its last path after replacement.
+A snapshot can also record checking that a path has disappeared. -/
+def observedPath (lookup : Path → Option Path) (q : Path) : Option Path :=
+  if q.head? == some "@absent" then some q.tail else lookup q
+
+/-- Live files require the exact key. For a retired key, a review follows
+its path across replacements. Causal coverage is checked by `resolvedBy`. -/
 def Reread (src : Repo.Src) (reads : List Path) (k : Path) : Prop :=
   k ∈ reads ∨ (liveKey src k = false ∧ ∃ p q, keyPath src k = some p ∧ q ∈ reads ∧
-    liveKey src q = true ∧ keyPath src q = some p)
+    observedPath (keyPath src) q = some p)
 
 def rereadB (src : Repo.Src) (reads : List Path) (k : Path) : Bool :=
   decide (k ∈ reads) || (!liveKey src k && match keyPath src k with
-    | some p => reads.any fun q => liveKey src q && keyPath src q == some p
+    | some p => reads.any fun q => observedPath (keyPath src) q == some p
     | none => false)
 
 /-- A stale landing is resolved by a landed change that saw it and every
 change it had not seen, and read again each path it was flagged on
-(`Reread`: the flagged file, or the file now at its path). -/
+(`Reread`: exact file or checked path after retirement). -/
 def resolvedBy (src : Repo.Src) (S : List (Change R)) (M : List ChangeId) (c : Change R)
     (wit : List (ChangeId × List Path)) : Option ChangeId :=
   ((S.filter fun r => decide (r.id ∈ M) && reachB (depPairs S) r.id c.id &&
@@ -979,16 +982,18 @@ theorem itemsWith_eq (st : FState) : itemsWith st (storeOf st) = items st := by
 @[csimp] theorem items_eq_itemsF : @items = @itemsF := by
   funext st; exact (itemsWith_eq st).symm
 
+/-- A successful query always succeeds. The open set is data. -/
+def conflictListing (json : Bool) (its : List Item) : List Action :=
+    (if json then
+      [outJ (.obj [("ok", .bool true), ("items", .arr (its.map (·.json))),
+        ("open", .arr ((its.filter (·.isOpen)).map fun it => .str it.id)), ("exit", .num exitOk)])]
+    else if its.isEmpty then [say "nothing to resolve\n"]
+    else its.flatMap fun it => it.text.map fun t => say (t ++ "\n")) ++ [.exit exitOk]
+
 def conflictsActs (json : Bool) (st : FState) : List Action :=
   match items st with
   | .error e => failA json e
-  | .ok its =>
-    let code := if its.any (·.isOpen) then exitOpen else exitOk
-    (if json then
-      [outJ (.obj [("ok", .bool true), ("items", .arr (its.map (·.json))),
-        ("open", .arr ((its.filter (·.isOpen)).map fun it => .str it.id)), ("exit", .num code)])]
-    else if its.isEmpty then [say "nothing to resolve\n"]
-    else its.flatMap fun it => it.text.map fun t => say (t ++ "\n")) ++ [.exit code]
+  | .ok its => conflictListing json its
 
 /-! ## Landing -/
 
@@ -3102,8 +3107,8 @@ def openOf (st : FState) (w : String) : List String :=
 /-- Refresh refused because `main` itself has open conflicts `cs` (file
 conflicts as `(F id, path)`), which the workspace's own edits did not make:
 a workspace holds one content per file, and `main` has none for a conflicted
-file, so there is nothing to refresh onto. Exit 4 (`exitOpen`, as `mochi
-conflicts` with an open item); only prints (`refuseOpen_prints`). -/
+file, so there is nothing to refresh onto. Exit 4 (`exitOpen`);
+only prints (`refuseOpen_prints`). -/
 def refuseOpen (json : Bool) (ws : String) (cs : List (Nat × List String)) : List Action :=
   let shown := if cs.isEmpty then "the tree" else ", ".intercalate (cs.map fun (f, p) => s!"F{f} {pathStr p}")
   (if json then

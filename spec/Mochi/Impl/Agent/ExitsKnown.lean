@@ -78,12 +78,14 @@ theorem exitSet_checkoutActs (now : Nat) (json : Bool) (ws : String) (st : FStat
   ⟨exitOk, exitOf_checkoutActs now json ws st v dir marker, by decide⟩
 
 theorem exitSet_conflictsActs (json : Bool) (st : FState) : ExitSet (conflictsActs json st) := by
-  unfold conflictsActs
-  dsimp only
+  unfold conflictsActs conflictListing
   split
   · exact exitSet_failA _ _
-  · refine exitSet_exit ?_
-    exact ite_le5 (by decide) (by decide)
+  · exact exitSet_exit (by decide)
+
+theorem conflicts_success {st : FState} {its : List Item} (h : items st = .ok its) (json : Bool) :
+    exitOf (conflictsActs json st) = some exitOk := by
+  simp [conflictsActs, conflictListing, h, exitOf, List.foldl_append]
 
 theorem exitSet_obligationsActs (json : Bool) (st : FState) : ExitSet (obligationsActs json st) := by
   unfold obligationsActs

@@ -1,0 +1,6 @@
+name = "StoreProtocol"
+
+[[require]]
+name = "veil"
+git = "https://github.com/verse-lab/veil"
+rev = "c9e0439e03bba55397980be338b44bcf860fc591"

@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "^(Bash|exec_command|shell|shell_command)$",
+      "hooks": [{"type": "command", "command": "python3 \"$MOCHI_HOOK_DIR/guard.py\""}]
+    }],
+    "Stop": [{
+      "hooks": [{"type": "command", "command": "python3 \"$MOCHI_HOOK_DIR/guard.py\""}]
+    }]
+  }
+}

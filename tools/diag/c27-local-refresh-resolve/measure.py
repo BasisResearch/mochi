@@ -127,7 +127,7 @@ def prepare(args):
         assert d.returncode in (0, 1), d.stderr
         (args.out/"setup-refresh.diff").write_bytes(d.stdout)
         (setup / "ws/resolve-bob" / probe).write_text("alice real side\nbob real nonempty side\nmerged private resolve\n")
-        conflicts = json.loads(cli(args.mochi, setup, ["conflicts", "--json"], url, (4,)).stdout)
+        conflicts = json.loads(cli(args.mochi, setup, ["conflicts", "--json"], url, (0,)).stdout)
         ids = [i["id"] for i in conflicts["items"] if i["open"] and
                (i.get("path") == probe or i["id"] == f'L{bob["change"]}')]
         assert any(i.startswith("F") for i in ids) and f'L{bob["change"]}' in ids, conflicts

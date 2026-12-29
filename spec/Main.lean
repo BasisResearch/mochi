@@ -1,3 +1,4 @@
+import Mochi.Shell.Build
 import Mochi.Shell.CoordIO
 import Mochi.Remote.ResolveRefusalPacked
 import Mochi.Remote.ResolveReplyEffectPacked
@@ -1040,6 +1041,59 @@ private def localHeadNumber : IO (Option Nat) := do
   let first := (r.stdout.splitOn "\n").head?.getD ""
   pure ((first.trimAscii.toString.splitOn " ").head?.bind String.toNat?)
 
+/-! Default text uses the structured reply. Free-form intents can contain
+newlines, forged item headers or the phrase a watcher is looking for. -/
+namespace ConflictView
+open Mochi.Impl.Agent Mochi.Impl.Agent.NextAction
+open Mochi.Impl.Agent.Workspaces (strF numF field)
+open Mochi.Forge.Json (J)
+
+def brief (all : Bool) : ACmd → Bool
+  | .conflicts false => !all
+  | _ => false
+
+def line (s : String) := (s.replace "\r" "\\r").replace "\n" "\\n"
+
+def summary (j : J) : List String :=
+  let id := (strF j "id").getD "?"
+  let path := (strF j "path").getD "?"
+  match strF j "kind" with
+  | some "file" => [s!"{id} conflicted file: {path}"]
+  | some "tree" => [s!"{id} tree conflict: {path}"]
+  | some "dropped" =>
+    [s!"{id} dropped edits: {path} (inspect with mochi conflicts --all)"] ++
+      (arrF j "lines").flatMap fun group => match group with
+        | .arr xs => (strs xs).map ("  + " ++ ·)
+        | _ => []
+  | _ =>
+    let n := (numF j "change").getD 0
+    let paths := ((arrF j "stale").flatMap (strsF · "paths")).eraseDups
+    let extra := if paths.length > 3 then s!" (+{paths.length - 3} more)" else ""
+    [s!"{id} flagged: change {n} (by {(strF j "workspace").getD "?"}): {" ".intercalate (strsF j "flags")}; open"] ++
+      openByLine n (strsF j "open_by") ++
+      (if paths.isEmpty then [] else [s!"  review: {", ".intercalate (paths.take 3)}{extra}"])
+
+def render (items : List J) : List Action :=
+  let live := items.filter (fun j => boolF j "open" == some true)
+  let hidden := items.length - live.length
+  let lines := (live.flatMap summary).map line ++
+    (if live.isEmpty then ["nothing to resolve"] else
+      ["before resolving, run mochi refresh NAME, inspect the changes and rerun tests."]) ++
+    (if hidden == 0 then [] else [s!"{hidden} resolved flag(s) hidden; `mochi conflicts --all` shows them"])
+  [say ("\n".intercalate lines ++ "\n"), .exit exitOk]
+
+def present (short : Bool) (acts : List Action) : List Action := Id.run do
+  if !short then return acts
+  let [.out bytes, .exit code] := acts | return acts
+  if code != exitOk && code != exitOpen then return acts
+  let bad := failA false "invalid conflicts report"
+  let some j := Mochi.Shell.NextAction.parse ⟨bytes.toArray⟩ | return bad
+  let some (.arr items) := field j "items" | return bad
+  if boolF j "ok" != some true then return bad
+  return render items
+
+end ConflictView
+
 /-- The agent commands (C13): one process of the store protocol with `make` =
 `batchOf` of `Agent.runAR` (`runA` with a retry answered with its first
 reply's extra and refresh's sides; `runAR_batch`: the same batch) and no
@@ -1049,7 +1103,14 @@ directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads`
 (empty if absent) and the clock. ResolveSides checks transactional resolve
 admission and preserves refresh recovery bytes; its makeA_eq proves that the
 byte-array path and the list-byte fallback apply exactly the same policy. -/
-def agent (cmd : Mochi.Impl.Agent.ACmd) : IO UInt32 := do
+def agent (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) : IO UInt32 := do
+  let short := ConflictView.brief showAll cmd
+  let cmd := if short then Mochi.Impl.Agent.ACmd.conflicts true else cmd
+  let view := fun (r : Option Mochi.Crash.Batch × List Action × List ByteArray) =>
+    (r.1, ConflictView.present short r.2.1, r.2.2)
+  let runStoreA (a : ByteArray → ByteArray → Option Mochi.Crash.Batch × List Action × List ByteArray)
+      (b : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray) :=
+    runStoreA (fun o l => view (a o l)) (fun o l => view (b o l))
   -- C27-R-modes: whatever route answers it, a local checkout gets its bits and symlinks too
   let withModes (code : IO UInt32) : IO UInt32 := do
     -- the modes file as it stands BEFORE the command: what it names and the new one does not
@@ -1171,7 +1232,7 @@ def localLandProv : IO Bool := do
 is not clean (the protocol must recover first), its tables are not there and
 another process holds the lock, or the command writes while another process
 holds the lock -- and the caller runs `agent` as before. -/
-def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
+def agentMapped (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) : IO (Option UInt32) := do
   let busy ← storeBusy.get
   let some (ob, lb) ← cleanArrays | return none
   let some tables ← Mochi.Shell.FootRead.tables busy ob lb | return none
@@ -1186,8 +1247,12 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) : IO (Option UInt32) := do
       | some rs => some rs
       | none => Mochi.Foot.ConflictsCold.cold data.keys R
     if let some rs := rows then
-      let acts := (Mochi.Foot.ConflictsBound.planKeys data.keys R rs json).localActs cmd
+      let short := ConflictView.brief showAll cmd
+      let wire := Mochi.Impl.Agent.ACmd.conflicts (json || short)
+      let plan := Mochi.Foot.ConflictsBound.planKeys data.keys R rs wire.json
+      let acts := ConflictView.present short (plan.localActs wire)
       return some (codeOf acts (← performAll acts))
+    return none
   -- line texts out of P5's mapped text index when the daemon has left a
   -- canonical one (`Foot.clientSnapTexts_eq`: it is `clientSnap`, so the plan
   -- and status statements below are unchanged). Without it every line read
@@ -1918,33 +1983,6 @@ def typedFollowUp (url : String) (cmd : Mochi.Impl.Agent.ACmd) (inp : Mochi.Impl
   err.putStr s!"mochi: every side of {paths} has the same fields as yours (C15c: a typed conflict that is not real); resolving it: refresh, write your files back, resolve\n"
   resolveTyped url ws c cs files s!"typed resolution of L{c}: every side of {paths} has the same fields" code
 
-/-- C31-G10: `mochi conflicts` (text) shows what is open. A landing's flag line ends in "; open"
-while it is open; a resolved one ("; resolved", "; resolved by change N") is hidden with the
-indented lines under it, and one closing line says how many were hidden (`--all` shows them).
-Only printed lines change: the exit code and `--json` are the server's. -/
-def hideResolved (acts : List Action) : List Action :=
-  let line? : Action → Option String
-    | .out b => String.fromUTF8? (ByteArray.mk b.toArray)
-    | _ => none
-  let isResolved (l : String) : Bool :=
-    l.startsWith "L" && (l.splitOn " flagged: ").length > 1 && !(l.trimRight.endsWith "; open")
-  let step : List Action × Bool × Nat → Action → List Action × Bool × Nat := fun (kept, hid, n) a =>
-    match line? a with
-    | some l =>
-      if isResolved l then (kept, true, n + 1)
-      else if hid && l.startsWith "  " then (kept, true, n)
-      else (a :: kept, false, n)
-    | none => (a :: kept, false, n)
-  let (kept, _, n) := acts.foldl step ([], false, 0)
-  let kept := kept.reverse
-  if n == 0 then kept else
-    let anyOut := kept.any fun a => (line? a).isSome
-    let note := (if anyOut then "" else "nothing open: ") ++
-      s!"{n} resolved flag(s) hidden; `mochi conflicts --all` shows them\n"
-    let isExit : Action → Bool := fun a => match a with | .exit _ => true | _ => false
-    let (ex, rest) := kept.partition isExit
-    rest ++ [say note] ++ ex
-
 /-- `perform` for a reply's actions with byte-array payloads (C31-G5): the same effects,
 written from the slices of the reply instead of a list per file. -/
 def performB : Mochi.Remote.ActionB → IO Bool
@@ -2390,6 +2428,8 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     (adoptWorkspace : Bool := false) (projectOverride : Bool := false)
     (reuseWs : Option String := none) : IO UInt32 := do
   reportRemote.set (some url)
+  let short := ConflictView.brief showAll cmd
+  let cmd := if short then Mochi.Impl.Agent.ACmd.conflicts true else cmd
   if Mochi.Foot.RequiredMerge.publisher cmd then
     if let some why ← joinedServer url then
       let acts := Mochi.Impl.Agent.failA cmd.json why
@@ -2412,7 +2452,9 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
       | some (.change n) => some <$> IO.asTask (prio := .dedicated) (headRows url n)
       | _ => pure none
     | _ => pure none
-  let project ← projectIdOf url (← statusLimit deadline)
+  let project ← if (Mochi.Shell.ProjectGuard.wsDirOf cmd).isSome then
+      projectIdOf url (← statusLimit deadline)
+    else pure none
   if let some acts ← Mochi.Shell.ProjectGuard.check cmd url project projectOverride then
     return codeOf acts (← performAll acts)
   -- the modes file as it stands before the command, for the drop half
@@ -2522,16 +2564,13 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     -- retry cannot be made, this returns none and the refusal is reported as it always was.
     if let some c ← resolveRaceRetryB url cmd msB then
       return c
-    let hide := match cmd with | .conflicts false => !showAll | _ => false
-    let (acts, ok) ← if hide then do
-        let acts := hideResolved (msB.map Mochi.Remote.ActionB.toAction)
-        pure (acts, ← performAll acts)
-      else do
-        pure ([], ← performAllB msB)
-    -- the exit code: of the printed actions when they were filtered, else of the reply's
-    -- (`exitOfB_eq`: `codeOf` of the same actions)
-    let codeA : UInt32 := if hide then codeOf acts ok else
-      match Mochi.Remote.exitOfB msB with | some n => n.toUInt32 | none => if ok then 0 else 1
+    if short then
+      let acts := ConflictView.present true (msB.map Mochi.Remote.ActionB.toAction)
+      return codeOf acts (← performAll acts)
+    let ok ← performAllB msB
+    let codeA : UInt32 := match Mochi.Remote.exitOfB msB with
+      | some n => n.toUInt32
+      | none => if ok then 0 else 1
     if ok && codeA == 0 then
       -- A large checkout may exceed the 128 MiB dictionary limit. Skip
       -- speculative transfer. Status still has its usual uncached path.
@@ -3381,7 +3420,11 @@ def run (args : List String) : IO UInt32 := do
       | _ => savedRemote
     let some url := url | do (← IO.getStderr).putStr (Mochi.Shell.Help.forArgs ["pull"]); return 2
     return ← pull url
-  | "build-cache" :: rest => return ← Mochi.Shell.BuildCache.main rest
+  | "build-cache" :: rest =>
+    if ← Mochi.Shell.Build.enabled then
+      (← IO.getStderr).putStrLn "error: use mochi build"
+      return 2
+    return ← Mochi.Shell.BuildCache.main rest
   | "toolchain" :: rest => return ← Mochi.Shell.Toolchains.main rest
   | ["version"] | ["--version"] => (← IO.getStdout).putStr Mochi.Remote.versionLine; return 0
   | ["version", "--build"] => (← IO.getStdout).putStr Mochi.Remote.buildLine; return 0
@@ -3476,7 +3519,7 @@ def run (args : List String) : IO UInt32 := do
       if let some m := Mochi.Remote.versionError b.toList then (← IO.getStderr).putStr ("error: " ++ m); return 1
       let acts := Mochi.Remote.readActs (Mochi.Remote.decodeResp b.toList)
       return codeOf acts (← performAll acts)
-  -- C31-G10: `conflicts --all` also lists resolved flags (a client-side view; see hideResolved)
+  -- Request the original detailed text only for --all.
   let showAll := args.head? == some "conflicts" && args.contains "--all"
   let args := if showAll then args.filter (· != "--all") else args
   if let (some url, rest) := Mochi.Remote.takeRemote args then
@@ -3558,7 +3601,7 @@ def run (args : List String) : IO UInt32 := do
     let beforeModes ← match cmd with
       | .wsNew ws .. | .wsView ws _ | .refresh ws .. => readModes (Mochi.Impl.Agent.wsDir ws)
       | _ => pure ""
-    let code ← match ← (if useMapped then agentMapped cmd else pure none) with
+    let code ← match ← (if useMapped then agentMapped cmd showAll else pure none) with
       | some c => do
         if c == 0 then
           match cmd with
@@ -3599,7 +3642,7 @@ def run (args : List String) : IO UInt32 := do
                     -- refusing here broke both -- which is how this was caught.
                     (← IO.getStderr).putStr s!"mochi: the pre-land refresh did not finish, so ws/{lws} lands from its own base as before; settle it with mochi refresh and mochi resolve\n"
         let _ := pre
-        agent cmd
+        agent cmd showAll
     -- C31-R-stale-base-tree: a checkout asked for at HEAD is remembered, so a later land
     -- composes onto head instead of recording a fork.
     if code == 0 then noteFromHead cmd
@@ -3805,6 +3848,7 @@ def captureRefreshModes (args : List String) : IO (Option String) := do
   return none
 
 private def cliMain (args : List String) : IO UInt32 := do
+  if let "build" :: rest := args then return ← Mochi.Shell.Build.invoke "build" rest
   -- a local copy of the store's files (C27-T-D1); touches nothing else, takes no lock
   if let "mirror" :: rest := args then return ← Mochi.Disk.mirrorMain rest
   ReadHook.registerPid   -- Linux read-set capture: mochi's own reads are not the agent's (docs/linux.md)
@@ -3859,6 +3903,18 @@ private def cliMain (args : List String) : IO UInt32 := do
     let env := #[("MOCHI_UPGRADED", some "1")]
     let child ← IO.Process.spawn { cmd := exe.toString, args := args.toArray, cwd := some cwd, env }
     return ← child.wait
+  -- No network or build work under the writer lock. Preserve the original
+  -- landing verdict even if a workspace cache operation fails.
+  if code == 0 || code == 3 then
+    let filtered := waitArgs.filter fun a => a != "--adopt" && a != "--discard-unlanded"
+    let clean := (takeReuse (takeFrom filtered).2).2
+    let clean := if wantsGreen clean then withGreenBase 0 clean else clean
+    match Mochi.Impl.Agent.parseA clean with
+    | some (.wsNew ws ..) | some (.refresh ws ..) | some (.land ws ..) =>
+      Mochi.Shell.Build.after "prefetch" (Mochi.Impl.Agent.wsDir ws)
+    | some (.wsRm ws ..) =>
+      if code == 0 then Mochi.Shell.Build.after "release" (Mochi.Impl.Agent.wsDir ws)
+    | _ => pure ()
   return code
 
 @[extern "mochi_cli_peak_mb"] private opaque cliPeakMB : BaseIO UInt64
@@ -3912,7 +3968,7 @@ private def reportTiming (args : List String) (elapsed : Nat) (code : UInt32) : 
     | "conflict" :: op :: _ => if op == "claim" || op == "release" then op else "conflicts"
     | cmd :: _ =>
         if ["init","snapshot","land","refresh","resolve","conflicts","diff","log","history",
-            "blame","show","search","status","pull","mirror","build-cache","obligations",
+            "blame","show","search","status","pull","mirror","build","build-cache","obligations",
             "claim","release","upgrade","merge","checkout","branch","push","clone","forge"].contains cmd
         then cmd else "other"
     | [] => "other"

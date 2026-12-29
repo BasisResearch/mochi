@@ -1,4 +1,5 @@
 import Mochi.Foot.ConflictsMeta
+import Mochi.Hot.ConflictPaths
 
 /-! One first-occurrence inode-to-path table for compact conflict read sets.
 Missing paths and duplicate entries retain the original lookup behavior. -/
@@ -49,16 +50,44 @@ theorem lookup_eq (src : Repo.Src) (fo : Option (List (Nat × List String))) (q 
             cases pathOfQ fo f <;> rfl
         · simp [lookup,liveKeyQ,keyPathQ,ha]
 
+/-- The live index and the historical location index are shared by all
+reviewers. Retirement cannot invalidate a past path observation. -/
+def indexedPath (memo : Thunk (Std.HashMap Nat Path)) (history : Std.HashMap Tree.Inode Tree.Loc)
+    (fuel : Nat) (k : Path) : Option Path :=
+  (lookup memo k).orElse fun _ => (keyInode k).bind (lastPathM history fuel)
+
+theorem indexedPath_eq (src : Repo.Src) (fo : Option (List (Nat × List String))) :
+    indexedPath (make fo) (lastLocMap src.tree) (src.tree.length + 1) = keyPathQ src fo := by
+  funext k
+  simp only [indexedPath, lookup_eq src fo, lastPathOfM_eq]
+  cases k with
+  | nil => rfl
+  | cons a xs =>
+    cases xs with
+    | nil => simp [keyInode, liveKeyQ, keyPathQ]
+    | cons n tail =>
+      cases tail with
+      | cons _ _ => simp [keyInode, liveKeyQ, keyPathQ]
+      | nil =>
+        by_cases ha : a = "f"
+        · subst a
+          cases hn : n.toNat? with
+          | none => simp [keyInode, liveKeyQ, keyPathQ, hn]
+          | some i =>
+            cases hp : pathOfQ fo i <;>
+              simp [keyInode, liveKeyQ, keyPathQ, hn, hp, lastPathOf]
+        · simp [keyInode, liveKeyQ, keyPathQ, ha]
+
 def reads (R : Rd) (src : Repo.Src) (fo : Option (List (Nat × List String))) : List (ChangeId × RS) :=
-  let memo := make fo
+  -- Pass the finished indexes to the per-key function. Lean eta-expands
+  -- a function returning a lookup and would rebuild both inside the loop.
+  let path := observedPath (indexedPath (make fo) (lastLocMap src.tree) (src.tree.length + 1))
   R.storeOrder.toList.filterMap fun i => (R.obj i).map fun o =>
-    (o.id,⟨Std.HashSet.ofList o.reads,Std.HashSet.ofList (o.reads.filterMap (lookup memo))⟩)
+    (o.id,⟨Std.HashSet.ofList o.reads,Std.HashSet.ofList (o.reads.filterMap path)⟩)
 
 theorem reads_eq (R : Rd) (src : Repo.Src) (fo : Option (List (Nat × List String))) :
     reads R src fo = ConflictsMeta.reads R src fo := by
-  have he : lookup (make fo) = fun q => if liveKeyQ fo q then keyPathQ src fo q else none :=
-    funext (lookup_eq src fo)
-  simp only [reads,ConflictsMeta.reads,he]
+  simp only [reads,ConflictsMeta.reads,indexedPath_eq]
 
 #print axioms first_get
 #print axioms lookup_eq

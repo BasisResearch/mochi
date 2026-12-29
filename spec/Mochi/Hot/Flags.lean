@@ -369,13 +369,7 @@ theorem openOfT_eq {st : FState} {rows : List (ChangeId × List Flag)} (hT : Tab
 def conflictsActsT (rows : List (ChangeId × List Flag)) (json : Bool) (st : FState) : List Action :=
   match itemsT rows st with
   | .error e => failA json e
-  | .ok its =>
-    let code := if its.any (·.isOpen) then exitOpen else exitOk
-    (if json then
-      [outJ (.obj [("ok", .bool true), ("items", .arr (its.map (·.json))),
-        ("open", .arr ((its.filter (·.isOpen)).map fun it => .str it.id)), ("exit", .num code)])]
-    else if its.isEmpty then [say "nothing to resolve\n"]
-    else its.flatMap fun it => it.text.map fun t => say (t ++ "\n")) ++ [.exit code]
+  | .ok its => conflictListing json its
 
 theorem conflictsActsT_eq {st : FState} {rows : List (ChangeId × List Flag)} (hT : TabOK st rows) (json : Bool) :
     conflictsActsT rows json st = conflictsActs json st := by

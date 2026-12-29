@@ -89,7 +89,7 @@ def main():
                     assert before_retry == {n: (store/'.mochi'/n).read_bytes() for n in before_retry}
                     active = 'bob-retry'
                     b = client/'ws'/active/rel
-                conflicts = json.loads(cli(['conflicts', '--json'], expected=4).stdout)
+                conflicts = json.loads(cli(['conflicts', '--json'], expected=0).stdout)
                 f = next(i['id'] for i in conflicts['items'] if i['id'].startswith('F'))
                 ws = client/'ws'/active
                 if case in ('failed', 'nonempty', 'blind', 'blind-landing-only'):
@@ -121,7 +121,7 @@ def main():
                     assert json.loads(rejected_json.stdout)['committed'] is False
                     assert before_store == {n: (store/'.mochi'/n).read_bytes() for n in before_store}
                     assert before_ws == {p.relative_to(ws): p.read_bytes() for p in ws.rglob('*') if p.is_file()}
-                    again = json.loads(cli(['conflicts', '--json'], expected=4).stdout)
+                    again = json.loads(cli(['conflicts', '--json'], expected=0).stdout)
                     assert conflicts == again, 'failed resolve added another flag'
                     checks += 4
                 if case not in ('failed', 'blind', 'blind-landing-only'):
@@ -147,7 +147,7 @@ def main():
                         assert first_sides[rel.name+'.3'] == mine, first_sides
                         checks += 3
                     assert f'mochi refresh {active} before resolving'.encode() in landed.stdout
-                    hint = cli(['conflicts'], expected=4)
+                    hint = cli(['conflicts'], expected=0)
                     assert b'mochi refresh NAME' in hint.stdout
                     cli(['refresh', active])
                     sides = [p.read_bytes() for p in (ws/'.mochi/conflicts'/rel.parent).glob(rel.name+'.*')]

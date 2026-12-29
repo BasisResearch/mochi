@@ -808,12 +808,12 @@ def finish_conflicts(
         f"open-conflict visibility precondition: {time.perf_counter() - visibility_started:.6f}s (outside command timing)"
     )
     for _ in range(config.repeats):
-        mo("conflicts", ["conflicts"], allowed=(4,))
+        mo("conflicts", ["conflicts"], allowed=(0,))
         recorder.run(
             "conflicts", "git", [g, "diff", "--name-only", "--diff-filter=U"], git_base
         )
     conflict_json = mo(
-        "conflict-ids", ["conflicts", "--json"], phase="setup", allowed=(4,)
+        "conflict-ids", ["conflicts", "--json"], phase="setup", allowed=(0,)
     )
     parsed = json.loads(conflict_json.read_text())
     items = parsed if isinstance(parsed, list) else parsed["items"]

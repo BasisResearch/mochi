@@ -134,7 +134,7 @@ def main():
                     sides[0].write_bytes(b"")
                 (base/"ws/bob/f.txt").write_bytes(b"alice\x00bob\xff" if case == "resolve-binary"
                                                else b"alice's real side\nbob's real side\nmerged\n")
-                flags = json.loads(setup(base, ["conflicts", "--json"], (4,)).stdout)
+                flags = json.loads(setup(base, ["conflicts", "--json"], (0,)).stdout)
                 ids = [i["id"] for i in flags["items"] if i["open"]]
                 assert any(i.startswith("F") for i in ids) and f'L{bob["change"]}' in ids
                 if case == "resolve-bad-id":

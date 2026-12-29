@@ -84,7 +84,7 @@ def main():
                         (client / f'ws/{name}/main.py').write_text(f'print("{name}")\n')
                     cmd(['land', 'p', '--json'])
                     cmd(['land', 'q', '--json'], expected=3)
-                    before = json.loads(cmd(['conflicts', '--json'], expected=4))
+                    before = json.loads(cmd(['conflicts', '--json'], expected=0))
                     item = next(i for i in before['items'] if i['id'].startswith('F'))
                     fid = item['id']
                     assert item['path'] == 'main.py' and item['open']
@@ -121,7 +121,7 @@ def main():
                     conflict = cmd(['show', 'main.py'], expected=1)
                     # The CLI may put its explanation on stderr instead of stdout.
                     assert 'is conflicted' in conflict + result['requests'][-1]['stderr']
-                    after = json.loads(cmd(['conflicts', '--json'], expected=4))
+                    after = json.loads(cmd(['conflicts', '--json'], expected=0))
                     assert next(i for i in after['items'] if i['id'] == fid) == item
                     cmd(['workspace', 'new', 'check', '--base', 'head'])
                     assert (client / 'ws/check/main.py').read_bytes() == original

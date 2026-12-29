@@ -14,7 +14,7 @@ Mochi workspace `NAME` (no git: `mochi land` is commit+push, `mochi workspace st
 - Done and tested: `mochi land --intent "<what this change does>" NAME`. Exit 0 = clean, finished.
 - Exit 3 stale (a file you read changed on main): the report has the hunks. `mochi refresh NAME`, rerun tests, `mochi resolve L<c> --workspace NAME`.
 - Exit 3 conflicted. First `mochi conflict claim L<c> --workspace NAME --json`. If held elsewhere, wait or work independently. If claimed, `mochi refresh NAME`, integrate all sides, rerun tests and resolve the returned IDs. Older clients lack claims.
-- Act on the report; do not cat whole files, diff `.mochi/conflicts`, or land again to check. Open items: `mochi conflicts | grep '; open'`.
+- Act on the report; do not cat whole files, diff `.mochi/conflicts`, or land again to check. Open items: `mochi conflicts`.
 <!-- /session -->
 
 ## The loop
@@ -109,7 +109,7 @@ conflicted: lib.py
 +from ._other import IsPhone
 $ mochi conflict claim L42 --workspace NAME --json # continue only if claimed
 $ mochi refresh NAME                               # onto main; lib.py now holds ONE side
-$ mochi conflicts | grep '; open'                  # F7 conflicted file: lib.py / L42 ... open
+$ mochi conflicts                  # F7 conflicted file: lib.py / L42 ... open
 ```
 
 Now write `lib.py` so it does what both changes meant (here: import both names). The
@@ -128,5 +128,6 @@ refresh onto that repair, then resolve the remaining landing IDs.
 - The report already carries the changed lines and both sides. Act on it. Do not re-read whole
   files or `.mochi/`, and do not land again to see the flags.
 - Never edit `.mochi/`. Never retry a conflicted landing by hand: resolve it.
-- Use `mochi conflicts` to inspect open items. Add `--all` for resolved items on current clients.
+- `mochi conflicts` lists open items and exits 0 on success. Use `--all` for history.
+- An open stale review alone does not block main. For automation use `--json` and test item `open` and `kind`. A file conflict has kind `file`. Never poll the exit code or grep intents.
 - Before you stop, land your work: `mochi workspace status NAME` should say no edits.

@@ -128,3 +128,21 @@ approve-meaning Mochi.Foot.Duo.companion a2378e7b5f502f48
 approve-meaning Mochi.Impl.BuiltMain.chObj 75d05e4a76b698ac
 approve-meaning Mochi.Impl.Fast.fchObj 6cc23fdc1d467453
 approve-meaning Mochi.Impl.Agent.ModeIntent.object fff5ae4211b6787e
+
+# Kiran, stale reviews and successful listings. A checked absence or a
+# replacement read survives retirement. The indexed readers agree with
+# Reread. Successful queries return 0 in every planner and dispatcher.
+# These approvals bind only these definitions. All statements are unchanged.
+approve-meaning Mochi.Foot.ConflictReadPaths.reads a241a3714cd9d38
+approve-meaning Mochi.Foot.ConflictsMeta.reads d19ea31c6964649c
+approve-meaning Mochi.Foot.ConflictsRd.acts 5090e7c813d8b271
+approve-meaning Mochi.Foot.itemsActs dcc479e9f96f49c1
+approve-meaning Mochi.Impl.Agent.Reread c5a319c99826f9db
+approve-meaning Mochi.Impl.Agent.conflictsActs f32ce2544982ec84
+approve-meaning Mochi.Impl.Agent.conflictsActsI 4d53b76d9b70e0e6
+approve-meaning Mochi.Impl.Agent.conflictsActsT 1433d717fe196e4f
+approve-meaning Mochi.Impl.Agent.rereadB e2c449e1fdbfcd6f
+approve-meaning Mochi.Impl.Agent.rereadBQ bb33fdeb509c1dc1
+approve-meaning Mochi.Impl.Agent.rsOf c61ab876303e195
+approve-meaning Mochi.Impl.Fast.readKeysIndexed 1f759805c07bf5a7
+approve-meaning Mochi.Impl.readKeys 49cda9f3af159ee2

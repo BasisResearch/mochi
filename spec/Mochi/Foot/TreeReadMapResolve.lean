@@ -88,7 +88,9 @@ theorem staleJQ (g : Tree.Op → Tree.Op) (src : Repo.Src) (K : Keeps src.tree g
 theorem rereadBQ (g : Tree.Op → Tree.Op) (src : Repo.Src) (K : Keeps src.tree g)
     (fo : Option (List (Nat × List String))) (reads : List Path) (p : Path) :
     Agent.rereadBQ (sourceMap g src) fo reads p = Agent.rereadBQ src fo reads p := by
-  simp only [Agent.rereadBQ,keyPathQ g src K]
+  have he : Agent.keyPathQ (sourceMap g src) fo = Agent.keyPathQ src fo :=
+    funext (keyPathQ g src K fo)
+  simp only [Agent.rereadBQ,he]
 
 theorem resolvedByR (g : Tree.Op → Tree.Op) (src : Repo.Src) (K : Keeps src.tree g)
     (fo : Option (List (Nat × List String))) (S : List (Change Mochi.Impl.R))

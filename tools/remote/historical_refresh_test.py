@@ -61,7 +61,7 @@ def exercise(f, mapped, baseline):
         (f.ws("alias-parent") / "BRANCH").write_text("unpublished\n")
         (f.ws("prefix") / "branch").write_text("local file\n")
         (f.ws("different-mode") / "mode-conflict").write_text("local edit\n")
-        report = command("conflicts", code=4)
+        report = command("conflicts", code=0)
         ids = report["open"]
         check(any(i.startswith("F") for i in ids), report)
         (f.ws("fix") / "head.txt").write_text("resolved\n")

@@ -113,7 +113,7 @@ both conflicts --json
 set +e; ro=$(cd C && $M conflicts --remote $URL 2>&1); rrc=$?; set -e
 echo "$ro" | grep -q "resolved flag(s) hidden; \`mochi conflicts --all\` shows them" || fail "conflicts hides resolved: $ro"
 echo "$ro" | grep -q "flagged" && fail "conflicts shows a resolved flag: $ro"
-lo=$(cd L && $M conflicts 2>&1) || true
+lo=$(cd L && $M conflicts --all 2>&1)
 ra=$(cd C && $M conflicts --all --remote $URL 2>&1) || true
 [ "$lo" = "$ra" ] || fail "conflicts --all differs from the store's: $lo | $ra"
 # C31-G6: remote log, history, blame (the forge's GET endpoints as commands)

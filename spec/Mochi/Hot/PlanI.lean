@@ -32,13 +32,7 @@ theorem openOfI_eq {its : FState → Except String (List Item)} {st : FState} (h
 def conflictsActsI (its : FState → Except String (List Item)) (json : Bool) (st : FState) : List Action :=
   match its st with
   | .error e => failA json e
-  | .ok its =>
-    let code := if its.any (·.isOpen) then exitOpen else exitOk
-    (if json then
-      [outJ (.obj [("ok", .bool true), ("items", .arr (its.map (·.json))),
-        ("open", .arr ((its.filter (·.isOpen)).map fun it => .str it.id)), ("exit", .num code)])]
-    else if its.isEmpty then [say "nothing to resolve\n"]
-    else its.flatMap fun it => it.text.map fun t => say (t ++ "\n")) ++ [.exit code]
+  | .ok its => conflictListing json its
 
 theorem conflictsActsI_eq {its : FState → Except String (List Item)} {st : FState} (h : its st = items st)
     (json : Bool) : conflictsActsI its json st = conflictsActs json st := by

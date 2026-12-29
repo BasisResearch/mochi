@@ -41,7 +41,7 @@ theorem writes_eq (R : Rd) : writes R = ConflictsStream.writes R := by
 def reads (R : Rd) (src : Repo.Src) (fo : Option (List (Nat × List String))) : List (ChangeId × RS) :=
   R.storeOrder.toList.filterMap fun i => (R.obj i).map fun o =>
     (o.id, ⟨Std.HashSet.ofList o.reads,
-      Std.HashSet.ofList (o.reads.filterMap fun q => if liveKeyQ fo q then keyPathQ src fo q else none)⟩)
+      Std.HashSet.ofList (o.reads.filterMap (observedPath (keyPathQ src fo)))⟩)
 
 theorem reads_eq (R : Rd) (src : Repo.Src) (fo : Option (List (Nat × List String))) :
     reads R src fo = ConflictsStream.reads R src fo := by

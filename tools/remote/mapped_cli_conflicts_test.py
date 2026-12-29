@@ -78,7 +78,7 @@ def main():
                 run(store, ['land', '--agent', 'alice', '--intent', 'alice side', 'alice'])
                 run(store, ['land', '--agent', 'bob', '--intent', 'bob side', 'bob'], (3,))
                 if case == 'resolved':
-                    report = json.loads(run(store, ['conflicts', '--json'], (4,))[1])
+                    report = json.loads(run(store, ['conflicts', '--json'], (0,))[1])
                     fid = next(i['id'] for i in report['items'] if i['id'].startswith('F'))
                     run(store, ['refresh', 'bob'], (0, 3, 4))
                     (bob/'a.txt').write_bytes(b'alice\nbob\n')

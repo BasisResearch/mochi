@@ -401,7 +401,7 @@ def main():
                 right = json.loads(cli('land-right-conflict', ['land', 'right', '--json'],
                                        'agent:land', expected=3))
                 conflict = request('conflicts-open', 'agent:conflicts',
-                                   command=['conflicts', '--json'], expected=4)
+                                   command=['conflicts', '--json'], expected=0)
                 if conflict['expected_result']:
                     items = json.loads((out / conflict['out']).read_bytes())['items']
                     ids = [i['id'] for i in items if i['open']]

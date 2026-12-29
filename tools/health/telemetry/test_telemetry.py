@@ -109,6 +109,42 @@ with sqlite3.connect(":memory:") as db:
     assert list(db.execute("SELECT project,message,load FROM samples")) == [("kensa", None, 85)]
 print("project OK")
 
+# Over HTTP: a numbered report is kept, an unnumbered build's is answered and dropped.
+import http.client
+import threading
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory).resolve() / "requests.db"
+    ready, box = threading.Event(), []
+
+    def serve():
+        with c.HTTPServer(("127.0.0.1", 0), c.Handler) as server, sqlite3.connect(path) as db:
+            c.initialize(db)
+            server.db, server.second, server.count = db, 0, 0
+            box.append(server)
+            ready.set()
+            server.serve_forever()
+
+    thread = threading.Thread(target=serve)
+    thread.start()
+    ready.wait(10)
+
+    def post(body):
+        conn = http.client.HTTPConnection("127.0.0.1", box[0].server_port, timeout=5)
+        conn.request("POST", "/telemetry/v1/cli", body)
+        return conn.getresponse().status
+
+    try:
+        # more unnumbered reports than one second admits: they do not use up the limit
+        assert {post(b"land 9 8 0 0 other") for _ in range(60)} == {204}
+        assert post(b"forge 9 8 0 2238 mochi") == 204
+        assert post(b"nonsense 9 8 0 2238 mochi") == 400
+    finally:
+        box[0].shutdown()
+        thread.join()
+    with sqlite3.connect(path) as db:
+        assert list(db.execute("SELECT op,build FROM samples")) == [("forge", 2238)]
+print("recorder OK")
+
 import regress as g
 import random
 r = random.Random(4)

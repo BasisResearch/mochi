@@ -83,7 +83,7 @@ plain sentence. Then read the report:
   exit 5.) Write one version that does what both sides meant (not the two texts pasted
   together), rerun the tests, then
   `mochi resolve F<n> L<change> --workspace <you> --remote https://mochi.kirancodes.me`.
-  `mochi conflicts --remote https://mochi.kirancodes.me | grep '; open'` lists what is open
+  `mochi conflicts --remote https://mochi.kirancodes.me/mochi` lists what is open
   (current clients hide resolved items unless you add `--all`).
 
 Your workspace has no local store, so every command takes `--remote`. A workspace made

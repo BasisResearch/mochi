@@ -78,7 +78,7 @@ def main():
         bob = json.loads(cli(['land', '--intent', 'private bob side', 'resolve-bob', '--json'], (3,)))
         cli(['refresh', 'resolve-bob'], (0, 3, 4))
         (store/'ws/resolve-bob'/probe).write_text('alice side\nbob side nonempty\nmerged private resolve\n')
-        conflicts = json.loads(cli(['conflicts', '--json'], (4,)))
+        conflicts = json.loads(cli(['conflicts', '--json'], (0,)))
         ids = [item['id'] for item in conflicts['items'] if item['open']]
         assert any(i.startswith('F') for i in ids) and f'L{bob["change"]}' in ids, ids
         class Capture(http.server.BaseHTTPRequestHandler):

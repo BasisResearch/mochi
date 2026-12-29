@@ -10,7 +10,7 @@ DB = Path(os.environ.get('STATE_DIRECTORY', '/var/lib/mochi-client-metrics')) / 
 OPS = frozenset("""workspace-new workspace-rm workspace-status workspace-list workspace-gc
 workspace init snapshot land refresh resolve conflicts diff log history blame show search
 status pull mirror build-cache obligations claim release upgrade merge checkout branch
-push clone other""".split())
+push clone forge other""".split())
 LIMIT = 100000
 # net: ms waiting on the server; reads: declared by a landing; hook: 1 if captured by the hook;
 # stale: files main changed that the landing holds an old copy of; cache: 1 if build-cache get hit
@@ -99,6 +99,12 @@ class Handler(BaseHTTPRequestHandler):
             fields = parse(body)
         except ValueError:
             self.send_error(400)
+            return
+        # Build 0 is a test or development binary. Clients since 2224 do not report it, but
+        # older trees' binaries do: 9 in 10 samples on 2026-12-29. Answered, not recorded.
+        if fields[4] == 0:
+            self.send_response(204)
+            self.end_headers()
             return
         now = int(time.time())
         if now != self.server.second:
