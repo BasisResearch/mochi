@@ -1,4 +1,5 @@
 import Mochi.Impl.Workspace
+import Mochi.Impl.Settle
 import Mochi.Impl.Store
 import Mochi.Impl.ObjStore
 import Mochi.Impl.Log
@@ -238,11 +239,16 @@ theorem doSnapshotFolded_nil (st : State) (W : Workspace) (on : Option ChangeId)
   unfold doSnapshotFolded doSnapshot
   simp only [snapshotM_nil]
 
-/-- `merge-heads`: submit and land a change with no edits whose dependencies
-are `main`'s frontier. -/
+/-- What a merge of `main`'s frontier lands. Its only edits settle the files whose sides
+are the same bytes (`settleB`). -/
+def State.mergeObj (st : State) (info : Meta) : ChangeObj :=
+  let b := settleB st.headView (st.frontier.map st.changeView) st.nextId
+  ⟨⟨st.nextChange, st.frontier, b.edits, [], info⟩, b.texts⟩
+
+/-- `merge-heads`: submit and land `mergeObj`, whose dependencies are `main`'s frontier. -/
 def doMergeHeads (st : State) (agent intent : String) : Except String (State × List Action) := do
   let cid := st.nextChange
-  let o : ChangeObj := ⟨⟨cid, st.frontier, [], [], ⟨agent, intent⟩⟩, []⟩
+  let o := st.mergeObj ⟨agent, intent⟩
   let some (h, objs) := ObjStore.putObj objHash changeObjC o st.objs | throw "hash collision"
   let some s := st.store.submit o.change | throw "duplicate change id"
   let some s := s.land cid | throw "cannot land"

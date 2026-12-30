@@ -630,14 +630,16 @@ theorem fieldStatusRd_eq {R : Rd} {st : FState} (hR : R.Agrees st) (hi : st.Inv)
 
 def buildReadsRd (R : Rd) (inp : Input) (files : WorkspaceB) (on : Option ChangeId)
     (rd : List (List String)) : List (List String) :=
+  replacedReads (baseGetRd R on treePath).treeOps.toList (R.head treePath).treeOps.toList (fileAtRd R (baseGetRd R on)) (wsLinesB files) ++
   if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (builtRootsB (fileAtRd R (baseGetRd R on)) files) rd
 
 /-- Reuse each view's lazy path/content index across the loop. -/
 def buildReadsRdM (R : Rd) (inp : Input) (files : WorkspaceB) (on : Option ChangeId)
     (rd : List (List String)) : List (List String) :=
-  if inp.imports.isEmpty then [] else
   let vc := readCache R (baseGetRd R on)
+  replacedReads (baseGetRd R on treePath).treeOps.toList (R.head treePath).treeOps.toList vc.lookup (wsLinesB files) ++
+  if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (builtRootsB vc.lookup files) rd
 
 @[csimp] theorem buildReadsRd_eq_M : @buildReadsRd = @buildReadsRdM := by
@@ -650,7 +652,7 @@ theorem buildReadsRd_eq {R : Rd} {st : FState} (hR : R.Agrees st) (hi : st.Inv)
     (inp : Input) (files : WorkspaceB) (on : Option ChangeId) (rd : List (List String)) :
     buildReadsRd R inp files on rd = buildReadsB inp files st on rd := by
   unfold buildReadsRd buildReadsB
-  rw [baseGetRd_eq hR hi]
+  rw [baseGetRd_eq hR hi, hR.head treePath]
   have he : fileAtRd R (match on with | some i => st.changeView i | none => st.headView).get =
       fileAt (match on with | some i => st.changeView i | none => st.headView) := by
     funext p

@@ -1,5 +1,6 @@
 import Mochi.Foot.After
 import Mochi.Impl.Fast.Proof.CliTwin
+import Mochi.Foot.MergeObj
 
 /-! A read-only synthetic merge, represented by per-key reader closures rather
 than a materialized `landMap`. Operation order is retained exactly. -/
@@ -41,7 +42,7 @@ theorem different : a ≠ b := by
 end Counterexample
 
 def obj (R : Rd) (deps : List ChangeId) (n : String) : CObj :=
-  ⟨R.nextChange, deps, [], ⟨n,"merge heads"⟩, [], []⟩
+  ReplyRd.mergeOn R deps ⟨n,"merge heads"⟩
 
 def hash (R : Rd) (deps : List ChangeId) (n : String) : Cli.Hash :=
   objHash (cobjC.enc (obj R deps n))
@@ -98,8 +99,8 @@ theorem mergeShared_eq (R : Rd2) (p : Path) : ∀ ds,
   | d :: e :: ds => by
     simp only [mergeShared, mergeSnapsR, mergeShared_eq R p (e :: ds), joinShared_eq]
 
-/-- A synthetic merge has no own edits. Avoid constructing an environment
-just to apply the empty list; the same shortcut handles already present IDs. -/
+/-- A synthetic merge writes only the files it settles. At every other key avoid constructing
+an environment just to apply the empty list; the same shortcut handles already present IDs. -/
 def applyOwnShared (R : Rd2) (c : ChangeId) (p : Path) (X : FRC) : FRC :=
   match p with
   | [] => applyOwnR R c p X
@@ -131,9 +132,10 @@ theorem landShared_eq (R : Rd2) (c : ChangeId) (deps : List ChangeId) (p : Path)
   | cons d ds => cases ds <;> simp only [landShared, landMapR, mergeShared_eq, applyOwnShared_eq]
 
 def readerShared (R : Rd) (deps : List ChangeId) (n : String) : Rd2 :=
-  let hh := hash R deps n
+  let o := obj R deps n
+  let hh := objHash (cobjC.enc o)
   let R0 := { Rd2.ofRd R with hasObj := fun k => hh == k || R.hasObj k }
-  let R1 := R0.submitted hh (obj R deps n)
+  let R1 := R0.submitted hh o
   { R1.landedOn R.nextChange deps with
     snap := fun i p => if i = R.nextChange then landShared R1 R.nextChange deps p else R1.snap i p }
 
@@ -187,12 +189,13 @@ theorem after_fresh (R : Rd) (deps : List ChangeId) (n : String) (X : RdX)
   rw [hs]
   simp only [List.foldlM_cons, rafterStep, rsubmit, if_pos rfl, ite_true, Option.bind_some]
   rw [hdec]
-  simp only [obj]
-  simp only [show (Rd2.ofRd R).obj R.nextChange = none from hf]
+  simp only [show (Rd2.ofRd R).obj (obj R deps n).id = none from hf]
   simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte,
     bind, Except.bind, pure, Except.pure]
-  simp only [rland, Rd2.submitted, if_pos rfl, hm, hd, Bool.false_eq_true,
-    Bool.not_true, ↓reduceIte, List.foldlM_nil, reader, obj]
+  have hid : (obj R deps n).id = R.nextChange := rfl
+  have hdp : (obj R deps n).deps = deps := rfl
+  simp only [rland, Rd2.submitted, hid, hdp, if_pos rfl, hm, hd, Bool.false_eq_true,
+    Bool.not_true, ↓reduceIte, List.foldlM_nil, reader]
   rfl
 
 theorem reader_sim {R : Rd} {st : FState} {ob lb : ByteArray}
@@ -240,7 +243,8 @@ theorem merge_facts {R : Rd} {st : FState} {ob lb : ByteArray}
       mergedState ob.toList lb.toList (acts R deps n) = .ok st' ∧
       (reader R deps n).Agrees st' := by
   have ho : obj R deps n = fmhObj st n "merge heads" := by
-    simp only [obj, fmhObj, hR.nextChange, hd]
+    rw [obj, hd, ReplyRd.mergeOn_eq hR I]; rfl
+  have hid : (obj R deps n).id = st.nextChange := hR.nextChange
   have hc : st.changes.contains st.nextChange = false := by
     cases he : st.changes.contains st.nextChange with
     | false => rfl
@@ -262,15 +266,15 @@ theorem merge_facts {R : Rd} {st : FState} {ob lb : ByteArray}
     simp only [FObjs.putObj, FObjs.put, hn]
     rfl
   obtain ⟨s1, hs⟩ := FState.submit_some (show st.changes.contains (obj R deps n).id = false by
-    simpa only [obj, hR.nextChange] using hc)
+    rw [hid]; exact hc)
   have F := submit_facts hs
   have hsm : s1.mainSet.contains (obj R deps n).id = false := by
-    simpa only [F.mainSet, obj, hR.nextChange] using hm
+    rw [F.mainSet, hid]; exact hm
   obtain ⟨s2, hland⟩ := FState.land_some F.chg_new hsm (fun d h => by
     rw [F.mainSet]
     exact (I.mainSet d).2 ((FState.mem_frontier st d).1 (hd ▸ h)).1)
   have hdo := fdoMH st n "merge heads" (ho ▸ hp) (ho ▸ hs) (by
-    simpa only [obj, hR.nextChange] using hland)
+    rw [← hid]; exact hland)
   let st' := ({ ({ s2 with objs := os } : FState) with
     log := st.log ++ [.submit (hash R deps n), .land R.nextChange] } : FState)
   have hrep : [Record.submit (hash R deps n), Record.land R.nextChange].foldlM
@@ -278,7 +282,7 @@ theorem merge_facts {R : Rd} {st : FState} {ob lb : ByteArray}
     simp only [List.foldlM_cons, List.foldlM_nil, FState.replay, bind,
       Except.bind, pure, Except.pure, FObjs.getObj_putObj cobjC hp,
       FState.submit_objs, hs, Option.map_some, FState.land_ol,
-      show s1.land R.nextChange = some s2 by simpa only [obj] using hland,
+      show s1.land R.nextChange = some s2 from hland,
       List.append_assoc, List.singleton_append, st']
   have hl' := FState.load_extend (by rw [← loadB_eq]; exact hl) hp hrep
   have hag := ofRd_agrees I (load_tidsDom (by rw [← loadB_eq]; exact hl)) hR

@@ -283,11 +283,17 @@ An unflattenable tree supplies no evidence, even of absence. -/
 def observedKey (p : List String) (key : Option Path) : Path :=
   key.getD ("@absent" :: p)
 
+/-- One name in a read list. No path has an empty part, so `"" :: k` names the key `k`
+itself: a file the base does not have (`Agent.replacedReads`). -/
+def readKey (find : List String → Option Path) : List String → Path
+  | "" :: k => k
+  | q => observedKey q (find q)
+
 /-- The requested observations in a clean base tree. -/
 def readKeys (tops : List Tree.Op) (names : List (List String)) : List Path :=
   match TreeK.flatten ⟨tops⟩ with
   | none => []
-  | some t => names.map fun q => observedKey q <|
+  | some t => names.map <| readKey fun q =>
       (t.find? fun e => pathOf t (t.length + 1) (.inode e.1) == some q).map (fileKey ·.1)
 
 /-- The snapshot change turning view `v` into workspace `W`, recording as its

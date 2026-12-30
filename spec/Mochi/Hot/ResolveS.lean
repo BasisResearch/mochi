@@ -581,17 +581,19 @@ theorem fileAtL_eq (v : FView) : fileAtL v (liveOfV v) = fileAt v := by
 (`buildReadsS_eq`). -/
 def buildReadsS (inp : Input) (st : FState) (on : Option ChangeId) (rd : List (List String)) :
     List (List String) :=
-  if inp.imports.isEmpty then [] else
   let v := match on with | some n => st.changeView n | none => st.headView
   let o := liveOfV v
+  replacedReads (v.get treePath).treeOps.toList (st.headView.get treePath).treeOps.toList (fileAtL v o) (wsLines inp.files) ++
+  if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (builtRoots (fileAtL v o) inp.files) rd
 
 /-- The same plan with one shared path/content cache per view. -/
 def buildReadsSM (inp : Input) (st : FState) (on : Option ChangeId) (rd : List (List String)) :
     List (List String) :=
-  if inp.imports.isEmpty then [] else
   let v := match on with | some n => st.changeView n | none => st.headView
   let vc := fileCache v
+  replacedReads (v.get treePath).treeOps.toList (st.headView.get treePath).treeOps.toList vc.lookup (wsLines inp.files) ++
+  if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (builtRoots vc.lookup inp.files) rd
 
 @[csimp] theorem buildReadsS_eq_M : @buildReadsS = @buildReadsSM := by

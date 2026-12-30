@@ -144,5 +144,56 @@ approve-meaning Mochi.Impl.Agent.conflictsActsT 1433d717fe196e4f
 approve-meaning Mochi.Impl.Agent.rereadB e2c449e1fdbfcd6f
 approve-meaning Mochi.Impl.Agent.rereadBQ bb33fdeb509c1dc1
 approve-meaning Mochi.Impl.Agent.rsOf c61ab876303e195
-approve-meaning Mochi.Impl.Fast.readKeysIndexed 1f759805c07bf5a7
-approve-meaning Mochi.Impl.readKeys 49cda9f3af159ee2
+
+# C31-R-identical-sides-conflict, the merge. Kiran 2026-12-30, relayed by the Mochi lead: "Kiran
+# approves the identical-files merge with the stale fix". Heads that wrote the same file the same
+# way merge without a conflict. The merge change therefore carries settling edits, so these
+# statements name the settled merge, and a merge's object is a new one. RefreshRd.route_multi and
+# RefreshRd.routeAll_multi, approved above, move again with it. Each fingerprint approves this
+# move only.
+approve Mochi.Impl.BuiltMain.doMergeHeads_eq
+approve Mochi.Impl.Fast.rdoMH
+approve Mochi.Foot.PreviewRd.merge_do
+approve Mochi.Foot.PreviewRd.merge_report
+approve Mochi.Foot.PreviewRd.merge_rows
+approve Mochi.Foot.TreeQueryRefresh.singleClean
+approve Mochi.Foot.RefreshFrontier.views_eq
+approve-meaning Mochi.Impl.Cli.doMergeHeads 5c67759f976213ce
+approve-meaning Mochi.Impl.Fast.FState.doMergeHeads ff2a7a8b7d882cb6
+approve-meaning Mochi.Impl.BuiltMain.mhObj 3ad7715d242aab84
+approve-meaning Mochi.Impl.Fast.fmhObj 190453098a470e6d
+approve-meaning Mochi.Foot.PreviewRd.mergeObj 5cddae9f8a0fd7e1
+approve-meaning Mochi.Foot.CheckoutMergeTab.mergeObject 8ce7a7dabdee10ae
+approve-meaning Mochi.Foot.MergedReader.obj ed22774e8d9b5c5a
+approve-meaning Mochi.Foot.MergedReader.readerShared 402063cc702e0f1e
+approve-meaning Mochi.Foot.RefreshRd.multi 517a4518bada5baa
+approve-meaning Mochi.Foot.RefreshRd.multiAny d78b481bfccefbbd
+approve-meaning Mochi.Foot.RefreshRd.routeAll a4d96b40dbd4a480
+approve-meaning Mochi.Foot.RefreshByteViews.routeAll 2eac40f1279f2cf6
+approve-meaning Mochi.Foot.RefreshFrontier.route 2e0bfe0f736e75cd
+
+# C31-R-identical-sides-conflict, the stale fix. Same approval. Settling removes one of two equal
+# files, so a landing that edited or deleted the removed one would lose its work in silence. It
+# now counts as having read the file that took the path (Agent.replacedReads, whose rule Kiran
+# approved by its text), so it is stale and names the file. The rule applies only if the old file
+# had no conflict on the landing's base. A read key that starts with an empty part names a file
+# rather than a path, so ReviewView.snapshot speaks only of real paths. The readKeys and
+# readKeysIndexed fingerprints replace the ones approved for stale reviews.
+approve Mochi.Impl.Agent.ReviewView.snapshot
+approve-meaning Mochi.Impl.readKeys 563ccf7d3fcd5a86
+approve-meaning Mochi.Impl.Fast.readKeysIndexed dcb4051d8ea00098
+approve-meaning Mochi.Impl.Agent.ReviewView.mk ec2c7c2a3577bf71
+approve-meaning Mochi.Impl.Agent.withBuildReads 734e11aa60e8b7d0
+approve-meaning Mochi.Impl.Agent.buildReads 7601c0a938ff409d
+approve-meaning Mochi.Impl.Agent.buildReadsM a2e6c596795f992f
+approve-meaning Mochi.Impl.Agent.buildReadsB 595eba259bba00c2
+approve-meaning Mochi.Impl.Agent.buildReadsBM 940b036738632d91
+approve-meaning Mochi.Impl.Agent.buildReadsBA 2ab3624e32b0b699
+approve-meaning Mochi.Impl.Agent.buildReadsS 8e978242efcc8d71
+approve-meaning Mochi.Impl.Agent.buildReadsSM bc05dd4ce512fbb6
+approve-meaning Mochi.Impl.Agent.ResolveSelect.buildReads c591b98c276c53fd
+approve-meaning Mochi.Impl.Agent.ResolveSelect.buildReadsM 2c1ace8f6534f0f6
+approve-meaning Mochi.Foot.buildReadsRd 600b346a61a7256b
+approve-meaning Mochi.Foot.buildReadsRdM cef0654571bc07f6
+approve-meaning Mochi.Foot.WriteReadCache.graph 2ea843a7abd433a1
+approve-meaning Mochi.Foot.WriteReadCache.graphA bdf0fe1fda5628de

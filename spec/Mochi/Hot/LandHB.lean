@@ -21,19 +21,31 @@ namespace Mochi.Impl.Agent
 
 open Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Forge Mochi.Forge.Json
 
+/-- `wsLines` with the files as byte arrays. -/
+def wsLinesB (files : WorkspaceB) (p : List String) : Option (List Bytes) :=
+  (files.lookup p).map fun b => splitLines b.toList
+
+theorem wsLinesB_eq (files : WorkspaceB) : wsLinesB files = wsLines files.toW := by
+  funext p
+  unfold wsLinesB wsLines
+  rw [lookup_toW]
+  cases files.lookup p <;> rfl
+
 /-- `buildReads` with the files as byte arrays. -/
 def buildReadsB (inp : Input) (files : WorkspaceB) (st : FState) (on : Option ChangeId) (rd : List (List String)) :
     List (List String) :=
-  if inp.imports.isEmpty then [] else
   let v := match on with | some n => st.changeView n | none => st.headView
+  replacedReads (v.get treePath).treeOps.toList (st.headView.get treePath).treeOps.toList (fileAt v) (wsLinesB files) ++
+  if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (builtRootsB (fileAt v) files) rd
 
 /-- The same plan with one shared path/content cache per view. -/
 def buildReadsBM (inp : Input) (files : WorkspaceB) (st : FState) (on : Option ChangeId) (rd : List (List String)) :
     List (List String) :=
-  if inp.imports.isEmpty then [] else
   let v := match on with | some n => st.changeView n | none => st.headView
   let vc := fileCache v
+  replacedReads (v.get treePath).treeOps.toList (st.headView.get treePath).treeOps.toList vc.lookup (wsLinesB files) ++
+  if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (builtRootsB vc.lookup files) rd
 
 @[csimp] theorem buildReadsB_eq_M : @buildReadsB = @buildReadsBM := by
@@ -45,9 +57,10 @@ def buildReadsBM (inp : Input) (files : WorkspaceB) (st : FState) (on : Option C
 /-- Build roots without converting either side's line bytes into linked lists. -/
 def buildReadsBA (inp : Input) (files : WorkspaceB) (st : FState) (on : Option ChangeId)
     (rd : List (List String)) : List (List String) :=
-  if inp.imports.isEmpty then [] else
   let v := match on with | some n => st.changeView n | none => st.headView
   let vc := BuiltRootsStream.cache v
+  replacedReads (v.get treePath).treeOps.toList (st.headView.get treePath).treeOps.toList (fun p => (PathCache.lookup vc p).map (List.map ByteArray.toList)) (wsLinesB files) ++
+  if inp.imports.isEmpty then [] else
   match BuiltRootsStream.rootsA (PathCache.lookup vc) files with
   | [] => []
   | roots => graphReads (parseGraph inp.imports) roots rd
@@ -57,6 +70,7 @@ theorem buildReadsBA_eq (inp : Input) (files : WorkspaceB) (st : FState) (on : O
   unfold buildReadsBA buildReadsBM
   simp only [BuiltRootsStream.rootsA_eq, BuiltRootsStream.roots_eq,
     BuiltRootsStream.cache_lookup, fileCache_lookup]
+  congr 1
   split <;> try rfl
   split <;> simp_all only [graphReads, importClosure, List.flatMap_nil, List.filter_nil, List.foldl_nil]
 
@@ -69,7 +83,7 @@ theorem buildReadsBA_eq (inp : Input) (files : WorkspaceB) (st : FState) (on : O
 theorem buildReadsB_eq (inp : Input) (files : WorkspaceB) (st : FState) (on : Option ChangeId)
     (rd : List (List String)) : buildReadsB inp files st on rd = buildReads { inp with files := files.toW } st on rd := by
   unfold buildReadsB buildReads
-  simp only [builtRootsB_eq]
+  simp only [builtRootsB_eq, wsLinesB_eq]
   rfl
 
 /-- `p4Dropped` with the files as byte arrays. -/

@@ -67,8 +67,9 @@ The clean branch already knows that the target needs no conflict sides. -/
       fun ys => actionsPlan (finish ys)
 
 theorem views_eq {R : Rd} {st : FState} (I : st.Inv) (hr : R.Agrees st)
-    (index : Std.HashMap Nat Tree.Inode) (H : TreePastSafe.ReadsSafe index st.nextId R)
-    (B : TreePastSafe.KeyBound index st.nextId) (tabs : TabI × TabI)
+    (index : Std.HashMap Nat Tree.Inode) {limit : Nat} (hlim : limit ≤ st.nextId)
+    (H : TreePastSafe.ReadsSafe index limit R)
+    (B : TreePastSafe.KeyBound index limit) (tabs : TabI × TabI)
     (ht : LocalFlatRead.Exact (reader (TreePastSafe.retain index) R) tabs.1 ∧
       LocalFlatRead.Exact (reader (TreePastSafe.retain index) R) tabs.2)
     (rows inp files json ws n h finish) :
@@ -78,7 +79,7 @@ theorem views_eq {R : Rd} {st : FState} (I : st.Inv) (hr : R.Agrees st)
   have V := TreePastSafe.valid H
   simp only [views,LocalRefreshViews.undecided_eq _ _ ht.1,LocalRefreshViews.undecided_eq _ _ ht.2,
     TreeQueryRefresh.undecided _ R V,LocalRefreshViews.singleClean_eq _ _ _ _ _ _ _ _ _ _ ht.1 ht.2,
-    TreeQueryRefresh.singleClean I hr index H B,conflicted _ R V,
+    TreeQueryRefresh.singleClean I hr index hlim H B,conflicted _ R V,
     TreeQueryRefresh.readPlan _ R V,RefreshByteViews.singleAny]
   split
   · rfl
@@ -142,8 +143,8 @@ theorem cachedViews_eq (cache : KeyCache) (N : Rd) (hc : cache.Valid N)
   match ds with
   | [h] => cachedViews cache N (get n h) rows inp files j ws n h id
   | _ =>
-    let o : CObj := ⟨R.nextChange,ds,[],⟨wsId ws,"merge heads"⟩,[],[]⟩
-    if R.hasObj (objHash (cobjC.enc o)) then none else
+    let o := ReplyRd.mergeOn R ds ⟨wsId ws,"merge heads"⟩
+    if PreviewRd.mergeBlocked R o then none else
     let A := WriteTreeMemo.reader (PreviewRd.result N o) o.id
     let tabs := pair (cache.add o) (PreviewRd.result R o) A n o.id
     cachedViews (cache.add o) A tabs rows inp files j ws n o.id (mergeThen j (PreviewRd.landActions o none))
@@ -159,15 +160,15 @@ theorem route_eq {R : Rd} {st : FState} {ob lb : ByteArray}
     route get cache R (reader (TreePastSafe.retain index) R) rows inp files j ws n =
       RefreshByteViews.routeAll R rows inp files j ws n := by
   let o := PreviewRd.mergeObj R (wsId ws) "merge heads"
-  have hf : ∀ e ∈ o.edits, st.nextId ≤ e.id := by intro e he; cases he
+  have hf : ∀ e ∈ o.edits, st.nextId ≤ e.id := hr.nextId ▸ (ReplyRd.mergeOn_ids R _ _).1
   have fixed := TreePastSafe.fresh_fixed (R := R) B hf
   have hd : cachedFrontier cache R = frontierRd R := cachedFrontier_eq cache R hc
   have multi :
-      (if R.hasObj (objHash (cobjC.enc o)) then none else
+      (if PreviewRd.mergeBlocked R o then none else
         let A := WriteTreeMemo.reader (PreviewRd.result (reader (TreePastSafe.retain index) R) o) o.id
         cachedViews (cache.add o) A (pair (cache.add o) (PreviewRd.result R o) A n o.id) rows inp files j ws n o.id
           (mergeThen j (PreviewRd.landActions o none))) =
-      (if R.hasObj (objHash (cobjC.enc o)) then none else
+      (if PreviewRd.mergeBlocked R o then none else
         (RefreshByteViews.singleAny (PreviewRd.result R o) rows inp files j ws n o.id).map
           fun ys => RefreshRd.readPlan (PreviewRd.result R o) inp files ws n o.id
             (mergeThen j (PreviewRd.landActions o none) ys)) := by
@@ -175,20 +176,24 @@ theorem route_eq {R : Rd} {st : FState} {ob lb : ByteArray}
     · rfl
     · next h =>
       obtain ⟨u,_,ha,iu,_,ob',lb',hu⟩ := PreviewRd.merge_exists hl I hr (wsId ws) "merge heads"
-        (Bool.eq_false_iff.mpr h)
-      have hn : u.nextId = st.nextId := by
-        rw [← ha.nextId]
-        change (FState.idsOf o).foldl max (R.nextId - 1) + 1 = st.nextId
-        change R.nextId - 1 + 1 = st.nextId
-        rw [hr.nextId,I.nextId,Nat.add_sub_cancel]
-      have HS : TreePastSafe.ReadsSafe index u.nextId (PreviewRd.result R o) := by
-        rw [hn]
-        exact TreePastSafe.after_safe H o (TreePastSafe.fresh_safe (R := R) B hf) _ _
+        (PreviewRd.mergeBlocked_false (Bool.eq_false_iff.mpr h)).1
+      have hn : st.nextId ≤ u.nextId := by
+        have hmax : ∀ (l : List Nat) (a : Nat), a ≤ l.foldl max a := by
+          intro l
+          induction l with
+          | nil => exact Nat.le_refl
+          | cons b l ih => exact fun a => Nat.le_trans (Nat.le_max_left a b) (ih (max a b))
+        rw [← ha.nextId, ← hr.nextId]
+        change R.nextId ≤ (FState.idsOf o).foldl max (R.nextId - 1) + 1
+        have := hmax (FState.idsOf o) (R.nextId - 1)
+        omega
+      have HS : TreePastSafe.ReadsSafe index st.nextId (PreviewRd.result R o) :=
+        TreePastSafe.after_safe H o (TreePastSafe.fresh_safe (R := R) B hf) _ _
       simp only [WriteTreeMemo.reader_eq,TreeReadMap.result _ (TreePastSafe.retain_id index) R o fixed]
       have hcache : (cache.add o).Valid (reader (TreePastSafe.retain index) (PreviewRd.result R o)) :=
         cache.add_result_valid R hc o
       rw [cachedViews_eq _ _ hcache _ (pair_exact hu iu ha _ (cache.add_result_valid R hc o) _ _ _)]
-      exact views_eq iu ha index HS (hn.symm ▸ B) _
+      exact views_eq iu ha index hn HS B _
         (pair_exact hu iu ha _ (cache.add_result_valid R hc o) _ _ _) _ _ _ _ _ _ _ _
   simp only [route,hd,RefreshByteViews.routeAll]
   cases hx : frontierRd R with
@@ -198,7 +203,7 @@ theorem route_eq {R : Rd} {st : FState} {ob lb : ByteArray}
     | nil =>
       have hcache : cache.Valid (reader (TreePastSafe.retain index) R) := hc
       simp only [cachedViews_eq _ _ hcache _ (ht n h)]
-      exact views_eq I hr index H B _ (ht n h) _ _ _ _ _ _ _ id
+      exact views_eq I hr index (Nat.le_refl _) H B _ (ht n h) _ _ _ _ _ _ _ id
     | cons _ _ => simp only [o,PreviewRd.mergeObj,hx] at multi ⊢; exact multi
 
 def tryPlan (get : Nat → Nat → TabI × TabI) (cache : KeyCache) (R N : Rd)

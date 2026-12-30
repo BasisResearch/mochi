@@ -374,7 +374,7 @@ theorem doMH_ok {B B2 : FState} {ag it : String} {acts : List Action} (h : B.doM
     obtain ⟨hh, objs⟩ := q
     unfold FState.doMergeHeads at h
     simp only [bind, Except.bind, pure, Except.pure] at h
-    rw [show (⟨B.nextChange, B.frontier, [], ⟨ag, it⟩, [], []⟩ : CObj) = fmhObj B ag it from rfl, hp] at h
+    rw [show B.mergeObj ⟨ag, it⟩ = fmhObj B ag it from rfl, hp] at h
     simp only [FState.submit_objs] at h
     cases hs : B.submit (fmhObj B ag it) with
     | none => rw [hs] at h; cases h
@@ -479,8 +479,8 @@ theorem fgood_mergeHeads {O L : Bytes} {B B2 : FState} (G : FGood O L B) {ag it 
   have hdeps : ∀ d ∈ (fmhObj B ag it).deps, B.changes.contains d = true :=
     fun d hd => I.mainReg d ((FState.mem_frontier B d).1 hd).1
   have F := submit_facts hsub
-  obtain ⟨I1, s1, hs1, hr1⟩ := sim_submit_core (o := fmhObj B ag it) I hr (fun e he => absurd he List.not_mem_nil)
-    List.nodup_nil hdeps hsub
+  obtain ⟨I1, s1, hs1, hr1⟩ := sim_submit_core (o := fmhObj B ag it) I hr (mergeOf_ids _ _ _ _ _ _ _).1
+    (mergeOf_ids _ _ _ _ _ _ _).2 hdeps hsub
   have hrun1 : EStore.Run EStore.init s1 := run_snoc hrun (EStore.Step.submit _ hs1)
   obtain ⟨I2, s2, hs2, hr2⟩ := FState.sim_land_core I1 hr1 hrun1 hland
   have hrun2 : EStore.Run EStore.init s2 := run_snoc hrun1 (EStore.Step.land _ hs2)

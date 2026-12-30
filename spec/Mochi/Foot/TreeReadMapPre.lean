@@ -12,10 +12,18 @@ theorem writeCacheA (g : Tree.Op → Tree.Op) (R : Rd) (V : Valid g R) (tab : Op
     WriteReadCache.cacheA tab (reader g R) on = WriteReadCache.cacheA tab R on := by
   simp only [WriteReadCache.cacheA,baseGet,viewLive g _ (base_keeps V on),fileLinesTab_map]
 
+theorem replacedReads (g : Tree.Op → Tree.Op) {T U : List Tree.Op} (KT : Keeps T g) (KU : Keeps U g)
+    (old new : List String → Option (List Bytes)) :
+    Agent.replacedReads (T.map g) (U.map g) old new = Agent.replacedReads T U old new := by
+  simp only [Agent.replacedReads,Agent.liveKeys,TreePastCut.lenientTree_map KT,TreePastCut.lenientTree_map KU,
+    liveFiles_map KT.id KT.raw,liveFiles_map KU.id KU.raw,List.map_map,List.all_map,Function.comp_def,KT.id,KT.raw]
+
 theorem graph (g : Tree.Op → Tree.Op) (R : Rd) (V : Valid g R) (tab : Option TabI)
     (inp : Input) (files : WorkspaceB) (on : Option ChangeId) (rd : List (List String)) :
     WriteReadCache.graphA tab (reader g R) inp files on rd = WriteReadCache.graphA tab R inp files on rd := by
-  simp only [WriteReadCache.graphA,writeCacheA g R V]
+  have hh : (reader g R).head = get g R.head := rfl
+  simp only [WriteReadCache.graphA,writeCacheA g R V,baseGet,hh,get_treeOps,
+    replacedReads g (base_keeps V on) V.1]
 
 theorem fields (g : Tree.Op → Tree.Op) (R : Rd) (V : Valid g R) (tab : Option TabI)
     (on : Option ChangeId) (files : WorkspaceB) :

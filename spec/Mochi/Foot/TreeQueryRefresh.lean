@@ -120,8 +120,9 @@ theorem readPlan (g : Tree.Op → Tree.Op) (R : Rd) (V : Valid g R)
   simp only [RefreshRd.readPlan,hp]
 
 theorem singleClean {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st)
-    (index : Std.HashMap Nat Tree.Inode) (H : TreePastSafe.ReadsSafe index st.nextId R)
-    (B : TreePastSafe.KeyBound index st.nextId) (rows inp files json ws n h) :
+    (index : Std.HashMap Nat Tree.Inode) {limit : Nat} (hlim : limit ≤ st.nextId)
+    (H : TreePastSafe.ReadsSafe index limit R)
+    (B : TreePastSafe.KeyBound index limit) (rows inp files json ws n h) :
     RefreshByteViews.singleClean (reader (TreePastSafe.retain index) R) rows inp files json ws n h =
       RefreshByteViews.singleClean R rows inp files json ws n h := by
   let g := TreePastSafe.retain index
@@ -139,10 +140,10 @@ theorem singleClean {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st)
       · rfl
       ·
         let o := snapshotObjRd R (mkWorkspaceB files) (some n) (wsId ws) "refresh" []
-        have hf : ∀ e ∈ o.edits, st.nextId ≤ e.id := by
+        have hf : ∀ e ∈ o.edits, limit ≤ e.id := by
           dsimp only [o]
           rw [snapshotObjRd_eq hR I]
-          exact (LandFresh.snapshotB_ids _ _ _ _ _ _ _).1
+          exact fun e he => Nat.le_trans hlim ((LandFresh.snapshotB_ids _ _ _ _ _ _ _).1 e he)
         have fixed := TreePastSafe.fresh_fixed (R := R) B hf
         have Vp : Valid g (PreviewRd.result R o) := TreePastSafe.valid (TreePastSafe.after_safe H o
           (TreePastSafe.fresh_safe (R := R) B hf) _ _)
@@ -168,7 +169,7 @@ theorem tryPlan_single {R : Rd} {st : FState} (I : st.Inv) (hR : R.Agrees st)
   simp only [RefreshByteViews.tryPlan,hb,hm,RefreshByteViews.routeAll,hfront,hf,
     RefreshByteViews.singleAny,undecided (TreePastSafe.retain index) R V,hn,hh,
     List.isEmpty_nil,Bool.not_true,Bool.or_self,Bool.false_eq_true,ite_false,
-    singleClean I hR index H B,hp]
+    singleClean I hR index (Nat.le_refl _) H B,hp]
 
 theorem extras (g : Tree.Op → Tree.Op) (R : Rd) (V : Valid g R)
     (ws : String) (n : Nat) (files : WorkspaceB) (json : Bool) :

@@ -6,7 +6,7 @@ import Mochi.Forge.Repo
 `Shaped s`: every path a stored change writes is the tree (`treePath`) or a
 file (`fileKey f`). `built_shaped`: every store built by `mochi` commands is
 shaped (snapshots by `BuiltSnap.snapshot_shape`; `merge` leaves the store
-alone; `merge heads` has no edits). The landing report reads a written path's
+alone; `merge heads` by `settle_shape`). The landing report reads a written path's
 cleanliness off the head (`Agent.headClean`); with `Shaped` it only ever asks
 about the tree and files, where the forge's `Faithful` relates the fast head to
 the reference content.
@@ -43,9 +43,11 @@ theorem built_shaped {st : State} (h : Built st) : Shaped st.store := by
         (BuiltSnap.snapshotM_shape (ok_of_good G _) hW _ _ _ _ _)) hl
     · exact shaped_submit ih hs1 (BuiltSnap.snapshotM_shape (change_ok_of_good G hi _) hW _ _ _ _ _)
   | merge _ hl ih => exact shaped_land ih hl
-  | mergeHeads _ hm ih =>
+  | mergeHeads hb hm ih =>
     obtain ⟨-, -, s1, -, hs, hl, -, -⟩ := doMergeHeads_eq hm
-    exact shaped_land (shaped_submit ih hs (fun p hp => absurd hp List.not_mem_nil)) hl
+    exact shaped_land (shaped_submit ih hs (fun p hp => by
+      obtain ⟨e, he, rfl⟩ := List.mem_map.1 hp
+      exact SettleProof.settle_shape (ok_of_good (Forge.Repo.built_good hb) _) _ e he)) hl
   | chmods _ hm ih =>
     -- every edit of a mode change is at the tree path (C27-R-modes-land)
     obtain ⟨-, -, s1, -, hs, hl, -, -⟩ := doChmods_eq hm

@@ -10,7 +10,7 @@ namespace Mochi.Foot.CheckoutMergeTab
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
 
 def mergeObject (cache : KeyCache) (R : Rd) (n : String) : CObj :=
-  ⟨R.nextChange,cachedFrontier cache R,[],⟨n,"merge heads"⟩,[],[]⟩
+  ReplyRd.mergeOn R (cachedFrontier cache R) ⟨n,"merge heads"⟩
 
 theorem mergeObject_eq (cache : KeyCache) (R : Rd) (hc : cache.Valid R) (n : String) :
     mergeObject cache R n = PreviewRd.mergeObj R n "merge heads" := by

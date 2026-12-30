@@ -2289,22 +2289,47 @@ theorem landCheckedOn_eq {o l : Bytes} {st : FState} (h : FState.load o l = .ok 
   unfold landCheckedOn landCheckedF
   simp only [p4Files_on h, landWithOn_eq h, landWithOnFolded_eq h]
 
+/-- The live files of a view's tree ops, as `(key, path)`: what a checkout walks. -/
+def liveKeys (tops : List Tree.Op) : List (Tree.Inode × List String) :=
+  (liveFiles tops (lenientTree tops)).filter fun (_, p) => !p.contains ".mochi"
+
+/-- The lines the workspace has at a path. -/
+def wsLines (files : List (List String × Bytes)) (p : List String) : Option (List Bytes) :=
+  (files.lookup p).map splitLines
+
+/-- What a landing also read of the files it edits or deletes: the file `main` has at that
+path now, if a landing it has not seen removed the base's file and made the path again, as a
+merge that settles identical sides does (`Settle.lean`). The edit goes to the removed file, so
+it is in no file on `main`; that landing wrote the file now there, so this one is `stale`
+(`Mochi.Stale`), and not clean. `old` and `new` are the base's and the workspace's lines. A
+file in conflict on the base has no lines to compare: a landing left it alone or named it. -/
+def replacedReads (base main : List Tree.Op) (old new : List String → Option (List Bytes)) :
+    List (List String) :=
+  let seen := Std.HashSet.ofList (base.map (·.id))
+  -- most landings: nothing was removed since the base, and no tree is walked
+  if main.all fun o => seen.contains o.id || !(o.raw matches .rm _) then [] else
+  let now := PathCache.firstMap ((liveKeys main).map fun (g, p) => (p, g))
+  (liveKeys base).filterMap fun (f, p) => (now[p]?).bind fun g =>
+    if g == f || (old p).isNone || old p == new p then none else some ("" :: fileKey g)
+
 /-- C15b: the build-graph reads of a landing on base `on` with read set `rd`:
 the import closure, in Lake's graph `WS/.mochi/imports`, of the Lean files the
 workspace writes (`BuildGraph.lean`: `graph_flagged`, `land_graph_sound`).
-None without a graph. -/
+None without a graph. Before them, `replacedReads`. -/
 def buildReads (inp : Input) (st : FState) (on : Option ChangeId) (rd : List (List String)) :
     List (List String) :=
-  if inp.imports.isEmpty then [] else
   let v := match on with | some n => st.changeView n | none => st.headView
+  replacedReads (v.get treePath).treeOps.toList (st.headView.get treePath).treeOps.toList (fileAt v) (wsLines inp.files) ++
+  if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (builtRoots (fileAt v) inp.files) rd
 
 /-- The same plan with one shared path/content cache per view. -/
 def buildReadsM (inp : Input) (st : FState) (on : Option ChangeId) (rd : List (List String)) :
     List (List String) :=
-  if inp.imports.isEmpty then [] else
   let v := match on with | some n => st.changeView n | none => st.headView
   let vc := fileCache v
+  replacedReads (v.get treePath).treeOps.toList (st.headView.get treePath).treeOps.toList vc.lookup (wsLines inp.files) ++
+  if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (builtRoots vc.lookup inp.files) rd
 
 @[csimp] theorem buildReads_eq_M : @buildReads = @buildReadsM := by
@@ -2326,12 +2351,14 @@ def stillOpenLines (xj : List (String × J)) : List Action :=
       | _ => id) ++ "; mochi conflicts lists each\n")]
   | _ => []
 
-/-- The landing's reply with the build-graph reads `gr` reported (`build_reads`). -/
+/-- The landing's reply with the build-graph reads `gr` reported (`build_reads`; the
+`replacedReads` among them name keys, and show as the stale paths). -/
 def withBuildReads (json : Bool) (gr : List (List String))
     (extra : FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat) :
     FState → List (Change R) → Change R → Report → List Action × List (String × J) × Nat :=
   fun st S c r =>
     let (ev, xj, code) := extra st S c r
+    let gr := gr.filter (·.head? != some "")
     (ev ++ (if json || gr.isEmpty then [] else
         [say s!"build graph: {gr.length} imported file(s) added to the read set\n"]) ++
       (if json then [] else stillOpenLines xj),
@@ -2984,10 +3011,6 @@ away loses nothing, since those bytes are the base change's. -/
 def keptEdits (files : List (List String × Bytes)) (baseAt : List String → Option Bytes)
     (W : List (List String × Bytes)) : List (List String × Bytes) :=
   files.filter fun (p, b) => (W.lookup p).isNone && baseAt p != some b && !p.contains ".mochi"
-
-/-- The live files of a view's tree ops, as `(key, path)`: what a checkout walks. -/
-def liveKeys (tops : List Tree.Op) : List (Tree.Inode × List String) :=
-  (liveFiles tops (lenientTree tops)).filter fun (_, p) => !p.contains ".mochi"
 
 /-- Paths `main` now holds **at a different key** than the workspace's base did: it removed
 the path and re-created it, so a landing of the workspace's edit cannot reach main's file and

@@ -1,0 +1,18 @@
+[
+ {
+  "group": "C31",
+  "id": "C31-R-tree-conflict-drops-exe-bit",
+  "title": "A new executable whose landing makes a tree conflict loses its executable bit, and the reply does not say so",
+  "owner": "",
+  "state": "open",
+  "blocked_on": "",
+  "dep": [],
+  "crit": false,
+  "done_when": "a landing that creates an executable (or a symlink) at a path another head also created keeps its mode on its own inode, or the reply names the file whose mode was not landed; with a regression that lands two executables at one path from one base on a local store and checks out each landing.",
+  "detail": "usefulness 2026-12-30, found while testing the identical-sides merge; it predates that change (reproduced on the 2242 build). || REPRODUCE, on a local store: from one base, workspace `left` creates new.sh with mode 0755 and lands; its mode op follows as a second change, and a checkout of it is executable. Workspace `right`, on the same base, creates a different new.sh with mode 0755 and lands. The reply reports the tree conflict (F16 new.sh, F21 new.sh) and says nothing about modes. The landing writes the tree and F21 only, with no mode op, and a workspace on that change shows new.sh NOT executable. || PROBABLE CAUSE, from reading and not traced: a landing chooses its mode ops by path in `lenientTree` of main after the content lands (`landingModes`, `editedModes` in Impl/Agent/Cli.lean). Under a tree conflict the second entry is named new.sh~F21 there, so the workspace's mode for new.sh is looked up against the other head's file, and the landing's own inode gets no op. || SCOPE: a server refuses a second new file at a path main has, so this was seen on a local store only. Resolving the conflict from a workspace whose file is executable was not tested.",
+  "accepted_by": "",
+  "accepted_at": "",
+  "evidence": "mochi log --json after the two landings: change 5 writes [[],[\"f\",\"21\"]] and no mode change follows it, where change 3 is followed by change 4 'left (file modes)'.",
+  "ord": 190331
+ }
+]

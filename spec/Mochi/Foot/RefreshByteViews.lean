@@ -242,7 +242,7 @@ def routeAll (R : Rd) (rows : List (ChangeId × List Flag)) (inp : Input) (files
   | [h] => (singleAny R rows inp files j ws n h).map (RefreshRd.readPlan R inp files ws n h)
   | _ =>
     let obj := PreviewRd.mergeObj R (wsId ws) "merge heads"
-    if R.hasObj (objHash (cobjC.enc obj)) then none else
+    if PreviewRd.mergeBlocked R obj then none else
     let A := PreviewRd.result R obj
     (singleAny A rows inp files j ws n obj.id).map fun ys =>
       RefreshRd.readPlan A inp files ws n obj.id (mergeThen j (PreviewRd.landActions obj none) ys)

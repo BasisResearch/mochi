@@ -1,10 +1,10 @@
 import Mochi.Foot.RefreshFast
 import Mochi.Foot.ResolveExtra
+import Mochi.Foot.MergeObj
 namespace Mochi.Foot.PreviewRd
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
 
-def mergeObj (R : Rd) (ag it : String) : CObj :=
-  ⟨R.nextChange, frontierRd R, [], ⟨ag,it⟩, [], []⟩
+def mergeObj (R : Rd) (ag it : String) : CObj := ReplyRd.mergeOn R (frontierRd R) ⟨ag,it⟩
 
 theorem frontier_mem (R : Rd) (d : Nat) (hd : d ∈ frontierRd R) : d ∈ R.main.toList := by
   exact (List.mem_filter.1 hd).1
@@ -22,11 +22,11 @@ theorem merge_exists {R : Rd} {s : FState} {ob lb : ByteArray}
     apply (I.mainSet d).2
     rw [← hR.main]
     exact frontier_mem R d hd
-  · intro e he; cases he
-  · exact List.nodup_nil
+  · exact (ReplyRd.mergeOn_ids R _ _).1
+  · exact (ReplyRd.mergeOn_ids R _ _).2
 
 -- Link the executable merge to the already certified extend witness.
-theorem merge_do {R : Rd} {s u : FState} (hR : R.Agrees s) (ag it : String)
+theorem merge_do {R : Rd} {s u : FState} (hR : R.Agrees s) (I : s.Inv) (ag it : String)
     (hp : s.objs.putObj cobjC (mergeObj R ag it) =
       some (objHash (cobjC.enc (mergeObj R ag it)),
         ⟨(objHash (cobjC.enc (mergeObj R ag it)), (cobjC.enc (mergeObj R ag it)).toByteArray) :: s.objs.objs⟩))
@@ -34,8 +34,8 @@ theorem merge_do {R : Rd} {s u : FState} (hR : R.Agrees s) (ag it : String)
        ([Record.submit (objHash (cobjC.enc (mergeObj R ag it))), Record.land R.nextChange].map
           (Record.codec Codec.bytes).enc) = .ok u) :
     s.doMergeHeads ag it = .ok (u, landActions (mergeObj R ag it) none) := by
-  have hobj : (mergeObj R ag it) = (⟨s.nextChange,s.frontier,[],⟨ag,it⟩,[],[]⟩ : CObj) := by
-    simp only [mergeObj, hR.nextChange, frontierRd_eq hR]
+  have hobj : (mergeObj R ag it) = s.mergeObj ⟨ag,it⟩ := by
+    rw [mergeObj, frontierRd_eq hR, ReplyRd.mergeOn_eq hR I]
   have hc : (mergeObj R ag it).id = R.nextChange := rfl
   let obj := mergeObj R ag it
   let objs : FObjs := ⟨(objHash (cobjC.enc obj), (cobjC.enc obj).toByteArray) :: s.objs.objs⟩
@@ -101,16 +101,42 @@ theorem merge_ready {R : Rd} {s : FState} {ob lb : ByteArray}
       ∃ ob2 lb2 : ByteArray, FState.loadB ob2 lb2 = .ok u := by
   obtain ⟨u, he, hA, Iu, Cu, ob2, lb2, hlu⟩ := merge_exists hl I hR ag it hh
   have hp := putObj_of_absent s (mergeObj R ag it) (obj_absent_of_hasObj_false hR _ hh)
-  have hm := merge_do hR ag it hp he
+  have hm := merge_do hR I ag it hp he
   refine ⟨u, ?_, ?_, hA, Iu, Cu, ob2, lb2, hlu⟩
   · rw [mergeHeadsOn, hm]
   · rw [after_landActions]
     exact congrArg some he
 
-def mergeChange (R : Rd) (ag it : String) : Change Mochi.Impl.R :=
-  ⟨R.nextChange, frontierRd R, [], [], ⟨ag,it⟩⟩
+/-- A planner hands a merge to the loaded store when its object is there already, or when a key
+it writes does not read clean once it lands (which only a malformed store can do: `settleB`
+keeps an edit only if the tree flattens, and settles each file with one agreed document). -/
+def mergeBlocked (R : Rd) (o : CObj) : Bool :=
+  R.hasObj (objHash (cobjC.enc o)) ||
+    !(keys (Mochi.Forge.Thin.expandT o)).all (ReportRd.clean (result R o))
 
-theorem merge_report (R : Rd) (ag it : String) :
+theorem mergeBlocked_false {R : Rd} {o : CObj} (h : mergeBlocked R o = false) :
+    R.hasObj (objHash (cobjC.enc o)) = false ∧
+      (keys (Mochi.Forge.Thin.expandT o)).all (ReportRd.clean (result R o)) = true := by
+  simpa only [mergeBlocked, Bool.or_eq_false_iff, Bool.not_eq_false'] using h
+
+/-- The change the merge lands, as its report reads it. -/
+def mergeChange (R : Rd) (ag it : String) : Change Mochi.Impl.R :=
+  ReportRd.expand (result R (mergeObj R ag it)) (mergeObj R ag it)
+
+theorem mergeChange_writes (R : Rd) (ag it : String) :
+    (mergeChange R ag it).writes = (Mochi.Forge.Thin.expandT (mergeObj R ag it)).writes := by
+  have h : Mochi.Forge.Thin.thin (mergeChange R ag it) = Mochi.Forge.Thin.expandT (mergeObj R ag it) := by
+    simp only [mergeChange, ReportRd.expand, Mochi.Forge.Thin.thin, Mochi.Forge.Thin.expandT,
+      Mochi.Forge.Thin.expandEditsF_thin]
+  rw [← h]
+  simp only [Change.writes, Mochi.Forge.Thin.thin, List.map_map]
+  refine List.map_congr_left fun e _ => ?_
+  simp only [Function.comp_def, Mochi.Forge.Thin.thinE]
+  first | rfl | (split <;> simp_all) | (cases e; rfl)
+
+theorem merge_report (R : Rd) (ag it : String)
+    (hc : (keys (Mochi.Forge.Thin.expandT (mergeObj R ag it))).all
+      (ReportRd.clean (result R (mergeObj R ag it))) = true) :
     ReportRd.report (result R (mergeObj R ag it)) R.nextChange =
       .ok (mergeChange R ag it, (⟨[.clean],[],[]⟩ : Report)) := by
   let A := result R (mergeObj R ag it)
@@ -121,14 +147,21 @@ theorem merge_report (R : Rd) (ag it : String) :
   have ho : A.obj R.nextChange = some (mergeObj R ag it) := by
     change (if R.nextChange == R.nextChange then some _ else _) = _
     simp
-  have hc : ReportRd.change A R.nextChange = some (mergeChange R ag it) := by
+  have hch : ReportRd.change A R.nextChange = some (mergeChange R ag it) := by
     unfold ReportRd.change
     rw [ho]
     rfl
+  have hk : (keys (mergeChange R ag it)).filter (fun p => !ReportRd.clean A p) = [] := by
+    apply List.filter_eq_nil_iff.2
+    intro p hp
+    have hp' : p ∈ keys (Mochi.Forge.Thin.expandT (mergeObj R ag it)) := by
+      rw [mem_keys] at hp ⊢
+      rwa [← mergeChange_writes]
+    simp [show ReportRd.clean A p = true from List.all_eq_true.1 hc p hp']
   change ReportRd.report A R.nextChange = _
-  simp only [ReportRd.report, hm, ne_eq, not_true_eq_false, ite_false, hc]
-  rw [stale_no_reads A (mergeChange R ag it) rfl]
-  simp [mergeChange, keys, Change.writes, flagList]
+  simp only [ReportRd.report, hm, ne_eq, not_true_eq_false, ite_false, hch]
+  rw [stale_no_reads A (mergeChange R ag it) rfl, hk]
+  rfl
 
 
 theorem report_some_hot {A : Rd} {s : FState} (hA : A.Agrees s) (I : s.Inv) (C : CacheShape s)
@@ -148,6 +181,8 @@ theorem report_some_hot {A : Rd} {s : FState} (hA : A.Agrees s) (I : s.Inv) (C :
 
 theorem merge_rows {R : Rd} {s u : FState} (hR : R.Agrees s)
     (hA : (result R (mergeObj R ag it)).Agrees u) (Iu : u.Inv) (Cu : CacheShape u)
+    (hk : (keys (Mochi.Forge.Thin.expandT (mergeObj R ag it))).all
+      (ReportRd.clean (result R (mergeObj R ag it))) = true)
     (rows : List (ChangeId × List Flag)) : extendRows u (mainOf s).length rows = rows := by
   have hm : mainOf u = mainOf s ++ [R.nextChange] := by
     rw [mainOf, ← hA.main]
@@ -155,7 +190,7 @@ theorem merge_rows {R : Rd} {s u : FState} (hR : R.Agrees s)
     rw [Array.toList_push, hR.main]
     rfl
   have hr := report_some_hot hA Iu Cu R.nextChange (mergeChange R ag it) (⟨[.clean],[],[]⟩ : Report)
-    (merge_report R ag it)
+    (merge_report R ag it hk)
   rw [ResolveRd.extendRows_one (mainOf s) R.nextChange hm _ _ hr rows]
   simp [rowOf]
 
@@ -167,7 +202,7 @@ open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remo
 def multi (R : Rd) (rows : List (ChangeId × List Flag)) (inp : Input) (files : WorkspaceB)
     (json : Bool) (ws : String) (n : Nat) : Option (List Action) :=
   let o := PreviewRd.mergeObj R (wsId ws) "merge heads"
-  if R.hasObj (objHash (cobjC.enc o)) then none else
+  if PreviewRd.mergeBlocked R o then none else
   let A := PreviewRd.result R o
   (single A rows inp files json ws n o.id).map fun ys =>
     mergeThen json (PreviewRd.landActions o none) ys
@@ -186,9 +221,9 @@ theorem multi_sound {R : Rd} {st : FState} {ob lb : ByteArray}
   · next hh =>
     let obj := PreviewRd.mergeObj R (wsId ws) "merge heads"
     let A := PreviewRd.result R obj
-    have hh' : R.hasObj (objHash (cobjC.enc obj)) = false := Bool.eq_false_iff.2 hh
+    obtain ⟨hh', hk⟩ := PreviewRd.mergeBlocked_false (Bool.eq_false_iff.2 hh)
     obtain ⟨u, hm, ha, hA, Iu, Cu, ob2, lb2, hu⟩ := PreviewRd.merge_ready hl I hR (wsId ws) "merge heads" hh'
-    have hrows := PreviewRd.merge_rows hR hA Iu Cu rows
+    have hrows := PreviewRd.merge_rows hR hA Iu Cu hk rows
     have hcid : u.nextChange - 1 = obj.id := by
       rw [← hA.nextChange]
       change max R.nextChange (obj.id + 1) - 1 = obj.id

@@ -7,7 +7,7 @@ open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remo
 def multiAny (R : Rd) (rows : List (ChangeId × List Flag)) (inp : Input) (files : WorkspaceB)
     (json : Bool) (ws : String) (n : Nat) : Option (List Action) :=
   let o := PreviewRd.mergeObj R (wsId ws) "merge heads"
-  if R.hasObj (objHash (cobjC.enc o)) then none else
+  if PreviewRd.mergeBlocked R o then none else
   let A := PreviewRd.result R o
   (singleAny A rows inp files json ws n o.id).map fun ys =>
     mergeThen json (PreviewRd.landActions o none) ys
@@ -26,9 +26,9 @@ theorem multiAny_sound {R : Rd} {st : FState} {ob lb : ByteArray}
   · next hh =>
     let obj := PreviewRd.mergeObj R (wsId ws) "merge heads"
     let A := PreviewRd.result R obj
-    have hh' : R.hasObj (objHash (cobjC.enc obj)) = false := Bool.eq_false_iff.2 hh
+    obtain ⟨hh', hk⟩ := PreviewRd.mergeBlocked_false (Bool.eq_false_iff.2 hh)
     obtain ⟨u, hm, ha, hA, Iu, Cu, ob2, lb2, hu⟩ := PreviewRd.merge_ready hl I hR (wsId ws) "merge heads" hh'
-    have hrows := PreviewRd.merge_rows hR hA Iu Cu rows
+    have hrows := PreviewRd.merge_rows hR hA Iu Cu hk rows
     have hcid : u.nextChange - 1 = obj.id := by
       rw [← hA.nextChange]
       change max R.nextChange (obj.id + 1) - 1 = obj.id
@@ -76,7 +76,7 @@ def routeAll (R : Rd) (rows : List (ChangeId × List Flag)) (inp : Input) (files
   | [h] => (singleAny R rows inp files j ws n h).map (readPlan R inp files ws n h)
   | _ =>
     let obj := PreviewRd.mergeObj R (wsId ws) "merge heads"
-    if R.hasObj (objHash (cobjC.enc obj)) then none else
+    if PreviewRd.mergeBlocked R obj then none else
     let A := PreviewRd.result R obj
     (singleAny A rows inp files j ws n obj.id).map fun ys =>
       readPlan A inp files ws n obj.id (mergeThen j (PreviewRd.landActions obj none) ys)
@@ -108,7 +108,7 @@ theorem route_multi {R : Rd} {st : FState} {ob lb : ByteArray}
     (hd : (splitPath (wsDir ws)).contains ".mochi" = false)
     (hb : Base.parse inp.base = some (.change n)) (hn : st.mainSet.contains n = true)
     (hf : st.frontier.length ≠ 1)
-    (hh : R.hasObj (objHash (cobjC.enc (PreviewRd.mergeObj R (wsId ws) "merge heads"))) = false)
+    (hh : PreviewRd.mergeBlocked R (PreviewRd.mergeObj R (wsId ws) "merge heads") = false)
     (hs : singleAny (PreviewRd.result R (PreviewRd.mergeObj R (wsId ws) "merge heads")) rows inp files j ws n R.nextChange = some ys) :
     mapRefreshReply (refreshSides (.refresh ws j) {inp with files := files.toW} st)
       (actionsPlan (refreshActsOnRK rows hotRep {inp with files := files.toW} j ws o l st)) =
@@ -117,7 +117,7 @@ theorem route_multi {R : Rd} {st : FState} {ob lb : ByteArray}
             ys) := by
   let obj := PreviewRd.mergeObj R (wsId ws) "merge heads"
   let A := PreviewRd.result R obj
-  obtain ⟨u, hm, ha, hA, Iu, Cu, ob2, lb2, hu⟩ := PreviewRd.merge_ready hl I hR (wsId ws) "merge heads" hh
+  obtain ⟨u, hm, ha, hA, Iu, Cu, ob2, lb2, hu⟩ := PreviewRd.merge_ready hl I hR (wsId ws) "merge heads" (PreviewRd.mergeBlocked_false hh).1
   have hcid : u.nextChange - 1 = obj.id := by
     rw [← hA.nextChange]
     change max R.nextChange (R.nextChange+1)-1 = R.nextChange
@@ -157,7 +157,7 @@ open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remo
 theorem routeAll_multi (R : Rd) (rows : List (ChangeId × List Flag)) (inp : Input) (files : WorkspaceB)
     (j : Bool) (ws : String) (n : Nat) (hf : (frontierRd R).length ≠ 1) :
     routeAll R rows inp files j ws n =
-      (if R.hasObj (objHash (cobjC.enc (PreviewRd.mergeObj R (wsId ws) "merge heads"))) then none else
+      (if PreviewRd.mergeBlocked R (PreviewRd.mergeObj R (wsId ws) "merge heads") then none else
         (singleAny (PreviewRd.result R (PreviewRd.mergeObj R (wsId ws) "merge heads")) rows inp files j ws n R.nextChange).map
           fun ys => readPlan (PreviewRd.result R (PreviewRd.mergeObj R (wsId ws) "merge heads")) inp files ws n R.nextChange
             (mergeThen j (PreviewRd.landActions (PreviewRd.mergeObj R (wsId ws) "merge heads") none)

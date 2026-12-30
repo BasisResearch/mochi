@@ -57,17 +57,19 @@ theorem callback_thin (inp : Input) (files : WorkspaceB) (json : Bool) (gr : Lis
 /-- Share main's live-file list across all array workspace build roots. -/
 def buildReads (inp : Input) (files : WorkspaceB) (st : FState) (on : Option ChangeId)
     (rd : List (List String)) : List (List String) :=
-  if inp.imports.isEmpty then [] else
   let v := match on with | some n => st.changeView n | none => st.headView
   let fo := liveOfV v
+  replacedReads (v.get treePath).treeOps.toList (st.headView.get treePath).treeOps.toList (fileAtL v fo) (wsLinesB files) ++
+  if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (builtRootsB (fileAtL v fo) files) rd
 
 /-- The same plan with one shared path/content cache per view. -/
 def buildReadsM (inp : Input) (files : WorkspaceB) (st : FState) (on : Option ChangeId)
     (rd : List (List String)) : List (List String) :=
-  if inp.imports.isEmpty then [] else
   let v := match on with | some n => st.changeView n | none => st.headView
   let vc := fileCache v
+  replacedReads (v.get treePath).treeOps.toList (st.headView.get treePath).treeOps.toList vc.lookup (wsLinesB files) ++
+  if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (builtRootsB vc.lookup files) rd
 
 @[csimp] theorem buildReads_eq_M : @buildReads = @buildReadsM := by

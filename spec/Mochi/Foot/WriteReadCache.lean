@@ -16,8 +16,9 @@ theorem cache_eq (tab : Option TabI) {R : Rd} {st : FState}
 
 def graph (tab : Option TabI) (R : Rd) (inp : Input) (files : WorkspaceB)
     (on : Option ChangeId) (rd : List (List String)) : List (List String) :=
-  if inp.imports.isEmpty then [] else
   let vc := cache tab R on
+  replacedReads (baseGetRd R on treePath).treeOps.toList (R.head treePath).treeOps.toList vc.lookup (wsLinesB files) ++
+  if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (builtRootsB vc.lookup files) rd
 
 theorem graph_eq (tab : Option TabI) {R : Rd} {st : FState}
@@ -39,8 +40,9 @@ theorem cacheA_lookup_eq (tab : Option TabI) (R : Rd) (on : Option ChangeId) (p 
 
 def graphA (tab : Option TabI) (R : Rd) (inp : Input) (files : WorkspaceB)
     (on : Option ChangeId) (rd : List (List String)) : List (List String) :=
-  if inp.imports.isEmpty then [] else
   let vc := cacheA tab R on
+  replacedReads (baseGetRd R on treePath).treeOps.toList (R.head treePath).treeOps.toList (fun p => (PathCache.lookup vc p).map (List.map ByteArray.toList)) (wsLinesB files) ++
+  if inp.imports.isEmpty then [] else
   graphReads (parseGraph inp.imports) (BuiltRootsStream.rootsA (PathCache.lookup vc) files) rd
 
 theorem graphA_eq_graph (tab : Option TabI) (R : Rd) (inp : Input) (files : WorkspaceB)

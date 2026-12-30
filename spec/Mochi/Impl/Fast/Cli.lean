@@ -1,5 +1,6 @@
 import Mochi.Impl.Fast.Snapshot
 import Mochi.Impl.Fast.SnapshotFast
+import Mochi.Impl.Fast.Settle
 
 /-!
 # The fast `mochi` command
@@ -79,9 +80,14 @@ def doChmods (st : FState) (ms : List (Tree.Inode × Tree.Parent × Tree.Name ×
   pure ({ s with log := st.log ++ recs }, [.append objFile (frame (cobjC.enc o)),
     .append logFile (writeRecords Codec.bytes recs), say s!"change {cid} landed\n"])
 
+/-- What a merge of the frontier lands, on the fast store. -/
+def mergeObj (st : FState) (info : Meta) : CObj :=
+  mergeOf st.nextChange st.frontier info st.nextId (st.headView.get treePath).treeOps.toList
+    st.headView.shown (st.frontier.map fun i => (st.changeView i).shown)
+
 def doMergeHeads (st : FState) (agent intent : String) : Except String (FState × List Action) := do
   let cid := st.nextChange
-  let o : CObj := ⟨cid, st.frontier, [], ⟨agent, intent⟩, [], []⟩
+  let o := st.mergeObj ⟨agent, intent⟩
   let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
   let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
   let some s := s.land cid | throw "cannot land"

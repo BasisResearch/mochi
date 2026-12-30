@@ -164,7 +164,9 @@ structure ReviewView (src : Repo.Src) where
   lookup : Path → Option Path
   exactKey : ∀ k p, liveKey src k = true → keyPath src k = some p → lookup p = some k
   sound : ∀ p q, lookup p = some q → liveKey src q = true ∧ keyPath src q = some p
-  snapshot : ∀ p, readKeys src.tree [p] = [observedKey p (lookup p)]
+  /-- no path has an empty part (`Cli.splitPath`) -/
+  named : ∀ k p, keyPath src k = some p → p.head? ≠ some ""
+  snapshot : ∀ p, p.head? ≠ some "" → readKeys src.tree [p] = [observedKey p (lookup p)]
 
 /-- Naming a landing supplies a covering read set for every one of its
 path-bearing stale keys on a consistent base, including deleted paths.
@@ -183,7 +185,7 @@ theorem flagReads_cover {st : Mochi.Impl.Fast.FState} (view : ReviewView (srcOfF
   · intro x hx
     obtain rfl := List.mem_singleton.mp hx
     exact mem_flagReads named landing stale hp
-  · rw [view.snapshot]
+  · rw [view.snapshot p (view.named k p hp)]
     exact List.mem_singleton.mpr rfl
 
 #print axioms flagReads_cover

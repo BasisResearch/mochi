@@ -1,4 +1,5 @@
 import Mochi.Impl.Proof.BuiltInv
+import Mochi.Impl.Proof.Settle
 
 /-!
 # Views of stores satisfying `Good` are well formed
@@ -205,14 +206,14 @@ theorem good_merge {st : State} {c : ChangeId} {s' : EStore} (G : Good st.store)
     (hl : st.store.land c = some s') : Good s' := good_land G hl
 
 
-/-- The change `merge-heads` lands: no edits, every head as a dependency. -/
-def mhObj (st : State) (ag it : String) : ChangeObj := ⟨⟨st.nextChange, st.frontier, [], [], ⟨ag, it⟩⟩, []⟩
+/-- The change `merge-heads` lands, every head as a dependency. -/
+def mhObj (st : State) (ag it : String) : ChangeObj := st.mergeObj ⟨ag, it⟩
 
 theorem doMergeHeads_eq {st st' : State} {ag it : String} {acts : List Action}
     (h : doMergeHeads st ag it = .ok (st', acts)) :
     ∃ hh objs s1, ObjStore.putObj objHash changeObjC (mhObj st ag it) st.objs = some (hh, objs) ∧
       st.store.submit (mhObj st ag it).change = some s1 ∧ s1.land st.nextChange = some st'.store ∧
-      st' = ⟨objs, st.log ++ [.submit hh, .land st.nextChange], st'.store, st.texts⟩ ∧
+      st' = ⟨objs, st.log ++ [.submit hh, .land st.nextChange], st'.store, (mhObj st ag it).texts ++ st.texts⟩ ∧
       acts = [.append objFile (frame (changeObjC.enc (mhObj st ag it))),
         .append logFile (writeRecords Codec.bytes [.submit hh, .land st.nextChange]),
         say s!"change {st.nextChange} landed\n"] := by
@@ -226,7 +227,7 @@ theorem doMergeHeads_eq {st st' : State} {ag it : String} {acts : List Action}
       · next s2 hs2 =>
         simp only [Except.ok.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
-        exact ⟨hh, objs, s1, hput, hs1, hs2, by simp, rfl⟩
+        exact ⟨hh, objs, s1, hput, hs1, hs2, by simp [mhObj], rfl⟩
       · cases h
     · cases h
   · cases h
@@ -234,13 +235,19 @@ theorem doMergeHeads_eq {st st' : State} {ag it : String} {acts : List Action}
 theorem good_mergeHeads {st st' : State} {ag it : String} {acts : List Action} (G : Good st.store)
     (h : doMergeHeads st ag it = .ok (st', acts)) : Good st'.store := by
   obtain ⟨hh, objs, s1, -, hs, hl, -, -⟩ := doMergeHeads_eq h
-  have hnil : ∀ p, lopsAt (mhObj st ag it).change p = [] := by
-    intro p; cases p <;> rfl
-  refine good_land (good_submit G hs (fun d hd => (mem_front.1 hd).1) (fun p o ho => ?_)
-    (fun p => by rw [hnil]; exact List.nodup_nil) (fun f o ho => ?_)
-    (fun f => ⟨[], by rw [hnil]; exact Lines.Hist.nil, fun o ho => absurd ho List.not_mem_nil⟩)) hl
-  · rw [hnil] at ho; cases ho
-  · rw [hnil] at ho; cases ho
+  have hv : st.headView.OK st.nextId := ok_of_good G st.texts
+  obtain ⟨f1, f2, f3, f4, -⟩ := SettleProof.settle_facts hv (st.frontier.map st.changeView)
+    st.nextChange st.frontier ⟨ag, it⟩
+  refine good_land (good_submit G hs (fun d hd => (mem_front.1 hd).1) (fun p o ho => ?_) (fun p => ?_) f3
+    fun f => ⟨_, f4 f, fun o ho => ?_⟩) hl
+  · cases p with
+    | nil => exact absurd ho List.not_mem_nil
+    | cons k ks => exact f1 k ks o ho
+  · cases p with
+    | nil => exact List.nodup_nil
+    | cons k ks => exact f2 k ks
+  · obtain ⟨j, hj, hoj⟩ := G.cover "f" [toString f] o ho
+    exact mem_mergeSnaps.2 ⟨j, hj, hoj⟩
 
 /-- The change a mode command makes (C27-R-modes-land): on main's newest change,
 with one tree op per entry at a fresh id. -/

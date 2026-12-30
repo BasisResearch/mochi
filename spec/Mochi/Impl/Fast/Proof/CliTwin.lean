@@ -1,4 +1,5 @@
 import Mochi.Impl.Fast.Proof.CliIOF
+import Mochi.Impl.Fast.Proof.Settle
 
 /-!
 # Twin repositories
@@ -11,6 +12,7 @@ texts). Every command keeps it and prints the same on both sides.
 namespace Mochi.Impl.Fast
 
 open Mochi.Impl Mochi.Impl.TreeK Mochi.Impl.LinesS Mochi.Impl.Cli
+open Mochi.Impl.SnapBuild (sTops baseOf)
 
 theorem srel_init : FState.SRel default EStore.init where
   store := rfl
@@ -651,7 +653,46 @@ theorem snapStepFolded {fd rd : Disk} {fst : FState} {cs : State}
 /-! ## `mochi merge-heads`, computed -/
 
 /-- The compact change `merge-heads` lands. -/
-def fmhObj (st : FState) (ag it : String) : CObj := ⟨st.nextChange, st.frontier, [], ⟨ag, it⟩, [], []⟩
+def fmhObj (st : FState) (ag it : String) : CObj := st.mergeObj ⟨ag, it⟩
+
+open FState in
+/-- **The fast merge expands to the reference merge.** -/
+theorem merge_core {st st' : FState} {s : EStore} (I : st.Inv) (hr : st.SRel s) {cs : Cli.State}
+    (hcs : cs.store = s) (htexts : ∀ x, cs.texts.lookup x = st.texts[x]?.map (·.toList)) (info : Meta)
+    (hsub : st.submit (st.mergeObj info) = some st') :
+    (st.mergeObj info).expand (st'.base st.nextChange) = cs.mergeObj info := by
+  have F := submit_facts hsub
+  have hdeps : ∀ d ∈ (st.mergeObj info).deps, st.changes.contains d = true :=
+    fun d hd => I.mainReg d ((mem_frontier st d).1 hd).1
+  have hreg : ∀ a ∈ (st'.env.anc.getD (st.mergeObj info).id {}).toList, st.changes.contains a = true :=
+    fun a ha => F.anc_new_reg I hdeps (Std.TreeSet.mem_toList.1 ha)
+  obtain ⟨hT, hS, hB⟩ := shown_twin I hr hcs htexts _ _ (.inl ⟨rfl, rfl⟩)
+  have hfr : cs.frontier = st.frontier := I.frontier_ref (hcs ▸ hr)
+  have hni : cs.nextId = st.nextId := by
+    rw [BuiltBase.nextId_eq, hcs]; exact I.nextId_ref hr
+  have hnc : cs.nextChange = st.nextChange := by
+    unfold State.nextChange; rw [hcs]; exact I.nextChange_ref hr
+  have hheads : (st.frontier.map fun i => (st.changeView i).shown) =
+      (cs.frontier.map cs.changeView).map View.shown := by
+    rw [hfr, List.map_map]
+    refine List.map_congr_left fun i hi => ?_
+    exact (shown_twin I hr hcs htexts _ _ (.inr ⟨i, ((mem_frontier st i).1 hi).1, rfl, rfl⟩)).2.1
+  have hcov : ∀ g, st'.base st.nextChange (fileKey g) = baseOf cs.headView g := by
+    intro g
+    rw [← hB g]
+    have hb := F.base_new_lines I hdeps "f" [toString g]
+    refine hb.trans ?_
+    exact (sortIds_perm (base_head_perm I rfl hsub ("f" :: [toString g]))).symm
+  have hcov0 : st'.base st.nextChange [] = sortIds ((sTops cs.headView).map (·.id)) := by
+    rw [← hT]
+    refine (F.ancTree_eq I hdeps).symm.trans ?_
+    unfold ancTreeOf
+    rw [← F.anc]
+    rw [flatMap_congr' fun a ha => I.treeIds_idsAt (hreg a ha)]
+    exact (sortIds_perm (base_head_perm I rfl hsub [])).symm
+  unfold FState.mergeObj State.mergeObj
+  rw [hT, hS, hheads, hni, hnc, ← hfr]
+  exact mergeOf_expand cs.headView (cs.frontier.map cs.changeView) st.nextChange cs.frontier info st.nextId _ hcov hcov0
 
 theorem fdoMH (st : FState) (ag it : String) {h : Hash} {objs : FObjs} {st1 st2 : FState}
     (hput : FObjs.putObj cobjC (fmhObj st ag it) st.objs = some (h, objs))
@@ -662,7 +703,7 @@ theorem fdoMH (st : FState) (ag it : String) {h : Hash} {objs : FObjs} {st1 st2 
        say s!"change {st.nextChange} landed\n"]) := by
   unfold FState.doMergeHeads
   simp only [bind, Except.bind, pure, Except.pure]
-  rw [show (⟨st.nextChange, st.frontier, [], ⟨ag, it⟩, [], []⟩ : CObj) = fmhObj st ag it from rfl, hput]
+  rw [show st.mergeObj ⟨ag, it⟩ = fmhObj st ag it from rfl, hput]
   simp only [FState.submit_objs, hsub, Option.map_some, FState.land_objs, hland]
 
 theorem fdoMH_col (st : FState) (ag it : String)
@@ -670,19 +711,18 @@ theorem fdoMH_col (st : FState) (ag it : String)
     st.doMergeHeads ag it = .error "hash collision" := by
   unfold FState.doMergeHeads
   simp only [bind, Except.bind, pure, Except.pure]
-  rw [show (⟨st.nextChange, st.frontier, [], ⟨ag, it⟩, [], []⟩ : CObj) = fmhObj st ag it from rfl, hput]; rfl
+  rw [show st.mergeObj ⟨ag, it⟩ = fmhObj st ag it from rfl, hput]; rfl
 
 theorem rdoMH (cs : State) (ag it : String) {h : Hash} {objs : ObjStore Hash} {s1 s2 : EStore}
     (hput : ObjStore.putObj objHash changeObjC (BuiltMain.mhObj cs ag it) cs.objs = some (h, objs))
     (hsub : cs.store.submit (BuiltMain.mhObj cs ag it).change = some s1) (hland : s1.land cs.nextChange = some s2) :
-    doMergeHeads cs ag it = .ok (⟨objs, cs.log ++ [.submit h, .land cs.nextChange], s2, [] ++ cs.texts⟩,
+    doMergeHeads cs ag it = .ok (⟨objs, cs.log ++ [.submit h, .land cs.nextChange], s2, (BuiltMain.mhObj cs ag it).texts ++ cs.texts⟩,
       [.append objFile (frame (changeObjC.enc (BuiltMain.mhObj cs ag it))),
        .append logFile (writeRecords Codec.bytes [.submit h, .land cs.nextChange]),
        say s!"change {cs.nextChange} landed\n"]) := by
   unfold doMergeHeads
   simp only [bind, Except.bind, pure, Except.pure]
-  rw [show (⟨⟨cs.nextChange, cs.frontier, [], [], ⟨ag, it⟩⟩, []⟩ : ChangeObj) = BuiltMain.mhObj cs ag it from rfl, hput]
-  simp only [BuiltMain.mhObj] at hsub
+  rw [show cs.mergeObj ⟨ag, it⟩ = BuiltMain.mhObj cs ag it from rfl, hput]
   simp only [hsub, hland]
 
 theorem rdoMH_col (cs : State) (ag it : String)
@@ -690,7 +730,7 @@ theorem rdoMH_col (cs : State) (ag it : String)
     doMergeHeads cs ag it = .error "hash collision" := by
   unfold doMergeHeads
   simp only [bind, Except.bind, pure, Except.pure]
-  rw [show (⟨⟨cs.nextChange, cs.frontier, [], [], ⟨ag, it⟩⟩, []⟩ : ChangeObj) = BuiltMain.mhObj cs ag it from rfl, hput]; rfl
+  rw [show cs.mergeObj ⟨ag, it⟩ = BuiltMain.mhObj cs ag it from rfl, hput]; rfl
 
 /-- `mochi merge-heads` on twin repositories. -/
 theorem mhStep {fd rd : Disk} {fst : FState} {cs : State}
@@ -715,9 +755,10 @@ theorem mhStep {fd rd : Disk} {fst : FState} {cs : State}
     fun d hd => I.mainReg d ((FState.mem_frontier fst d).1 hd).1
   obtain ⟨st1, hsub⟩ := FState.submit_some hcont
   have F := submit_facts hsub
-  obtain ⟨I1, s1, hs1, hr1⟩ := sim_submit_core (o := fmhObj fst ag it) I hr (fun e he => absurd he List.not_mem_nil) List.nodup_nil hdeps hsub
+  obtain ⟨I1, s1, hs1, hr1⟩ := sim_submit_core (o := fmhObj fst ag it) I hr (mergeOf_ids _ _ _ _ _ _ _).1 (mergeOf_ids _ _ _ _ _ _ _).2 hdeps hsub
+  have hexp := merge_core I hr rfl htx ⟨ag, it⟩ hsub
   have hchg : st1.expandChange (fmhObj fst ag it) = (BuiltMain.mhObj cs ag it).change := by
-    simp [FState.expandChange, CObj.expand, CObj.expandEdits, BuiltMain.mhObj, fmhObj, hnc, hfr]
+    exact congrArg ChangeObj.change hexp
   rw [hchg] at hs1
   have hrun1 : EStore.Run EStore.init s1 := run_snoc hrun (EStore.Step.submit _ hs1)
   have hc1 := F.chg_new
@@ -755,8 +796,10 @@ theorem mhStep {fd rd : Disk} {fst : FState} {cs : State}
       · rw [hdisk]
         exact FState.load_extend hl hput hrep
       · obtain ⟨_, _, _, _, rfl⟩ := FState.land_facts hland
-        show List.lookup x ([] ++ cs.texts) = st1.texts[x]?.map (·.toList)
-        rw [F.texts, List.nil_append, htx]
+        show List.lookup x ((cs.mergeObj ⟨ag, it⟩).texts ++ cs.texts) = st1.texts[x]?.map (·.toList)
+        rw [lookup_append, ← hexp, F.texts, foldr_insert_get, htx]
+        show (List.lookup x (List.map BA.entL _)).or _ = _
+        rw [lookup_map_entL, or_map_toList]
         rfl
 
 /-! ## A mode change (C27-R-modes-land) -/
