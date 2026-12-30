@@ -189,21 +189,38 @@ previous one. Clients no longer need rebuilding by hand: see the next section.
 
 ## Client upgrades
 
-Published clients installed as `~/.local/bin/mochi` check the canonical
-release server in the background after CLI use, at most once per 15 minutes.
-A newer build on the same protocol is verified and installed by rename.
-The next invocation uses it. The current command never waits for a download.
-A missing native client can require a source build. Set `MOCHI_AUTO_UPGRADE=0`
-to pin a client. Development builds, custom installation paths and version
-probes skip the background check. Older clients need one manual upgrade.
-Protocol mismatch retries still require `MOCHI_AUTO_UPGRADE=1` as below.
+At startup, `~/.local/bin/mochi` and `~/mochi-host/bin/mochi` check
+`https://mochi.kirancodes.me/dl/current` before opening a workspace or
+dispatching a mirror read. The release origin is fixed even inside another
+clone. No timer, agent setting or workspace refresh is needed.
 
+When the build advances without a protocol downgrade, the client stages
+the platform executable beside the installation. It checks the published
+SHA-256 before execution, then probes protocol and build. Under an exclusive
+lock it rereads the installed build and renames only a newer candidate.
+The original process execs the winner with the same arguments, working
+directory and streams. A command already running keeps its original image.
+See [the model](../tools/models/update/README.md).
+
+An offline check, incomplete download, missing platform release or failed
+verification leaves the installed client available. The next command checks
+again. A verified binary with an incompatible loader can use the checked
+source build. NixOS prefers the original store-linked executable. Ordinary
+Linux gets the portable loader. macOS uses the matching Darwin binary once
+the release builder adds it.
+
+`version`, `--version`, explicit `upgrade`, custom install paths (including
+Lake build trees) and `MOCHI_AUTO_UPGRADE=0` skip preflight. A home directory
+alias works. Links below it cannot redirect publication. Rollout must seed
+old installations lacking automatic checks once.
 
 A deploy publishes the clients of the protocol it deploys, beside the forge:
 
 | Path under `https://mochi.kirancodes.me/dl/` | What |
 |---|---|
-| `version` | The deployed protocol version (written last, after the daemon restarted) |
+| `current` | Protocol and build separated by a space, published by rename after both legacy pointers |
+| `version` | The deployed protocol version |
+| `vN/mochi-linux-x86_64-nix` | NixOS build with the original loader |
 | `vN/mochi-linux-x86_64`, `vN/mochi-darwin-arm64` | Client binaries of protocol `N` |
 | `vN/*.sha256` | Their SHA-256 (`sha256sum` format) |
 | `vN/src.tar.gz` (+ `.sha256`) | The source they were built from |
@@ -247,7 +264,7 @@ error: this mochi client speaks protocol version 3 and the remote 4: upgrade you
 to upgrade this client, run: mochi upgrade --remote https://mochi.kirancodes.me
 ```
 
-With `MOCHI_AUTO_UPGRADE=1` the client upgrades itself and runs the same command
+For custom installations only, `MOCHI_AUTO_UPGRADE=1` retries the refused command
 again with the new client: the same arguments, in the same directory, with
 `MOCHI_UPGRADED=1` so it never upgrades twice. The refused request changed nothing
 on the remote, and a refused `clone` removes what it made. Agents get this from

@@ -12,7 +12,7 @@
 #
 # Layout under $WWW/dl: version (the deployed protocol), vN/mochi-PLAT, vN/mochi-PLAT.sha256,
 # vN/src.tar.gz, vN/src.tar.gz.sha256, vN/head (the build: the change the clients were built
-# from, as `mochi version --build` says; written before dl/version). Every file is
+# from, as `mochi version --build` says; written before dl/version), current (protocol and build together). Every file is
 # written beside its name and renamed, so a client never fetches half of one.
 set -e
 WWW=${WWW:-/var/www/mochi}
@@ -82,9 +82,20 @@ mv -f "$WWW/dl/install.sh.tmp" "$WWW/dl/install.sh"
 v=$("$BIN" version | sed -n 's/^mochi protocol \([0-9]*\)$/\1/p')
 [ -n "$v" ] || { echo "publish-clients: $BIN does not say its protocol (mochi version)" >&2; exit 1; }
 D=$WWW/dl/v$v; install -d -m 755 "$WWW/dl" "$D"
+arch=$(uname -m)
+[ "$arch" != aarch64 ] || arch=arm64
 cp "$BIN" "$D/mochi-linux-$(uname -m).tmp"
 generic_elf "$D/mochi-linux-$(uname -m).tmp"
-put "$D/mochi-linux-$(uname -m).tmp" "mochi-linux-$(uname -m)"
+put "$D/mochi-linux-$(uname -m).tmp" "mochi-linux-$arch"
+# Keep the original loader and RUNPATH for the NixOS build host. Publish
+# the portable ELF under the existing name for ordinary Linux clients.
+nix=
+case "$interp" in
+  /nix/store/*)
+    nix=$D/mochi-linux-$arch-nix
+    cp "$BIN" "$nix.tmp"
+    put "$nix.tmp" "mochi-linux-$arch-nix" ;;
+esac
 tar czf "$D/src.tar.gz.tmp" --exclude=.lake --exclude=.mochi --exclude=__pycache__ -C "$SRC/" .
 put "$D/src.tar.gz.tmp" src.tar.gz
 # clients of other platforms were built from an older build: drop them before the new head
@@ -92,7 +103,7 @@ put "$D/src.tar.gz.tmp" src.tar.gz
 # older binary) until deploy.sh adds that platform's client again
 dropped=
 for f in "$D"/mochi-*; do
-  case "$f" in *.sha256|*.tmp|"$D/mochi-linux-$(uname -m)") continue;; esac
+  case "$f" in *.sha256|*.tmp|"$D/mochi-linux-$arch"|"$nix") continue;; esac
   [ -f "$f" ] || continue
   rm -f "$f.sha256" "$f"
   dropped="$dropped $(basename "$f" | sed 's/^mochi-//')"
@@ -103,7 +114,15 @@ b=$("$BIN" version --build 2>/dev/null | sed -n 's/^\([0-9][0-9]*\)$/\1/p')
 [ -n "$b" ] || b=$(cat "$SRC/.mochi/base" 2>/dev/null || true)
 [ -z "$b" ] || { echo "$b" > "$D/head.tmp"; chmod 644 "$D/head.tmp"; mv -f "$D/head.tmp" "$D/head"; }
 echo "$v" > "$WWW/dl/version.tmp"; chmod 644 "$WWW/dl/version.tmp"; mv -f "$WWW/dl/version.tmp" "$WWW/dl/version"
-echo "published protocol $v build ${b:-?}: dl/v$v/mochi-linux-$(uname -m), dl/v$v/src.tar.gz; dl/version = $v"
+# A single atomic pointer for automatic checks. Older bootstrap clients
+# still read version and head. Never advertise an unnumbered release.
+case "$b" in
+  ''|*[!0-9]*|0) rm -f "$WWW/dl/current" ;;
+  *) printf '%s %s\n' "$v" "$b" > "$WWW/dl/current.tmp"
+     chmod 644 "$WWW/dl/current.tmp"
+     mv -f "$WWW/dl/current.tmp" "$WWW/dl/current" ;;
+esac
+echo "published protocol $v build ${b:-?}: dl/v$v/mochi-linux-$arch, dl/v$v/src.tar.gz; dl/version = $v"
 # Say it as the unfinished release it is. On 2026-12-26 the darwin-arm64 client was dropped
 # here, `mochi upgrade` on a Mac got a 404 for the rest of the day, and the one line above
 # read like a finished publish. A dropped platform is a release that is not done yet.

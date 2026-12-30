@@ -1749,6 +1749,8 @@ def localLog (n : Nat) (json : Bool) (mapFlags : List String) : IO UInt32 := do
     (fun ob lb => (none, render (Mochi.Impl.Fast.loadCA ck lb (some ob)), []))
     (fun co cl => (none, render (Mochi.Impl.Fast.loadCB ck cl (some co)), []))
 
+@[extern "mochi_managed_client"] private opaque managedClient : BaseIO UInt8
+
 /-- A reply saying this client is older than the remote (`Remote.upgradeNeeded`):
 print the remote's words and the exact command to upgrade. With
 `MOCHI_AUTO_UPGRADE=1` (agent launchers set it), upgrade (`mochi upgrade`) and
@@ -1765,7 +1767,9 @@ def refusedOld (url : String) (b : ByteArray) : IO (Option UInt32) := do
   let err ← IO.getStderr
   err.putStr ("error: " ++ why)
   let auto := (← IO.getEnv "MOCHI_AUTO_UPGRADE") == some "1"
-  if !auto || (← IO.getEnv "MOCHI_UPGRADED").isSome then
+  -- An installed client already checked the canonical release before dispatch.
+  -- A workspace server can refuse it, but cannot choose an executable for it.
+  if (← managedClient) != 0 || !auto || (← IO.getEnv "MOCHI_UPGRADED").isSome then
     err.putStr (Mochi.Remote.upgradeHint url); return some 1
   err.putStr "mochi: MOCHI_AUTO_UPGRADE=1, so upgrading this client and running the command again\n"
   match ← Mochi.Shell.Upgrade.upgrade { url } with
@@ -3996,56 +4000,20 @@ private def reportTiming (args : List String) (elapsed : Nat) (code : UInt32) : 
     stdin := .null, stdout := .null, stderr := .null }
   return ()
 
-/-- Background updates are confined to an installed, numbered client. An agent's
-working directory, repository remote and executable search path are not trusted. -/
-private def managedClient : IO (Option (String × System.FilePath)) := do
-  if Mochi.buildChange == 0 || (← IO.getEnv "MOCHI_AUTO_UPGRADE") == some "0" then return none
-  let some home ← IO.getEnv "HOME" | return none
-  unless home.startsWith "/" do return none
-  -- AWS aliases HOME to its data volume. Resolve only that prefix so links
-  -- below HOME still disqualify the installation.
-  let root ← IO.FS.realPath (System.FilePath.mk home)
-  let exe := root / ".local/bin/mochi"
-  let app ← IO.appPath
-  if app != exe && app != System.FilePath.mk home / ".local/bin/mochi" then return none
-  if (← IO.FS.realPath exe) != exe then return none
-  return some (root.toString, exe)
-
-private def updateDue (stamp : System.FilePath) : IO Bool := do
-  let now := (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
-  let last := (← IO.FS.readFile stamp |>.toBaseIO).toOption.bind fun s =>
-    s.trimAscii.toString.toNat?
-  return last.all fun t => now < t || now >= t + 900000
-
-private def checkRelease (worker : Bool) : IO Unit := do
-  let some (home, exe) ← managedClient | return
-  let stamp := System.FilePath.mk (exe.toString ++ ".last-check")
-  unless ← updateDue stamp do return
-  if !worker then
-    let path := "/usr/bin:/bin:/run/current-system/sw/bin:" ++ home ++ "/.elan/bin"
-    let _ ← IO.Process.spawn {
-      cmd := "/usr/bin/env", args := #["-i", "HOME=" ++ home, "PATH=" ++ path,
-        "MOCHI_TELEMETRY=0", exe.toString, "--check-release"]
-      cwd := some "/", setsid := true, stdin := .null, stdout := .null, stderr := .null }
-    return
-  let lock ← IO.FS.Handle.mk (exe.toString ++ ".update-lock") .append
-  unless ← lock.tryLock do return
-  try
-    unless ← updateDue stamp do return
-    let now := (← Std.Time.Timestamp.now).toMillisecondsSinceUnixEpoch.toInt.toNat
-    let tmp := stamp.toString ++ s!".{← IO.Process.getPID}"
-    IO.FS.writeFile tmp (toString now)
-    IO.FS.rename tmp stamp
-    let _ ← Mochi.Shell.Upgrade.upgrade { url := Mochi.Shell.Upgrade.defaultUrl, background := true }
-  finally
-    lock.unlock
+/-- The launcher waits for this worker before dispatch. No command arguments,
+workspace state, caller PATH, token, or file descriptors for stdio enter it. -/
+private def checkRelease : IO UInt32 := do
+  if (← managedClient) == 0 || (← IO.getEnv "MOCHI_RELEASE_WORKER") != some "1" then return 0
+  IO.Process.setCurrentDir "/"
+  match ← Mochi.Shell.Upgrade.upgrade {url := Mochi.Shell.Upgrade.defaultUrl, automatic := true} with
+  | .ok _ => return 0
+  | .error _ => return 1
 
 def main (args : List String) : IO UInt32 := do
   if args == ["--check-release"] then
-    try checkRelease true catch _ => return 1
-    return 0
+    try return ← checkRelease catch _ => return 1
   if let some ws := Mochi.Shell.Help.asked args then return ← Mochi.Shell.Help.answer ws
-  -- a filter over one reply on stdin: before telemetry, the lock and the release check
+  -- A filter over one reply on stdin, before telemetry and store locking.
   if let "next" :: rest := args then return ← Mochi.Shell.NextAction.main rest
   let start ← IO.monoMsNow
   let code ← if (← IO.getEnv "MOCHI_TELEMETRY") == some "0" then cliMain args
@@ -4053,6 +4021,4 @@ def main (args : List String) : IO UInt32 := do
   try
     if (← rerun.get).isNone then reportTiming args ((← IO.monoMsNow) - start) code
   catch _ => pure ()
-  if !["version", "--version", "upgrade"].contains (args.headD "") && (← rerun.get).isNone then
-    try checkRelease false catch _ => pure ()
   return code

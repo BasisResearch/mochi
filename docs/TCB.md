@@ -615,7 +615,7 @@ added and the original hash API and specification definitions are unchanged.
 | `clone` | `mochi clone URL [DIR]`: refuses a `DIR` with a store, creates `DIR`, changes into it, runs `pull` (the boot creates the store), and on success writes `URL` to `.mochi/remote`. On failure it removes the store it made (and `DIR`, if it made it), so the same clone can run again. |
 | `savedRemote` | Reads `.mochi/remote`. |
 | `run` (C18 part) | Sends `clone`/`pull` to the functions above; if the arguments contain `--remote URL`, parses the rest with `Agent.parseA` and calls `remoteAgent`. `version` prints `Remote.versionLine`; `upgrade` calls `Shell.Upgrade.upgrade` (URL from `--remote`, else `.mochi/remote`, else `MOCHI_REMOTE`, else the canonical server). |
-| `refusedOld` | Before `versionError` in `remoteAgent`, `pull` and `search --remote`: if `Remote.upgradeNeeded` (proved: true for every refusal a newer remote sends, `upgradeNeeded_refusal`/`upgradeNeeded_newer`; false for every reply of this version that is not a refusal, `upgradeNeeded_encodeResp`), prints the remote's words and `Remote.upgradeHint URL`, exit 1. With `MOCHI_AUTO_UPGRADE=1` and no `MOCHI_UPGRADED`, it runs `upgrade` and records the new client in `rerun`. |
+| `refusedOld` | Before `versionError` in `remoteAgent`, `pull` and `search --remote`: if `Remote.upgradeNeeded` (proved: true for every refusal a newer remote sends, `upgradeNeeded_refusal`/`upgradeNeeded_newer`; false for every reply of this version that is not a refusal, `upgradeNeeded_encodeResp`), prints the remote's words and `Remote.upgradeHint URL`, exit 1. For custom installations with `MOCHI_AUTO_UPGRADE=1` and no `MOCHI_UPGRADED`, it runs `upgrade` and records the new client in `rerun`. |
 | `main` (rerun) | After `run` returns and the lock is released, if `rerun` is set: runs the new client with the same arguments, in the directory `main` started in, with `MOCHI_UPGRADED=1` (so it cannot upgrade again), and exits with its code. The refused request changed nothing on the remote, so running it again is the command run once. |
 
 Also trusted, as for every Lean program: the Lean compiler and runtime, the
@@ -1045,10 +1045,11 @@ bytes are the published bytes and say the remote's protocol). Trusted:
 
 | Function | What it does | Logic of its own |
 |---|---|---|
-| `fetchText`, `curlTo` | `curl -sfL` of `URL/dl/version`, a client and its `.sha256`. The bytes are untrusted: `parseVersion`, then `accept` | none |
-| `versionOf`, `checkedVersionOf` | Make the candidate executable and run `CANDIDATE version`; the checked probe retains nonzero status and stderr instead of treating failure as empty output | OS process status and execution errors |
+| `preflight`, `checkRelease` | Before mirror or CLI dispatch, run a separate worker with clean environment and null streams for the two managed slots. Re-exec the installed path on inode change with a per-process recursion guard. | Path identity, OS execution and preservation of the original invocation |
+| `release`, `fetch`, `download` | Automatic checks use the canonical HTTPS origin, no redirects or curl configuration. Read the atomic protocol/build pointer and fetch the platform hash and bytes. Explicit upgrades also support legacy servers. | Trust the release host, local TLS roots and toolchain. A digest from that host detects corruption and mixed generations. |
+| `checkedVersionOf` | Probe a hash-checked candidate for protocol and build | OS process status and execution errors |
 | `fromSource` | With no runnable published client (or `--from-source`): fetches and hash-checks `vN/src.tar.gz`, unpacks it with `tar`, optionally uses `MOCHI_LAKE_SEED`, otherwise gets the shared cache through Mochi; builds with `nice lake build mochi`, `LEAN_NUM_THREADS=6`; the candidate's hash is its own | that the published source builds a client of its protocol (still checked by `acceptBuild`) |
-| `install` | Copies the candidate beside the destination (`--output FILE`, else this client, links followed) and renames it over, mode 755 | none |
+| `staging`, `publish` | Private directory on the destination filesystem. Lock, probe the installed executable again, then rename if `canPublish` accepts. | Local flock exclusion, atomic rename, trusted installation directory and OS executable lifetime. See `tools/models/update`. |
 | `upgrade` | The steps above in order. Checks the published hash before executing; a process/loader failure of an intact downloaded binary falls back to hash-checked published source. Hash and protocol/build mismatches remain refusals with distinct diagnostics. The final native/downloaded candidate must satisfy the unchanged `acceptBuild`; the temporary directory is removed | process failure chooses the native-source transport; no acceptance bypass |
 
 The human bootstrap `install-client.sh`, published as `dl/install.sh`, discovers
@@ -2619,7 +2620,7 @@ the tables written from arrays are the bytes of the list encoders
 (`Mochi/Disk/CellsA.lean`). The statements still to prove are written down as
 `R2.Read.ReadsOK` and `R2.Read.UpdateOK` (`spec/Mochi/Disk/RTab2Read.lean`).
 
-`spec/c/mochi_dispatch.c` (C27-T-M2) is a constructor in the `mochi` binary: for
+`spec/c/mochi_dispatch.c` (C27-T-M2) checks for a release first (see client upgrades above). For
 `log`, `history`, `blame` and `show` with `--remote URL` (no `--json`, no `--fresh`)
 it execs `mread` on the local mirror when the mirror's `synced` file names URL and
 is at most `MOCHI_MIRROR_MAX_AGE` seconds old (60). Trusted: that choice, and that

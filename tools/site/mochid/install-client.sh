@@ -35,7 +35,9 @@ ARCH=$(uname -m)
 [ "$ARCH" != aarch64 ] || ARCH=arm64
 BIN=$T/mochi
 NATIVE=false
-if checked_fetch "$BASE/mochi-$OS-$ARCH" "$BIN"; then
+if { [ "$OS" = linux ] && [ -d /run/current-system ] &&
+     checked_fetch "$BASE/mochi-$OS-$ARCH-nix" "$BIN"; } ||
+   checked_fetch "$BASE/mochi-$OS-$ARCH" "$BIN"; then
   chmod +x "$BIN"
   if ! "$BIN" version >"$T/reported" 2>"$T/run.err"; then
     echo "mochi install: published client cannot run: $(cat "$T/run.err")" >&2

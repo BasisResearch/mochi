@@ -14,7 +14,7 @@
  * `show N` is spawned with `--miss 3` and waited for instead: a change the mirror
  * lacks (not landed on main, or a merge) is then asked of the server.
  * Otherwise (or if the exec fails) it returns and the client asks the server.
- * Trusted (docs/TCB.md): it only chooses which reader answers; both print the
+ * The release check runs before this choice (docs/TCB.md). Both readers print the
  * same text (C27-T-M1, tested byte for byte).
  */
 #include <stdio.h>
@@ -85,7 +85,76 @@ static int mread_path(char *out, size_t cap) {
   return 1;
 }
 
+/* A managed installation checks the release before either the mirror or
+ * Lean consumes the command. Only the check runs in the sanitised process.
+ * Keep argv, stdio, cwd and the original environment for execv. */
+static unsigned char managed;
+unsigned char mochi_managed_client(void) { return managed; }
+
+static int installed(char *out, char *home) {
+  const char *h = getenv("HOME");
+  if (!h || strchr(h, ':') || h[0] != '/' || !realpath(h, home)) return 0;
+  char path[PATH_MAX], resolved[PATH_MAX];
+#ifdef __APPLE__
+  uint32_t size = sizeof path;
+  if (_NSGetExecutablePath(path, &size) || !realpath(path, resolved)) return 0;
+  strcpy(path, resolved);
+#else
+  ssize_t n = readlink("/proc/self/exe", path, sizeof path - 1);
+  if (n <= 0 || n == sizeof path - 1) return 0;
+  path[n] = 0;
+  if (n > 10 && !strcmp(path + n - 10, " (deleted)")) path[n - 10] = 0;
+#endif
+  const char *slots[] = {"/.local/bin/mochi", "/mochi-host/bin/mochi"};
+  for (size_t i = 0; i < sizeof slots / sizeof *slots; i++) {
+    if (snprintf(out, PATH_MAX, "%s%s", home, slots[i]) >= PATH_MAX) continue;
+    if (!strcmp(path, out) && realpath(out, resolved) && !strcmp(out, resolved)) return 1;
+  }
+  return 0;
+}
+
+static void preflight(int argc, char **argv) {
+  char exe[PATH_MAX], home[PATH_MAX];
+  if (!installed(exe, home)) return;
+  managed = 1;
+  const char *pin = getenv("MOCHI_AUTO_UPGRADE");
+  if (pin && !strcmp(pin, "0")) return;
+  if (argc > 1 && (!strcmp(argv[1], "version") || !strcmp(argv[1], "--version") ||
+                   !strcmp(argv[1], "upgrade"))) return;
+  char pidbuf[32];
+  snprintf(pidbuf, sizeof pidbuf, "%ld", (long)getpid());
+  const char *checked = getenv("MOCHI_CHECKED_PID");
+  if (checked && !strcmp(checked, pidbuf)) return;
+
+  struct stat before, after;
+#ifdef __APPLE__
+  if (stat(exe, &before)) return;
+#else
+  if (stat("/proc/self/exe", &before)) return;
+#endif
+  char homevar[PATH_MAX + 6], path[PATH_MAX + 96];
+  snprintf(homevar, sizeof homevar, "HOME=%s", home);
+  snprintf(path, sizeof path, "PATH=/usr/bin:/bin:/run/current-system/sw/bin:%s/.elan/bin", home);
+  char *env[] = {homevar, path, "MOCHI_AUTO_UPGRADE=0", "MOCHI_TELEMETRY=0",
+                 "MOCHI_RELEASE_WORKER=1", NULL};
+  char *args[] = {exe, "--check-release", NULL};
+  posix_spawn_file_actions_t actions;
+  if (posix_spawn_file_actions_init(&actions)) return;
+  pid_t child;
+  int failed = posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0) ||
+               posix_spawn_file_actions_addopen(&actions, 1, "/dev/null", O_WRONLY, 0) ||
+               posix_spawn_file_actions_addopen(&actions, 2, "/dev/null", O_WRONLY, 0) ||
+               posix_spawn(&child, exe, &actions, NULL, args, env);
+  posix_spawn_file_actions_destroy(&actions);
+  if (failed) return;
+  while (waitpid(child, NULL, 0) < 0) if (errno != EINTR) return;
+  /* Another command can win even if our worker was interrupted. */
+  if (stat(exe, &after) || (before.st_dev == after.st_dev && before.st_ino == after.st_ino)) return;
+  if (!setenv("MOCHI_CHECKED_PID", pidbuf, 1)) execv(exe, argv);
+}
+
 __attribute__((constructor)) static void mochi_dispatch(int argc, char **argv, char **envp) {
+  if (argv) preflight(argc, argv);
   if (argc < 4 || !argv || !is_cmd(argv[1]) || getenv("MOCHI_NO_MIRROR")) return;
   const char *url = 0;
   int keep = 0;
