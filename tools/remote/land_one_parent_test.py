@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
-"""A landing never joins main's heads.
-
-2233 was one landing's `+x` bits on two new scripts, recorded as a second change whose parents
-were all four of main's heads, one of them red. That published a join nobody had checked.
-Here main has two heads of a pinned tree (so a join needs a checked receipt, and
-`workspace new --base head` is refused), and each landing comes from `--base N`:
-  1. a new executable file;
-  2. `chmod +x` on a file the base has;
-  3. a new executable file from a base that is not a head any more.
-After each, every change the landing made has exactly one parent, the other head is still a
-head, and the executable bit is on the landing's own head.
-Then the same workspace lands again, a plain edit and another mode: each landing continues
-the last change of the one before it, so a landing's own mode change never forks main. That is
-checked on both serving paths and on a local store.
-Usage: land_one_parent_test.py --mochi PATH --mochid PATH
-"""
+"""Only the current parent can publish. Each mode travels with its content."""
 import argparse, json, os, signal, socket, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
@@ -31,7 +16,7 @@ def twice(name, run, bad, ws, changes, where=()):
         run('land', '--agent', name, '--intent', f'{name} {step}', ws.name, *where, ok=(0, 3))
         after = changes()
         new = {i: after[i] for i in after if i not in before}
-        if not new or after[min(new)] != [max(before)]:
+        if new != {max(before) + 1: [max(before)]}:
             bad.append(f'{name}: the next landing ({step}) made {new}, not on {max(before)}')
         print(f'{name} again, {step}: made {new}')
 
@@ -58,6 +43,8 @@ def local(a, env, bad):
     with tempfile.TemporaryDirectory(prefix='land-one-parent-local-') as tmp:
         store, src = Path(tmp) / 'store', Path(tmp) / 'src'
         store.mkdir(); src.mkdir()
+        (src / 'spec').mkdir()
+        (src / 'spec/pinned').touch()
         for n in 'ad':
             (src / f'{n}.txt').write_text(f'{n} one\n')
 
@@ -84,6 +71,7 @@ def local(a, env, bad):
 def served(a, env, bad, flags):
     with tempfile.TemporaryDirectory(prefix='land-one-parent-') as tmp:
         root = Path(tmp)
+        env = dict(env, MOCHI_PROPOSALS=str(root / 'private'))
         store, client, src = root / 'store', root / 'client', root / 'src'
         for d in (store, client, src / 'spec'):
             d.mkdir(parents=True)
@@ -125,7 +113,8 @@ def served(a, env, bad, flags):
                 used = {d for ds in cs.values() for d in ds}
                 return sorted(i for i in cs if i not in used)
 
-            def land(ws, edit, base='1'):
+            def land(ws, edit):
+                base = str(max(changes()))
                 run('workspace', 'new', ws, '--base', base, '--remote', url)
                 edit(client / 'ws' / ws)
                 before = changes()
@@ -138,26 +127,26 @@ def served(a, env, bad, flags):
                 (d / 'run.sh').chmod(0o755)
 
             land('left', lambda d: (d / 'a.txt').write_text('left\n'))
-            land('right', lambda d: (d / 'b.txt').write_text('right\n'))
-            if len(heads(changes())) != 2:
-                print('setup: main does not have two heads', changes())
-                sys.exit(2)
-            r = run('workspace', 'new', 'joined', '--base', 'head', '--remote', url, ok=None)
-            if r.returncode == 0:
-                print('setup: an unchecked join was not refused, so this tree is not gated')
-                sys.exit(2)
+            before = changes()
+            run('workspace', 'new', 'right', '--base', '1', '--remote', url)
+            right = client / 'ws/right/b.txt'
+            right.write_text('right\n')
+            right.chmod(0o755)
+            r = run('land', '--agent', 'right', '--intent', 'stale', 'right', '--remote', url, ok=(1,))
+            proposal = r.stdout.split('private proposal ', 1)[1].split()[0]
+            info = json.loads(run('proposal', 'show', proposal).stdout)
+            assert info['agent'] == 'right' and info['base'] == '1' and 'refused' in info['evidence'], info
+            assert 'b.txt' in info['executable'], info
+            right.write_text('later edit\n')
+            assert run('proposal', 'file', proposal, 'b.txt').stdout == 'right\n'
+            assert run('workspace', 'new', 'hidden', '--base', proposal, '--remote', url, ok=None).returncode
+            assert changes() == before and heads(before) == [2]
+            run('workspace', 'new', 'joined', '--base', 'head', '--remote', url)
+            assert (client / 'ws/joined/a.txt').read_text() == 'left\n'
+            assert (client / 'ws/joined/b.txt').read_text() == 'b one\nb two\n'
 
             def check(name, path, before, new, after):
-                many = {i: ds for i, ds in new.items() if len(ds) != 1}
-                if not new:
-                    bad.append(f'{name}: the landing made no change')
-                    return
-                if many:
-                    bad.append(f'{name}: the landing published a join: {many}')
-                gone = [h for h in heads(before) if h not in heads(after)]
-                parents = {d for ds in new.values() for d in ds}
-                if len(gone) > 1:
-                    bad.append(f'{name}: the landing closed heads {gone}')
+                assert new == {max(before) + 1: [max(before)]}, new
                 tip = max(new)
                 run('workspace', 'new', f'see-{name}', '--base', str(tip), '--remote', url)
                 if not os.access(client / 'ws' / f'see-{name}' / path, os.X_OK):
@@ -165,12 +154,12 @@ def served(a, env, bad, flags):
                 print(f'{name}: made {new}; heads {heads(before)} -> {heads(after)}')
 
             check('newfile', 'run.sh', *land('newfile', script))
-            check('chmod', 'c.txt', *land('chmod', lambda d: (d / 'c.txt').chmod(0o755), '2'))
+            check('chmod', 'c.txt', *land('chmod', lambda d: (d / 'c.txt').chmod(0o755)))
             def other(d):
                 (d / 'tool.sh').write_text('#!/bin/sh\necho tool\n')
                 (d / 'tool.sh').chmod(0o755)
-            check('oldbase', 'tool.sh', *land('oldbase', other, '2'))
-            twice('oldbase', run, bad, client / 'ws/oldbase', changes, ('--remote', url))
+            check('tool', 'tool.sh', *land('tool', other))
+            twice('tool', run, bad, client / 'ws/tool', changes, ('--remote', url))
         finally:
             os.killpg(daemon.pid, signal.SIGKILL)
             daemon.wait()

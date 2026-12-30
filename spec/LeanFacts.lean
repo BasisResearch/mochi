@@ -369,15 +369,67 @@ def freshModules (pkg : System.FilePath) (mods : List String) : IO Bool := do
   let out ← IO.Process.output { cmd := "lake", args := #["build", "--no-build"] ++ mods.toArray, cwd := pkg }
   return out.exitCode == 0
 
+/-- Reuse only kernel data from an explicitly primed, immutable build.
+Check all three olean levels. A hit never reuses a comparison verdict. -/
+private def sameParts (old new : System.FilePath) (mod : List String) : IO Bool := do
+  for suffix in [".olean", ".olean.server", ".olean.private"] do
+    let file := fun d => System.FilePath.mk ((Mochi.Shell.Olean.oleanBase d mod).toString ++ suffix)
+    let a := file old
+    let b := file new
+    if !(← b.pathExists) then
+      if suffix == ".olean" || (← a.pathExists) then return false
+    else if !(← a.pathExists) then return false
+    else if (← IO.FS.readBinFile a) != (← IO.FS.readBinFile b) then
+      return false
+  return true
+
+private def writtenLines (rows : List (Facts.Kind × String × List String)) : String :=
+  String.join <| rows.map fun d => s!"{kindTag d.1}\t{d.2.1}\t{"/".intercalate d.2.2}\n"
+
+/-- Same first-definition wins order as repoNodes. Rebuild the complete
+graph and run ordinary tree-check even for a single changed leaf. -/
+unsafe def treeParts (built : System.FilePath) (src : List SrcFile)
+    (out : System.FilePath) (seed : String) : IO UInt32 := do
+  let key := s!"lean {Lean.versionString} {Lean.githash}"
+  let mut E : Facts.Fp.Nodes := {}
+  let mut ds := ""
+  let mut reused := 0
+  for f in src do
+    let name := "/".intercalate f.1
+    let part := fun (d : System.FilePath) => d / "parts" / name
+    let dir := System.FilePath.mk seed
+    let hit ← if seed == "-" then pure false else sameParts (dir / "spec") built f.1
+    let (nodes,decls) ← if hit then do
+        let some (label,k,nodes) ← Mochi.Shell.Olean.readNodes (part dir) | throw (IO.userError "invalid shard")
+        unless label == name && k == key do throw (IO.userError "wrong shard")
+        pure (nodes, ← IO.FS.readFile ((part dir).toString ++ ".decls"))
+      else do
+        let some nodes ← Mochi.Shell.Olean.repoNodes built [f] | throw (IO.userError "missing module")
+        let some written ← Mochi.Shell.Olean.repoWritten built [f] | throw (IO.userError "missing declarations")
+        let lines := writtenLines written
+        if seed == "-" then
+          let dst := part (out.parent.getD ".")
+          Mochi.Shell.Olean.writeNodes dst name key nodes
+          IO.FS.writeFile (dst.toString ++ ".decls") lines
+        pure (nodes, lines)
+    if hit then reused := reused + 1
+    for (n,v) in nodes do E := E.insertIfNew n v
+    ds := ds ++ decls
+  Mochi.Shell.Olean.writeNodes out "tree" key E
+  IO.FS.writeFile (out.toString ++ ".decls") ds
+  IO.eprintln s!"tree-parts reused {reused}/{src.length} modules"
+  return 0
+
 /-- `tree-nodes BUILT PREFIX OUT`: the nodes of BUILT's modules under PREFIX (`Mochi`: the files
 `Mochi.lean` and `Mochi/**`), to OUT, and their written declarations (kind, name, file) to OUT.decls. -/
-unsafe def treeNodes (built : System.FilePath) (pre : String) (out : System.FilePath) : IO UInt32 := do
+unsafe def treeNodes (built : System.FilePath) (pre : String) (out : System.FilePath) (seed : Option String := none) : IO UInt32 := do
   let src := (← walkWs built []).filter fun f => f.1.head? == some pre || f.1 == [pre ++ ".lean"]
   if src.isEmpty then IO.eprintln s!"leanfacts: no {pre} modules in {built}"; return 4
   if ← (built / ".lake" / "packages").pathExists then
     IO.eprintln "leanfacts: the tree has Lake packages; tree-nodes keys the environment by the toolchain alone"; return 4
   if !(← freshModules built (src.map fun f => ".".intercalate (Facts.modName f.1))) then
     IO.eprintln s!"leanfacts: the build in {built} is not current (lake build --no-build)"; return 4
+  if let some dir := seed then return ← treeParts built src out dir
   let some E ← Mochi.Shell.Olean.repoNodes built src | do
     IO.eprintln s!"leanfacts: a module of {built} has no .olean"; return 4
   -- kind, name and file of the written declarations, and nothing else:
@@ -386,9 +438,8 @@ unsafe def treeNodes (built : System.FilePath) (pre : String) (out : System.File
   let some written ← Mochi.Shell.Olean.repoWritten built src | do
     IO.eprintln s!"leanfacts: a module of {built} has no .olean"; return 4
   Mochi.Shell.Olean.writeNodes out "tree" s!"lean {Lean.versionString} {Lean.githash}" E
-  let decls := written.map fun d => s!"{kindTag d.1}\t{d.2.1}\t{"/".intercalate d.2.2}"
-  IO.FS.writeFile (out.toString ++ ".decls") (String.join (decls.map (· ++ "\n")))
-  IO.println s!"wrote {out}: {E.size} constants, {decls.length} written declarations"
+  IO.FS.writeFile (out.toString ++ ".decls") (writtenLines written)
+  IO.println s!"wrote {out}: {E.size} constants, {written.length} written declarations"
   return 0
 
 /-- `sorries BUILT OUT MODULE...`: which declarations of these built modules depend on `sorryAx`,
@@ -886,6 +937,7 @@ where main' (args : List String) : IO UInt32 := do
   enableInitializersExecution
   initSearchPath (← sysroot)
   match args with
+  | ["tree-parts", built, pre, out, seed] => treeNodes built pre out (some seed)
   | ["tree-nodes", built, pre, out] => treeNodes built pre out
   | "sorries" :: built :: out :: m :: ms => sorriesMain built out (m :: ms)
   | ["tree-check", old, new] => treeCheck old new none

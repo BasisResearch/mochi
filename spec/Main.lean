@@ -1,3 +1,6 @@
+import Mochi.Remote.PublicationIO
+import Mochi.Remote.ReqDecB
+import Lean.Data.Json
 import Mochi.Shell.Build
 import Mochi.Shell.CoordIO
 import Mochi.Remote.ResolveRefusalPacked
@@ -1094,6 +1097,119 @@ def present (short : Bool) (acts : List Action) : List Action := Id.run do
 
 end ConflictView
 
+namespace PrivateProposal
+open Mochi.Remote Mochi.Impl.Agent
+
+/-- The exact input to admission, never a second walk after a refusal.
+No store protocol or server endpoint reads the client archive. -/
+initialize pending : IO.Ref (Option (Thunk ByteArray)) ← IO.mkRef none
+
+initialize evidence : IO.Ref String ← IO.mkRef ""
+
+/-- Byte replies can carry JSON diagnostics. Keep them out of telemetry. -/
+def capture (run : IO UInt32) : IO UInt32 := do
+  let out ← IO.getStdout
+  IO.withStdout { out with write := fun b => do
+    out.write b
+    if (← pending.get).isSome then
+      if let some text := String.fromUTF8? (b.extract 0 (min b.size 4096)) then
+        if text.contains "\"ok\":false" then evidence.set text } run
+
+def remember (cmd : ACmd) (request : Thunk ByteArray) : IO Unit := do
+  match cmd with
+  | .land .. => pending.set (some request)
+  | .resolve _ ws .. =>
+    -- A legacy resolve can return a retry diagnostic without a landing.
+    if ← pathExistsR ((wsDir ws : System.FilePath) / "spec" / "pinned") then
+      pending.set (some request)
+  | _ => pure ()
+
+private def directory : IO System.FilePath := do
+  let home ← IO.getEnv "HOME"
+  let some base := (← IO.getEnv "MOCHI_PROPOSALS").orElse (fun _ => home.map (· ++ "/.local/state/mochi/proposals"))
+    | throw (IO.userError "missing private state directory")
+  let dir := System.FilePath.mk base
+  unless dir.isAbsolute do throw (IO.userError "proposal directory must be absolute")
+  return dir
+
+private def sync (p : System.FilePath) : IO Unit := do
+  unless ← fsyncPath p.toString do throw (IO.userError "proposal fsync failed")
+
+def save (body : ByteArray) (reason : String) : IO String := do
+  let dir ← directory
+  let r ← IO.Process.output {cmd := "mkdir", args := #["-p","-m","700",dir.toString]}
+  unless r.exitCode == 0 && (← symlinkKind dir.toString) == some .dir do
+    throw (IO.userError "cannot create private proposal directory")
+  let owner ← IO.Process.output {cmd := "id", args := #["-u"]}
+  let check ← IO.Process.output {cmd := "find", args := #[dir.toString,"-prune","-type","d",
+    "-user",owner.stdout.trimAscii.toString,"-perm","0700","-print"]}
+  unless owner.exitCode == 0 && check.exitCode == 0 && check.stdout == dir.toString ++ "\n" do
+    throw (IO.userError "proposal directory must be private and owned by this user")
+  let made ← IO.Process.output {cmd := "mktemp", args := #["-d",(dir / ".pending-XXXXXXXXXXXXXXXXXXXXXXXX").toString]}
+  unless made.exitCode == 0 do throw (IO.userError "cannot stage private proposal")
+  let temp := System.FilePath.mk made.stdout.trimAscii.toString
+  let some name := temp.fileName | throw (IO.userError "missing proposal name")
+  let id := "P-" ++ (name.drop 9).toString
+  for (file,b) in [("request",body),("evidence",reason.toUTF8)] do
+    writeFileR (temp / file) b 2
+    sync (temp / file)
+  sync temp
+  IO.FS.rename temp (dir / id)
+  sync dir
+  return id
+
+def showOne (id : String) (file : Option String) : IO UInt32 := do
+  unless id.startsWith "P-" && id.length == 26 && (id.drop 2).toString.toList.all Char.isAlphanum do
+    throw (IO.userError "invalid proposal ID")
+  let entry := (← directory) / id
+  unless (← symlinkKind entry.toString) == some .dir do throw (IO.userError "proposal unavailable")
+  let some (.agent cmd i) := decodeReqB (← IO.FS.readBinFile (entry / "request"))
+    | throw (IO.userError "invalid proposal")
+  let some ws := LandBase.workspace? cmd | throw (IO.userError "not an edit")
+  if let some path := file then
+    let some (_,data) := i.files.find? (fun (p,_) => "/".intercalate p == path)
+      | throw (IO.userError "no such proposal file")
+    (← IO.getStdout).write data
+  else
+    let base := (String.fromUTF8? i.base).getD ""
+    let reason ← IO.FS.readFile (entry / "evidence")
+    let agent := match cmd with | .land _ a .. => a.getD ws | _ => ws
+    let files := i.files.map fun (p,_) => Lean.Json.str ("/".intercalate p)
+    let executable := (i.modes.getD []).filterMap fun (p,k) =>
+      if k == .exe then some (Lean.Json.str ("/".intercalate p)) else none
+    IO.println <| Lean.Json.compress <| Lean.Json.mkObj
+      [("executable",.arr executable.toArray),("proposal",.str id),("workspace",.str ws),("agent",.str agent),
+       ("base",.str base.trimAscii.toString),("evidence",.str reason),("files",.arr files.toArray)]
+  return 0
+
+end PrivateProposal
+
+open Mochi.Remote.Publication (Receipt writer agentWriter staged localPlan direct preflight)
+
+/-- The immutable inputs have been sampled. Drop the writer lock before
+checking, then re-read the store under a fresh lock for planning. -/
+private def localCheck (w : Mochi.Remote.Publication.Writer) : IO (Option Receipt) := do
+  if let .unknown := w then return none
+  if (← IO.getEnv "MOCHI_PUBLICATION_CHECKER").isNone then return none
+  if let some h ← heldLock.get then
+    unlockStore h
+    heldLock.set none
+    lockMarked.set none
+    storeBusy.set true
+  let receipt ← try
+    let st := Mochi.Impl.Fast.FState.loadB (← readArr objFile) (← readArr logFile)
+    preflight (0,0) w (st.map Mochi.Foot.StoreRd.ofState)
+  catch _ => pure none
+  unless ← waitLock do throw (IO.userError busyWrite)
+  return receipt
+
+private def admitLocal (w : Mochi.Remote.Publication.Writer) (receipt : Option Receipt)
+    (state : Thunk (Except String Mochi.Foot.StoreRd))
+    (p : Mochi.Remote.Plan) (tab : Option Mochi.Impl.Fast.TabI := none) : Mochi.Remote.Plan :=
+  if p.batch.isNone then p else
+  let p := staged w state.get p
+  localPlan w state.get receipt p {flat := tab}
+
 /-- The agent commands (C13): one process of the store protocol with `make` =
 `batchOf` of `Agent.runAR` (`runA` with a retry answered with its first
 reply's extra and refresh's sides; `runAR_batch`: the same batch) and no
@@ -1103,7 +1219,7 @@ directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads`
 (empty if absent) and the clock. ResolveSides checks transactional resolve
 admission and preserves refresh recovery bytes; its makeA_eq proves that the
 byte-array path and the list-byte fallback apply exactly the same policy. -/
-def agent (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) : IO UInt32 := do
+def agent (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) (joinReceipt : Option Receipt := none) : IO UInt32 := do
   let short := ConflictView.brief showAll cmd
   let cmd := if short then Mochi.Impl.Agent.ACmd.conflicts true else cmd
   let view := fun (r : Option Mochi.Crash.Batch × List Action × List ByteArray) =>
@@ -1125,6 +1241,7 @@ def agent (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) : IO UInt32 := do
     return c
   withModes do
   let inp' ← agentInput cmd
+  PrivateProposal.remember cmd (Thunk.mk fun _ => (Mochi.Remote.encodeReq (.agent cmd inp')).toByteArray)
   -- **The local source-text gate** (C31-R-textgate-scope). The box refuses a land or
   -- resolve whose Lean text carries a token `tools/no_sorry_text.py` forbids
   -- (`Remote.TextGate.refusalB`), before it plans anything; a local store got no such
@@ -1134,6 +1251,18 @@ def agent (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) : IO UInt32 := do
   -- refusal appends nothing, writes nothing and records no event.
   if let some acts ← Mochi.Shell.TextGate.checkBytes cmd inp'.files then
     return codeOf acts (← performAll acts)
+  let w := writer (.other (.agent cmd inp'))
+  let receipt ← match w with
+    | .edit _ => localCheck w
+    | _ => pure joinReceipt
+  let finish (st : Thunk (Except String Mochi.Impl.Fast.FState)) (pair : Option Mochi.Crash.Batch × List Action) :=
+    let p := Mochi.Remote.ResolveRefusalGuard.guard cmd ⟨pair.1, [], .acts pair.2⟩
+    let p := admitLocal w receipt (Thunk.mk fun _ => st.get.map Mochi.Foot.StoreRd.ofState) p
+    let p := Mochi.Remote.LandBase.move cmd (Mochi.Remote.ResolveReplyEffect.annotate cmd p)
+    let msgs := match p.reply with
+      | .acts as => as
+      | _ => p.localActs cmd
+    (p.batch, msgs, [])
   let checkedA (ob lb : ByteArray) :=
     if Mochi.Foot.RequiredMerge.publisher cmd || Mochi.Foot.RequiredMerge.legacyHead cmd inp'.base then
       match Mochi.Impl.Fast.FState.loadB ob lb with
@@ -1169,8 +1298,8 @@ def agent (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) : IO UInt32 := do
   -- same actions as `runARWU` on their bytes), so a clone is not materialised
   -- as 133 million cons cells before the command is answered
   runStoreA
-    (fun ob lb => let (b, m) := Mochi.Remote.LandBase.pair cmd (Mochi.Remote.ResolveReplyEffect.pair cmd (Mochi.Remote.ResolveRefusalGuard.pair cmd (checkedA ob lb))); (b, m, []))
-    (fun co cl => let (b, m) := Mochi.Remote.LandBase.pair cmd (Mochi.Remote.ResolveReplyEffect.pair cmd (Mochi.Remote.ResolveRefusalGuard.pair cmd (checked co cl))); (b, m, []))
+    (fun ob lb => finish (Thunk.mk fun _ => Mochi.Impl.Fast.FState.loadB ob lb) (checkedA ob lb))
+    (fun co cl => finish (Thunk.mk fun _ => Mochi.Impl.Fast.FState.load co cl) (checked co cl))
 
 /-! ## The local mapped reader (C27-R-client-ux item 1, second half)
 
@@ -1232,7 +1361,20 @@ def localLandProv : IO Bool := do
 is not clean (the protocol must recover first), its tables are not there and
 another process holds the lock, or the command writes while another process
 holds the lock -- and the caller runs `agent` as before. -/
-def agentMapped (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) : IO (Option UInt32) := do
+def agentMapped (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) (joinReceipt : Option Receipt := none) : IO (Option UInt32) := do
+  -- Sample an edit once. The store snapshot must follow the check and lock
+  -- reacquisition. Otherwise a worker can authorize a stale mapped plan.
+  let inp ← match cmd with
+    | .status ws _ => statusInputB ws
+    | .conflicts .. => pure {}
+    | _ => agentInputB cmd
+  PrivateProposal.remember cmd (Thunk.mk fun _ => Mochi.Remote.encodeAgentB cmd inp)
+  if let some acts ← Mochi.Shell.TextGate.check cmd inp.files then
+    return some (codeOf acts (← performAll acts))
+  let w := agentWriter cmd inp
+  let receipt ← match w with
+    | .edit _ => localCheck w
+    | _ => pure joinReceipt
   let busy ← storeBusy.get
   let some (ob, lb) ← cleanArrays | return none
   let some tables ← Mochi.Shell.FootRead.tables busy ob lb | return none
@@ -1284,14 +1426,6 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) : IO (Option UI
         Mochi.Shell.FootRead.textIndex tables
   let S := Mochi.Foot.clientSnapTexts tables tm (Thunk.mk fun _ => tables.objects.slice 0 tables.objects.size) lb
   let .ok D := S.rd | return none
-  -- the same inputs as the remote route; read once, before admission.
-  let inp ← match cmd with
-    | .status ws _ => statusInputB ws
-    | _ => agentInputB cmd
-  -- the same local text gate as the loaded path, on the byte arrays this one holds
-  -- (`refusalSetB_eq`: the same refusal, without rendering every file as a byte list)
-  if let some acts ← Mochi.Shell.TextGate.check cmd inp.files then
-    return some (codeOf acts (← performAll acts))
   if Mochi.Foot.RequiredMerge.publisher cmd || Mochi.Foot.RequiredMerge.legacyHead cmd inp.base.toList then
     let data := Mochi.Foot.ConflictsBound.prepared tables tm
     let fr := Mochi.Foot.cachedFrontier data.keys data.store.reads
@@ -1370,6 +1504,13 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) : IO (Option UI
       else Mochi.Foot.LocalRRSelected.plan data S.o lb prov inp.now (.agent cmd' inp)
     | none => Mochi.Foot.clientPlanTab tab false none inp.now (.agent cmd' inp) S
   let p := Mochi.Remote.ResolveRefusalGuard.guard cmd p
+  -- The cold planner uses a sparse reader. Reuse its indexed equivalent
+  -- for full images, or each line may decode its whole owning change.
+  -- LocalLandQueries.source_agrees supplies the same store contract.
+  let admission := Thunk.mk fun _ => match landData with
+    | some data => Except.ok data.source
+    | none => .ok (Mochi.Foot.LocalLandQueries.prepare tables tm).source
+  let p := admitLocal w receipt admission p tab
   let p := Mochi.Remote.ResolveReplyEffect.annotate cmd p
   let p := Mochi.Remote.LandBase.move cmd p
   let msgs := p.localActs cmd
@@ -1378,8 +1519,7 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) : IO (Option UI
     let ok ← performAll msgs
     return some (codeOf msgs ok)
   | some b =>
-    if busy then
-      unless ← waitLock do (← IO.getStderr).putStr busyWrite; return some 1
+    if busy then return none -- replan under lock on the loaded path
     return some (← runProc (fun _ _ => (some b, msgs, [])) (.serve ob.size lb.size)
       (some b, msgs, []) false)
 
@@ -2428,6 +2568,23 @@ def noteFromHead (cmd : Mochi.Impl.Agent.ACmd) : IO Unit := do
       try retryIntr (IO.FS.writeFile (fromHeadMark dir) "head\n") catch _ => pure ()
 
 
+/-- Refresh a head checkout before the walk. This is optimistic. The writer
+checks the actual base and the whole batch again at its serialized turn. -/
+private def composeLand (cmd : Mochi.Impl.Agent.ACmd) (tip : IO (Option Nat))
+    (refresh : String → IO Bool) : IO Unit := do
+  let .land ws .. := cmd | return
+  let dir := Mochi.Impl.Agent.wsDir ws
+  if ws.contains '/' || !(← pathExistsR (fromHeadMark dir)) then return
+  -- A protected checkout must reach admission with its original base.
+  -- Only an explicit refresh may replace it. The writer independently
+  -- checks the live store policy even when the client marker is absent.
+  if ← pathExistsR ((dir : System.FilePath) / "spec" / "pinned") then return
+  let some head ← tip | return
+  let base ← readOrEmpty (Mochi.Impl.Agent.baseFile dir)
+  let some n := Mochi.Remote.Publication.refreshBase base head | return
+  (← IO.getStderr).putStr s!"mochi: ws/{ws} is based on {n} and main is at {head}; refreshing before the land so the landed change's tree is head's plus your edits\n"
+  unless ← refresh ws do
+    (← IO.getStderr).putStr s!"mochi: the pre-land refresh did not finish. Sending ws/{ws} from its original base for admission.\n"
 def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := false)
     (adoptWorkspace : Bool := false) (projectOverride : Bool := false)
     (reuseWs : Option String := none) : IO UInt32 := do
@@ -2466,43 +2623,13 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
   let beforeModes ← match cmd with
     | .wsNew ws .. | .wsView ws _ | .refresh ws .. => readModes (Mochi.Impl.Agent.wsDir ws)
     | _ => pure ""
-  -- C31-R-stale-base-tree: a land from a base BEHIND head produces a forked change whose own
-  -- TREE carries the base's copies of paths the workspace never touched -- that tree is what the
-  -- statement gate reads, and it is what turned 2189 red over four theorems in three files the
-  -- workspace never opened. Main's head is never damaged (the auto-join merges both lanes), so
-  -- the fix is not about the head: it is that the landed change's tree must be head's tree plus
-  -- this workspace's own edits.
-  --
-  -- Refreshing first produces exactly that, measured: refresh keeps the workspace's edit, brings
-  -- the untouched paths from head, and the land then makes ONE change whose tree is correct, with
-  -- no fork and no join (recorded on the board item with the numbers).
-  --
-  -- Done HERE because this is the only place every remote agent command passes through, and done
-  -- CONDITIONALLY because refresh plans in 30-45 s on this fleet: a workspace already at head
-  -- pays one ~20 ms head read and nothing else. It must also run BEFORE `agentInputB` reads the
-  -- workspace, or the files sent would still be the stale ones.
-  if let .land lws _ _ _ _ := cmd then
-    -- No switch. A workspace checked out from head composes onto head, always;
-    -- `--base N` keeps its documented meaning and is left exactly as it was.
-    if !lws.contains '/' && (← pathExistsR (fromHeadMark (Mochi.Impl.Agent.wsDir lws))) then
-      let dir := Mochi.Impl.Agent.wsDir lws
-      let base0 ← readOrEmpty (Mochi.Impl.Agent.baseFile dir)
-      let baseN := ((String.fromUTF8? ⟨base0.toArray⟩).getD "").trimAscii.toString
-      if let some head ← headNumberOf url (← statusLimit none) then
-        -- Only a NUMBERED base can be compared; anything else is left exactly as it was.
-        if let some n := baseN.toNat? then
-          if n != head then
-            (← IO.getStderr).putStr s!"mochi: ws/{lws} is based on {n} and main is at {head}; refreshing before the land so the landed change's tree is head's plus your edits\n"
-            unless ← refreshForResolve url lws do
-              -- A genuine conflict on a path both lanes touched. Send the land anyway, as
-              -- before: no new refusals, and a conflicted landing is how the agent is handed
-              -- the conflict. (The local half had this wrong first and two fixtures caught it.)
-              (← IO.getStderr).putStr s!"mochi: the pre-land refresh did not finish, so ws/{lws} lands from its own base as before; settle it with mochi refresh and mochi resolve\n"
+  composeLand cmd (do headNumberOf url (← statusLimit none)) (refreshForResolve url)
   -- C31-G5: files as byte arrays and the request written into one buffer
   -- (`encodeAgentB_eq`: the bytes of `encodeReq (.agent cmd inp.toInput)`)
   let inp ← match cmd with
     | .status ws _ => statusInputB ws
     | _ => agentInputB cmd
+  PrivateProposal.remember cmd (Thunk.mk fun _ => Mochi.Remote.encodeAgentB cmd inp)
   if let (.land ws .., some t) := (cmd, headManifest) then
     if let .ok r := t.get then noteStaleCopies url ws inp r
   -- C31-R-wsnew-delta: the input is read first -- a fresh checkout sends an
@@ -3593,6 +3720,9 @@ def run (args : List String) : IO UInt32 := do
     unless ← pathExistsR mochiDir do
       if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd showAll adoptWorkspace projectOverride
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`, or give --remote URL for a remote store)\n"; return 1
+    let joinReceipt ← if Mochi.Foot.RequiredMerge.publisher cmd then
+        localCheck (.join (← joinedEvidence))
+      else pure none
     -- Serialize the registry sample with the checkout's event append. A lock-free
     -- preflight would allow two clients to acquire the same workspace ID.
     if let .wsNew .. := cmd then
@@ -3605,7 +3735,9 @@ def run (args : List String) : IO UInt32 := do
     let beforeModes ← match cmd with
       | .wsNew ws .. | .wsView ws _ | .refresh ws .. => readModes (Mochi.Impl.Agent.wsDir ws)
       | _ => pure ""
-    let code ← match ← (if useMapped then agentMapped cmd showAll else pure none) with
+    composeLand cmd localHeadNumber fun ws => do
+      return (← agent (.refresh ws false) false joinReceipt) == 0
+    let code ← match ← (if useMapped then agentMapped cmd showAll joinReceipt else pure none) with
       | some c => do
         if c == 0 then
           match cmd with
@@ -3613,40 +3745,7 @@ def run (args : List String) : IO UInt32 := do
             applyModes (Mochi.Impl.Agent.wsDir ws) beforeModes
           | _ => pure ()
         pure c
-      | none => do
-        -- C31-R-stale-base-tree, the local half. The remote path composes this in
-        -- `remoteAgent`; without it here the local land keeps the old behaviour, which is the
-        -- second path this item exists to remove. Eight regression scripts land on a local
-        -- store, so the path is needed and cannot simply be deleted.
-        --
-        -- The refresh runs as its own `agent` call BEFORE the land, not nested inside it and
-        -- not as a spawned process. Both of those were tried: a nested `mochi refresh` exits 1
-        -- with "the store is locked by another process", because the outer land already holds
-        -- the store lock. Two sequential calls each take and release it.
-        --
-        -- Conditional on the same ground as the remote half, so a workspace already at head
-        -- pays only the head read. No switch: see the remote half above.
-        let mut pre : UInt32 := 0
-        if let .land lws _ _ _ _ := cmd then
-          if !lws.contains '/' && (← pathExistsR (fromHeadMark (Mochi.Impl.Agent.wsDir lws))) then
-            let base0 ← readOrEmpty (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir lws))
-            let baseN := ((String.fromUTF8? ⟨base0.toArray⟩).getD "").trimAscii.toString
-            if let some head ← localHeadNumber then
-              if let some n := baseN.toNat? then
-                if n != head then
-                  (← IO.getStderr).putStr s!"mochi: ws/{lws} is based on {n} and main is at {head}; refreshing before the land so the landed change's tree is head's plus your edits\n"
-                  pre ← agent (.refresh lws false)
-                  if pre != 0 then
-                    -- The refresh could not finish, which means a GENUINE conflict on a path
-                    -- both lanes touched. Fall through to the land exactly as before rather
-                    -- than refuse: the contract adds no new refusals, and a conflicted landing
-                    -- is how an agent is handed the conflict to resolve. Two regression
-                    -- fixtures depend on that (status_basis_negative_memo and
-                    -- status_basis_unobtainable both need an OPEN conflict to exist), and
-                    -- refusing here broke both -- which is how this was caught.
-                    (← IO.getStderr).putStr s!"mochi: the pre-land refresh did not finish, so ws/{lws} lands from its own base as before; settle it with mochi refresh and mochi resolve\n"
-        let _ := pre
-        agent cmd showAll
+      | none => agent cmd showAll joinReceipt
     -- C31-R-stale-base-tree: a checkout asked for at HEAD is remembered, so a later land
     -- composes onto head instead of recording a fork.
     if code == 0 then noteFromHead cmd
@@ -3691,6 +3790,18 @@ def run (args : List String) : IO UInt32 := do
     | _ => pure []
   let ck ← readArr (inStore Mochi.Crash.headF)
   let evidence ← joinedEvidence
+  let w := direct cmd evidence
+  let receipt ← localCheck w
+  let guardCore (st : Thunk (Except String Mochi.Impl.Fast.FState)) (b : Option Mochi.Crash.Batch)
+      (msgs : List Action) (hs : List ByteArray) :=
+    match b with
+    | some batch =>
+      if Mochi.Foot.RequiredMerge.corePublisher cmd then
+        Mochi.Remote.Publication.dispatch w (st.get.map Mochi.Foot.StoreRd.ofState) batch (0,0) receipt
+          (fun r => (none, (⟨none,[],r⟩ : Mochi.Remote.Plan).localActs (.conflicts false), []))
+          (fun actual => (some actual,msgs,hs))
+      else (b,msgs,hs)
+    | none => (b,msgs,hs)
   let make : Bytes → Bytes → Option Mochi.Crash.Batch × List Action × List ByteArray := fun co cl =>
     match cmd with
     | .init => (none, [say "initialised .mochi\n"], [])
@@ -3707,7 +3818,7 @@ def run (args : List String) : IO UInt32 := do
       let plain := acts.filterMap fun a => match a with | .act x => some x | _ => none
       let hs := acts.filterMap fun a => match a with | .writeHead b => some b | _ => none
       let (b, msgs) := Mochi.Crash.batchOf plain
-      return (b, msgs, hs)
+      return guardCore (Thunk.mk fun _ => Mochi.Impl.Fast.FState.load co cl) b msgs hs
   -- the same, with the two files as byte arrays (`runCA_eq`): `mochi log` and
   -- `mochi show` on a clone no longer build a list of its objects file
   let makeA : ByteArray → ByteArray → Option Mochi.Crash.Batch × List Action × List ByteArray :=
@@ -3726,7 +3837,7 @@ def run (args : List String) : IO UInt32 := do
       let plain := acts.filterMap fun a => match a with | .act x => some x | _ => none
       let hs := acts.filterMap fun a => match a with | .writeHead b => some b | _ => none
       let (b, msgs) := Mochi.Crash.batchOf plain
-      return (b, msgs, hs)
+      return guardCore (Thunk.mk fun _ => Mochi.Impl.Fast.FState.loadB ob lb) b msgs hs
   let code ← runStoreA makeA make
   -- THE SNAPSHOT'S MODES (C27-R-snapshot-drops-exe-bit). `mochi snapshot DIR` reads the
   -- directory through `walk`, whose files are paths and BYTES -- there is nowhere in them
@@ -4010,14 +4121,36 @@ private def checkRelease : IO UInt32 := do
   | .error _ => return 1
 
 def main (args : List String) : IO UInt32 := do
+  if let "proposal" :: rest := args then
+    try
+      match rest with
+      | ["show",id] => return ← PrivateProposal.showOne id none
+      | ["file",id,path] => return ← PrivateProposal.showOne id (some path)
+      | _ => IO.eprintln "usage: mochi proposal show ID | proposal file ID PATH"; return 1
+    catch e => IO.eprintln e.toString; return 1
   if args == ["--check-release"] then
     try return ← checkRelease catch _ => return 1
   if let some ws := Mochi.Shell.Help.asked args then return ← Mochi.Shell.Help.answer ws
   -- A filter over one reply on stdin, before telemetry and store locking.
   if let "next" :: rest := args then return ← Mochi.Shell.NextAction.main rest
   let start ← IO.monoMsNow
-  let code ← if (← IO.getEnv "MOCHI_TELEMETRY") == some "0" then cliMain args
-    else observeCli (cliMain args)
+  let command := cliMain args
+  let code ← if args.contains "land" || args.contains "resolve" then
+      PrivateProposal.capture (observeCli command)
+    else if (← IO.getEnv "MOCHI_TELEMETRY") == some "0" then command
+    else observeCli command
+  if (code == 1 || code == 4 || code == 5 || code == 6) && (← rerun.get).isNone then
+    if let some req ← PrivateProposal.pending.get then
+      let detail ← PrivateProposal.evidence.get
+      let message ← if detail.isEmpty then failureLine.get else pure detail
+      let reason := if message.isEmpty then s!"command exited {code}, no acknowledgement"
+        else if code == 5 then s!"outcome unknown, check main before retrying. {message}"
+        else message
+      try
+        let id ← PrivateProposal.save req.get reason
+        IO.eprintln s!"private proposal {id}  (mochi proposal show {id})"
+      catch e =>
+        IO.eprintln s!"private proposal NOT saved, keep this workspace: {e}"
   try
     if (← rerun.get).isNone then reportTiming args ((← IO.monoMsNow) - start) code
   catch _ => pure ()

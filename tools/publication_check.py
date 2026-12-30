@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""LeanFacts adapter for a trusted, isolated build environment.
+
+Run only on trusted sources or inside a separately provisioned worker sandbox.
+Lake evaluates code from the submitted tree. This process is not a sandbox.
+"""
+import hashlib
+import shutil
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def unpack(stream, dst):
+    dst.mkdir()
+    count = int(stream.readline())
+    if count < 0:
+        raise ValueError("invalid file count")
+    for _ in range(count):
+        parts, kind, size = json.loads(stream.readline())
+        if (not isinstance(parts, list) or len(parts) < 2 or parts[0] != "spec"
+            or any(not isinstance(x, str) or x in ("", ".", "..", ".lake", ".mochi")
+                   or "/" in x or "\x00" in x for x in parts)
+            or kind not in ("file", "exe") or type(size) is not int or size < 0):
+            raise ValueError("invalid build input")
+        path = dst.joinpath(*parts[1:])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data = stream.read(size)
+        if len(data) != size:
+            raise ValueError("short build input")
+        with path.open("xb") as f:
+            f.write(data)
+        path.chmod(0o700 if kind == "exe" else 0o600)
+
+
+def hashfile(p):
+    with p.open('rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+
+
+def manifest(path, skip_build=False):
+    entries = {}
+    def failed(error):
+        raise error
+    for base, dirs, files in os.walk(path, onerror=failed):
+        if skip_build and Path(base) == path:
+            dirs[:] = [n for n in dirs if n not in ('.lake', '.mochi')]
+        for n in dirs + files:
+            if (Path(base)/n).is_symlink():
+                raise ValueError("linked checker input")
+        for n in files:
+            p = Path(base)/n
+            if not p.is_file():
+                raise ValueError("non-regular checker input")
+            entries[str(p.relative_to(path))] = [hashfile(p), bool(p.stat().st_mode & 0o111)]
+    return entries
+
+
+def build(path):
+    mods = ['Mochi'] + sorted('.'.join(p.relative_to(path).with_suffix('').parts)
+                              for p in (path/'Mochi').rglob('*.lean'))
+    subprocess.run(['lake','build',*mods], cwd=path, check=True, stdout=sys.stderr)
+
+
+def prime(src, dest, facts):
+    """Offline, operator-only. Never promote candidate inputs after a check."""
+    if dest.exists() or dest.is_relative_to(src):
+        raise ValueError('prime into a fresh directory outside the source')
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
+        stage = Path(temp)/'cache'
+        stage.mkdir(mode=0o700)
+        pkg = stage/'spec'
+        shutil.copytree(src, pkg, ignore=shutil.ignore_patterns('.mochi','.lake'))
+        if manifest(src, True) != manifest(pkg):
+            raise ValueError('source changed during prime')
+        # An old build directory can contain imports absent from the trusted tree.
+        build(pkg)
+        subprocess.run([facts,'tree-parts',pkg,'Mochi',stage/'baseline','-'],check=True)
+        metadata = dict(tool=hashfile(facts), source=manifest(pkg,True), files=manifest(stage))
+        (stage/'seal.json').write_text(json.dumps(metadata,sort_keys=True))
+        stage.rename(dest)
+
+
+def verify(seed, facts):
+    if not seed.is_absolute() or seed.is_symlink() or seed.stat().st_mode & 0o077 or seed.stat().st_uid != os.getuid():
+        raise ValueError('private operator seed required')
+    meta = json.loads((seed/'seal.json').read_text())
+    files = manifest(seed)
+    del files['seal.json']
+    if meta['tool'] != hashfile(facts) or meta['files'] != files or meta['source'] != manifest(seed/'spec',True):
+        raise ValueError('invalid checker seed')
+    return meta['source']
+
+
+def incremental(pkg, seed, reference, facts):
+    source = manifest(pkg)
+    if source == reference:
+        return seed/'baseline'
+    # Reuse only from the operator snapshot. Deletions cannot leave stale
+    # artifacts. A package or toolchain change requires an independent build.
+    config = ('lakefile.lean','lakefile.toml','lean-toolchain','lake-manifest.json')
+    if (all(source.get(k)==reference.get(k) for k in config)
+        and all(k in source for k in reference if k.endswith('.lean'))):
+        shutil.copytree(seed/'spec/.lake/build',pkg/'.lake/build')
+    build(pkg)
+    out = pkg.parent/(pkg.name+'.nodes')
+    subprocess.run([facts,'tree-parts',pkg,'Mochi',out,seed],check=True)
+    return out
+
+
+def main():
+    root = Path(os.environ["MOCHI_CHECKER_ROOT"]).resolve()
+    facts = root / "spec/.lake/build/bin/leanfacts"
+    if len(sys.argv)==4 and sys.argv[1]=='--prime':
+        prime(Path(sys.argv[2]).resolve(),Path(sys.argv[3]).resolve(),facts)
+        return
+    with tempfile.TemporaryDirectory(prefix="mochi-check-") as tmp:
+        old, new = (Path(tmp) / s for s in ("old", "new"))
+        with Path(sys.argv[1]).open("rb") as stream:
+            unpack(stream, old)
+            unpack(stream, new)
+            if stream.read(1):
+                raise ValueError("unexpected trailing bytes")
+        if not (new / "pinned").is_file():
+            raise ValueError("missing policy")
+        if name := os.environ.get("MOCHI_PUBLICATION_SEED"):
+            seed = Path(name)
+            reference = verify(seed,facts)
+            a,b = [incremental(x,seed,reference,facts) for x in (old,new)]
+            cmd = [facts,'tree-check',a,b,new/'pinned']
+        else:
+            cmd = ["bash",root/'tools/spec_statements.sh',old,new,facts]
+        verdict = subprocess.run(cmd,cwd=root,stdout=subprocess.PIPE)
+        result = json.loads(verdict.stdout)
+        if (verdict.returncode or result.get("ok") is not True or result.get("meaning_exact") is not True
+            or any(result.get(k) != [] for k in ("statements_changed", "spec_defs_changed",
+                                                   "approved_changed", "meaning_changed","meaning_approved"))):
+            raise ValueError("statement or meaning changed")
+    print("mochi publication checked 1")
+
+
+if __name__ == "__main__":
+    main()

@@ -40,6 +40,9 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
     store.mkdir(); client.mkdir()
     env = {k: v for k, v in os.environ.items() if not k.startswith(('MOCHI_', 'MOCHID_'))}
     env.update(MOCHI_AUTO_UPGRADE='0', MOCHI_CAS='0', MOCHI_DISK_FLOOR='1G', LEAN_NUM_THREADS='6')
+    env.update(MOCHI_CHECKER_ROOT=str(D.parents[2]), MOCHI_PROPOSALS=str(root / 'private'),
+               MOCHI_PUBLICATION_CHECKER=str(D.parents[1] / 'publication_check.py'),
+               MOCHI_PUBLICATION_TIMEOUT_MS='60000')
     def run(args, cwd=store, remote=False):
         p = subprocess.run([str(B / 'mochi'), *args, *(['--remote', url, '--json'] if remote else [])],
                            cwd=cwd, env=env, capture_output=True, text=True, timeout=120)
@@ -94,31 +97,24 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
         assert v['ok'] is ok, v
         return v
     def workspace(n):
-        changes = run(['log'], client, True)['changes']
-        graph = {c['id']: c['deps'] for c in changes}
-        main = {c['id'] for c in changes if c['landed']}
-        covered, todo = set(), [d for i in main for d in graph[i]]
-        while todo:
-            i = todo.pop()
-            if i not in covered:
-                covered.add(i); todo.extend(graph.get(i, []))
-        heads = sorted(main - covered)
-        if len(heads) == 1:
-            run(['workspace', 'new', n, '--base', str(heads[0])], client, True)
-        else:
-            # P5's mandatory raw-merge admission also applies to this fixture.
-            # The immutable initial source is the independently checked baseline;
-            # the driver additionally checks every current parent before merging.
-            p = subprocess.run([sys.executable, str(D.parents[1] / 'checked_merge.py'),
-                                str(spec), n, '--remote', url, '--command', 'new',
-                                '--baseline-change', str(initial['at']),
-                                '--mochi', str(B / 'mochi'), '--leanfacts', str(B / 'leanfacts'),
-                                '--out', str(root / ('checked-' + n + '.json'))],
-                               cwd=client, env=env, capture_output=True, text=True, timeout=180)
-            assert p.returncode == 0, (p.returncode, p.stdout, p.stderr)
+        run(['workspace', 'new', n, '--base', 'head'], client, True)
         return client / 'ws' / n
     def land(n):
         return run(['land', '--agent', n, '--intent', 'statement fixture', n], client, True)
+    def refused(n, path):
+        def state():
+            return [(store / '.mochi' / f).read_bytes() for f in ('objects', 'log')]
+        before = state()
+        p = subprocess.run([B / 'mochi', 'land', '--agent', n, '--intent', 'refusal', n,
+                            '--remote', url, '--json'], cwd=client, env=env, capture_output=True,
+                           text=True, timeout=100)
+        assert p.returncode == 1 and state() == before, (p.returncode, p.stdout, p.stderr)
+        key = p.stderr.split('private proposal ', 1)[1].split()[0]
+        info = json.loads(run(['proposal', 'show', key], client))
+        assert info['agent'] == n and 'refused' in info['evidence'], info
+        body = run(['proposal', 'file', key, path], client)
+        assert body == (client / 'ws' / n / path).read_text()
+        return body
     with (root / 'daemon.log').open('w') as log:
         daemon = subprocess.Popen([str(B / 'mochid'), 'serve', '--hot', '--port', str(port),
                                    '--token-file', str(token)], cwd=store, env=env,
@@ -138,37 +134,35 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
             left, right = workspace('left'), workspace('right')
             (left / 'spec/Mochi/Left.lean').write_text(original + 'theorem addedLeft : True := True.intro\n')
             (right / 'spec/Mochi/Right.lean').write_text('theorem addedRight : True := True.intro\n')
-            land('left'); land('right')
-            fork = check(True)
-            completed = [r for r in json.loads(public.read_text()) if not r.get('checking')][-2:]
-            assert all(r['ok'] and r['numbered_only'] and r['heads'] == [r['at']]
-                       and r['checked_at'] == r['at'] and r['from'] == initial['at'] for r in completed), completed
-            assert {tuple(r['theorems_added']) for r in completed} == {('addedLeft',), ('addedRight',)}, completed
-            assert json.loads((root / 'checks/green.json').read_text())['at'] == initial['at']
-            bad = workspace('bad')  # The actual joined-tree driver publishes this merge.
+            land('left')
+            saved = refused('right', 'spec/Mochi/Right.lean')
+            first = check(True)
+            assert first['theorems_added'] == ['addedLeft'] and first['from'] == initial['at'], first
+            fresh = workspace('fresh')
+            (fresh / 'spec/Mochi/Right.lean').write_text(saved)
+            land('fresh')
             merged = check(True)
-            assert merged['heads'] == [merged['at']] and not merged['numbered_only'], merged
-            assert set(merged['theorems_added']) == {'addedLeft', 'addedRight'}, merged
-            good_text = (bad / 'spec/Mochi/Left.lean').read_text()
-            (bad / 'spec/Mochi/Left.lean').write_text(good_text.replace('(1 : Nat) = 1', '(2 : Nat) = 2'))
-            land('bad')
-            for _ in range(2):
-                red = check(False)
-                assert red['from'] == merged['at'] and red.get('statements_changed') == ['keep'], red
+            assert merged['heads'] == [merged['at']] and merged['theorems_added'] == ['addedRight'], merged
+            bad = workspace('bad')
+            path = 'spec/Mochi/Left.lean'
+            good_text = (bad / path).read_text()
+            altered = good_text.replace('(1 : Nat) = 1', '(2 : Nat) = 2')
+            (bad / path).write_text(altered)
+            refused('bad', path)
+            approval = workspace('approval')
+            assert (approval / path).read_text() == good_text
+            (approval / path).write_text(altered)
+            (approval / 'spec/pinned').write_text('approve keep\n')
+            refused('approval', path)
+            assert json.loads((root / 'checks/green.json').read_text())['at'] == merged['at']
             restore = workspace('restore')
-            (restore / 'spec/Mochi/Left.lean').write_text(good_text)
+            assert (restore / path).read_text() == good_text
+            (restore / path).write_text(good_text + 'theorem recovered : True := True.intro\n')
             land('restore')
             fixed = check(True)
-            assert fixed['from'] == merged['at'] and fixed['at'] > red['at'], fixed
-            approval = workspace('approval')
-            (approval / 'spec/Mochi/Left.lean').write_text(good_text.replace('(1 : Nat) = 1', '(2 : Nat) = 2'))
-            (approval / 'spec/pinned').write_text('approve keep\n')
-            land('approval')
-            approved = check(True)
-            assert approved['from'] == fixed['at'] and approved['approved_changed'] == ['keep'], approved
-            print(json.dumps(dict(private_only=True, real_cli_daemon_leanfacts=True,
-                                  initial=initial['at'], concurrent=merged['at'],
-                                  red=red['at'], restored=fixed['at'], approved=approved['at'], mismatches=0)))
+            assert fixed['from'] == merged['at'] and fixed['at'] == merged['at'] + 1, fixed
+            assert fixed['theorems_added'] == ['recovered'], fixed
+            print('PASS: private stale, red and self-approved edits. Clean retry advances green.')
         finally:
             daemon.terminate()
             try:

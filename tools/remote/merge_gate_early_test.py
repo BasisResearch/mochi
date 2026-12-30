@@ -10,12 +10,8 @@ that cannot refresh cannot resolve anything either, so that is three minutes to 
 go away. On a clone of production the same refusal measured 40,472 ms before the gate moved
 and 2,057 ms after it.
 
-THE SHAPE, built here from scratch:
-
-  change 1    a base with some files, including spec/pinned (the gate only applies to a
-              pinned Lean tree -- without that marker there is nothing to check)
-  workspace a and workspace b, both cut at change 1
-  a lands, b lands from the SAME base            -- main now has two heads
+Build a legacy fork before enabling pins. Once protected, a stale edit
+must stay private and the legacy join still requires evidence.
 
 A `refresh` of either must now be refused, and refused WITHOUT planning: the journal must
 show `merge gate REFUSED before planning` and the request must end `outcome=refused:merge`.
@@ -77,9 +73,8 @@ def main():
         (src / 'spec').mkdir(parents=True)
         for i in range(12):
             (src / f'f{i:02d}.txt').write_text(f'line {i}\n')
-        # The marker the gate keys on. Without it `pinnedAt` is false and nothing is
-        # required, which would make the whole case vacuous.
-        (src / 'spec/pinned').write_text('Mochi.someStatement\n')
+        (src / 'spec/keep').touch()
+        env['MOCHI_PROPOSALS'] = str(work / 'private')
         subprocess.run([M, 'snapshot', '--agent', 'gate', '--intent', 'the base', str(src)],
                        cwd=store, env=env, check=True, capture_output=True)
 
@@ -116,6 +111,14 @@ def main():
             (client / 'ws/b/f02.txt').write_text('line 2\nB\n')
             run(['land', '--agent', 'gate', '--intent', 'fork A', 'a', '--remote', url], client)
             run(['land', '--agent', 'gate', '--intent', 'fork B', 'b', '--remote', url], client)
+
+            run(['workspace', 'new', 'policy', '--base', '2', '--remote', url], client)
+            (client / 'ws/policy/spec/pinned').write_text('Mochi.someStatement\n')
+            run(['land', '--intent', 'activate pins', 'policy', '--remote', url], client)
+            old = [(store / '.mochi' / n).read_bytes() for n in ('objects', 'log')]
+            code, out = run(['land', '--intent', 'stale', 'solo', '--remote', url], client, check=False)
+            assert code == 1 and 'private proposal ' in out, (code, out)
+            assert old == [(store / '.mochi' / n).read_bytes() for n in ('objects', 'log')]
 
             before = logpath.read_text().count('mochid: attempt')
             started = time.monotonic()

@@ -1,3 +1,4 @@
+import Mochi.Remote.PublicationIO
 import Mochi.Shell.Build
 import Mochi.Foot.CheckoutDelta
 import Mochi.Shell.CoordIO
@@ -229,15 +230,28 @@ def send (b : Bytes) : IO Unit := do
   out.write b.toByteArray
   out.flush
 
+open Mochi.Remote.Publication (Receipt preflight writer stage staged dispatch)
+
 /-- Interpret the process machine: system calls with `sys`; a delivery
 performs the plan's server messages and sends the response; a failure sends
 its response. -/
 partial def interp (mk : Bytes → Bytes → Plan) (rt : Http.Route) (s : PState)
-    (render : Resp → Bytes := Http.render rt) : IO UInt32 :=
+    (render : Resp → Bytes := Http.render rt) (request : Option ReqB := none)
+    (receipt : Option Receipt := none)
+    (recovered : Option (Thunk (Except String Mochi.Foot.StoreRd)) := none) : IO UInt32 :=
   match pNext mk s with
-    | .call x k => do interp mk rt (k (← sys x)) render
-    | .emit _ k => interp mk rt k render
-    | .recv _ k => interp mk rt k render
+    | .call x k => do interp mk rt (k (← sys x)) render request receipt recovered
+    | .emit (.recovered o l) k =>
+      let store := Thunk.mk fun _ =>
+        (Mochi.Impl.Fast.FState.load (frames o) (frames l)).map Mochi.Foot.StoreRd.ofState
+      interp mk rt k render request receipt (some store)
+    | .emit _ k => interp mk rt k render request receipt recovered
+    | .recv b k => do
+      let some req := request | return 1
+      let some store := recovered | return 1
+      dispatch (writer req) store.get b (0,0) receipt
+        (fun r => do send (render r); return 1)
+        (fun _ => interp mk rt k render request receipt none)
     | .deliver p k => do
       discard <| performAll p.server
       send (render p.reply)
@@ -295,7 +309,13 @@ def oneShot : IO UInt32 := do
         return 1
       unless ← (mochiDir : System.FilePath).isDir do
         send (Http.render rt (.fail "the server has no store\n")); return 1
-      let lock ← lockStore
+      -- Speculation before locking. Recovery and admission recheck the result.
+      let receipt ← if (← IO.getEnv "MOCHI_PUBLICATION_CHECKER").isSome then do
+          let st := Mochi.Impl.Fast.FState.loadB (← readArr objFile) (← readArr logFile)
+          preflight (0,0) (writer (.other req)) (st.map Mochi.Foot.StoreRd.ofState)
+        else pure none
+      let some lock ← lockStore | send (Http.render rt (.fail "store busy\n")); return 1
+      let lock := some lock
       if let .agent cmd _ := req then
         if let some acts ← Mochi.Shell.WsNewGuard.check
             (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) cmd then
@@ -334,6 +354,8 @@ def oneShot : IO UInt32 := do
           (Mochi.Remote.RepairGate.guardLazy (Mochi.Remote.TreeGate.checkedReq r)
             (Mochi.Remote.RepairGate.baseReq r) state (planR now ck r co cl))
         let p := Mochi.Remote.ResolveRefusalGuard.guardReq r p
+        let p := if p.batch.isSome then staged (writer (.other req))
+          (state.get.map Mochi.Foot.StoreRd.ofState) p else p
         let p := Mochi.Remote.ResolveReplyEffect.forReq r p
         let p := Mochi.Remote.LandBase.forReq r p
         match r with
@@ -344,7 +366,7 @@ def oneShot : IO UInt32 := do
                 (Mochi.Foot.RequiredMerge.stateRefusal st cmd inp.base inp.wsFacts.toByteArray) p
             | .error _ => p
           else p
-        | _ => p) rt pInit
+        | _ => p) rt pInit (request := some (.other req)) (receipt := receipt)
       if let some l := lock then unlockStore l
       return code
 
@@ -560,6 +582,7 @@ structure Job where
   `HotRefresh.remaining limit job.adm`, measured against the ORIGINAL admission, so a
   requeued job's remaining time only shrinks and it cannot cycle. -/
   offLanePrior : Option (Nat × Nat) := none
+  receipt : Option Receipt := none
 
 /-- A request in flight, for its journal line (C27): its kind, when it started
 (monotonic ms), resident memory then and the most seen since (bytes, sampled
@@ -2276,7 +2299,15 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
   match act with
   | .call x k => worker d (k (← sys x)) cur pend
   | .emit _ k => worker d k cur pend
-  | .recv _ k => worker d k cur pend
+  | .recv b k =>
+    let (.wal ctl (some S) _ _) := s | throw (IO.userError "missing commit snapshot")
+    let some job := cur | throw (IO.userError "missing commit request")
+    dispatch (writer job.reqB) (S.st.map Mochi.Foot.StoreRd.ofState) b (job.journalTicket.2,0) job.receipt
+      (fun r => do
+        job.noteRefusal "publication"
+        job.answer.resolve (renderB job.rt r)
+        worker d (.wal ctl (some S) none false) none pend)
+      (fun _ => worker d k cur pend)
   | .wait k =>
     -- C27-R-writelane: FIFO, unless the head is still planning and a later
     -- candidate appends nothing (`nextJob`).
@@ -2426,6 +2457,9 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
       worker d s none pend
     | .plan _ req p =>
       let p := Mochi.Remote.ResolveRefusalGuard.guardB req p
+      let p := match planSnapT s,p.batch with
+        | some S,some _ => staged (writer job.reqB) (S.st.map Mochi.Foot.StoreRd.ofState) p
+        | _,_ => p
       let p := Mochi.Remote.ResolveReplyEffect.forB req p
       let p := Mochi.Remote.LandBase.forB req p
       if tookMs > d.L.landHardMs then
@@ -3203,7 +3237,7 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
             Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target, ← IO.mkRef none, checkedHead,
             ← IO.mkRef none, Mochi.Coord.targetToken h.target, (0,rid), ← IO.mkRef false, none, none, none, none, none,
             -- offLanePrior: not yet re-planned off the lane (SPEED/writer-dispatch)
-            none⟩
+            none, none⟩
           -- C27-R-readlane: a request that writes nothing commutes with the commit
           -- order (`ReadLane.readOnly_outside_commit`), so it is answered from the
           -- bundle it pinned and never takes a ticket. This is what stops a
@@ -3905,6 +3939,7 @@ structure FootPublication where
   TabIFor, and advanceFlatRd_eq/ok moves it by the canonical loaded step. -/
   flat : Option Mochi.Impl.Fast.TabI
   saved : Option Mochi.Foot.FlatBootReuse.SavedRows
+  rendered : Mochi.Remote.Publication.Rendered
 
 /-- Once publication is pinned, the bootstrap fallback cannot affect the table
 selected by any request or subsequent publication. -/
@@ -4842,7 +4877,20 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let elapsed := (← IO.monoMsNow) - start
     workerFoot d f F (k ret) cur (walMs + elapsed)
   | .emit _ k => workerFoot d f F k cur walMs
-  | .recv _ k => workerFoot d f F k cur walMs
+  | .recv b k =>
+    let (.wal ctl (some S) _ _) := s | throw (IO.userError "missing commit snapshot")
+    let some job := cur | throw (IO.userError "missing commit request")
+    let some pub ← f.pub.get | throw (IO.userError "missing writer publication")
+    let admit ← IO.monoMsNow
+    dispatch (writer job.reqB) S.rd b (job.journalTicket.2,pub.gen) job.receipt
+      (fun r => do
+        job.noteRefusal "publication"
+        job.answer.resolve (renderB job.rt r)
+        workerFoot d f F (.wal ctl (some S) none false) none)
+      (fun _ => do
+        let elapsed := (← IO.monoMsNow) - admit
+        job.phase.modify fun s => s ++ s!" admission_ms={elapsed}"
+        workerFoot d f F k cur walMs) ⟨pub.flat,f.packed,pub.rendered⟩
   | .wait _ =>
     let planHere current S rows (job : Job) (turn start : Nat) : IO (Except String FootCandidate) := do
       journalStage d "plan"
@@ -4984,6 +5032,9 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
       workerFoot d f F s none
     | .ok (.plan req p) =>
       let p := Mochi.Remote.ResolveRefusalGuard.packedB req p
+      let some current := Mochi.Remote.DaemonReplyB.planSnap s |
+        throw (IO.userError "missing planning snapshot")
+      let p := stage (writer job.reqB) current.rd p {cells := f.packed}
       let p := Mochi.Remote.ResolveReplyEffect.packedB req p
       let p := Mochi.Remote.LandBase.packedB req p
       journalStage d "commit"
@@ -4999,7 +5050,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
       | .error _ => pure previous
     let saved ← f.saved.get
     let gen ← d.nextGen.modifyGet fun n => (n,n+1)
-    let P : FootPublication := ⟨gen,S,rows,flat,saved⟩
+    let P : FootPublication := ⟨gen,S,rows,flat,saved,Mochi.Remote.Publication.renderIndex S.rd flat⟩
     f.pub.set (some P)
     startConfItems d f P
     workerFoot d f F k cur
@@ -5019,7 +5070,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
           | .error _ => pure previous
         let saved ← f.saved.get
         let gen ← d.nextGen.modifyGet fun n => (n,n+1)
-        let P : FootPublication := ⟨gen,S,rows,flat,saved⟩
+        let P : FootPublication := ⟨gen,S,rows,flat,saved,Mochi.Remote.Publication.renderIndex S.rd flat⟩
         f.pub.set (some P)
         startConfItems d f P
         pure flags
@@ -5222,7 +5273,7 @@ def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false)
     ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty,
     adoptWorkspace, ← IO.mkRef none, checkedHead, ← IO.mkRef none, lease, (0,rid), ← IO.mkRef false, none, none, none, none, clientRows,
     -- offLanePrior: not yet re-planned off the lane (SPEED/writer-dispatch)
-    none⟩
+    none, none⟩
 
 
 -- C31-R-merge-gate-early: a request that will be refused for want of a clean
@@ -5938,6 +5989,10 @@ refusing this base at once from now on (C31-R-status-nonhead-base (c))"
                     endReq d rid h.target "answered"
                     return
             let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) checkedHead (Mochi.Coord.targetToken h.target) rid (autoOf h) held
+            let checkStart ← IO.monoMsNow
+            let receipt ← preflight (rid,P.gen) (writer reqB) P.snapshot.rd ⟨P.flat,f.packed,P.rendered⟩
+            logD s!"publication id={rid} preflight_ms={(← IO.monoMsNow) - checkStart}"
+            let job := { job with receipt }
             -- A watchdog may resolve the promise while a parent-side
             -- preparation is still running. Keep admission until retirement.
             if MappedWriter.offLane reqB || planAhead d reqB || readOnlyCmd job.req then
