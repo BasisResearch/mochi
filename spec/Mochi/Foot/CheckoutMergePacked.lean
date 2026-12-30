@@ -113,7 +113,7 @@ theorem current_ws (flat compact tab cache prov rows now) (S : RdMachine.SnapF) 
       EverydayPlan.plan tab cache prov rows now (.agent (.wsNew n none j) inp) S := by
   cases flat <;> cases compact <;>
     simp only [current, Bool.false_and, Bool.true_and, Bool.false_eq_true, ite_false, ite_true,
-      MappedLand.prepared, MappedLand.ready, MappedLand.plan, MappedLand.stale, hr, MappedRefreshQueries.plan, MappedRefreshQueries.reference,
+      MappedLand.prepared, MappedLand.ready, MappedLand.plan, MappedLand.numberedBase, hr, MappedRefreshQueries.plan, MappedRefreshQueries.reference,
       AttemptMemo.refresh, RefreshRetreat.plan, RefreshTree.plan, EverydayIndexed.plan, EverydayPlan.plan,
       guarded_ws]
   all_goals exact guarded_ws _ _ _ _ _

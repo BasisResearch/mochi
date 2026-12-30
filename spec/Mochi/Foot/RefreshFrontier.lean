@@ -118,7 +118,7 @@ view until admission needs it. Both views share the side dependency data. -/
       (fun _ => RefreshConflictView.files tabs.2 N h side)
     some (finishPlan uh N inp files ws n h (finish acts))
   else
-    (LocalRefreshViews.singleClean tabs.1 tabs.2 N rows inp files json ws n h).map
+    (LocalRefreshViews.singleCleanWith tabs.1 tabs.2 N rows inp files json ws n h cache).map
       fun ys => actionsPlan (finish ys)
 
 theorem cachedViews_eq (cache : KeyCache) (N : Rd) (hc : cache.Valid N)
@@ -126,7 +126,9 @@ theorem cachedViews_eq (cache : KeyCache) (N : Rd) (hc : cache.Valid N)
     (rows inp files json ws n h finish) :
     cachedViews cache N tabs rows inp files json ws n h finish =
       views N tabs rows inp files json ws n h finish := by
-  simp only [cachedViews,views,finishPlan_eq _ _ ht.2,RefreshConflictView.sides_eq cache N hc,
+  simp only [cachedViews,views,
+    LocalRefreshViews.singleClean_indexed _ _ _ _ _ _ _ _ _ _ ht.1 ht.2 cache hc,
+    LocalRefreshViews.singleClean_eq _ _ _ _ _ _ _ _ _ _ ht.1 ht.2,finishPlan_eq _ _ ht.2,RefreshConflictView.sides_eq cache N hc,
     RefreshConflictView.files_eq _ _ ht.1,RefreshConflictView.files_eq _ _ ht.2,
     RefreshRd.readConflicted] <;> rfl
 

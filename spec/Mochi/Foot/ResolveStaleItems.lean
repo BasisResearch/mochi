@@ -45,7 +45,7 @@ def all (cache : KeyCache) (R : Rd) (rows : List (ChangeId × List Flag)) : List
 theorem all_eq (cache : KeyCache) (R : Rd) (rows : List (ChangeId × List Flag)) :
     .ok (all cache R rows) = ConflictsDrops.items cache R rows := by
   cases rows <;> simp only [all,ConflictsDrops.items,List.filterMap_nil,List.append_nil,List.append_assoc,
-    ConflictLazyReads.landing_eq,Thunk.get]
+    ConflictReadPaths.indexedPath_eq,ConflictLazyReads.landingWith_eq,Thunk.get]
 
 def items (cache : KeyCache) (R : Rd) (rows : List (ChangeId × List Flag)) (ids : List String) :
     Except String (List Item) :=

@@ -84,7 +84,7 @@ theorem flagsReport (g : Tree.Op → Tree.Op) (R : Rd) (V : Valid g R) (cid : Ch
     ReportFlagsThin.report (reader g R) cid = ReportFlagsThin.report R cid := by
   have hs (c) : ReportRd.stale (reader g R) c = ReportRd.stale R c := rfl
   have hm : (reader g R).main = R.main := rfl
-  simp only [ReportFlagsThin.report,hm,hs,TreeReadMap.clean g R V]
+  simp only [ReportFlagsThin.report,ReportFlagsThin.withIndex,hm,hs,TreeReadMap.clean g R V]
   rfl
 
 theorem result (g : Tree.Op → Tree.Op) (R A : Rd) (VR : Valid g R) (VA : Valid g A)

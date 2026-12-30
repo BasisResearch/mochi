@@ -534,6 +534,8 @@ structure Job where
   journalTicket : Nat × Nat := (0,0)
   durable : IO.Ref Bool
   mappedPlan : Option (Nat × ReqB × Mochi.Remote.PlanReplyB.Packed) := none
+  /-- A complete checkout still needs the writer's ownership check and audit. -/
+  checkout : Option (Nat × List Action × ByteArray) := none
   /-- First refresh's planning and queue time, only on its single retry. -/
   hotPrior : Option (Nat × Nat) := none
   /-- Only a first mapped refresh can wake its handler for replacement.
@@ -585,6 +587,11 @@ structure FlagsKept where
   m : Nat
   rows : List (ChangeId × List Flag)
   deriving BEq
+
+structure Occupancy where
+  total : Nat := 0
+  automation : Nat := 0
+  deriving Inhabited, DecidableEq
 
 structure Daemon where
   /-- Diagnostic only: repeated stale dirty-tree repairs in this daemon session.
@@ -673,7 +680,7 @@ structure Daemon where
   is only after the store has loaded. `--plan-pool N` sets it before boot instead. -/
   pool : IO.Ref Nat
   /-- planning attempts started and not yet finished, for `pool` -/
-  running : Std.Mutex Nat
+  running : Std.Mutex Occupancy
   /-- the planner family the worker used to interpret the machine (`mkOfResolveCT d.prov`),
   held here so a planning attempt computes the very same plan off the lane -/
   plan : Option (List (ChangeId × List Flag)) → Option PreK → Option Mochi.Impl.Fast.TabI →
@@ -1507,7 +1514,7 @@ def PoolUse.name : PoolUse → String
 long land -- but never below one slot, or a daemon run with `--plan-pool 1` could admit
 no agent plan at all and would deadlock instead of merely queueing. -/
 def poolCapFor (cap : Nat) : PoolUse → Nat
-  | .automation => min cap autoPool
+  | .automation => min cap (max 1 (cap - cheapReserve - 1))
   | .agentPlan  => max 1 (cap - cheapReserve)
   | .cheap      => cap
 
@@ -1556,26 +1563,44 @@ def poolUseOf (job : Job) : PoolUse :=
   else if cheapCmd job.req then .cheap
   else .agentPlan
 
-/-- Take a slot of the planning pool, waiting for one. -/
+-- The automation quota counts only automated jobs. The total ceiling
+-- still leaves room for one ordinary job and one cheap job when possible.
+def Occupancy.take (s : Occupancy) (limit : Nat) (auto : Bool) : Option Occupancy := do
+  if auto && s.automation >= autoPool then return ← none
+  let n ← MappedWriter.reserve limit s.total
+  return ⟨n, if auto then s.automation + 1 else s.automation⟩
+
+def Occupancy.release (s : Occupancy) (auto : Bool) : Occupancy :=
+  ⟨s.total - 1, if auto then s.automation - 1 else s.automation⟩
+
+theorem Occupancy.take_ok {s t : Occupancy} {limit : Nat} {auto : Bool}
+    (hs : s.automation ≤ autoPool) (h : s.take limit auto = some t) :
+    t.total ≤ limit ∧ t.automation ≤ autoPool ∧ t.release auto = s := by
+  cases auto <;> simp [take, MappedWriter.reserve, autoPool] at h hs ⊢ <;>
+    split at h <;> simp at h
+  · subst t; exact ⟨by dsimp; omega,hs,by simp [release]⟩
+  · obtain ⟨ha,rfl⟩ := h
+    exact ⟨by dsimp; omega,by dsimp; omega,by simp [release]⟩
+
+#guard (Occupancy.mk 1 0).take (poolCapFor 8 .automation) true = some ⟨2,1⟩
+#guard (Occupancy.mk 1 1).take (poolCapFor 8 .automation) true = none
+#guard (Occupancy.mk 6 0).take (poolCapFor 8 .automation) true = none
+
+def poolTry (d : Daemon) (limit : Nat) (auto : Bool := false) : IO Bool :=
+  d.running.atomically (m := IO) (β := Bool) do
+    let some next := (← get).take limit auto | return false
+    set next
+    return true
+
 partial def poolTake (d : Daemon) (use : PoolUse := .agentPlan) : IO Unit := do
   let cap ← d.pool.get
-  -- `running` is one counter for everybody, so both the automation ceiling and the cheap
-  -- reservation are expressed as a ceiling on the SAME counter: automation is admitted
-  -- only while fewer than `autoPool` slots are in use at all, and an ordinary plan only
-  -- while fewer than `cap - cheapReserve` are. That is deliberately conservative -- it
-  -- can make a second automation job wait on an idle pool -- and is what guarantees both
-  -- properties: automation can never hold the pool against an agent, and an agent's
-  -- expensive plan can never hold the last slot against a cheap request.
-  let cap := poolCapFor cap use
-  let got ← d.running.atomically (m := IO) (β := Bool) do
-    let n ← get
-    if n < cap then set (n + 1); pure true else pure false
-  if got then return
+  if ← poolTry d (poolCapFor cap use) (decide (use = .automation)) then return
   IO.sleep 5
   poolTake d use
 
-def poolDrop (d : Daemon) : IO Unit :=
-  d.running.atomically (m := IO) (β := Unit) (modify fun n => n - 1)
+def poolDrop (d : Daemon) (use : PoolUse := .agentPlan) : IO Unit :=
+  d.running.atomically (m := IO) (β := Unit)
+    (modify fun s => s.release (decide (use = .automation)))
 
 /-- The flags table of a bundle. `rowsFor`'s value is a function of the snapshot,
 so the table one attempt computes is the table every attempt of that generation
@@ -1926,7 +1951,7 @@ def attemptIn (d : Daemon) (P : Pub) (job : Job) (usePool : Bool)
       else attemptOn d P job aid t0
     finally
       finishAttempt d aid job
-      if usePool && !reserved then poolDrop d
+      if usePool && !reserved then poolDrop d (poolUseOf job)
   let ms := (← IO.monoMsNow) - t0
   let c := match ← job.refused.get with | some why => Cand.capped why | none => c
   return (if ms >= budget then Cand.capped "time" else c, ms)
@@ -1941,11 +1966,7 @@ def refuseRefresh (job : Job) (reason msg : String) : IO Unit := do
   job.answer.resolve (renderB job.rt (.fail msg))
 
 def reservePlanner (d : Daemon) : IO Bool := do
-  let cap ← d.pool.get
-  d.running.atomically (m := IO) (β := Bool) do
-    let some n := MappedWriter.reserve cap (← get) | return false
-    set n
-    return true
+  poolTry d (← d.pool.get)
 
 /-- Never put a promise for unfinished work on the writer. The first
 candidate and the optional replacement share one hard deadline. No
@@ -3180,7 +3201,7 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           let memo ← IO.mkRef Mochi.Remote.ReplanViews.empty
           let job : Job := ⟨autoOf h, ← wallMs, req, reqB, rt, ← IO.monoMsNow, p, pathRef, cand, planMs, phase, memo,
             Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target, ← IO.mkRef none, checkedHead,
-            ← IO.mkRef none, Mochi.Coord.targetToken h.target, (0,rid), ← IO.mkRef false, none, none, none, none,
+            ← IO.mkRef none, Mochi.Coord.targetToken h.target, (0,rid), ← IO.mkRef false, none, none, none, none, none,
             -- offLanePrior: not yet re-planned off the lane (SPEED/writer-dispatch)
             none⟩
           -- C27-R-readlane: a request that writes nothing commutes with the commit
@@ -4069,7 +4090,7 @@ def rowsFoot (d : Daemon) (S : FootSnapshot) (cache : Thunk Mochi.Foot.KeyCache 
         return some k.rows
       if count == k.m + 1 then
         if let some cid := D.reads.main.back? then
-          if let .ok report := Mochi.Foot.ReportFlagsThin.report D.reads cid then
+          if let .ok report := Mochi.Foot.ReportFlagsThin.withIndex (Mochi.Foot.ReportRd.staleKeys cache.get) D.reads cid then
             let rows := k.rows ++ Mochi.Impl.Agent.rowOf cid report.flags
             let next : FlagsKept := ⟨S.l.size,logHash S.l,count,rows⟩
             d.flags.set (some next)
@@ -4423,10 +4444,10 @@ def refreshPhases (keys : Mochi.Foot.KeyCache) (tab : Option Mochi.Impl.Fast.Tab
   timedN "conflictFilesLenientFast" fun _ => (RefreshRd.conflictFilesLenientFast src).length
   timedN "readItems" fun _ => (readItems R rs).toOption.elim 0 List.length
   timedN "the whole result (report and readResult)" fun _ =>
-    (LocalRefreshViews.result tn th rs {PreviewRd.replyInput inp with now} inp.files j ws R A n h o.id o).length
+    (LocalRefreshViews.resultWith tn th rs {PreviewRd.replyInput inp with now} inp.files j ws R A n h o.id o (keys.add o)).length
   timedN "the whole singleClean" fun _ =>
-    ((LocalRefreshViews.singleClean tn th R rs {PreviewRd.replyInput inp with now}
-      inp.files j ws n h).map List.length).getD 0
+    ((LocalRefreshViews.singleCleanWith tn th R rs {PreviewRd.replyInput inp with now}
+      inp.files j ws n h keys).map List.length).getD 0
   timedN "the whole flat tryPlanTab" fun _ =>
     if (RefreshRetreat.tryPlanTab tab keys R rs now ws j inp).isSome then 1 else 0
 
@@ -4722,14 +4743,20 @@ def submitFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) 
   -- The mapped path, which is what production runs. Same rule as the loaded one: an
   -- agent's read-only command, or one of our own automation checkouts whose only server
   -- action is the audit event (board SPEED).
+  let mut ready := job
   if readOnlyCmd job.req || (job.auto && autoCheckout job.req) then
+    let start ← IO.monoMsNow
     poolTake d (poolUseOf job)
-    let attempt ← try planFoot d {f with flat := P.flat} P.snapshot P.rows job finally poolDrop d
+    let attempt ← try
+        logD s!"planner request_id={job.journalTicket.2} pool_wait_ms={(← IO.monoMsNow)-start}"
+        planFoot d {f with flat := P.flat} P.snapshot P.rows job
+      finally poolDrop d (poolUseOf job)
     let result := match ← job.refused.get with
       | some why => Except.error why
       | none => attempt
     match result with
-    | .ok (.ws ..) => pure ()
+    | .ok (.ws server bytes) =>
+      ready := {job with checkout := some (P.gen,server,bytes)}
     | .ok (.plan _ plan) =>
       let onlyAudit := job.auto && autoCheckout job.req && plan.server.all isAuditEvent
       if plan.batch.isNone && (plan.server.isEmpty || onlyAudit) then
@@ -4739,15 +4766,15 @@ def submitFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job) 
         return ← job.answer.resolve (Mochi.Remote.PlanReplyB.render job.rt plan.reply)
     | .error what =>
       return ← stopFootJob job what (capRefusal job.req what ++ "(the server kept running)\n")
-  let mut ready := job
   let mut ticket := none
   if MappedWriter.offLane job.reqB then
     let start ← d.mappedQ.atomically (m := IO) (β := Nat) do return (← get).issued
+    let reserve ← IO.monoMsNow
     unless ← reservePlanner d do
       return ← stopFootJob job "pool-full" "refresh planning pool busy. Nothing written. Retry later.\n"
     let t ← IO.monoMsNow
     let attempt ← try
-        logD s!"mapped-refresh attempt={if job.hotPrior.isSome then 2 else 1} gen={P.gen} budget_ms={HotRefresh.remaining d.L.landHardMs job.adm t} request_id={job.journalTicket.2}"
+        logD s!"mapped-refresh attempt={if job.hotPrior.isSome then 2 else 1} gen={P.gen} budget_ms={HotRefresh.remaining d.L.landHardMs job.adm t} request_id={job.journalTicket.2} pool_wait_ms={t-reserve}"
         planFoot d {f with flat := P.flat} P.snapshot P.rows job
       finally poolDrop d
     let elapsed := (← IO.monoMsNow) - t
@@ -4796,9 +4823,12 @@ def prepareFoot (d : Daemon) (f : FootRuntime) (P : FootPublication) (job : Job)
       | return ← stopFootJob job "unavailable" s!"No snapshot for {reqKind job.req}. Nothing written. Retry later.\n"
     submitFoot d f latest {job with hotPrior := some (← job.planMs.get, queue)}
   if MappedWriter.offLane job.reqB then twice P
-  else if planAhead d job.reqB then withPlanTurn d do
-    twice ((← f.pub.get).getD P)
-    discard <| IO.wait job.answer.result?
+  else if planAhead d job.reqB then
+    let start ← IO.monoMsNow
+    withPlanTurn d do
+      logD s!"planner request_id={job.journalTicket.2} turn_wait_ms={(← IO.monoMsNow)-start}"
+      twice ((← f.pub.get).getD P)
+      discard <| IO.wait job.answer.result?
   else submitFoot d f P job
 
 /-- The new snapshot machine uses exactly the old WAL calls and durability
@@ -4920,7 +4950,16 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
             wake.resolve queue
             return ← workerFoot d f F s none
           else planHere current S rows job turn start
-        | none => planHere current S rows job turn start
+        | none =>
+          -- The ownership and checked-head gates have already run in this
+          -- turn. A moved publication invalidates the entire checkout.
+          if let some (gen,server,bytes) := job.checkout then
+            if pub.map (·.gen) == some gen then
+              let ms ← job.planMs.get
+              job.phase.modify fun s => s ++ s!" dispatch_ms={start-turn} plan_ms={ms} checkout=reused"
+              pure (.ok (.ws server bytes))
+            else planHere current S rows job turn start
+          else planHere current S rows job turn start
     let result : Except String FootCandidate := match ← job.refused.get with | some why => .error why | none => result
     match result with
     | .error "stale" =>
@@ -5077,9 +5116,7 @@ def wireFoot (d : Daemon) (f : Unit → ByteArray) (deadline : Option Nat := non
   while !got do
     if (← IO.monoMsNow) ≥ deadline then return .error "time"
     let cap ← d.pool.get
-    got ← d.running.atomically (m := IO) (β := Bool) do
-      let n ← get
-      if n < cap then set (n + 1); pure true else pure false
+    got ← poolTry d cap
     unless got do
       -- A successful checkout primes this optional cache after its writer
       -- reply. A stalled refresh must not hold the client here either.
@@ -5183,7 +5220,7 @@ def newFootJob (reqB : ReqB) (rt : Http.Route) (adoptWorkspace : Bool := false)
   cand.resolve .unplanned
   return ⟨auto, ← wallMs, reqB.light, reqB, rt, ← IO.monoMsNow, answer,
     ← IO.mkRef "footprint", cand, ← IO.mkRef 0, ← IO.mkRef "", ← IO.mkRef Mochi.Remote.ReplanViews.empty,
-    adoptWorkspace, ← IO.mkRef none, checkedHead, ← IO.mkRef none, lease, (0,rid), ← IO.mkRef false, none, none, none, clientRows,
+    adoptWorkspace, ← IO.mkRef none, checkedHead, ← IO.mkRef none, lease, (0,rid), ← IO.mkRef false, none, none, none, none, clientRows,
     -- offLanePrior: not yet re-planned off the lane (SPEED/writer-dispatch)
     none⟩
 
@@ -5414,7 +5451,7 @@ partial def basisWarmLoop (d : Daemon) (f : FootRuntime) : IO Unit := do
       -- publication to wake rather than spun on.
       let idle : IO Bool := do
         let cap := poolCapFor (← d.pool.get) .agentPlan
-        let busy ← d.running.atomically (m := IO) (β := Nat) get
+        let busy ← d.running.atomically (m := IO) (β := Nat) do return (← get).total
         return busy + 1 < cap && (← d.active.get).isEmpty && (← d.attempts.get).isEmpty
       let mut ok ← idle
       unless ok do
@@ -5988,7 +6025,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   let confM ← Std.Mutex.new ()
   let oblAt ← IO.mkRef (none : Option (Nat × List ((Bool × Bytes × Bool) × ByteArray)))
   let nextAttempt ← IO.mkRef 0
-  let running ← Std.Mutex.new 0
+  let running ← Std.Mutex.new ({} : Occupancy)
   let reading ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
   let nextId ← IO.mkRef 0
   let active ← IO.mkRef ({} : Std.HashMap Nat ReqRec)
@@ -6080,6 +6117,11 @@ def serveFoot (args : List String) : IO UInt32 := do
     let prepared := Mochi.Foot.PackedKeys.prepare D textIndex fop tabs.anc fdeps
       packedKeys tabs.cols
     let reads := prepared.store
+    -- A fork inherits the parent's in-progress thunk but not the thread
+    -- evaluating it. Finish the shared root and packed cells before either
+    -- warmup or a planning child can observe the boot reader.
+    let root := (reads.reads.head Mochi.Impl.treePath).treeOps.size
+    logD s!"footprint shared tree_ops={root} keys={prepared.keys.get.entries.size}"
     footprintPhase "constructed reader"
     logD s!"footprint metadata main={D.small.main.size} headIs={repr D.small.headIs} textIndex={textIndex.isSome} opCache={prepared.opCount} keyChanges={packedKeys.size}"
     footprintPhase "reader indexes"
@@ -6097,7 +6139,8 @@ def serveFoot (args : List String) : IO UInt32 := do
     let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,packedKeys,rfl,none,← IO.mkRef [],← IO.mkRef saved,
       objectPrefix,om,D.small.headIs,none,← IO.mkRef [],← IO.mkRef [],← IO.mkRef none⟩
     footprintPhase "runtime"
-    let F := Mochi.Foot.AfterLookup.ops d.prov none objects lb reads
+    let F := Mochi.Remote.RdMachine.opsNative d.prov none objects lb reads
+    let F := { F with after := fun R b => Mochi.Foot.AfterLookup.indexed f.keys.get R b.objs b.recs }
     let state := Mochi.Remote.DaemonReplyB.ready objects size lb reads
     footprintPhase "machine"
     discard <| IO.asTask (prio := .dedicated) (workerFoot d f F state none)

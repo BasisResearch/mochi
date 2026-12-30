@@ -1,3 +1,4 @@
+import Mochi.Foot.TreeQueryFast
 import Mochi.Foot.RefreshRetreatPlan
 import Mochi.Foot.RefreshLabels
 import Mochi.Foot.AttemptMemo
@@ -108,7 +109,7 @@ theorem tables_exact {R : Rd} {st : FState} {ob lb : ByteArray}
     · exact table_exact hl I hR tab ht cache hc g h
 
 def core (cache : KeyCache) (D : StoreRd) : LocalLandQueries.Prepared :=
-  ⟨{D with reads := TreeQueryReader.known D.reads},cache,TreeQueryReader.reader cache D.reads⟩
+  ⟨{D with reads := TreeQueryReader.known D.reads},cache,TreeQueryFast.reader cache D.reads⟩
 
 @[noinline] def prepare (tab : Option TabI) (cache : KeyCache) (D : StoreRd) :
     LocalLandQueries.Prepared :=
@@ -124,7 +125,7 @@ theorem prepare_eq {D : StoreRd} {st : FState} {ob lb : ByteArray}
   have hk : (core cache D).keys.Valid (core cache D).source.reads := hc
   have hq : (core cache D).queries = reader (TreePastSafe.retain (TreePastIndex.index D.reads))
       (core cache D).source.reads :=
-    TreeQueryReader.reader_eq cache hl I hD.reads hc
+    (TreeQueryFast.reader_eq cache D.reads).trans (TreeQueryReader.reader_eq cache hl I hD.reads hc)
   simp only [prepare,LocalQueryRR.reuse_eq,LocalRRPair.files_eq hl I hd hk _ hq,
     LandTextCache.reader_eq]
 
@@ -213,7 +214,7 @@ theorem run_loaded (tab cache prov rows now ws json inp S T D st)
       simp only [selectTables,indexed_eq hl J hE.reads cache hc g u hu]
       exact tables_exact hl J hD.reads (some u) ht cache hc g n t
   unfold run
-  rw [prepare_eq hl J hD tab cache hc]
+  rw [prepare_eq hl J hD tab cache hc, core, TreeQueryFast.reader_eq]
   change guarded req (.ok {E with reads := TreeQueryReader.reader cache D.reads})
     (RefreshFrontier.refresh (selectTables tab cache E.reads (TreeQueryReader.reader cache D.reads))
       cache (TreeQueryReader.reader cache D.reads) prov rows now ws json inp C E) = _

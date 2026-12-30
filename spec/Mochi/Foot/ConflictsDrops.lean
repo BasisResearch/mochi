@@ -33,11 +33,13 @@ def items (cache : KeyCache) (R : Rd) (rows : List (ChangeId × List Flag)) : Ex
     let n := L.length+1
     let SW := ConflictsMeta.writesKeys cache R
     let SR := Thunk.mk fun _ => ConflictReadPaths.reads R src fo
-    .ok (common ++ rows.filterMap fun (i,fs) => ConflictLazyReads.landing R L SW SR src fo cf dr tc es adj n R.main.toList i fs)
+    let path := ConflictReadPaths.indexedPath (ConflictReadPaths.make fo)
+      (lastLocMap src.tree) (src.tree.length + 1)
+    .ok (common ++ rows.filterMap fun (i,fs) => ConflictLazyReads.landingWith R L SW SR path fo cf dr tc es adj n R.main.toList i fs)
 
 theorem items_eq (cache : KeyCache) (R : Rd) (hc : cache.Valid R) (rows : List (ChangeId × List Flag)) :
     items cache R rows = ConflictsPaths.items cache R rows := by
-  simp only [items,ConflictsPaths.items,dropped_eq cache R hc,ConflictLazyReads.landing_eq,Thunk.get]
+  simp only [items,ConflictsPaths.items,dropped_eq cache R hc,ConflictReadPaths.indexedPath_eq,ConflictLazyReads.landingWith_eq,Thunk.get]
   rfl
 
 /-- The items of one publication, which is what the whole reply is a rendering of.

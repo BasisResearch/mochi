@@ -1,3 +1,5 @@
+import Mochi.Foot.PreviewKeys
+import Mochi.Foot.ReportKeys
 import Mochi.Foot.LocalFlatRead
 import Mochi.Foot.RefreshHeadDocs
 namespace Mochi.Foot.LocalRefreshViews
@@ -177,20 +179,36 @@ theorem readResult_eq (tn th : TabI) (rows inp files json ws R A n h c r)
   dsimp only
   rw [changed_version_eq]
 
-def result (tn th : TabI) (rows : List (ChangeId × List Flag)) (inp : Input) (files : WorkspaceB)
-    (json : Bool) (ws : String) (R A : Rd) (n h cid : ChangeId) (o : CObj) : List Action :=
-  match ReportFlagsThin.report A cid with
+open ReportFlagsThin in
+theorem withIndex_eq (cache : KeyCache) (R : Rd) (hc : cache.Valid R) (cid : ChangeId) :
+    withIndex (ReportRd.staleKeys cache) R cid = report R cid := by
+  simp only [withIndex,report,ReportRd.staleKeys_eq cache R hc]
+
+def resultWith (tn th : TabI) (rows : List (ChangeId × List Flag)) (inp : Input) (files : WorkspaceB)
+    (json : Bool) (ws : String) (R A : Rd) (n h cid : ChangeId) (o : CObj) (cache : KeyCache) : List Action :=
+  match ReportFlagsThin.withIndex (ReportRd.staleKeys cache) A cid with
   | .error e => failA json e
   | .ok r =>
     let c := if r.conflicts.isEmpty then Thin.expandT o else (ReportRd.change A cid).getD (Thin.expandT o)
     readResult tn th rows inp files json ws R A n h c r
 
+def result (tn th : TabI) (rows : List (ChangeId × List Flag)) (inp : Input) (files : WorkspaceB)
+    (json : Bool) (ws : String) (R A : Rd) (n h cid : ChangeId) (o : CObj) : List Action :=
+  resultWith tn th rows inp files json ws R A n h cid o ⟨{}⟩
+
+theorem resultWith_eq (tn th : TabI) (rows inp files json ws R A n h cid o)
+    (hn : LocalFlatRead.Exact R tn) (hh : LocalFlatRead.Exact R th)
+    (cache : KeyCache) (hc : cache.Valid A) :
+    resultWith tn th rows inp files json ws R A n h cid o cache =
+      RefreshByteViews.result rows inp files json ws R A n h cid o := by
+  simp only [resultWith,RefreshByteViews.result,withIndex_eq cache A hc,readResult_eq tn th _ _ _ _ _ _ _ _ _ _ _ hn hh]
+  rfl
+
 theorem result_eq (tn th : TabI) (rows inp files json ws R A n h cid o)
     (hn : LocalFlatRead.Exact R tn) (hh : LocalFlatRead.Exact R th) :
     result tn th rows inp files json ws R A n h cid o =
       RefreshByteViews.result rows inp files json ws R A n h cid o := by
-  simp only [result,RefreshByteViews.result,readResult_eq tn th _ _ _ _ _ _ _ _ _ _ _ hn hh]
-  rfl
+  exact resultWith_eq _ _ _ _ _ _ _ _ _ _ _ _ _ hn hh ⟨{}⟩ (by intro i m hm; simp at hm)
 
 theorem snapshot_eq (t : TabI) (R : Rd) (ht : LocalFlatRead.Exact R t)
     (W : WorkspaceB) (n : Nat) (ag it : String) (rd : List (List String)) :
@@ -203,21 +221,33 @@ theorem snapshot_eq (t : TabI) (R : Rd) (ht : LocalFlatRead.Exact R t)
   unfold SnapshotArrays.snapshot
   rw [he]
 
-def singleClean (tn th : TabI) (R : Rd) (rows : List (ChangeId × List Flag)) (inp : Input)
-    (files : WorkspaceB) (json : Bool) (ws : String) (n h : Nat) : Option (List Action) :=
+def singleCleanWith (tn th : TabI) (R : Rd) (rows : List (ChangeId × List Flag)) (inp : Input)
+    (files : WorkspaceB) (json : Bool) (ws : String) (n h : Nat) (cache : KeyCache) : Option (List Action) :=
   if !R.main.contains n then none else
   if !wfB (mkWorkspaceB files).paths then none else
   let o := SnapshotArrays.snapshot (some tn) R {} (mkWorkspaceB files) (some n) (wsId ws) "refresh" []
   if R.hasObj (objHash (cobjC.enc o)) then none else
-  let A := PreviewRd.result R o
-  some (result tn th rows inp files json ws R A n h o.id o)
+  let A := PreviewKeys.result cache R o
+  some (resultWith tn th rows inp files json ws R A n h o.id o (cache.add o))
+
+def singleClean (tn th : TabI) (R : Rd) (rows : List (ChangeId × List Flag)) (inp : Input)
+    (files : WorkspaceB) (json : Bool) (ws : String) (n h : Nat) : Option (List Action) :=
+  singleCleanWith tn th R rows inp files json ws n h ⟨{}⟩
+
+theorem singleClean_indexed (tn th : TabI) (R rows inp files json ws n h)
+    (hn : LocalFlatRead.Exact R tn) (hh : LocalFlatRead.Exact R th)
+    (cache : KeyCache) (hc : cache.Valid R) :
+    singleCleanWith tn th R rows inp files json ws n h cache =
+      RefreshByteViews.singleClean R rows inp files json ws n h := by
+  simp only [singleCleanWith,RefreshByteViews.singleClean,snapshot_eq tn R hn,
+    PreviewKeys.result_eq cache R _ hc,
+    resultWith_eq tn th _ _ _ _ _ _ _ _ _ _ _ hn hh _ (KeyCache.add_result_valid cache R hc _)]
 
 theorem singleClean_eq (tn th : TabI) (R rows inp files json ws n h)
     (hn : LocalFlatRead.Exact R tn) (hh : LocalFlatRead.Exact R th) :
     singleClean tn th R rows inp files json ws n h =
       RefreshByteViews.singleClean R rows inp files json ws n h := by
-  simp only [singleClean,RefreshByteViews.singleClean,snapshot_eq tn R hn,
-    result_eq tn th _ _ _ _ _ _ _ _ _ _ _ hn hh]
+  exact singleClean_indexed _ _ _ _ _ _ _ _ _ _ hn hh _ (by intro i m hm; simp at hm)
 
 theorem undecided_eq (t : TabI) (R : Rd) (ht : LocalFlatRead.Exact R t) (i : Nat) :
     undecidedTab (some t) R (some i) [] = undecidedRd R (some i) [] := by

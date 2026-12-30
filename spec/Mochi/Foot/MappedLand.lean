@@ -10,9 +10,8 @@ open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remo
 open Mochi.Foot.TreeReadMap Mochi.Foot.MappedRefreshQueries
 set_option maxHeartbeats 2000000
 
-/-- Numbered stale landings make several passes over their original
-workspace. Build a single flat view at that number in the bounded child.
-Head landings keep the existing publication and the established fast path. -/
+/-- Use the same query reader for current and historical numbered
+bases. The current base reuses the published table in indexed. -/
 def historical (tab : Option TabI) (cache : KeyCache) (R N : Rd) (n : Nat) : TabI :=
   match tab with
   | some t => indexed t cache R N n
@@ -92,7 +91,7 @@ theorem run_eq (tab cache n prov rows now req S T D st)
     cases he
     exact historical_ok hl J hD.reads tab (ht st hs) cache hv g n
   dsimp only [run]
-  rw [MappedRefreshQueries.prepare_eq hl J hD tab cache hv]
+  rw [MappedRefreshQueries.prepare_eq hl J hD tab cache hv, MappedRefreshQueries.core, TreeQueryFast.reader_eq]
   change TreeQueryLand.plan (some (historical tab cache E.reads (TreeQueryReader.reader cache D.reads) n))
     cache (TreeQueryReader.reader cache D.reads) prov rows now req C = _
   rw [hq, TreeQueryLand.plan_eq hl J hE _ H B base (hb st hs) cache hv prov rows now req C rfl]
@@ -104,20 +103,16 @@ theorem run_eq (tab cache n prov rows now req S T D st)
   rw [addB_reads_eq hE J, ResolveSeen.reads_eq_loaded hE,
     addB_reads_eq hD J, ResolveSeen.reads_eq_loaded hD]
 
-def stale (tab : Option TabI) (cache : KeyCache) (prov : Bool)
+-- On current bases this avoids rebuilding the admitted tree from
+-- every ancestral object. TreeQueryAdmission.prepared checks the exact
+-- submitted records before consuming the preview.
+def numberedBase (tab : Option TabI) (cache : KeyCache) (prov : Bool)
     (req : ReqB) (S : RdMachine.SnapF) : Option Nat := do
   let .agent (.land ..) inp := req | none
-  guard prov
-  let t ← tab
+  guard (prov && tab.isSome)
   let .ok D := S.rd | none
   let .change n ← Base.parse inp.base.toList | none
-  guard (t.c != n && D.reads.main.contains n && cachedGate cache D.reads)
-  -- One normal change (including its mode companion) already has a
-  -- cheap linear retreat. Avoid constructing a speculative full table
-  -- for it. Keep duplicate validation and non-linear histories separate.
-  if n < t.c && t.c ≤ n + 2 then
-    if let some fr := retreat cache D.reads n then
-      guard (fr.last != t.c || fr.chain.length > 2 || mayRetry cache req D n)
+  guard (D.reads.main.contains n && cachedGate cache D.reads)
   return n
 
 /-- A retry's field report reads the state before the matching submit.
@@ -247,7 +242,7 @@ theorem retryPlan_eq (prov rows now req S) :
 def plan (tab : Option TabI) (cache : KeyCache) (prov : Bool)
     (rows : Option (List (ChangeId × List Flag))) (now : Nat) (req : ReqB)
     (S : RdMachine.SnapF) : Plan :=
-  match stale tab cache prov req S, S.rd with
+  match numberedBase tab cache prov req S, S.rd with
   | some n, .ok D =>
     if mayRetry cache req D n then
       -- This is the retry evaluator already used by TreeQueryLand.nativePlan.

@@ -1,3 +1,4 @@
+import Mochi.Foot.PreviewKeys
 import Mochi.Foot.NativePlan
 import Mochi.Foot.LandAfter
 import Mochi.Foot.DeltaMaps
@@ -67,7 +68,7 @@ theorem textMap_eq (ts : List (Nat × ByteArray)) (x : Nat) :
     · subst i; simp
     · simp [show (x == i) = false from beq_eq_false_iff_ne.mpr h, Ne.symm h, ih]
 
-/-- A submitted change has one lower bound and a lazy first-hit index.
+/-- A submitted change has one lower bound and a strict first-hit index.
 Keep the index as a value so native code shares it across line lookups. -/
 structure TextIndex where
   lo : Nat
@@ -75,7 +76,7 @@ structure TextIndex where
 
 @[noinline] def textIndex (ts : List (Nat × ByteArray)) (n : Nat) : Option TextIndex :=
   if ts.isEmpty then none else
-  some ⟨lower ts n, Thunk.mk fun _ => LandState.newTextMap ts⟩
+  some ⟨lower ts n, Thunk.pure (LandState.newTextMap ts)⟩
 
 @[inline] def textRoute {α : Type} (ix : Option TextIndex)
     (old : Nat → α) (probe : Std.HashMap Nat ByteArray → Nat → α) (x : Nat) : α :=
@@ -174,14 +175,28 @@ theorem after2_eq (R : Rd2) (X : RdX) (xs ys : List Bytes) : after2 R X xs ys = 
   simp only [after2,Rd2.after,step_eq]
   rfl
 
-def after (D : StoreRd) (xs ys : List Bytes) : Except String StoreRd := do
-  let R ← after2 (Rd2.ofRd D.reads) ⟨D.objects⟩ xs ys
+-- The boot cache remains valid on append. A miss (a change after
+-- boot) still consults the complete object on this exact reader.
+def indexed (cache : KeyCache) (D : StoreRd) (xs ys : List Bytes) : Except String StoreRd := do
+  let base := { Rd2.ofRd D.reads with tids := PreviewKeys.ids cache D.reads }
+  let R ← after2 base ⟨D.objects⟩ xs ys
   let some g := putsF D.objects xs | throw "hash collision in .mochi/objects"
   pure ⟨R.toRd,g⟩
 
-theorem after_eq (D : StoreRd) (xs ys : List Bytes) : after D xs ys = D.after xs ys := by
-  simp only [after,StoreRd.after,after2_eq]
+theorem indexed_eq (cache : KeyCache) (D : StoreRd) (hc : cache.Valid D.reads) (xs ys : List Bytes) :
+    indexed cache D xs ys = D.after xs ys := by
+  have ht : PreviewKeys.ids cache D.reads = tidsOf D.reads := by
+    rw [PreviewKeys.ids_eq cache D.reads hc]
+    funext i
+    simp only [treeIdsRd,tidsOf]
+    cases D.reads.obj i <;> rfl
+  simp only [indexed,ht,StoreRd.after,after2_eq]
   rfl
+
+def after := indexed ⟨{}⟩
+
+theorem after_eq (D : StoreRd) (xs ys : List Bytes) : after D xs ys = D.after xs ys := by
+  exact indexed_eq _ D (by intro i m h; simp at h) xs ys
 
 def ops (prov : Bool) (rows : Option (List (ChangeId × List Flag)))
     (objects : Thunk ByteArray) (log : ByteArray) (D : StoreRd) : Remote.RdMachine.FOps :=

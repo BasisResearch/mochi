@@ -18,18 +18,21 @@ theorem stale_thin (R : Rd) (c : Change Mochi.Impl.R) :
   simp only [ReportRd.stale,thin_deps,thin_id,Agent.ResolveThin.thin_twice]
   rfl
 
-def report (R : Rd) (cid : ChangeId) : Except String Report :=
+def withIndex (stale : Rd → Change Mochi.Impl.R → List (ChangeId × List Path))
+    (R : Rd) (cid : ChangeId) : Except String Report :=
   if R.main.toList.getLast? ≠ some cid then .error s!"change {cid} is not the last landing" else
   match (R.obj cid).map Thin.expandT with
   | none => .error s!"change {cid} is missing"
   | some c =>
-    let sb := ReportRd.stale R c
+    let sb := stale R c
     let cf := (keys c).filter fun p => !ReportRd.clean R p
     .ok ⟨flagList (!sb.isEmpty) (!cf.isEmpty),sb,cf⟩
 
+def report := withIndex ReportRd.stale
+
 theorem report_eq (R : Rd) (cid : ChangeId) :
     report R cid = (ReportRd.report R cid).map Prod.snd := by
-  unfold report ReportRd.report
+  unfold report withIndex ReportRd.report
   rw [←change_thin]
   split
   · rfl

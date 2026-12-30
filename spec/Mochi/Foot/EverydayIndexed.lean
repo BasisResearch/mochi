@@ -125,7 +125,7 @@ WHY HERE. A resolve on production's conflicted head reaches 11,938-13,703 MB of 
 private memory -- the pair `mochid_fork.c` caps on -- while the parent peaks at 467 MB, and
 the fork-boundary markers put all of it after the store read and before any plan exists.
 Every wrapper above this point is an identity for a resolve: `MappedLand.ready` is the
-identity, `MappedLand.stale` is `none` (it opens on `.land`), so its `run` is unreachable,
+identity, `MappedLand.numberedBase` is `none` (it opens on `.land`), so its `run` is unreachable,
 and `AttemptMemo.refresh` takes its `| _ => f S` branch. This arm is therefore the whole of
 a resolve's plan, and these four stages are the only places the memory can be.
 

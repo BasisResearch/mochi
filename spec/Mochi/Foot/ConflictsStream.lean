@@ -77,15 +77,18 @@ theorem resolved_map (S : List (Change Mochi.Impl.R)) (src : Repo.Src)
       resolvedByY (S.map fun d => (d,rsOf src fo d)) M c wit reach := by
   simp only [resolved,resolvedByY,List.find?_map,Option.map_map,Function.comp_def]
 
-def staleJson (src : Repo.Src) (fo : Option (List (Nat × List String)))
+def staleJsonWith (display : Path → String)
     (L : List (ChangeId × Meta)) (wit : List (ChangeId × List Path)) : J :=
   .arr (wit.map fun (i,ps) => .obj [("change",.num i),("workspace",.str (agent L i)),
-    ("paths",.arr (ps.map fun p => .str (showKeyQ src fo p)))])
+    ("paths",.arr (ps.map fun p => .str (display p)))])
+
+def staleJson (src : Repo.Src) (fo : Option (List (Nat × List String))) :=
+  staleJsonWith (showKeyQ src fo)
 
 theorem staleJson_map (S : List (Change Mochi.Impl.R)) (src : Repo.Src)
     (fo : Option (List (Nat × List String))) (wit : List (ChangeId × List Path)) :
     staleJson src fo (S.map fun c => (c.id,c.info)) wit = staleJQ src fo S wit := by
-  simp only [staleJson,staleJQ,agent_map]
+  simp only [staleJson,staleJsonWith,staleJQ,agent_map]
 
 def landing (R : Rd) (L : List (ChangeId × Meta)) (SW : List (ChangeId × WS))
     (SR : List (ChangeId × RS)) (src : Repo.Src) (fo : Option (List (Nat × List String)))
