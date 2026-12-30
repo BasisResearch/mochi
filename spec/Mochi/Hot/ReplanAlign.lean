@@ -136,21 +136,20 @@ def mapReport {α β : Type} (f : α → β)
     (r : List (List String × α) × List (List String × ChangeId × α)) :=
   (r.1.map fun (p, a) => (p, f a), r.2.map fun (p, i, a) => (p, i, f a))
 
-set_option maxHeartbeats 2000000 in
- theorem withHunks_map {α β : Type} (f : List Bytes → List Bytes → α) (g : α → β)
+theorem withHunks_map {α β : Type} (f : List Bytes → List Bytes → α) (g : α → β)
     (st : FState) (src : Repo.Src) (c : Change R) (r : Report) :
     mapReport g (withHunks f st src c r) = withHunks (fun a b => g (f a b)) st src c r := by
   unfold withHunks mapReport
   dsimp only
   simp only [List.map_filterMap, List.map_flatMap]
-  congr 1
-  · congr 1
+  refine Prod.ext ?_ ?_
+  · refine congrFun (congrArg List.filterMap ?_) _
     funext p
     cases (fileCache (st.changeView c.id)).lookup p <;>
       cases (fileCache st.headView).lookup p <;> simp only [Option.bind_eq_bind,
         Option.bind_none, Option.bind_some] <;> try rfl
     split <;> rfl
-  · congr 1
+  · refine congrFun (congrArg List.flatMap ?_) _
     funext k
     split <;> (try rfl)
     split <;> (try rfl)

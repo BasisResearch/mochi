@@ -80,6 +80,22 @@ theorem snap_ok {O L : Bytes} {B A' B' : FState} (G : FGood O L B) {W : Workspac
     rw [headsIn_ckpt _ _ _ _ _ h hh, ← List.length_append, ← List.length_append]
     exact new_head G' R' (lastFrameOf_rec _ _)
 
+theorem snap_okM {O L : Bytes} {B A' B' : FState} (G : FGood O L B) {W : Workspace} {on : Option ChangeId}
+    {ag it : String} {ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)} {acts : List Action} (hB : B.doSnapshotFolded W on ag it rd ms = .ok (B', acts)) (R' : FState.CkRel A' B')
+    (q : Nat) :
+    StepOK O L (acts.map .act ++ ckptActs q A' (O.length + (appended objFile acts).length)
+      (L.length + (appended logFile acts).length) (lastFrameOf (appended logFile acts))) := by
+  obtain ⟨p0, recs, m, rfl, hne, G'⟩ := fgood_snapM G hB
+  obtain ⟨e1, e2⟩ := appended_snap (frame p0) (writeRecords Codec.bytes recs) m
+  rw [e1, e2]
+  have hf : frames [p0] = frame p0 := by simp [frames]
+  refine ⟨[p0], recs, B', ?_, fun h => absurd h hne, by rw [hf]; exact G', ?_⟩
+  · rw [actsOf_append, actsOf_map, actsOf_ckpt, List.append_nil, performAll_snap, hf]
+  · rw [headsIn_append, headsIn_map, List.nil_append, hf]
+    intro h hh
+    rw [headsIn_ckpt _ _ _ _ _ h hh, ← List.length_append, ← List.length_append]
+    exact new_head G' R' (lastFrameOf_rec _ _)
+
 /-- A successful `merge-heads`. -/
 theorem mh_ok {O L : Bytes} {B B' : FState} (G : FGood O L B) {ag it : String} {acts : List Action}
     (hB : B.doMergeHeads ag it = .ok (B', acts)) (q : Nat) :
@@ -267,5 +283,4 @@ theorem bodyC_ok {O L : Bytes} {A B : FState} (G : FGood O L B) (R : FState.CkRe
         | ok r => exact .inr ⟨r.1, r.1, r.2, rfl, rfl, FState.CkRel.refl _⟩
     · simp only [hw, Bool.not_false, ↓reduceIte]
       exact ⟨rfl, quiet_ok G _ (err_quiet _)⟩
-
 end Mochi.Impl.Fast

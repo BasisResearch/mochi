@@ -78,7 +78,7 @@ def FState.doSnapshotUFolded (st : FState) (P : SidePatch) (W : Workspace) (on :
       if st.mainSet.contains i then pure (st.changeView i, [i])
       else throw s!"change {i} has not landed"
   let cid := st.nextChange
-  let o := ((v.patchP P).snapshot W cid deps ⟨agent, intent⟩ st.nextId rd).withModeEdits ms
+  let o := ((v.patchP P).snapshot W cid deps ⟨agent, intent⟩ st.nextId rd).withModeEditsAt st.nextId ms
   let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
   let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
   let recs : List (Record Cli.Hash) := [.submit h] ++ (if on.isNone then [.land cid] else [])

@@ -1,4 +1,4 @@
-import Mochi.Remote.Flat
+import Mochi.Forge.LogF
 
 /-!
 # A checkpoint of main's content (C27-R-clone, C1 and C2)
@@ -109,8 +109,7 @@ theorem ckText (st : FState) (fp : Fp) {f : Nat} (hf : f ∈ (liveOf st).map (·
   have hid : x ∈ (liveOf st).flatMap fun y => ((srcH st).doc y.1).getD [] := by
     obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hf
     exact List.mem_flatMap.2 ⟨y, hy, by rw [hd]; exact hx⟩
-  show (mapOf (ckOf st fp).texts)[x]?.map _ = _
-  rw [h]
+  simp only [ckSrc, h]
   split
   · rfl
   · rename_i hn
@@ -121,7 +120,8 @@ theorem ckText (st : FState) (fp : Fp) {f : Nat} (hf : f ∈ (liveOf st).map (·
       simp only [ckOf, List.map_filterMap, List.mem_filterMap]
       exact ⟨x, hid, by simp [ht]⟩
 
-theorem ckFiles (st : FState) (fp : Fp) : Repo.files (ckSrc (ckOf st fp)) = Repo.files (srcH st) := rfl
+theorem ckFiles (st : FState) (fp : Fp) : Repo.files (ckSrc (ckOf st fp)) = Repo.files (srcH st) := by
+  simp only [Repo.files, ckSrc, ckOf]
 
 /-! ## C2: the reads that need no store -/
 
@@ -134,7 +134,7 @@ theorem entries_ck (st : FState) (fp : Fp) (p : List String) :
   unfold Views.entries
   rw [ckFiles]
   cases h : Repo.files (srcH st) with
-  | none => rfl
+  | none => simp only [Option.map_none]
   | some fs =>
     simp only [Option.map_some, Option.some.injEq]
     apply List.map_congr_left
@@ -159,7 +159,7 @@ theorem rawOf_ck (st : FState) (fp : Fp) {f : Nat} (hf : f ∈ (liveOf st).map (
   unfold Views.rawOf
   rw [ckDoc st fp hf]
   cases hd : (srcH st).doc f with
-  | none => rfl
+  | none => simp only [bind, Option.bind]
   | some d =>
     have hm : d.mapM (ckSrc (ckOf st fp)).text = d.mapM (srcH st).text :=
       mapM_congr' d (fun x hx => ckText st fp hf hd hx)
@@ -185,7 +185,7 @@ theorem answer_ckSrc (st : FState) (fp : Fp) (q : Query) (h : storeFree q = true
     simp only [answer]
     rw [ckFiles]
     cases hfs : Repo.files (srcH st) with
-    | none => rfl
+    | none => simp only [Option.map_none]
     | some fs =>
       simp only [Option.map_some, Wire.Answer.files.injEq, Option.some.injEq]
       apply List.map_congr_left
@@ -210,7 +210,7 @@ theorem answer_ckSrc (st : FState) (fp : Fp) (q : Query) (h : storeFree q = true
     | none => rfl
     | some fs =>
       simp only [Option.getD_some]
-      congr 2
+      refine congrArg Wire.Answer.raws (congrArg (List.map _) ?_)
       apply List.map_congr_left
       intro y hy
       rw [rawOf_ck st fp (live_mem st hfs hy)]

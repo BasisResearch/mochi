@@ -68,6 +68,15 @@ theorem snapshot_eq (cid : ChangeId) (deps : List ChangeId) (info : Meta) (rd : 
       ⟨⟨cid, deps, (sB3 v W next).edits, readKeys (sTops v) rd, info⟩, (sB3 v W next).texts⟩ :=
   rfl
 
+/-- `snapshot_eq` for the folded snapshot (C31-R-modes-fold): the mode ops are folded onto
+`sB3`, the same builder the content went through. -/
+theorem snapshotM_eq (cid : ChangeId) (deps : List ChangeId) (info : Meta) (rd : List (List String))
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    snapshotM v W cid deps info next rd ms =
+      ⟨⟨cid, deps, (ms.foldl Build.chmodOp (sB3 v W next)).edits, readKeys (sTops v) rd, info⟩,
+        (ms.foldl Build.chmodOp (sB3 v W next)).texts⟩ :=
+  rfl
+
 end
 
 /-! ## Ops of a change at a key -/

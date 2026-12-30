@@ -116,7 +116,10 @@ def showLog (st : FState) : List Action :=
     say s!"change {c.id} deps {c.deps} by {c.info.agent} {c.info.intent} ({c.edits.length} edits)\n"
 
 /-- `doSnapshot` for a landing that also sets modes: ONE numbered change carrying the
-content and the modes. Beside `doSnapshot`, never a widening of it. -/
+content and the modes. Beside `doSnapshot`, never a widening of it. The modes are folded
+into the SAME builder (`FView.snapshotM`), so their ids come from `st.nextId`; the earlier
+`CObj.withModeEdits` seeded its counter at 0 and mis-numbered a landing with no content
+edits. -/
 def doSnapshotFolded (st : FState) (W : Workspace) (on : Option ChangeId) (agent intent : String)
     (rd : List (List String)) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
     Except String (FState × List Action) := do
@@ -126,7 +129,7 @@ def doSnapshotFolded (st : FState) (W : Workspace) (on : Option ChangeId) (agent
       if st.mainSet.contains i then pure (st.changeView i, [i])
       else throw s!"change {i} has not landed"
   let cid := st.nextChange
-  let o := (v.snapshot W cid deps ⟨agent, intent⟩ st.nextId rd).withModeEdits ms
+  let o := v.snapshotM W cid deps ⟨agent, intent⟩ st.nextId rd ms
   let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
   let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
   let recs : List (Record Cli.Hash) := [.submit h] ++ (if on.isNone then [.land cid] else [])

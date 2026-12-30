@@ -308,7 +308,7 @@ def doSnapshotGFolded (m : Memo) (st : FState) (tab : Option TabI) (W : Workspac
   | .error e => (.error e, m)
   | .ok (v, deps) =>
     let res := snapshotG m st tab on v W st.nextChange deps ⟨ag, it⟩ st.nextId rd
-    (finish st on (res.1.withModeEdits ms), res.2)
+    (finish st on (res.1.withModeEditsAt st.nextId ms), res.2)
 
 /-- Nothing to fold is the memo `doSnapshotG` itself. -/
 theorem doSnapshotGFolded_nil (m : Memo) (st : FState) (tab : Option TabI) (W : WorkspaceB)

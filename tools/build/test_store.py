@@ -40,6 +40,20 @@ class StoreTest(unittest.TestCase):
         self.other.release(B)
         self.assertEqual(self.client.index('test', A), [])
 
+    def test_warm_burst(self):
+        key = self.client.publish(DESC, FILES, A)
+        expected = self.client.records[key][1].encode()
+        self.assertGreaterEqual(self.srv.request_queue_size, 32)
+
+        def hit(i):
+            self.assertEqual(self.client.rpc('pin', dict(key=key, owner=B)), expected)
+
+        with concurrent.futures.ThreadPoolExecutor(32) as pool:
+            list(pool.map(hit, range(1024)))
+        self.client.release(A)
+        self.other.index('test', B)
+        self.assertEqual(self.other.fetch(key, B), FILES)
+
     def test_corruption(self):
         key = self.client.publish(DESC, FILES, A)
         self.other.index('test', B)

@@ -231,7 +231,7 @@ theorem inner_eq {P : LocalLandQueries.Prepared} {st : FState} {ob lb : ByteArra
   cases req with
   | other r => rfl
   | agent cmd inp =>
-    cases cmd <;> try rfl
+    cases cmd
     case refresh ws j =>
       change LocalRefreshPair.refreshWith _ _ _ _ _ _ _ _ _ _ _ = _
       dsimp only [LocalQueryRR.inner]
@@ -239,6 +239,7 @@ theorem inner_eq {P : LocalLandQueries.Prepared} {st : FState} {ob lb : ByteArra
       apply LocalRefreshPair.refreshWith_eq
       intro n h
       exact LocalRefreshPair.tables_exact hl I hs.reads P.keys hc g n h
+    all_goals rfl
 
 @[noinline] def entry (P : LocalLandQueries.Prepared) (objects : Thunk ByteArray) (lb : ByteArray)
     (prov : Bool) (rs : Option (List (ChangeId × List Flag))) (now : Nat) (req : ReqB) : Plan :=

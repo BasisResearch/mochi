@@ -241,6 +241,99 @@ theorem sim_snapshot_core {st : FState} {s : EStore} (I : st.Inv) (hr : st.SRel 
   exact snapshot_expand v cv W _ _ info _ _ hT hF hcov hcov0 hlt rd
 
 open FState in
+/-- **`sim_snapshot_core` for the folded snapshot** (C31-R-modes-fold): same argument, with the
+folded object and `snapshotM_expand` at the end. -/
+theorem sim_snapshotM_core {st : FState} {s : EStore} (I : st.Inv) (hr : st.SRel s)
+    {cs : Cli.State} (hb : Built cs) (hcs : cs.store = s) (htexts : ∀ x, cs.texts.lookup x = st.texts[x]?.map (·.toList))
+    (W : Workspace) (info : Meta) (rd : List (List String)) (v : FView) (cv : View) (deps : List ChangeId)
+    (hv : (v = st.headView ∧ cv = cs.headView ∧ deps = st.frontier) ∨
+      (∃ i ∈ st.main.toList, v = st.changeView i ∧ cv = cs.changeView i ∧ deps = [i]))
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
+    {st' : FState} (hsub : st.submit (v.snapshotM W st.nextChange deps info st.nextId rd ms) = some st') :
+    (v.snapshotM W st.nextChange deps info st.nextId rd ms).expand (st'.base st.nextChange) =
+      snapshotM cv W cs.nextChange deps info cs.nextId rd ms := by
+  have F := submit_facts hsub
+  have hoid : (v.snapshotM W st.nextChange deps info st.nextId rd ms).id = st.nextChange := rfl
+  have hodeps : (v.snapshotM W st.nextChange deps info st.nextId rd ms).deps = deps := rfl
+  have hdeps : ∀ d ∈ (v.snapshotM W st.nextChange deps info st.nextId rd ms).deps, st.changes.contains d = true := by
+    rw [hodeps]
+    rcases hv with ⟨_, _, rfl⟩ | ⟨i, hi, _, _, rfl⟩
+    · intro d hd; exact I.mainReg d ((mem_frontier st d).1 hd).1
+    · intro d hd; rw [List.mem_singleton] at hd; subst hd; exact I.mainReg d hi
+  have hanc : ∀ a, a ∈ st'.env.anc.getD st.nextChange {} ↔ ∃ d ∈ deps, a = d ∨ a ∈ st.env.anc.getD d {} := by
+    intro a; rw [← hoid, F.mem_anc_new a, hodeps]
+  obtain ⟨hget, hvenv, hvtx, hcvtx, hfok, hOK, hmem⟩ :
+      (∀ p, cv.get p = st.absRC p (v.get p)) ∧ v.env = st.env ∧ v.texts = st.texts ∧ cv.texts = cs.texts ∧
+      (∀ p, st.FOK p (v.get p)) ∧ cv.OK cs.nextId ∧
+      (∀ p x, x ∈ frcIds p (v.get p) ↔ ∃ a, a ∈ st'.env.anc.getD st.nextChange {} ∧ x ∈ st.idsAt a p) := by
+    rcases hv with ⟨rfl, rfl, rfl⟩ | ⟨i, hi, rfl, rfl, rfl⟩
+    · refine ⟨fun p => by
+        show cs.store.head.get p = st.absRC p (st.head.get p)
+        rw [hcs]; exact hr.head p, rfl, rfl, rfl, I.head_fok, built_ok hb, fun p x => ?_⟩
+      show x ∈ frcIds p (st.head.get p) ↔ _
+      rw [I.headIds p x]
+      constructor
+      · rintro ⟨c, hc, hx⟩
+        obtain ⟨f, hf, hcf⟩ := I.cover c hc
+        exact ⟨c, (hanc c).2 ⟨f, hf, hcf⟩, hx⟩
+      · rintro ⟨a, ha, hx⟩
+        obtain ⟨d, hd, had⟩ := (hanc a).1 ha
+        have hdm := ((mem_frontier st d).1 hd).1
+        rcases had with rfl | had
+        · exact ⟨a, hdm, hx⟩
+        · exact ⟨a, I.mainAnc d hdm a had, hx⟩
+    · refine ⟨fun p => by
+        show cs.store.snapAt i p = st.absRC p (st.snapAt i p)
+        rw [hcs]; exact hr.snap i p, rfl, rfl, rfl, fun p => I.snap_fok i p,
+        built_change_ok hb (by rw [hcs, hr.main]; exact hi), fun p x => ?_⟩
+      show x ∈ frcIds p (st.snapAt i p) ↔ _
+      rw [I.snapIds i hi p x]
+      constructor
+      · rintro ⟨c, hc, hx⟩; exact ⟨c, (hanc c).2 ⟨i, .head _, hc⟩, hx⟩
+      · rintro ⟨a, ha, hx⟩
+        obtain ⟨d, hd, had⟩ := (hanc a).1 ha
+        rw [List.mem_singleton] at hd; subst hd
+        exact ⟨a, had, hx⟩
+  have hreg : ∀ a ∈ (st'.env.anc.getD st.nextChange {}).toList, st.changes.contains a = true :=
+    fun a ha => F.anc_new_reg I hdeps (by rw [hoid]; exact Std.TreeSet.mem_toList.1 ha)
+  have hperm : ∀ p, (frcIds p (v.get p)).Perm
+      ((st'.env.anc.getD st.nextChange {}).toList.flatMap (st.idsAt · p)) := by
+    intro p
+    refine (List.perm_ext_iff_of_nodup ?_ (I.idsAt_flat_nodup _ (treeSet_nodup _) hreg p)).2 fun x => ?_
+    · cases p with
+      | nil => exact (hfok []).1.2
+      | cons k ks => exact (hfok (k :: ks)).1.2
+    · rw [hmem, List.mem_flatMap]
+      simp only [Std.TreeSet.mem_toList]
+  have hT : (v.get treePath).treeOps.toList = sTops cv := by
+    unfold sTops; rw [hget]; rfl
+  have hF : ∀ f, v.fileLines f = fileLines cv f := by
+    intro f
+    rw [I.fileLines_eq hvenv f (hfok _)]
+    unfold fileLines
+    rw [hget]
+    simp only [absView, toList_lookupL, hcvtx, htexts, hvtx]
+  have hni : cs.nextId = st.nextId := by
+    rw [BuiltBase.nextId_eq, hcs]; exact I.nextId_ref hr
+  have hnc : cs.nextChange = st.nextChange := by
+    unfold State.nextChange; rw [hcs]; exact I.nextChange_ref hr
+  rw [hni, hnc]
+  have hlt : ∀ e ∈ sKept cv W, e.1 < st.nextId := fun e he => hni ▸ sLive_lt hOK (mem_sKept.1 he).1
+  have hcov : ∀ g, st'.base st.nextChange (fileKey g) = baseOf cv g := by
+    intro g
+    rw [show fileKey g = "f" :: [toString g] from rfl, ← hoid, F.base_new_lines I hdeps "f" [toString g], hoid]
+    unfold baseOf
+    rw [hget, show fileKey g = "f" :: [toString g] from rfl, I.absLines_ids (hfok _)]
+    exact (sortIds_perm (hperm ("f" :: [toString g]))).symm
+  have hcov0 : st'.base st.nextChange [] = sortIds ((sTops cv).map (·.id)) := by
+    rw [← hoid, ← F.ancTree_eq I hdeps, ← hT]
+    unfold ancTreeOf
+    rw [← F.anc, hoid]
+    rw [flatMap_congr' fun a ha => I.treeIds_idsAt (hreg a ha)]
+    exact (sortIds_perm (hperm [])).symm
+  exact snapshotM_expand v cv W _ _ info _ _ hT hF hcov hcov0 hlt rd ms
+
+open FState in
 /-- The fast snapshot change's op ids are fresh and distinct (as `sim_submit` needs). -/
 theorem snap_fresh {st : FState} {s : EStore} (I : st.Inv) (hr : st.SRel s)
     {cs : Cli.State} (hcs : cs.store = s) (htexts : ∀ x, cs.texts.lookup x = st.texts[x]?.map (·.toList))
@@ -268,5 +361,35 @@ theorem snap_fresh {st : FState} {s : EStore} (I : st.Inv) (hr : st.SRel s)
     rw [hget]
     simp only [absView, toList_lookupL, hcvtx, htexts, hvtx]
   exact snapshot_ids v cv W _ _ info _ hT hF rd
+
+open FState in
+/-- `snap_fresh` for the folded snapshot (C31-R-modes-fold). -/
+theorem snap_freshM {st : FState} {s : EStore} (I : st.Inv) (hr : st.SRel s)
+    {cs : Cli.State} (hcs : cs.store = s) (htexts : ∀ x, cs.texts.lookup x = st.texts[x]?.map (·.toList))
+    (W : Workspace) (info : Meta) (rd : List (List String)) (v : FView) (cv : View) (deps : List ChangeId)
+    (hv : (v = st.headView ∧ cv = cs.headView ∧ deps = st.frontier) ∨
+      (∃ i ∈ st.main.toList, v = st.changeView i ∧ cv = cs.changeView i ∧ deps = [i]))
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    (∀ e ∈ (v.snapshotM W st.nextChange deps info st.nextId rd ms).edits, st.nextId ≤ e.id) ∧
+      ((v.snapshotM W st.nextChange deps info st.nextId rd ms).edits.map CEdit.id).Nodup := by
+  obtain ⟨hget, hvenv, hvtx, hcvtx, hfok⟩ :
+      (∀ p, cv.get p = st.absRC p (v.get p)) ∧ v.env = st.env ∧ v.texts = st.texts ∧ cv.texts = cs.texts ∧
+      (∀ p, st.FOK p (v.get p)) := by
+    rcases hv with ⟨rfl, rfl, rfl⟩ | ⟨i, hi, rfl, rfl, rfl⟩
+    · exact ⟨fun p => by
+        show cs.store.head.get p = st.absRC p (st.head.get p)
+        rw [hcs]; exact hr.head p, rfl, rfl, rfl, I.head_fok⟩
+    · exact ⟨fun p => by
+        show cs.store.snapAt i p = st.absRC p (st.snapAt i p)
+        rw [hcs]; exact hr.snap i p, rfl, rfl, rfl, fun p => I.snap_fok i p⟩
+  have hT : (v.get treePath).treeOps.toList = sTops cv := by
+    unfold sTops; rw [hget]; rfl
+  have hF : ∀ f, v.fileLines f = fileLines cv f := by
+    intro f
+    rw [I.fileLines_eq hvenv f (hfok _)]
+    unfold fileLines
+    rw [hget]
+    simp only [absView, toList_lookupL, hcvtx, htexts, hvtx]
+  exact snapshotM_ids v cv W _ _ info _ hT hF rd ms
 
 end Mochi.Impl.Fast

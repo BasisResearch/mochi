@@ -55,7 +55,7 @@ def FState.doSnapshotGUFolded (st : FState) (P : SidePatch) (tab : Option TabI) 
       else throw s!"change {i} has not landed"
   let cid := st.nextChange
   let o := (if P.isEmpty then snapG st tab on v W cid deps ⟨agent, intent⟩ st.nextId rd
-    else (v.patchP P).snapshotBA W cid deps ⟨agent, intent⟩ st.nextId rd).withModeEdits ms
+    else (v.patchP P).snapshotBA W cid deps ⟨agent, intent⟩ st.nextId rd).withModeEditsAt st.nextId ms
   let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
   let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
   let recs : List (Record Cli.Hash) := [.submit h] ++ (if on.isNone then [.land cid] else [])

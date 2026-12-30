@@ -208,7 +208,12 @@ def server(layer, token, port, reader=None):
         def log_message(self, *args):
             pass
 
-    return ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    class Authority(ThreadingHTTPServer):
+        # One scheduler can dispatch 32 simultaneous hits. The Python 3.13
+        # default of five pending connections loses bursts before do_POST.
+        request_queue_size = 128
+
+    return Authority(('127.0.0.1', port), Handler)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

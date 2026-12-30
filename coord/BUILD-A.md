@@ -93,16 +93,33 @@ transport or queueing on a deployed fleet.
 | --- | --- | ---: | ---: | ---: |
 | Mochi spec 2238, Lean 4.34.1 | Initial Lake batch | 1589.94 | 73.64 | 958/958 |
 | Kensa lean-core 658, Lean 4.34.0 | Initial Lake batch | 613.38 | 12.16 | 71/71 |
+| Mochi spec 2238, Lean 4.34.1 | Per-module scheduler | 6548.41 | 28.14, 31.90 | 958/958 |
 | Kensa lean-core 658, Lean 4.34.0 | Per-module scheduler | 698.75 | 9.54 | 71/71 |
 
 The initial batch measured the store around one Lake invocation before the
-per-module dispatcher replaced that prototype. The dispatcher measurement
+per-module dispatcher replaced that prototype. The dispatcher measurements
 used two private B worker services on vibux, real Lake builds and an ephemeral
-HTTP store. Discovery, capacity and the wire were simulated. It issued
-71 cold requests and zero warm requests. Kensa's slowest observed module in
+HTTP store. Discovery, capacity and the wire were simulated. Mochi issued 958 cold requests
+and Kensa issued 71. Successful warm runs issued zero jobs. Kensa's slowest observed module in
 the batch was TestRun at 400 s. Do not infer a fleet speedup from these runs.
-The full Mochi measurement is for the original batch. bench.py measures
-the current dispatcher against a package in a private workspace.
+The Kensa backends and CLI need checkouts outside the workspace. Only
+lean-core was measured. bench.py drives the scheduler in a private workspace.
+
+The first scheduled Mochi warm run failed during a pin request. The discarded
+sandbox database was repopulated from the completed cold output tree. All
+958 outputs went through the same descriptor construction, validation,
+publication and final Lake replay. That setup time is excluded from the two
+warm measurements. Both runs used the normal scheduler with the listener
+change below. This was a slower cold build than the initial batch. In a
+separate one-thread check, building +Mochi.BuildInfo:leanArts with a fresh
+Lake configuration took 8.345 and 5.856 seconds. With an existing .lake/config
+it took 1.182 and 0.906 seconds. Workers start with fresh configurations.
+
+With 32 simultaneous callbacks and Python 3.13's listen backlog of five,
+2 of 1024 pin requests reset. Increasing the backlog to 128 passed three
+1024-request trials. This tunes admission capacity only. The checked store
+transitions, byte verification and network failure semantics are unchanged.
+No retry was added. The burst is part of test_store.py.
 
 The isolated store tests cover a disconnected upload, missing sidecars,
 archive corruption, conflicting publications, read-only access, pin retention

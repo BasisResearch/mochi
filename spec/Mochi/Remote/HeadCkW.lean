@@ -1,4 +1,5 @@
 import Mochi.Remote.HeadCk
+import Mochi.Remote.Flat
 import Mochi.Remote.WsNewB
 import Mochi.Impl.Fast.CkptB
 
@@ -128,7 +129,7 @@ theorem cloneFiles_eq (st : FState) (fp : Fp) :
   | none => rfl
   | some d =>
     have ht : ∀ i ∈ d, T[i]?.map ByteArray.toList = (srcH st).text i :=
-      fun i hi => by rw [← hT]; exact ckText st fp hf hd hi
+      fun i hi => by simpa only [← hT, ckSrc] using ckText st fp hf hd hi
     have hm : (d.mapM fun i => (srcH st).text i) =
         (d.mapM fun i => T[i]?).map (List.map ByteArray.toList) := by
       rw [← mapM_map_opt]; exact (HeadCk.mapM_congr' d (fun i hi => ht i hi)).symm

@@ -270,6 +270,15 @@ theorem VEq.snapshot {v w : FView} (h : VEq v w) (W : Workspace) (cid : ChangeId
   unfold FView.snapshot
   simp only [h.tops, h.fileLines, lineOps_view _ v w, make_view _ v w]
 
+/-- `VEq.snapshot` for the folded snapshot (C31-R-modes-fold): the mode fold depends only on
+the builder the content left behind. -/
+theorem VEq.snapshotM {v w : FView} (h : VEq v w) (W : Workspace) (cid : ChangeId)
+    (deps : List ChangeId) (info : Meta) (next : Nat) (rd : List (List String))
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    v.snapshotM W cid deps info next rd ms = w.snapshotM W cid deps info next rd ms := by
+  unfold FView.snapshotM
+  simp only [h.tops, h.fileLines, lineOps_view _ v w, make_view _ v w]
+
 theorem VEq.showView {v w : FView} (h : VEq v w) (p : Option String) :
     FState.showView v p = FState.showView w p := by
   unfold FState.showView

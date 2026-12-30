@@ -131,6 +131,34 @@ theorem doSnapshot_shape {st s : FState} {W : Workspace} {on : Option ChangeId} 
          intro k i hk
          rcases k with _ | k <;> simp at hk ⊢)
 
+theorem doSnapshotFolded_shape {st s : FState} {W : Workspace} {on : Option ChangeId} {ag it : String}
+    {rd : List (List String)} {ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
+    {acts : List Action} (h : st.doSnapshotFolded W on ag it rd ms = .ok (s, acts)) :
+    ∃ b recs m, acts = [.append objFile (frames [b]), .append logFile (writeRecords Codec.bytes recs), say m] ∧
+      LandLast recs := by
+  unfold FState.doSnapshotFolded at h
+  cases on with
+  | none =>
+    simp only [bind, Except.bind, pure, Except.pure, Option.isNone_none, ↓reduceIte] at h
+    repeat' split at h
+    all_goals first
+      | (simp [throw, throwThe, MonadExceptOf.throw] at h; done)
+      | (simp only [Except.ok.injEq, Prod.mk.injEq] at h
+         obtain ⟨-, rfl⟩ := h
+         refine ⟨_, _, _, by rw [frames_one], ?_⟩
+         intro k i hk
+         rcases k with _ | _ | k <;> simp at hk ⊢)
+  | some j =>
+    simp only [bind, Except.bind, pure, Except.pure, Option.isNone_some, Bool.false_eq_true, ↓reduceIte] at h
+    repeat' split at h
+    all_goals first
+      | (simp [throw, throwThe, MonadExceptOf.throw] at h; done)
+      | (simp only [Except.ok.injEq, Prod.mk.injEq] at h
+         obtain ⟨-, rfl⟩ := h
+         refine ⟨_, _, _, by rw [frames_one], ?_⟩
+         intro k i hk
+         rcases k with _ | k <;> simp at hk ⊢)
+
 theorem doMergeHeads_shape {st s : FState} {ag it : String} {acts : List Action}
     (h : st.doMergeHeads ag it = .ok (s, acts)) :
     ∃ b recs m, acts = [.append objFile (frames [b]), .append logFile (writeRecords Codec.bytes recs), say m] ∧

@@ -81,6 +81,20 @@ theorem fsnapshot_eq (v : FView) (cv : View) (W : Workspace) (cid : ChangeId) (d
   simp only [hF]
   rfl
 
+/-- `fsnapshot_eq` for the folded fast snapshot (C31-R-modes-fold). -/
+theorem fsnapshotM_eq (v : FView) (cv : View) (W : Workspace) (cid : ChangeId) (deps : List ChangeId)
+    (info : Meta) (next : Nat) (hT : (v.get treePath).treeOps.toList = sTops cv)
+    (hF : ∀ f, v.fileLines f = fileLines cv f) (rd : List (List String))
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    v.snapshotM W cid deps info next rd ms =
+      ⟨cid, deps, readKeys (sTops cv) rd, info,
+        (ms.foldl BuildF.chmodOp (fB3 v cv W next)).edits.toList,
+        (ms.foldl BuildF.chmodOp (fB3 v cv W next)).texts.toList.map BA.entA⟩ := by
+  unfold FView.snapshotM
+  rw [hT]
+  simp only [hF]
+  rfl
+
 /-! ## Next ids only grow -/
 
 theorem delOps_next (kept : List Lines.OpId) : ∀ (xs : List Lines.OpId) (past : List Nat) (n : Nat),
@@ -359,6 +373,40 @@ theorem snapshot_expand (v : FView) (cv : View) (W : Workspace) (cid : ChangeId)
   have e2 : (fB3 v cv W next).texts.toList = (sB3 cv W next).texts := h3.texts
   rw [e1, BA.map_entL_entA, e2]; rfl
 
+/-- **`snapshot_expand` for the folded snapshot** (C31-R-modes-fold): the SAME phase chain,
+then one `BRel.chmodOp_fold` step. The fold crosses the simulation because `Build.chmodOp` and
+`BuildF.chmodOp` are both `treeOp (.chmod ..)` on builders that `BRel` already relates -- which
+is why this needs no second copy of the phase argument. -/
+theorem snapshotM_expand (v : FView) (cv : View) (W : Workspace) (cid : ChangeId) (deps : List ChangeId)
+    (info : Meta) (next : Nat) (E : Path → List Nat)
+    (hT : (v.get treePath).treeOps.toList = sTops cv) (hF : ∀ f, v.fileLines f = fileLines cv f)
+    (hcov : ∀ g, E (fileKey g) = baseOf cv g) (hcov0 : E [] = sortIds ((sTops cv).map (·.id)))
+    (hlt : ∀ e ∈ sKept cv W, e.1 < next) (rd : List (List String))
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    (v.snapshotM W cid deps info next rd ms).expand E = snapshotM cv W cid deps info next rd ms := by
+  rw [fsnapshotM_eq v cv W cid deps info next hT hF rd ms, snapshotM_eq]
+  generalize ho : (⟨cid, deps, readKeys (sTops cv) rd, info,
+    (ms.foldl BuildF.chmodOp (fB3 v cv W next)).edits.toList,
+    (ms.foldl BuildF.chmodOp (fB3 v cv W next)).texts.toList.map BA.entA⟩ : CObj) = o
+  have h0 : BRel o E (fB0 cv W next) (sB0 cv W next) :=
+    ⟨rfl, rfl, rfl, rfl, by simp [fB0, sB0, hcov0, atKey_nil]⟩
+  obtain ⟨h1, k1, n1⟩ := phase1F (sGone cv W) _ _ (fun _ => False) h0 (fun e he => by simp [fB0] at he)
+  obtain ⟨h2, k2, _⟩ := phase2F v cv W next hcov (sToMake cv W) _ _ h1
+    (k1.mono fun g hg => hg.elim) n1
+  have h3 := phase3F v cv W next hcov (sKept cv W) [] _ _ h2 (k2.mono fun g hg => .inl hg)
+    (by simpa using sKept_keys_nodup) hlt
+  have h4 := BRel.chmodOp_fold ms h3
+  subst ho
+  show (⟨⟨cid, deps, CObj.expandEdits _ E [] (ms.foldl BuildF.chmodOp (fB3 v cv W next)).edits.toList,
+      readKeys (sTops cv) rd, info⟩,
+    (((ms.foldl BuildF.chmodOp (fB3 v cv W next)).texts.toList.map BA.entA).map BA.entL)⟩ : ChangeObj) =
+    ⟨⟨cid, deps, (ms.foldl Build.chmodOp (sB3 cv W next)).edits, readKeys (sTops cv) rd, info⟩,
+      (ms.foldl Build.chmodOp (sB3 cv W next)).texts⟩
+  have e1 : (ms.foldl Build.chmodOp (sB3 cv W next)).edits = _ := h4.edits
+  have e2 : (ms.foldl BuildF.chmodOp (fB3 v cv W next)).texts.toList
+      = (ms.foldl Build.chmodOp (sB3 cv W next)).texts := h4.texts
+  rw [e1, BA.map_entL_entA, e2]; rfl
+
 /-! ## The ids of a snapshot change are fresh and distinct -/
 
 theorem delOps_ids (kept : List Lines.OpId) : ∀ (xs : List Lines.OpId) (past : List Nat) (n : Nat),
@@ -478,6 +526,32 @@ theorem snapshot_ids (v : FView) (cv : View) (W : Workspace) (cid : ChangeId) (d
     obtain ⟨i, _, hi⟩ := hm
     omega
   · show ((fB3 v cv W next).edits.toList.map (·.id)).Nodup
+    rw [h]; exact List.nodup_range'
+
+/-- Folding mode ops keeps the id range, since each is a `treeOp` (C31-R-modes-fold). -/
+theorem IdsRange.chmodOp_fold {n0 : Nat}
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) {bf : BuildF}
+    (h : IdsRange n0 bf) : IdsRange n0 (ms.foldl BuildF.chmodOp bf) :=
+  idsRange_fold BuildF.chmodOp (fun _ _ h => h.treeOp _) ms _ h
+
+/-- **`snapshot_ids` for the folded snapshot**: the mode ops draw from the SAME counter, so
+their ids are fresh and distinct exactly as the content's are. This is what the earlier
+`CObj.withModeEdits` could not give -- it restarted the numbering at 0. -/
+theorem snapshotM_ids (v : FView) (cv : View) (W : Workspace) (cid : ChangeId) (deps : List ChangeId)
+    (info : Meta) (next : Nat) (hT : (v.get treePath).treeOps.toList = sTops cv)
+    (hF : ∀ f, v.fileLines f = fileLines cv f) (rd : List (List String))
+    (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)) :
+    (∀ e ∈ (v.snapshotM W cid deps info next rd ms).edits, next ≤ e.id) ∧
+      ((v.snapshotM W cid deps info next rd ms).edits.map CEdit.id).Nodup := by
+  rw [fsnapshotM_eq v cv W cid deps info next hT hF rd ms]
+  have h := (IdsRange.chmodOp_fold ms (fB3_ids v cv W next)).1
+  refine ⟨fun e he => ?_, ?_⟩
+  · have hm : e.id ∈ (ms.foldl BuildF.chmodOp (fB3 v cv W next)).edits.toList.map (·.id) :=
+      List.mem_map_of_mem he
+    rw [h, List.mem_range'] at hm
+    obtain ⟨i, _, hi⟩ := hm
+    omega
+  · show ((ms.foldl BuildF.chmodOp (fB3 v cv W next)).edits.toList.map (·.id)).Nodup
     rw [h]; exact List.nodup_range'
 
 end Mochi.Impl.Fast
