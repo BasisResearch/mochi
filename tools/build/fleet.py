@@ -100,14 +100,16 @@ def discover():
     return list(endpoints(json.loads(result.stdout), local))
 
 
-def inputs(action):
+def inputs(action, sources):
     from transfer import Inputs
-    return Inputs(action["descriptor"], action["store"].records)
+    return Inputs(action["descriptor"], action["store"].records, sources)
 
 
 class Fleet:
     def __init__(self):
+        from transfer import Memo
         self.cached = {}
+        self.sources = Memo(32 << 20)
 
     def offers(self, action):
         identity = (action["platform"], action["toolchain"])
@@ -131,13 +133,20 @@ class Fleet:
             yield Offer(endpoint, capacity, capacity.slots(action["scratch"]))
 
     def build(self, worker, action, root, targets, options):
-        snapshot = inputs(action)
+        start = time.monotonic()
+        snapshot = inputs(action, self.sources)
         attempt = uuid4().hex
         request = dict(op="build", attempt=attempt, targets=targets, options=options,
                        key=action["key"], pin=action["pin"], platform=action["platform"],
                        toolchain=action["toolchain"], scratch=action["scratch"],
                        inputs=snapshot.inputs(root))
+        sent = time.monotonic()
         result = worker.endpoint.request(request, BUILD_SECONDS)
+        received = time.monotonic()
         if result.get("key") != action["key"]:
             raise RuntimeError("worker returned the wrong action")
         snapshot.install(root, result["outputs"])
+        # Subtract durations, never clock readings from different hosts.
+        timing = result["timing"]
+        action["worker"].update(device=worker.name, slots=worker.slots, pack=sent-start,
+                                rpc=received-sent, install=time.monotonic()-received, **timing)

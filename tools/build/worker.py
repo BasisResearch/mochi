@@ -41,10 +41,11 @@ def _write(stream, value):
 
 def lake(root, targets, options):
     """All workers execute the same pinned toolchain inside a private snapshot."""
+    import driver
     deadline = monotonic() + BUILD_SECONDS - 15
     with tempfile.TemporaryFile(dir=root.parent) as log:
-        env = dict(os.environ, LEAN_NUM_THREADS="1")
-        with subprocess.Popen(["lake", "--rehash", *options, "build", *targets], cwd=root, env=env,
+        env = dict(driver.lake_env(root), LEAN_NUM_THREADS="1")
+        with subprocess.Popen(["lake", "--rehash", *driver.lake_args(root), *options, "build", *targets], cwd=root, env=env,
                               start_new_session=True, stdin=subprocess.DEVNULL,
                               stdout=log, stderr=subprocess.STDOUT) as proc:
             try:
@@ -68,7 +69,7 @@ def lake(root, targets, options):
 
 class Service:
     def __init__(self, directory, snapshot):
-        self.directory = directory
+        self.directory = Path(directory).resolve()
         self.snapshot = snapshot
         self.lock = Lock()
         self.active = 0
@@ -101,6 +102,7 @@ class Service:
                         capacity=asdict(sample(self.directory)))
         if request["op"] != "build":
             raise ValueError("unsupported worker request")
+        start = monotonic()
         key = request["key"]
         with self.admit(request["scratch"]), tempfile.TemporaryDirectory(dir=self.directory) as tmp:
             root = Path(tmp) / "project"
@@ -111,13 +113,22 @@ class Service:
                     (descriptor["platform"], descriptor["toolchain"]) != (platform, toolchain)):
                 raise ValueError("descriptor does not match worker")
             root = self.snapshot.fetch(root, key, request["inputs"])
+            if (root / "lean-toolchain").read_text() != request["pin"]:
+                raise ValueError("snapshot pin does not match worker")
             facet = descriptor["facet"]
             if (facet not in ("leanArts", "o") or request["options"] != descriptor["options"] or
                     request["targets"] != ["+" + descriptor["module"] + ":" + facet]):
                 raise ValueError("wrong module or Lake options")
+            fetched = monotonic()
             lake(root, request["targets"], request["options"])
+            compiled = monotonic()
             outputs = self.snapshot.stage(root, descriptor)
-            return dict(attempt=attempt, key=key, outputs=outputs)
+            timing = dict(fetch=fetched-start, compile=compiled-fetched, stage=monotonic()-compiled)
+            return dict(attempt=attempt, key=key, outputs=outputs, timing=timing)
+
+
+class WorkerServer(ThreadingUnixStreamServer):
+    request_queue_size = 128
 
 
 def serve(service):
@@ -138,7 +149,7 @@ def serve(service):
     with SOCKET.with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         SOCKET.unlink(missing_ok=True)
-        with ThreadingUnixStreamServer(str(SOCKET), Handler) as server:
+        with WorkerServer(str(SOCKET), Handler) as server:
             try:
                 server.serve_forever()
             finally:

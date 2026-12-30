@@ -37,6 +37,7 @@ class Snapshot:
     def fetch(self, root, key, inputs):
         if inputs["descriptor"]["module"] != key:
             raise ValueError(inputs)
+        (root / "lean-toolchain").write_text("pin")
         (root / "in").write_text(key)
         return root
 

@@ -276,3 +276,39 @@ p95 was 28.232 s. The run still took 1.48 times the original direct
 Lake baseline. Shared-host load varied. See B's measurements for
 subsequent scheduler runs. Neither cold parity nor a fleet speedup has
 been established. Leave activation blocked.
+
+## B's reproducibility and worker measurements
+
+All three 959-module scheduled runs in the following comparison matched
+every normalized bundle from clean Lake with package-relative source
+names and explicit lean -j1. The two reference builds took 360.983 and
+260.580 s. The original unmodified Lake baseline was 333.569 s. Both
+services in each two-service test ran on vibux with six total slots,
+independent caches and a shared HTTP authority. Discovery, capacity and
+the wire were simulated. One-minute load at completion ranged from 4.86
+to 10.38. These are shared-host measurements. No fleet deployment or
+speedup is established.
+
+| Schedule | Cold s | Warm s | Cold calls per service | Warm calls |
+| --- | ---: | ---: | --- | ---: |
+| One × 6, as above | 494.443 | 3.438 | 959 | 0 |
+| Two × 3 | 846.490 | 3.505 | 469 and 490 | 0 |
+| Two × 3 with linker fixes | 537.902 | 3.432 | 457 and 502 | 0 |
+
+Final two-service aggregate elapsed seconds were 4301.299 queue,
+13.146 pack, 626.050 fetch, 1955.052 Lake, 15.773 stage, 6.638 install,
+21.072 verification and 34.955 publish. Waits and work overlap. A
+separate 15-module compiler probe spent 6.050 s before its first
+compiler invocation and a median 1.333 s with compiled config reused.
+
+On aws-dev the paired driver and two one-slot services built all 71
+Kensa Core actions from empty caches. Cold took 673.071 s and warm
+1.840 s with zero dispatches. Clean single Lake with the same compiler
+settings took 581.993 and 3.070 s. Every normalized file matched. The
+other four Kensa graphs have replay and selected real worker coverage.
+Full distributed cold times for them remain unmeasured.
+
+[Worker results and protocol checks](BUILD-PERF-B.md) include transfer
+profiles and a checked model for returning compiler results before
+Lake writes traces. One Lake invocation per worker action remains a
+cold-build cost. Keep activation blocked.
