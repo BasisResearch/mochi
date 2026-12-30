@@ -1,3 +1,4 @@
+import Mochi.Shell.Upload
 import Mochi.Remote.PublicationStore
 import Mochi.Remote.ReqDecB
 import Lean.Data.Json
@@ -1708,8 +1709,8 @@ def getArgs (limit : Array String) (mt : String) : Array String :=
 #guard (getArgs #[] "2400").toList.reverse.take 2 == ["2400", "--max-time"]
 #guard (getArgs #["--max-time", "1.000"] "2400").size == 9
 
-/-- C31-G6: GET a forge read (`URL/api/forge/Q`) with curl; the body, or an error. -/
-def forgeGet (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) :=
+/-- Keep curl's write-out metadata separate from arbitrary response bytes. -/
+private def getWithInfo (url : String) (limit : Array String) : IO (Except String (ByteArray × String)) :=
     Mochi.Shell.Telemetry.timed "net" do
   try
     let mt ← maxTimeS
@@ -1717,11 +1718,15 @@ def forgeGet (url : String) (limit : Array String := #[]) : IO (Except String By
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
     let err ← IO.ofExcept errTask.get
-    if (← child.wait) = 0 then return .ok out
+    if (← child.wait) = 0 then return .ok (out, err)
     let text := ((String.fromUTF8? out).getD "").trimAscii.toString
     return .error (s!"error: the remote refused or could not be reached ({err.trimAscii}) {text}\n" ++
       unreachableHint err text)
   catch e => return .error s!"error: {e}\n"
+
+/-- C31-G6: GET a forge read (`URL/api/forge/Q`) with curl; the body, or an error. -/
+def forgeGet (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) :=
+  return (← getWithInfo url limit).map Prod.fst
 
 /-- A server's identity for as long as this process runs (C31-R-wsnew-span). A
 `workspace new` asked for it twice -- once to guard the command against the wrong
@@ -1730,18 +1735,20 @@ HTTPS connection: 0.42 s for a reply the daemon spends 4 ms on, nearly all of it
 DNS, TCP and TLS. An identity does not change under a running command, so the
 second ask is the same answer. Only an answer is kept: a failure may be transient
 and is asked again, exactly as before. -/
-initialize projectIdSeen : IO.Ref (List (String × String)) ← IO.mkRef []
+initialize projectIdSeen : IO.Ref (List (String × String × Bool)) ← IO.mkRef []
 
 /-- C27-R-project-id: ask a server for its own identity (`URL/api/project`). `none` from a
 server too old to answer, which is why `ProjectGuard.mismatch` falls back to the URL. -/
 def projectIdOf (url : String) (limit : Array String := #[]) : IO (Option String) := do
-  if let some v := (← projectIdSeen.get).lookup url then return some v
-  match ← forgeGet s!"{url}/api/project" limit with
-  | .ok b =>
+  if let some (v, _) := (← projectIdSeen.get).lookup url then return some v
+  -- Missing header or old curl without %header support leaves the upload unchanged.
+  let info := #["--write-out", "%{stderr}%header{mochi-upload}"]
+  match ← getWithInfo s!"{url}/api/project" (limit ++ info) with
+  | .ok (b, infoText) =>
     let t := (String.fromUTF8? b).getD ""
     let t := t.trimAscii.toString
     if t.isEmpty then return none
-    projectIdSeen.modify fun m => (url, t) :: m
+    projectIdSeen.modify fun m => (url, t, infoText.trimAscii.toString == "mz1") :: m
     return some t
   | .error _ => return none
 
@@ -2670,7 +2677,14 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
         httpPost (site ++ "/api/cli/checkout" ++ (if qs.isEmpty then "" else "?" ++ "&".intercalate qs))
           (Mochi.Remote.StatusRefs.encode Mochi.Remote.StatusRefs.checkoutB (held, body))
           (← statusLimit deadline)
-      | none => httpPost endpoint body (← statusLimit deadline)
+      | none =>
+        let supported := ((← projectIdSeen.get).lookup url).any Prod.snd
+        let wire ← if supported then
+            Mochi.Shell.Telemetry.timed "pack_ms" (Mochi.Shell.Upload.encode body)
+          else pure body
+        Mochi.Shell.Telemetry.put "input_bytes" body.size
+        Mochi.Shell.Telemetry.put "upload_bytes" wire.size
+        httpPost endpoint wire (← statusLimit deadline)
   if let some endMs := deadline then
     if (← IO.monoMsNow) >= endMs then return 1
   match reply with

@@ -1,3 +1,4 @@
+import Mochi.Shell.Upload
 import Mochi.Remote.PublicationStore
 import Mochi.Shell.Build
 import Mochi.Foot.CheckoutDelta
@@ -2789,16 +2790,35 @@ def refuseBusy (d : Daemon) (c : TCP.Socket.Client) (kind target reason msg : St
   endReq d id target "refused" s!" status=503 reason={reason}"
   sendClose c (busy msg)
 
-/-- Read a body, and if it cannot be read answer the refusal that says which of
-the two happened (`Remote.bodyRefusal`): a 408 for a stall, which may be sent
-again, a 400 for a body that ended early, which may not. -/
-def readBodyOr (d : Daemon) (c : TCP.Socket.Client) (target : String)
-    (len idleMs hard : Nat) (acc : ByteArray) (since : Nat) : IO (Option ByteArray) := do
-  match ← readBodyIdle c len idleMs hard acc with
-  | .ok b => return some b
+/-- Only serve advertises MZ1. The project id body stays byte-identical. -/
+def projectResponse (pid : String) : ByteArray :=
+  let body := (pid ++ "\n").toUTF8
+  ("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n" ++
+    s!"Content-Length: {body.size}\r\nMochi-Upload: mz1\r\n" ++
+    "Cache-Control: no-store\r\nConnection: close\r\n\r\n").toUTF8 ++ body
+
+/-- Both serve modes have checked the head and acquired the slot. Bound the
+wire read by its own deadline and the expansion by the original class cap. -/
+def readBodyOr (d : Daemon) (c : TCP.Socket.Client) (h : Http.Head)
+    (acc : ByteArray) (since : Nat) : IO (Option ByteArray) := do
+  let now ← IO.monoMsNow
+  let hard := now + d.L.bodyGraceMs + h.contentLength * 1000 / d.L.bodyRate
+  match ← readBodyIdle c h.contentLength d.L.bodyIdleMs hard acc with
+  | .ok b =>
+    let received ← IO.monoMsNow
+    logD s!"foot: pre {h.target} body bytes={b.size} ms={received-now}"
+    if classOf h != .land || !Mochi.Shell.Upload.framed b then return some b
+    match ← Mochi.Shell.Upload.decode b (bodyCap d.L .land) with
+    | .ok raw =>
+      logD s!"upload: wire_bytes={b.size} input_bytes={raw.size} unpack_ms={(← IO.monoMsNow)-received}"
+      return some raw
+    | .error code =>
+      refuse d c "http" h.target "bad-upload" code
+        (if code == 413 then "request too large\n" else "invalid upload frame\n") (since := since)
+      return none
   | .error bad =>
     let (code, msg) := Mochi.Remote.bodyRefusal bad
-    refuse d c "http" target (match bad with | .stalled .. => "body-stalled" | .short .. => "short-body")
+    refuse d c "http" h.target (match bad with | .stalled .. => "body-stalled" | .short .. => "short-body")
       code msg (since := since)
     return none
 
@@ -3088,9 +3108,7 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
     let cls := if compact then Class.read else cls
     let ran ← withSlot d cls do
       let t1 ← IO.monoMsNow
-      let hard := t1 + L.bodyGraceMs + h.contentLength * 1000 / L.bodyRate
-      let some body ← readBodyOr d c h.target h.contentLength L.bodyIdleMs hard
-          (acc.extract n acc.size) t0
+      let some body ← readBodyOr d c h (acc.extract n acc.size) t0
         | pure ()                       -- readBodyOr has answered and journalled it
       let receivedAt ← IO.monoMsNow
       if h.method == "GET" && h.target == "/api/publication" then
@@ -3113,7 +3131,7 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
         let rid ← beginReq d "project" true
         let lb ← try IO.FS.readBinFile logFile catch _ => pure ByteArray.empty
         match Mochi.Impl.Agent.ProjectGuard.projectId lb.toList with
-        | some pid => sendClose c (Http.render (Http.text 200 (pid ++ "\n")) (.fail ""))
+        | some pid => sendCloseB c (projectResponse pid)
         | none =>
           sendClose c (Http.render
             (Http.text 404 "this store has no landed change to identify it by\n") (.fail ""))
@@ -5703,12 +5721,8 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
     let tSlot ← IO.monoMsNow
     let ran ← withSlot d cls do
       logD s!"foot: pre {h.target} slot waited ms={(← IO.monoMsNow)-tSlot} cls={reprStr cls}"
-      let now ← IO.monoMsNow
-      let hard := now+d.L.bodyGraceMs+h.contentLength*1000/d.L.bodyRate
-      let some body ← readBodyOr d c h.target h.contentLength d.L.bodyIdleMs hard
-          (acc.extract n acc.size) t0
+      let some body ← readBodyOr d c h (acc.extract n acc.size) t0
         | pure ()                       -- readBodyOr has answered and journalled it
-      logD s!"foot: pre {h.target} body bytes={body.size} ms={(← IO.monoMsNow)-now}"
       let tPub ← IO.monoMsNow
       let some P ← f.pub.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
       logD s!"foot: pre {h.target} publication gen={P.gen} rows={P.rows.isSome} ms={(← IO.monoMsNow)-tPub} since_head_ms={(← IO.monoMsNow)-t0}"
@@ -5732,7 +5746,7 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
         let rid ← beginReq d "project" true
         let lb ← try IO.FS.readBinFile logFile catch _ => pure ByteArray.empty
         match Mochi.Impl.Agent.ProjectGuard.projectId lb.toList with
-        | some pid => sendClose c (Http.render (Http.text 200 (pid ++ "\n")) (.fail ""))
+        | some pid => sendCloseB c (projectResponse pid)
         | none =>
           sendClose c (Http.render
             (Http.text 404 "this store has no landed change to identify it by\n") (.fail ""))

@@ -77,14 +77,22 @@ lean_exe mmapcheck where
   root := `MmapCheckMain
   moreLinkObjs := #[mochiMmap, mochiFs]
 
+target mochiUpload pkg : System.FilePath := do
+  let src ← inputTextFile <| pkg.dir / "c" / "mochi_upload.c"
+  buildO (pkg.buildDir / "c" / "mochi_upload.o") src
+    (weakArgs := #["-I", (← getLeanIncludeDir).toString])
+    (traceArgs := #["-O2", "-fPIC", "-Wall"])
+
 lean_exe mochi where
   root := `Main
-  moreLinkObjs := #[mochiFs, mochiMmap, mochiDispatch]
+  moreLinkObjs := #[mochiFs, mochiMmap, mochiDispatch, mochiUpload]
+  moreLinkArgs := #["-lz"]
 
 /-- The server (C18): one HTTP request per process, behind Caddy. -/
 lean_exe mochid where
   root := `Mochid
-  moreLinkObjs := #[mochiFs, mochiMmap, mochidFork]
+  moreLinkObjs := #[mochiFs, mochiMmap, mochidFork, mochiUpload]
+  moreLinkArgs := #["-lz"]
 
 lean_exe readcheck where
   root := `ReadCheck
