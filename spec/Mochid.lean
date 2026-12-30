@@ -1,4 +1,4 @@
-import Mochi.Remote.PublicationIO
+import Mochi.Remote.PublicationStore
 import Mochi.Shell.Build
 import Mochi.Foot.CheckoutDelta
 import Mochi.Shell.CoordIO
@@ -230,36 +230,37 @@ def send (b : Bytes) : IO Unit := do
   out.write b.toByteArray
   out.flush
 
-open Mochi.Remote.Publication (Receipt preflight writer stage staged dispatch)
+open Mochi.Remote.Publication (Receipt preflight writer Admission)
 
 /-- Interpret the process machine: system calls with `sys`; a delivery
 performs the plan's server messages and sends the response; a failure sends
 its response. -/
-partial def interp (mk : Bytes → Bytes → Plan) (rt : Http.Route) (s : PState)
+partial def interp (policy : Admission) (mk : Bytes → Bytes → Plan) (rt : Http.Route) (s : PState)
     (render : Resp → Bytes := Http.render rt) (request : Option ReqB := none)
     (receipt : Option Receipt := none)
     (recovered : Option (Thunk (Except String Mochi.Foot.StoreRd)) := none) : IO UInt32 :=
   match pNext mk s with
-    | .call x k => do interp mk rt (k (← sys x)) render request receipt recovered
+    | .call x k => do interp policy mk rt (k (← sys x)) render request receipt recovered
     | .emit (.recovered o l) k =>
       let store := Thunk.mk fun _ =>
         (Mochi.Impl.Fast.FState.load (frames o) (frames l)).map Mochi.Foot.StoreRd.ofState
-      interp mk rt k render request receipt (some store)
-    | .emit _ k => interp mk rt k render request receipt recovered
+      interp policy mk rt k render request receipt (some store)
+    | .emit _ k => interp policy mk rt k render request receipt recovered
     | .recv b k => do
       let some req := request | return 1
       let some store := recovered | return 1
-      dispatch (writer req) store.get b (0,0) receipt
+      policy.commit (writer req) store b (0,0) receipt
         (fun r => do send (render r); return 1)
-        (fun _ => interp mk rt k render request receipt none)
+        (fun _ => interp policy mk rt k render request receipt none)
     | .deliver p k => do
       discard <| performAll p.server
       send (render p.reply)
-      interp mk rt k render
+      interp policy mk rt k render
     | .fail r => do send (render r); return 1
     | .done => return 0
 
 def oneShot : IO UInt32 := do
+  let policy ← Admission.openStore
   match ← readRequest with
   | .error resp => send resp; return 1
   | .ok (h, body) =>
@@ -270,9 +271,11 @@ def oneShot : IO UInt32 := do
         send (CliGet.render (.fail "the server has no store\n")); return 1
       let lock ← lockStore
       try
-        return ← interp (CliGet.plan target) (.forge .files) pInit CliGet.render
+        return ← interp policy (CliGet.plan target) (.forge .files) pInit CliGet.render
       finally
         if let some l := lock then unlockStore l
+    if h.method == "GET" && h.target == "/api/publication" then
+      send (Http.render (Http.text 200 policy.response) (.fail "")); return 0
     if h.method == "GET" && h.target == "/api/checked-merge" then
       send (Http.render (Http.text 200 "mochi checked merge 2\n") (.fail "")); return 0
     -- C27-R-project-id: the project's own identity, so a client can tell one project
@@ -295,7 +298,7 @@ def oneShot : IO UInt32 := do
       unless ← (mochiDir : System.FilePath).isDir do
         send (WorkspaceDiff.basisResponse (.fail "the server has no store\n")); return 1
       let lock ← lockStore
-      let code ← interp (WorkspaceDiff.basisPlan n) (.forge .files) pInit WorkspaceDiff.basisResponse
+      let code ← interp policy (WorkspaceDiff.basisPlan n) (.forge .files) pInit WorkspaceDiff.basisResponse
       if let some l := lock then unlockStore l
       return code
     let rt := Http.route h body
@@ -310,7 +313,7 @@ def oneShot : IO UInt32 := do
       unless ← (mochiDir : System.FilePath).isDir do
         send (Http.render rt (.fail "the server has no store\n")); return 1
       -- Speculation before locking. Recovery and admission recheck the result.
-      let receipt ← if (← IO.getEnv "MOCHI_PUBLICATION_CHECKER").isSome then do
+      let receipt ← if policy.checked then do
           let st := Mochi.Impl.Fast.FState.loadB (← readArr objFile) (← readArr logFile)
           preflight (0,0) (writer (.other req)) (st.map Mochi.Foot.StoreRd.ofState)
         else pure none
@@ -347,15 +350,15 @@ def oneShot : IO UInt32 := do
           | .ok st => .agent (Mochi.Impl.Agent.ACmd.withFlagReads st inp cmd) inp
           | .error _ => req
         | r => r
-      let code ← interp (fun co cl =>
+      let code ← interp policy (fun co cl =>
         let state := Thunk.mk fun _ => Mochi.Impl.Fast.FState.load co cl
         let r := flagged state
         let p := Mochi.Remote.ResolveSides.forReq r state
           (Mochi.Remote.RepairGate.guardLazy (Mochi.Remote.TreeGate.checkedReq r)
             (Mochi.Remote.RepairGate.baseReq r) state (planR now ck r co cl))
         let p := Mochi.Remote.ResolveRefusalGuard.guardReq r p
-        let p := if p.batch.isSome then staged (writer (.other req))
-          (state.get.map Mochi.Foot.StoreRd.ofState) p else p
+        let p := if p.batch.isSome then policy.plan (writer (.other req))
+          (Thunk.mk fun _ => state.get.map Mochi.Foot.StoreRd.ofState) p else p
         let p := Mochi.Remote.ResolveReplyEffect.forReq r p
         let p := Mochi.Remote.LandBase.forReq r p
         match r with
@@ -617,6 +620,7 @@ structure Occupancy where
   deriving Inhabited, DecidableEq
 
 structure Daemon where
+  policy : Admission
   /-- Diagnostic only: repeated stale dirty-tree repairs in this daemon session.
   The commit lane is the sole writer; a landed land/resolve clears the count. -/
   repairRefusals : IO.Ref (Std.HashMap String Nat)
@@ -2302,7 +2306,7 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
   | .recv b k =>
     let (.wal ctl (some S) _ _) := s | throw (IO.userError "missing commit snapshot")
     let some job := cur | throw (IO.userError "missing commit request")
-    dispatch (writer job.reqB) (S.st.map Mochi.Foot.StoreRd.ofState) b (job.journalTicket.2,0) job.receipt
+    d.policy.commit (writer job.reqB) (Thunk.mk fun _ => S.st.map Mochi.Foot.StoreRd.ofState) b (job.journalTicket.2,0) job.receipt
       (fun r => do
         job.noteRefusal "publication"
         job.answer.resolve (renderB job.rt r)
@@ -2458,7 +2462,7 @@ partial def worker (d : Daemon) (s : DStateT) (cur : Option Job)
     | .plan _ req p =>
       let p := Mochi.Remote.ResolveRefusalGuard.guardB req p
       let p := match planSnapT s,p.batch with
-        | some S,some _ => staged (writer job.reqB) (S.st.map Mochi.Foot.StoreRd.ofState) p
+        | some S,some _ => d.policy.plan (writer job.reqB) (Thunk.mk fun _ => S.st.map Mochi.Foot.StoreRd.ofState) p
         | _,_ => p
       let p := Mochi.Remote.ResolveReplyEffect.forB req p
       let p := Mochi.Remote.LandBase.forB req p
@@ -3089,6 +3093,9 @@ def handle (d : Daemon) (paths : CliPaths) (c : TCP.Socket.Client) : IO Unit := 
           (acc.extract n acc.size) t0
         | pure ()                       -- readBodyOr has answered and journalled it
       let receivedAt ← IO.monoMsNow
+      if h.method == "GET" && h.target == "/api/publication" then
+        sendClose c (Http.render (Http.text 200 d.policy.response) (.fail ""))
+        return
       if h.method == "GET" && h.target == "/api/checked-merge" then
         sendClose c (Http.render (Http.text 200 "mochi checked merge 2\n") (.fail ""))
         return
@@ -4882,7 +4889,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
     let some job := cur | throw (IO.userError "missing commit request")
     let some pub ← f.pub.get | throw (IO.userError "missing writer publication")
     let admit ← IO.monoMsNow
-    dispatch (writer job.reqB) S.rd b (job.journalTicket.2,pub.gen) job.receipt
+    d.policy.commit (writer job.reqB) (Thunk.mk fun _ => S.rd) b (job.journalTicket.2,pub.gen) job.receipt
       (fun r => do
         job.noteRefusal "publication"
         job.answer.resolve (renderB job.rt r)
@@ -5034,7 +5041,7 @@ partial def workerFoot (d : Daemon) (f : FootRuntime) (F : FootOps)
       let p := Mochi.Remote.ResolveRefusalGuard.packedB req p
       let some current := Mochi.Remote.DaemonReplyB.planSnap s |
         throw (IO.userError "missing planning snapshot")
-      let p := stage (writer job.reqB) current.rd p {cells := f.packed}
+      let p := d.policy.packed (writer job.reqB) current.rd p {cells := f.packed}
       let p := Mochi.Remote.ResolveReplyEffect.packedB req p
       let p := Mochi.Remote.LandBase.packedB req p
       journalStage d "commit"
@@ -5705,6 +5712,9 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : TCP.Socket.Client) : IO Unit 
       let tPub ← IO.monoMsNow
       let some P ← f.pub.get | refuseBusy d c "http" h.target "store-not-loaded" "the store is not loaded yet\n" (since := t0)
       logD s!"foot: pre {h.target} publication gen={P.gen} rows={P.rows.isSome} ms={(← IO.monoMsNow)-tPub} since_head_ms={(← IO.monoMsNow)-t0}"
+      if h.method == "GET" && h.target == "/api/publication" then
+        sendClose c (Http.render (Http.text 200 d.policy.response) (.fail ""))
+        return
       if h.method == "GET" && h.target == "/api/checked-merge" then
         sendClose c (Http.render (Http.text 200 "mochi checked merge 2\n") (.fail ""))
         return
@@ -5990,7 +6000,9 @@ refusing this base at once from now on (C31-R-status-nonhead-base (c))"
                     return
             let job ← newFootJob reqB rt (Mochi.Impl.Agent.WsNewGuard.adoptsTarget h.target) checkedHead (Mochi.Coord.targetToken h.target) rid (autoOf h) held
             let checkStart ← IO.monoMsNow
-            let receipt ← preflight (rid,P.gen) (writer reqB) P.snapshot.rd ⟨P.flat,f.packed,P.rendered⟩
+            let receipt ← if d.policy.checked then
+              preflight (rid,P.gen) (writer reqB) P.snapshot.rd ⟨P.flat,f.packed,P.rendered⟩
+              else pure none
             logD s!"publication id={rid} preflight_ms={(← IO.monoMsNow) - checkStart}"
             let job := { job with receipt }
             -- A watchdog may resolve the promise while a parent-side
@@ -6056,7 +6068,7 @@ partial def acceptFoot (d : Daemon) (f : FootRuntime) (server : TCP.Socket.Serve
 
 
 /-- The original shell resources, without booting its loaded snapshot. -/
-def newFootDaemon (args : List String) : IO Daemon := do
+def newFootDaemon (policy : Admission) (args : List String) : IO Daemon := do
   let tok ← match tokenFile args with
     | some f => pure (some (← IO.FS.readFile f).trimAscii.toString)
     | none => pure none
@@ -6125,7 +6137,7 @@ def newFootDaemon (args : List String) : IO Daemon := do
   -- C31-R-one-serve: the replan memo is always kept; `--no-replan-reuse` only made plans
   -- slower.
   let keepMemo := true
-  let d : Daemon := { repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, writerWatch, restartPending, mappedQ, mappedWake, planTurn, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, confAt, confM, oblAt, basisWant, basisWake, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
+  let d : Daemon := { policy, repairRefusals, L := limitsOf args, tok := tok, load, snap, jobs, writerWatch, restartPending, mappedQ, mappedWake, planTurn, attempts, child, statusBasisBytes := ((flagNat args "--status-basis-mb").map (· * 1024 * 1024)).getD (96 * 1024 * 1024), statusBases := (flagNat args "--status-bases").getD 2, pub, nextGen, rowsAt, rowsM, confAt, confM, oblAt, basisWant, basisWake, nextAttempt, pool, running, plan, planMemo, keepMemo, reading, nextId, active, rix, flat, ckpt, ckptWrote, bix, bixg, prov, priv, flags, kept, tab, writeLane }
   return {d with L := limitsForPool args (← pool.get)}
 
 /-- Opt-in mapped daemon. Recovery precedes every mapping, and the store
@@ -6135,6 +6147,7 @@ def serveFoot (args : List String) : IO UInt32 := do
   let some lock ← lockStore | logD "the store is locked by another process"; return 1
   try
     let t0 ← IO.monoMsNow
+    let policy ← Admission.openStore
     let (ob,lb) ← bootFootprintArrays
     footprintPhase "checked arrays"
     let D ← footprintTables ob lb
@@ -6180,7 +6193,7 @@ def serveFoot (args : List String) : IO UInt32 := do
     footprintPhase "constructed reader"
     logD s!"footprint metadata main={D.small.main.size} headIs={repr D.small.headIs} textIndex={textIndex.isSome} opCache={prepared.opCount} keyChanges={packedKeys.size}"
     footprintPhase "reader indexes"
-    let d ← newFootDaemon args
+    let d ← newFootDaemon policy args
     footprintPhase "daemon record"
     -- C31-G7-mapped-indexes: the flat prefix table from `.mochi/footprint` when it is
     -- stamped for exactly this store, else built and written. Without it the first
@@ -6333,6 +6346,22 @@ def run (request out : String) (savedReply : Option String := none)
   return 0
 end ResolveDiskProfile
 
+/- Offline migration cannot use the legacy workspace's first conflict
+side as evidence. Use the same strict observation as publication, including
+modes, at the union and at each original tip. -/
+open Mochi.Remote.Publication in
+private def publicationRoots : IO UInt32 := do
+  let some lock ← lockStore | throw (IO.userError "store busy")
+  try
+    let .ok s := Mochi.Impl.Fast.FState.loadB (← readArr objFile) (← readArr logFile)
+      | throw (IO.userError "unreadable migration store")
+    let some view := observed s | throw (IO.userError "no unambiguous root")
+    unless (parentsOf (Mochi.Foot.StoreRd.ofState s).reads view).isSome do
+      throw (IO.userError "unreadable parent")
+    IO.println (String.intercalate " " ((view.tip :: view.rest).map toString))
+    return 0
+  finally unlockStore lock
+
 def main (args : List String) : IO UInt32 := do
   match args with
   -- C31-R-one-serve: ONE server. The mapped reader and the hot read paths used to be
@@ -6347,6 +6376,7 @@ def main (args : List String) : IO UInt32 := do
   | ["profile-resolve", request, out] => ResolveDiskProfile.run request out
   | ["profile-resolve-roots", request, out] => ResolveDiskProfile.run request out none true
   | ["profile-resolve-admission", request, reply] => ResolveDiskProfile.run request "" (some reply)
+  | ["publication-roots"] => publicationRoots
   | ["flags-table"] => flagsTable
   | "projects" :: rest => projects rest
   | _ => oneShot

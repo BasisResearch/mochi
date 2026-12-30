@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 
-from publication_check import hashfile, manifest
+from publication_check import binding_frame, hashfile, manifest, open_store, prime, verify
 from checked_merge import clean
 
 TOOLS = Path(__file__).resolve().parent
@@ -25,7 +25,28 @@ def sync(path):
         os.close(fd)
 
 
-def migrate(source, dest, baseline, number):
+def install(wal, tree, head, seed, checker):
+    """Only the offline stage is mutated. Never activate by writing a flag."""
+    facts = BIN / 'leanfacts'
+    source = manifest(tree)
+    prime(tree, seed, facts)
+    if verify(seed, facts) != source:
+        raise ValueError('priming changed checked inputs')
+    seal = seed/'seal.json'
+    meta = json.loads(seal.read_bytes())
+    meta['publication'] = dict(head=head, checker=hashfile(checker),
+        adapter=hashfile(TOOLS/'publication_check.py'),
+        **{name: [(wal/name).stat().st_size, hashfile(wal/name)] for name in ('objects', 'log')})
+    seal.write_text(json.dumps(meta, sort_keys=True))
+    obj = wal/'objects'
+    with obj.open('rb') as old, (wal/'installed').open('xb') as new:
+        new.write(binding_frame(head, hashfile(seal)))
+        shutil.copyfileobj(old, new)
+    (wal/'installed').replace(obj)
+    return open_store(wal, seed, checker, facts)[1]
+
+
+def migrate(source, dest, baseline, number, checker):
     if dest.exists() or dest.is_relative_to(source) or dest.is_relative_to(baseline):
         raise ValueError('choose a fresh destination outside the inputs')
     if number < 1 or not (baseline / 'Mochi').is_dir():
@@ -33,11 +54,7 @@ def migrate(source, dest, baseline, number):
     if (source / '.mochi').is_symlink() or (source / '.mochi/lock').is_symlink():
         raise ValueError('linked store')
     env = {k: v for k, v in os.environ.items() if not k.startswith(('MOCHI_', 'MOCHID_'))}
-    env.update(MOCHI_AUTO_UPGRADE='0', MOCHI_TELEMETRY='0', MOCHI_NO_MIRROR='1',
-               MOCHI_PUBLICATION_CHECKER=str(TOOLS / 'publication_check.py'),
-               MOCHI_CHECKER_ROOT=str(TOOLS.parent), MOCHI_PUBLICATION_TIMEOUT_MS='120000')
-    if 'MOCHI_PUBLICATION_SEED' in os.environ:
-        env['MOCHI_PUBLICATION_SEED'] = os.environ['MOCHI_PUBLICATION_SEED']
+    env.update(MOCHI_AUTO_UPGRADE='0', MOCHI_TELEMETRY='0', MOCHI_NO_MIRROR='1')
     with (source / '.mochi/lock').open('rb') as lock, tempfile.TemporaryDirectory(dir=dest.parent) as td:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         tmp = Path(td)
@@ -80,7 +97,13 @@ def migrate(source, dest, baseline, number):
                 run('workspace', 'new', name, '--base', str(n))
             return tree / 'spec'
 
+        def strict_roots(expected):
+            seen = subprocess.check_output([BIN / 'mochid', 'publication-roots'], cwd=active, env=env)
+            if sorted(map(int, seen.split())) != expected:
+                raise ValueError('inconsistent migration frontier')
+
         tips, _ = history()
+        strict_roots(tips)
         ref = manifest(baseline, True)
         if not tips or ref != manifest(checkout(number)):
             raise ValueError('baseline does not match its numbered checkout')
@@ -90,10 +113,15 @@ def migrate(source, dest, baseline, number):
             raise ValueError('baseline changed')
         # Every branch must independently retain the trusted statements.
         def check(n):
-            tree = checkout(n)
-            manifest(tree)
+            # Lake may create a manifest. It must never change the input
+            # subsequently recorded as the checked numbered image.
+            tree = tmp / f'build-{n}'
+            checked = manifest(checkout(n))
+            shutil.copytree(checkout(n), tree)
             result = subprocess.check_output(['bash', TOOLS / 'spec_statements.sh', old, tree,
                                               BIN / 'leanfacts'], cwd=active, env=env)
+            if manifest(tree, True) != checked:
+                raise ValueError(f'build changed checked inputs at {n}')
             if not clean(json.loads(result)):
                 raise ValueError(f'unclean comparison at {n}')
             (stage / f'check-{n}.json').write_bytes(result)
@@ -108,6 +136,8 @@ def migrate(source, dest, baseline, number):
         final, graph = history()
         if len(final) != 1 or (len(tips) > 1 and sorted(graph[final[0]]) != tips):
             raise ValueError('no unique checked successor')
+        if len(tips) > 1:
+            strict_roots(final)
         head = final[0]
         if head not in tips:
             check(head)
@@ -120,7 +150,8 @@ def migrate(source, dest, baseline, number):
             shutil.copy2(active / '.mochi' / f, wal / f)
         if manifest(source) != original or not os.path.samestat(os.fstat(lock.fileno()), (source / '.mochi/lock').stat()):
             raise ValueError('source changed')
-        record = dict(baseline=number, tips=tips, head=head, wal=manifest(wal),
+        digest = install(wal, checkout(head), head, stage/'seed', checker)
+        record = dict(baseline=number, tips=tips, head=head, binding=digest, wal=manifest(wal),
                       archive=hashfile(stage / 'archive.json'), source=manifest(checkout(head),True))
         (stage / 'trusted.json').write_text(json.dumps(record, sort_keys=True))
         for d, _, files in os.walk(stage, topdown=False):
@@ -140,6 +171,7 @@ if __name__ == '__main__':
     parser.add_argument('destination', type=Path)
     parser.add_argument('--baseline', required=True, type=Path)
     parser.add_argument('--baseline-change', required=True, type=int)
+    parser.add_argument('--checker', required=True, type=Path, help='trusted isolated launcher to bind')
     args = parser.parse_args()
     migrate(args.store.resolve(strict=True), args.destination.resolve(),
-            args.baseline.resolve(strict=True), args.baseline_change)
+            args.baseline.resolve(strict=True), args.baseline_change, args.checker.resolve(strict=True))

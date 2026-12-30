@@ -4,6 +4,30 @@ import argparse, json, os, signal, socket, subprocess, sys, tempfile, time, urll
 from pathlib import Path
 
 
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def project(src):
+    spec = src/'spec'
+    (spec/'Mochi').mkdir()
+    (spec/'Mochi/Basic.lean').write_text('theorem first : True := by trivial\n')
+    (spec/'Mochi.lean').write_text('import Mochi.Basic\n')
+    (spec/'lakefile.lean').write_text('import Lake\nopen Lake DSL\npackage fixture\nlean_lib Mochi\n')
+    (spec/'lean-toolchain').write_bytes((ROOT/'spec/lean-toolchain').read_bytes())
+    (spec/'lake-manifest.json').write_text((ROOT/'spec/lake-manifest.json').read_text().replace('"mochi"', '"fixture"'))
+
+
+def migrate(store, src, env):
+    stage = store.parent/'stage'
+    checker = ROOT/'tools/publication_check.py'
+    subprocess.run([sys.executable, '-B', ROOT/'tools/migrate_publication.py', store, stage,
+                    '--baseline', src/'spec', '--baseline-change', '1', '--checker', checker],
+                   env=env, check=True)
+    env.update(MOCHI_CHECKER_ROOT=str(ROOT), MOCHI_PUBLICATION_SEED=str(stage/'seed'),
+               MOCHI_PUBLICATION_CHECKER=str(checker))
+    return stage/'active'
+
+
 def twice(name, run, bad, ws, changes, where=()):
     """Two more landings from the workspace that just landed: each starts at the newest change."""
     for step, edit in (('plain', lambda: (ws / 'd.txt').write_text(f'{name} again\n')),
@@ -45,6 +69,7 @@ def local(a, env, bad):
         store.mkdir(); src.mkdir()
         (src / 'spec').mkdir()
         (src / 'spec/pinned').touch()
+        project(src)
         for n in 'ad':
             (src / f'{n}.txt').write_text(f'{n} one\n')
 
@@ -61,6 +86,7 @@ def local(a, env, bad):
 
         run('init')
         run('snapshot', '--agent', 'seed', str(src))
+        store = migrate(store, src, env)
         run('workspace', 'new', 'local', '--base', '1')
         ws = store / 'ws/local'
         (ws / 'a.txt').chmod(0o755)
@@ -76,6 +102,7 @@ def served(a, env, bad, flags):
         for d in (store, client, src / 'spec'):
             d.mkdir(parents=True)
         (src / 'spec/pinned').write_text('# pinned\n')
+        project(src)
         for n in 'abcd':
             (src / f'{n}.txt').write_text(f'{n} one\n{n} two\n')
 
@@ -89,6 +116,7 @@ def served(a, env, bad, flags):
 
         run('init', cwd=store)
         run('snapshot', '--agent', 'seed', str(src), cwd=store)
+        store = migrate(store, src, env)
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0))
             port = s.getsockname()[1]

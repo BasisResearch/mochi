@@ -1,4 +1,4 @@
-import Mochi.Remote.PublicationIO
+import Mochi.Remote.PublicationStore
 import Mochi.Remote.ReqDecB
 import Lean.Data.Json
 import Mochi.Shell.Build
@@ -1117,11 +1117,7 @@ def capture (run : IO UInt32) : IO UInt32 := do
 
 def remember (cmd : ACmd) (request : Thunk ByteArray) : IO Unit := do
   match cmd with
-  | .land .. => pending.set (some request)
-  | .resolve _ ws .. =>
-    -- A legacy resolve can return a retry diagnostic without a landing.
-    if ← pathExistsR ((wsDir ws : System.FilePath) / "spec" / "pinned") then
-      pending.set (some request)
+  | .land .. | .resolve .. => pending.set (some request)
   | _ => pure ()
 
 private def directory : IO System.FilePath := do
@@ -1184,13 +1180,13 @@ def showOne (id : String) (file : Option String) : IO UInt32 := do
 
 end PrivateProposal
 
-open Mochi.Remote.Publication (Receipt writer agentWriter staged localPlan direct preflight)
+open Mochi.Remote.Publication (Receipt writer agentWriter Admission direct preflight)
 
 /-- The immutable inputs have been sampled. Drop the writer lock before
 checking, then re-read the store under a fresh lock for planning. -/
-private def localCheck (w : Mochi.Remote.Publication.Writer) : IO (Option Receipt) := do
+private def localCheck (policy : Admission) (w : Mochi.Remote.Publication.Writer) : IO (Option Receipt) := do
   if let .unknown := w then return none
-  if (← IO.getEnv "MOCHI_PUBLICATION_CHECKER").isNone then return none
+  unless policy.checked do return none
   if let some h ← heldLock.get then
     unlockStore h
     heldLock.set none
@@ -1203,13 +1199,6 @@ private def localCheck (w : Mochi.Remote.Publication.Writer) : IO (Option Receip
   unless ← waitLock do throw (IO.userError busyWrite)
   return receipt
 
-private def admitLocal (w : Mochi.Remote.Publication.Writer) (receipt : Option Receipt)
-    (state : Thunk (Except String Mochi.Foot.StoreRd))
-    (p : Mochi.Remote.Plan) (tab : Option Mochi.Impl.Fast.TabI := none) : Mochi.Remote.Plan :=
-  if p.batch.isNone then p else
-  let p := staged w state.get p
-  localPlan w state.get receipt p {flat := tab}
-
 /-- The agent commands (C13): one process of the store protocol with `make` =
 `batchOf` of `Agent.runAR` (`runA` with a retry answered with its first
 reply's extra and refresh's sides; `runAR_batch`: the same batch) and no
@@ -1219,7 +1208,7 @@ directory (`ACmd.dir?`) if it exists, reads its `.mochi/base` and `.mochi/reads`
 (empty if absent) and the clock. ResolveSides checks transactional resolve
 admission and preserves refresh recovery bytes; its makeA_eq proves that the
 byte-array path and the list-byte fallback apply exactly the same policy. -/
-def agent (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) (joinReceipt : Option Receipt := none) : IO UInt32 := do
+def agent (policy : Admission) (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) (joinReceipt : Option Receipt := none) : IO UInt32 := do
   let short := ConflictView.brief showAll cmd
   let cmd := if short then Mochi.Impl.Agent.ACmd.conflicts true else cmd
   let view := fun (r : Option Mochi.Crash.Batch × List Action × List ByteArray) =>
@@ -1253,11 +1242,11 @@ def agent (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) (joinReceipt : Option
     return codeOf acts (← performAll acts)
   let w := writer (.other (.agent cmd inp'))
   let receipt ← match w with
-    | .edit _ => localCheck w
+    | .edit _ => localCheck policy w
     | _ => pure joinReceipt
   let finish (st : Thunk (Except String Mochi.Impl.Fast.FState)) (pair : Option Mochi.Crash.Batch × List Action) :=
     let p := Mochi.Remote.ResolveRefusalGuard.guard cmd ⟨pair.1, [], .acts pair.2⟩
-    let p := admitLocal w receipt (Thunk.mk fun _ => st.get.map Mochi.Foot.StoreRd.ofState) p
+    let p := policy.localAdmission w receipt (Thunk.mk fun _ => st.get.map Mochi.Foot.StoreRd.ofState) p {}
     let p := Mochi.Remote.LandBase.move cmd (Mochi.Remote.ResolveReplyEffect.annotate cmd p)
     let msgs := match p.reply with
       | .acts as => as
@@ -1361,7 +1350,7 @@ def localLandProv : IO Bool := do
 is not clean (the protocol must recover first), its tables are not there and
 another process holds the lock, or the command writes while another process
 holds the lock -- and the caller runs `agent` as before. -/
-def agentMapped (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) (joinReceipt : Option Receipt := none) : IO (Option UInt32) := do
+def agentMapped (policy : Admission) (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) (joinReceipt : Option Receipt := none) : IO (Option UInt32) := do
   -- Sample an edit once. The store snapshot must follow the check and lock
   -- reacquisition. Otherwise a worker can authorize a stale mapped plan.
   let inp ← match cmd with
@@ -1373,7 +1362,7 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) (joinReceipt : 
     return some (codeOf acts (← performAll acts))
   let w := agentWriter cmd inp
   let receipt ← match w with
-    | .edit _ => localCheck w
+    | .edit _ => localCheck policy w
     | _ => pure joinReceipt
   let busy ← storeBusy.get
   let some (ob, lb) ← cleanArrays | return none
@@ -1510,7 +1499,7 @@ def agentMapped (cmd : Mochi.Impl.Agent.ACmd) (showAll := false) (joinReceipt : 
   let admission := Thunk.mk fun _ => match landData with
     | some data => Except.ok data.source
     | none => .ok (Mochi.Foot.LocalLandQueries.prepare tables tm).source
-  let p := admitLocal w receipt admission p tab
+  let p := policy.localAdmission w receipt admission p {flat := tab}
   let p := Mochi.Remote.ResolveReplyEffect.annotate cmd p
   let p := Mochi.Remote.LandBase.move cmd p
   let msgs := p.localActs cmd
@@ -2568,20 +2557,22 @@ def noteFromHead (cmd : Mochi.Impl.Agent.ACmd) : IO Unit := do
       try retryIntr (IO.FS.writeFile (fromHeadMark dir) "head\n") catch _ => pure ()
 
 
-/-- Refresh a head checkout before the walk. This is optimistic. The writer
-checks the actual base and the whole batch again at its serialized turn. -/
+/-- Probe only on a stale head checkout or a failed submission. Old servers
+do not advertise checked admission. The server always decides for itself. -/
+private def checkedRemote (url : String) : IO Bool := do
+  let site := if url.endsWith "/" then (url.dropEnd 1).toString else url
+  let .ok raw ← forgeGet (site ++ "/api/publication") (← statusLimit none) | return false
+  return raw == "checked publication 1\n".toUTF8
+
 private def composeLand (cmd : Mochi.Impl.Agent.ACmd) (tip : IO (Option Nat))
-    (refresh : String → IO Bool) : IO Unit := do
+    (checked : IO Bool) (refresh : String → IO Bool) : IO Unit := do
   let .land ws .. := cmd | return
   let dir := Mochi.Impl.Agent.wsDir ws
   if ws.contains '/' || !(← pathExistsR (fromHeadMark dir)) then return
-  -- A protected checkout must reach admission with its original base.
-  -- Only an explicit refresh may replace it. The writer independently
-  -- checks the live store policy even when the client marker is absent.
-  if ← pathExistsR ((dir : System.FilePath) / "spec" / "pinned") then return
   let some head ← tip | return
   let base ← readOrEmpty (Mochi.Impl.Agent.baseFile dir)
   let some n := Mochi.Remote.Publication.refreshBase base head | return
+  if ← checked then return
   (← IO.getStderr).putStr s!"mochi: ws/{ws} is based on {n} and main is at {head}; refreshing before the land so the landed change's tree is head's plus your edits\n"
   unless ← refresh ws do
     (← IO.getStderr).putStr s!"mochi: the pre-land refresh did not finish. Sending ws/{ws} from its original base for admission.\n"
@@ -2623,7 +2614,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
   let beforeModes ← match cmd with
     | .wsNew ws .. | .wsView ws _ | .refresh ws .. => readModes (Mochi.Impl.Agent.wsDir ws)
     | _ => pure ""
-  composeLand cmd (do headNumberOf url (← statusLimit none)) (refreshForResolve url)
+  composeLand cmd (do headNumberOf url (← statusLimit none)) (checkedRemote url) (refreshForResolve url)
   -- C31-G5: files as byte arrays and the request written into one buffer
   -- (`encodeAgentB_eq`: the bytes of `encodeReq (.agent cmd inp.toInput)`)
   let inp ← match cmd with
@@ -3720,8 +3711,9 @@ def run (args : List String) : IO UInt32 := do
     unless ← pathExistsR mochiDir do
       if let some url ← workspaceRemote cmd then return ← remoteAgent url cmd showAll adoptWorkspace projectOverride
       (← IO.getStderr).putStr "error: no .mochi here (run `mochi init`, or give --remote URL for a remote store)\n"; return 1
+    let policy ← if Mochi.Foot.RequiredMerge.mayPublish cmd then Admission.openStore else pure .readOnly
     let joinReceipt ← if Mochi.Foot.RequiredMerge.publisher cmd then
-        localCheck (.join (← joinedEvidence))
+        localCheck policy (.join (← joinedEvidence))
       else pure none
     -- Serialize the registry sample with the checkout's event append. A lock-free
     -- preflight would allow two clients to acquire the same workspace ID.
@@ -3735,9 +3727,7 @@ def run (args : List String) : IO UInt32 := do
     let beforeModes ← match cmd with
       | .wsNew ws .. | .wsView ws _ | .refresh ws .. => readModes (Mochi.Impl.Agent.wsDir ws)
       | _ => pure ""
-    composeLand cmd localHeadNumber fun ws => do
-      return (← agent (.refresh ws false) false joinReceipt) == 0
-    let code ← match ← (if useMapped then agentMapped cmd showAll joinReceipt else pure none) with
+    let code ← match ← (if useMapped then agentMapped policy cmd showAll joinReceipt else pure none) with
       | some c => do
         if c == 0 then
           match cmd with
@@ -3745,7 +3735,10 @@ def run (args : List String) : IO UInt32 := do
             applyModes (Mochi.Impl.Agent.wsDir ws) beforeModes
           | _ => pure ()
         pure c
-      | none => agent cmd showAll joinReceipt
+      | none => do
+        composeLand cmd localHeadNumber (pure policy.checked) fun ws => do
+          return (← agent policy (.refresh ws false) false joinReceipt) == 0
+        agent policy cmd showAll joinReceipt
     -- C31-R-stale-base-tree: a checkout asked for at HEAD is remembered, so a later land
     -- composes onto head instead of recording a fork.
     if code == 0 then noteFromHead cmd
@@ -3790,14 +3783,15 @@ def run (args : List String) : IO UInt32 := do
     | _ => pure []
   let ck ← readArr (inStore Mochi.Crash.headF)
   let evidence ← joinedEvidence
+  let policy ← if Mochi.Foot.RequiredMerge.corePublisher cmd then Admission.openStore else pure .readOnly
   let w := direct cmd evidence
-  let receipt ← localCheck w
+  let receipt ← localCheck policy w
   let guardCore (st : Thunk (Except String Mochi.Impl.Fast.FState)) (b : Option Mochi.Crash.Batch)
       (msgs : List Action) (hs : List ByteArray) :=
     match b with
     | some batch =>
       if Mochi.Foot.RequiredMerge.corePublisher cmd then
-        Mochi.Remote.Publication.dispatch w (st.get.map Mochi.Foot.StoreRd.ofState) batch (0,0) receipt
+        policy.commit w (Thunk.mk fun _ => st.get.map Mochi.Foot.StoreRd.ofState) batch (0,0) receipt
           (fun r => (none, (⟨none,[],r⟩ : Mochi.Remote.Plan).localActs (.conflicts false), []))
           (fun actual => (some actual,msgs,hs))
       else (b,msgs,hs)
@@ -4141,16 +4135,20 @@ def main (args : List String) : IO UInt32 := do
     else observeCli command
   if (code == 1 || code == 4 || code == 5 || code == 6) && (← rerun.get).isNone then
     if let some req ← PrivateProposal.pending.get then
-      let detail ← PrivateProposal.evidence.get
-      let message ← if detail.isEmpty then failureLine.get else pure detail
-      let reason := if message.isEmpty then s!"command exited {code}, no acknowledgement"
-        else if code == 5 then s!"outcome unknown, check main before retrying. {message}"
-        else message
-      try
-        let id ← PrivateProposal.save req.get reason
-        IO.eprintln s!"private proposal {id}  (mochi proposal show {id})"
-      catch e =>
-        IO.eprintln s!"private proposal NOT saved, keep this workspace: {e}"
+      let isChecked ← match ← reportRemote.get with
+        | some url => checkedRemote url
+        | none => pure (← Admission.openStore).checked
+      if isChecked then
+        let detail ← PrivateProposal.evidence.get
+        let message ← if detail.isEmpty then failureLine.get else pure detail
+        let reason := if message.isEmpty then s!"command exited {code}, no acknowledgement"
+          else if code == 5 then s!"outcome unknown, check main before retrying. {message}"
+          else message
+        try
+          let id ← PrivateProposal.save req.get reason
+          IO.eprintln s!"private proposal {id}  (mochi proposal show {id})"
+        catch e =>
+          IO.eprintln s!"private proposal NOT saved, keep this workspace: {e}"
   try
     if (← rerun.get).isNone then reportTiming args ((← IO.monoMsNow) - start) code
   catch _ => pure ()

@@ -112,9 +112,61 @@ def incremental(pkg, seed, reference, facts):
     return out
 
 
+# The first object of a migrated store is an unreferenced record. The log
+# continues to address the original objects by hash. It never numbers this one.
+def binding_frame(head, digest):
+    if not 0 < head < 10**20:
+        raise ValueError('invalid publication root')
+    body = b'\x00Mochi publication 1 ' + f'{head:020d} {digest}'.encode('ascii')
+    if len(digest) != 64 or len(body) >= 128:
+        raise ValueError('bad publication record')
+    checksum = 0xcbf29ce484222325
+    for byte in body:
+        checksum = ((checksum ^ byte) * 0x100000001b3) % (1 << 64)
+    return bytes([len(body)]) + body + checksum.to_bytes(8, 'little')
+
+
+def open_store(wal, seed, checker, facts):
+    """Authenticate the original prefixes once at open. New frames may follow."""
+    verify(seed, facts)
+    binding = read_binding(seed, checker)
+    digest = hashfile(seed/'seal.json')
+    header = binding_frame(binding['head'], digest)
+    for name in ('objects', 'log'):
+        remaining, expected = binding[name]
+        if not isinstance(remaining, int) or remaining <= 0:
+            raise ValueError('empty checked prefix')
+        h = hashlib.sha256()
+        with (wal/name).open('rb') as stream:
+            if name == 'objects' and stream.read(len(header)) != header:
+                raise ValueError('wrong publication record')
+            while remaining:
+                block = stream.read(min(remaining, 1024*1024))
+                if not block:
+                    raise ValueError('short checked prefix')
+                h.update(block)
+                remaining -= len(block)
+        if h.hexdigest() != expected:
+            raise ValueError('changed checked prefix')
+    return binding['head'], digest
+
+
+def read_binding(seed, checker):
+    binding = json.loads((seed/'seal.json').read_bytes())['publication']
+    if (not checker.is_absolute() or not os.access(checker, os.X_OK)
+            or hashfile(checker) != binding['checker']
+            or hashfile(Path(__file__)) != binding['adapter']):
+        raise ValueError('wrong publication checker')
+    return binding
+
+
 def main():
     root = Path(os.environ["MOCHI_CHECKER_ROOT"]).resolve()
     facts = root / "spec/.lake/build/bin/leanfacts"
+    if sys.argv[1:] == ['--open-store']:
+        print(*open_store(Path('.mochi'), Path(os.environ['MOCHI_PUBLICATION_SEED']),
+                          Path(os.environ['MOCHI_PUBLICATION_CHECKER']), facts))
+        return
     if len(sys.argv)==4 and sys.argv[1]=='--prime':
         prime(Path(sys.argv[2]).resolve(),Path(sys.argv[3]).resolve(),facts)
         return

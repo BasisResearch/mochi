@@ -36,6 +36,7 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
     (spec / 'Mochi/Left.lean').write_text(original)
     (spec / 'Mochi/Right.lean').write_text('-- right\n')
     (spec / 'pinned').write_text('')
+    (spec / 'lake-manifest.json').write_text((D.parents[2]/'spec/lake-manifest.json').read_text().replace('"mochi"', '"statement_fixture"'))
     store, client = root / 'store', root / 'client'
     store.mkdir(); client.mkdir()
     env = {k: v for k, v in os.environ.items() if not k.startswith(('MOCHI_', 'MOCHID_'))}
@@ -49,6 +50,12 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
         assert p.returncode == 0, (args, p.returncode, p.stdout, p.stderr)
         return json.loads(p.stdout) if remote else p.stdout
     run(['init']); run(['snapshot', '--agent', 'fixture', str(source)])
+    stage = root/'stage'
+    subprocess.run([sys.executable, '-B', D.parents[1]/'migrate_publication.py', store, stage,
+                    '--baseline', spec, '--baseline-change', '1', '--checker', env['MOCHI_PUBLICATION_CHECKER']],
+                   env=env, check=True)
+    store = stage/'active'
+    env['MOCHI_PUBLICATION_SEED'] = str(stage/'seed')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
     url = 'http://127.0.0.1:' + str(port)

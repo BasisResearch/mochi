@@ -148,11 +148,8 @@ if trigger:
     for k in ('MOCHI_CHECKED_HEAD','MOCHI_JOINED_RECEIPT'): env.pop(k,None)
     p=subprocess.run([real,'land','--intent','race the automated join','racer','--remote',env['AUTO_TEST_URL']],
                      cwd=env['AUTO_TEST_CLIENT'],env=env,capture_output=True,text=True)
-    assert p.returncode == 1 and 'private proposal ' in p.stderr, p
-    key=p.stderr.split('private proposal ',1)[1].split()[0]
-    data=subprocess.check_output([real,'proposal','file',key,'race.txt'],cwd=env['AUTO_TEST_CLIENT'],env=env)
-    assert data == b'independent concurrent landing\n'
-    pathlib.Path(env['AUTO_TEST_FIRED']).write_text(key)
+    if p.returncode not in (0,3): sys.exit('race landing failed')
+    pathlib.Path(env['AUTO_TEST_FIRED']).touch()
     store=pathlib.Path(env['AUTO_TEST_STORE'])/'.mochi'
     expected={n:hashlib.sha256((store/n).read_bytes()).hexdigest() for n in ('objects','log')}
     pathlib.Path(env['AUTO_TEST_CORE']).write_text(json.dumps(expected))
@@ -218,9 +215,7 @@ def case(root, mode, mapped=True):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
-    env = dict(ENV, LEAN_NUM_THREADS="6", PYTHONDONTWRITEBYTECODE="1",
-               MOCHI_CHECKER_ROOT=str(ROOT), MOCHI_PUBLICATION_TIMEOUT_MS="60000",
-               MOCHI_PUBLICATION_CHECKER=str(ROOT / "tools/publication_check.py"))
+    env = dict(ENV, LEAN_NUM_THREADS="6", PYTHONDONTWRITEBYTECODE="1")
     with (root / "daemon.log").open("w") as log:
         daemon = subprocess.Popen([str(D), "serve", "--port", str(port),
                                    "--footprint" if mapped else "--no-mapped"], cwd=store,
@@ -242,7 +237,7 @@ def case(root, mode, mapped=True):
                 wrapper = root / "mochi-race"
                 wrapper.write_text(RACE_CLIENT)
                 wrapper.chmod(0o755)
-                env.update(MOCHI_PROPOSALS=str(root / "private"), AUTO_TEST_REAL=str(M), AUTO_TEST_URL=url, AUTO_TEST_CLIENT=str(client),
+                env.update(AUTO_TEST_REAL=str(M), AUTO_TEST_URL=url, AUTO_TEST_CLIENT=str(client),
                            AUTO_TEST_RACE=mode.removeprefix("race-"), AUTO_TEST_FIRED=str(root / "race-fired"),
                            AUTO_TEST_STORE=str(store), AUTO_TEST_CORE=str(root / "race-core.json"))
                 mochi = wrapper
@@ -267,12 +262,7 @@ def case(root, mode, mapped=True):
             (root / "worker.log").write_text(result.stdout + result.stderr)
             changes = json.loads(call([M, "log", "--remote", url, "--json"], root).stdout)["changes"]
             heads = frontier(changes)[0]
-            if mode.startswith("race-"):
-                assert (root / "race-fired").read_text().startswith("P-")
-                assert before == json.loads((root / "race-core.json").read_text())
-                call([M, "workspace", "new", "visible", "--base", "head", "--remote", url], root)
-                assert not (root / "ws/visible/race.txt").exists()
-            if mode in ("green", "bootstrap", "orphaned-check", "race-view", "race-publish"):
+            if mode in ("green", "bootstrap", "orphaned-check"):
                 assert result.returncode == 0, result.stderr[-2000:]
                 assert len(heads) == 1 and heads[0] > 4, (heads, result.stdout)
                 joined = [c for c in changes if c["intent"] == "merge heads"]
@@ -292,6 +282,13 @@ def case(root, mode, mapped=True):
                 assert not stale.exists() and (unrelated / "keep").is_file()
                 if mode == "bootstrap":
                     assert "numbered baseline 1 checked against durable box green" in result.stdout
+            elif mode.startswith("race-"):
+                assert (root / "race-fired").exists()
+                assert heads == [3, 4, 5], (heads, result.stdout, result.stderr[-2000:])
+                assert [c["intent"] for c in changes if c["id"] > 4] == ["race the automated join"]
+                assert core(store) == json.loads((root / "race-core.json").read_text()), "raced join appended bytes"
+                diagnostic = result.stdout + result.stderr
+                assert "main moved" in diagnostic or "joined-tree statement check" in diagnostic, result
             else:
                 assert core(store) == before, "refused worker wrote a change"
                 assert heads == [3, 4]
