@@ -12,7 +12,7 @@ out = Path(sys.argv[1])
 python = sys.argv[2]
 if not Path(python).is_absolute() or any(c.isspace() for c in python):
     raise ValueError("expected an absolute Python interpreter path without whitespace")
-modules = ["capacity", "driver", "fleet", "store", "transfer", "worker"]
+modules = ["capacity", "driver", "fleet", "lake_session", "store", "transfer", "worker"]
 payload = {name + ".py": (root / (name + ".py")).read_bytes() for name in modules}
 payload["Session.lean"] = (root / "Session.lean").read_bytes()
 with out.open("xb") as f:

@@ -8,17 +8,17 @@ import fcntl
 import json
 import os
 from pathlib import Path
-import signal
+from uuid import uuid4
 import socket
 from socketserver import StreamRequestHandler, ThreadingUnixStreamServer
-import subprocess
+from lake_session import Lake
 import sys
 import tempfile
 from threading import Lock
 from time import monotonic
 
 from capacity import GiB, sample
-from fleet import BUILD_SECONDS
+from fleet import BUILD_SECONDS, Lost
 
 SOCKET = Path.home() / ".local/share/mochi/build.sock"
 LIMIT = 128 << 20  # One bounded module transfer per connection.
@@ -39,32 +39,83 @@ def _write(stream, value):
     stream.flush()
 
 
-def lake(root, targets, options):
-    """All workers execute the same pinned toolchain inside a private snapshot."""
-    import driver
-    deadline = monotonic() + BUILD_SECONDS - 15
-    with tempfile.TemporaryFile(dir=root.parent) as log:
-        env = dict(driver.lake_env(root), LEAN_NUM_THREADS="1")
-        with subprocess.Popen(["lake", "--rehash", *driver.lake_args(root), *options, "build", *targets], cwd=root, env=env,
-                              start_new_session=True, stdin=subprocess.DEVNULL,
-                              stdout=log, stderr=subprocess.STDOUT) as proc:
+class Generation:
+    """One immutable tree. Stage files under the lock, wait for Lake outside it."""
+    def __init__(self, directory, snapshot):
+        self.snapshot = snapshot.generation()
+        self.tmp = tempfile.TemporaryDirectory(dir=directory)
+        self.tree = Path(self.tmp.name) / "project"
+        self.tree.mkdir()
+        self.lock = Lock()
+        self.lake = None
+        self.active = 0
+        self.touched = monotonic()
+        self.claimed = set()
+        self.lost = False
+
+    def close(self):
+        try:
+            if self.lake:
+                return self.lake.close()
+        finally:
+            self.tmp.cleanup()
+
+    def wait(self, future, deadline):
+        while monotonic() < deadline:
             try:
-                while True:
-                    try:
-                        status = proc.wait(timeout=5)
-                        break
-                    except subprocess.TimeoutExpired:
-                        if monotonic() >= deadline:
-                            raise TimeoutError("Lake deadline exceeded")
-                        live = sample(root)
-                        if not live.ac or live.free < max(8 * GiB, live.total // 20):
-                            raise RuntimeError("worker lost external power or disk headroom")
-            finally:
-                if proc.poll() is None:
-                    os.killpg(proc.pid, signal.SIGKILL)
-            if status:
-                log.seek(max(0, log.tell() - 8192))
-                raise RuntimeError(f"Lake exit {status}: {log.read().decode(errors='replace')}")
+                return future.result(timeout=5)
+            except TimeoutError:
+                live = sample(self.tree)
+                if not live.ac or live.free < max(8 * GiB, live.total // 20):
+                    raise Lost("worker lost external power or disk headroom")
+        raise Lost("Lake deadline exceeded")
+
+    def build(self, request, slots):
+        start = monotonic()
+        deadline = start + BUILD_SECONDS - 15
+        key = request["key"]
+        descriptor = request["inputs"]["descriptor"]
+        facet = descriptor["facet"]
+        module = descriptor["module"]
+        if (facet not in ("leanArts", "o") or request["options"] != descriptor["options"] or
+                request["targets"] != ["+" + module + ":" + facet]):
+            raise ValueError("wrong module or Lake options")
+        with self.lock:
+            if self.lost:
+                raise Lost("retired generation")
+            if module in self.claimed:
+                raise ValueError("duplicate module in generation")
+            self.claimed.add(module)
+            if self.lake is None:
+                self.identity = self.snapshot.identity(request["pin"])
+            if ((request["platform"], request["toolchain"]) != self.identity or
+                    (descriptor["platform"], descriptor["toolchain"]) != self.identity):
+                raise ValueError("descriptor does not match worker")
+            root = self.snapshot.fetch(self.tree, key, request["inputs"])
+            if (root / "lean-toolchain").read_text() != request["pin"]:
+                raise ValueError("snapshot pin does not match worker")
+            fetched = monotonic()
+            first = self.lake is None
+            if first:
+                self.lake = Lake(root, request["options"], slots)
+        try:
+            self.wait(self.lake.ready, deadline)
+            ready = monotonic()
+            self.wait(self.lake.submit(request["targets"]), deadline)
+            compiled = monotonic()
+            with self.lock:
+                if self.lost:
+                    raise Lost("retired generation")
+                outputs = self.snapshot.stage(root, descriptor)
+        except Lost:
+            with self.lock:
+                self.lost = True
+                self.lake.abort()
+            raise
+        timing = dict(fetch=fetched-start, startup=ready-fetched if first else 0,
+                      ready_wait=0 if first else ready-fetched, compile=compiled-ready,
+                      stage=monotonic()-compiled)
+        return dict(attempt=request["attempt"], key=key, outputs=outputs, timing=timing)
 
 
 class Service:
@@ -74,57 +125,60 @@ class Service:
         self.lock = Lock()
         self.active = 0
         self.reserved = 0
+        self.sessions = {}
+        self.incarnation = uuid4().hex
 
     @contextmanager
-    def admit(self, size):
+    def admit(self, request):
+        size = request["scratch"]
+        name = request["generation"]
         if type(size) is not int or size < 0:
             raise ValueError("invalid scratch size")
         with self.lock:
+            if request["incarnation"] != self.incarnation:
+                raise Lost("worker restarted")
             now = sample(self.directory)
             size = max(size, GiB)
-            if (now.slots(size) <= self.active or
+            slots = now.slots(size)
+            if (slots <= self.active or
                     now.free - self.reserved - size < max(8 * GiB, now.total // 20)):
                 raise RuntimeError("worker capacity changed")
+            if name not in self.sessions:
+                self.sessions[name] = Generation(self.directory, self.snapshot)
+            session = self.sessions[name]
+            session.active += 1
             self.active += 1
             self.reserved += size
         try:
-            yield
+            yield session, slots
         finally:
             with self.lock:
+                session.active -= 1
+                session.touched = monotonic()
                 self.active -= 1
                 self.reserved -= size
+
+    def reap(self, name=None, shutdown=False):
+        with self.lock:
+            cutoff = monotonic() - BUILD_SECONDS
+            expired = [k for k, s in self.sessions.items()
+                       if not s.active and (shutdown or k == name or s.touched < cutoff)]
+            sessions = [self.sessions.pop(k) for k in expired]
+        return [log for session in sessions if (log := session.close())]
 
     def handle(self, request):
         attempt = request["attempt"]
         if request["op"] == "probe":
             platform, toolchain = self.snapshot.identity(request["pin"])
             return dict(attempt=attempt, platform=platform, toolchain=toolchain,
-                        capacity=asdict(sample(self.directory)))
+                        incarnation=self.incarnation, capacity=asdict(sample(self.directory)))
+        if request["op"] == "close":
+            logs = self.reap(request["generation"])
+            return dict(attempt=attempt, diagnostics=logs)
         if request["op"] != "build":
             raise ValueError("unsupported worker request")
-        start = monotonic()
-        key = request["key"]
-        with self.admit(request["scratch"]), tempfile.TemporaryDirectory(dir=self.directory) as tmp:
-            root = Path(tmp) / "project"
-            root.mkdir()
-            descriptor = request["inputs"]["descriptor"]
-            platform, toolchain = self.snapshot.identity(request["pin"])
-            if ((request["platform"], request["toolchain"]) != (platform, toolchain) or
-                    (descriptor["platform"], descriptor["toolchain"]) != (platform, toolchain)):
-                raise ValueError("descriptor does not match worker")
-            root = self.snapshot.fetch(root, key, request["inputs"])
-            if (root / "lean-toolchain").read_text() != request["pin"]:
-                raise ValueError("snapshot pin does not match worker")
-            facet = descriptor["facet"]
-            if (facet not in ("leanArts", "o") or request["options"] != descriptor["options"] or
-                    request["targets"] != ["+" + descriptor["module"] + ":" + facet]):
-                raise ValueError("wrong module or Lake options")
-            fetched = monotonic()
-            lake(root, request["targets"], request["options"])
-            compiled = monotonic()
-            outputs = self.snapshot.stage(root, descriptor)
-            timing = dict(fetch=fetched-start, compile=compiled-fetched, stage=monotonic()-compiled)
-            return dict(attempt=attempt, key=key, outputs=outputs, timing=timing)
+        with self.admit(request) as (session, slots):
+            return session.build(request, slots)
 
 
 class WorkerServer(ThreadingUnixStreamServer):
@@ -132,12 +186,18 @@ class WorkerServer(ThreadingUnixStreamServer):
 
 
 def serve(service):
+    class Server(WorkerServer):
+        def service_actions(self):
+            service.reap()
+
     class Handler(StreamRequestHandler):
         def handle(self):
             self.connection.settimeout(BUILD_SECONDS)
             request = _read(self.rfile)
             try:
                 result = service.handle(request)
+            except Lost as exc:
+                result = dict(attempt=request["attempt"], lost=str(exc))
             except Exception as exc:
                 result = dict(attempt=request["attempt"], error=str(exc))
             _write(self.wfile, result)
@@ -149,11 +209,12 @@ def serve(service):
     with SOCKET.with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         SOCKET.unlink(missing_ok=True)
-        with WorkerServer(str(SOCKET), Handler) as server:
+        with Server(str(SOCKET), Handler) as server:
             try:
                 server.serve_forever()
             finally:
                 SOCKET.unlink(missing_ok=True)
+        service.reap(shutdown=True)
 
 
 def rpc():

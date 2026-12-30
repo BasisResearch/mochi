@@ -1,5 +1,6 @@
 """No daemon, account changes or network. Use real admission and attempt transitions."""
 
+from concurrent.futures import Future
 from dataclasses import asdict, replace
 from io import BytesIO
 import subprocess
@@ -27,6 +28,9 @@ class Snapshot:
         self.staged = {}
         self.installed = {}
 
+    def generation(self):
+        return self
+
     def identity(self, pin):
         return "p", "lean"
 
@@ -38,12 +42,13 @@ class Snapshot:
         if inputs["descriptor"]["module"] != key:
             raise ValueError(inputs)
         (root / "lean-toolchain").write_text("pin")
-        (root / "in").write_text(key)
+        (root / (key + ".in")).write_text(key)
         return root
 
     def stage(self, root, descriptor):
-        attempt = root.parent.name
-        self.staged[attempt] = (root / "out").read_bytes()
+        key = descriptor["module"]
+        attempt = root.parent.name + key
+        self.staged[attempt] = (root / (key + ".out")).read_bytes()
         return attempt
 
     def install(self, root, outputs):
@@ -51,7 +56,27 @@ class Snapshot:
 
 
 def compile_fixture(root, targets, options):
-    (root / "out").write_bytes((root / "in").read_bytes())
+    key = targets[0][1:].split(":")[0]
+    (root / (key + ".out")).write_bytes((root / (key + ".in")).read_bytes())
+
+
+class FixtureLake:
+    compile = staticmethod(compile_fixture)
+
+    def __init__(self, root, options, slots):
+        self.root = root
+        self.options = options
+        self.ready = Future()
+        self.ready.set_result(None)
+
+    def submit(self, targets):
+        type(self).compile(self.root, targets, self.options)
+        done = Future()
+        done.set_result(None)
+        return done
+
+    def close(self):
+        pass
 
 
 class Protocol(unittest.TestCase):
@@ -106,7 +131,7 @@ class Tests(unittest.TestCase):
         for p in (patch.object(fleet, "inputs", return_value=self.snapshot),
                   patch.object(fleet, "discover", self.discover),
                   patch.object(Endpoint, "request", lambda ep, m, t: self.route(ep, m, t)),
-                  patch.object(worker, "lake", compile_fixture),
+                  patch.object(worker, "Lake", FixtureLake),
                   patch.object(worker, "sample", return_value=IDLE)):
             p.start()
             self.addCleanup(p.stop)
@@ -120,6 +145,8 @@ class Tests(unittest.TestCase):
 
     def route(self, endpoint, message, seconds):
         service = self.workers[endpoint.name]
+        if message["op"] == "close":
+            return service.handle(message)
         if message["op"] == "probe":
             return dict(service.handle(message), capacity=asdict(self.gates[endpoint.name]))
         with self.lock:
@@ -130,11 +157,29 @@ class Tests(unittest.TestCase):
         return result
 
     def execute(self, action, slot):
-        action.update(key=action["id"], scratch=GiB, descriptor=dict(module=action["id"]))
+        action.update(key=action["id"], scratch=GiB, descriptor=dict(module=action["id"], deps=[]))
         root = self.base / "source" / action["id"]
         root.mkdir(parents=True, exist_ok=True)
         (root / "lean-toolchain").write_text("pin")
         slot.build(root, ["+" + action["target"] + ":leanArts"], [])
+
+    def test_one_process_per_generation(self):
+        with patch.object(worker, "Lake", wraps=FixtureLake) as starts:
+            for i in (1, 2):
+                scheduler.run([node("x"), node("y", "x")], self.execute)
+                self.assertEqual(starts.call_count, i)
+                self.assertEqual(self.workers["a"].sessions, {})
+                self.assertEqual(list(self.base.iterdir()), [self.base / "source"])
+
+    def test_lost_worker_stays_retired(self):
+        self.add_worker("b", replace(IDLE, load=1))
+        def lose(endpoint, result):
+            if endpoint.name == "a":
+                raise Lost("disconnected")
+        self.simulate = lose
+        scheduler.run([node("x"), node("y", "x")], self.execute)
+        self.assertEqual(self.calls, [("a", "x"), ("b", "x"), ("b", "y")])
+        self.assertTrue(all(not service.sessions for service in self.workers.values()))
 
     def test_validation_first(self):
         for actions in ([node("a"), node("a")], [node("a", "b")], [node("a", "a")]):
@@ -156,7 +201,7 @@ class Tests(unittest.TestCase):
             if targets == ["+d:leanArts"]:
                 self.assertEqual(set(self.snapshot.installed), set("abc"))
             compile_fixture(root, targets, options)
-        with patch.object(worker, "lake", barrier_at_fork):
+        with patch.object(FixtureLake, "compile", barrier_at_fork):
             scheduler.run([node("a"), node("b", "a"), node("c", "a"), node("d", "b", "c")],
                           self.execute)
         self.assertEqual(set(n for n, k in self.calls if k in "bc"), {"a", "b"})
@@ -168,6 +213,27 @@ class Tests(unittest.TestCase):
         scheduler.run(nodes, self.execute)
         self.assertCountEqual(self.calls, [("a", str(n)) for n in range(70)])
         self.assertEqual(len(self.snapshot.installed), 70)
+
+    def test_cost_counts_only_missing_keys(self):
+        stats = fleet.Costs()
+        for elapsed in (19, 18):
+            stats.observe(elapsed, dict(fetch=1, startup=10, ready_wait=0, compile=4, stage=1))
+        deps = [("X", "x", "d"), ("Y", "y", "e")]
+        self.assertEqual(stats.estimate(deps, {"x"}, 2), (2, 2))
+        self.assertEqual(stats.estimate(deps, {"x", "y"}, 2), (0, 2))
+
+    def test_busy_producer_or_idle_consumer(self):
+        pool = scheduler.Pool()
+        action = dict(id="job", key="key", priority=(0, 0))
+        producer = fleet.Offer(Endpoint("a", "a", "", True), IDLE, 1, 0, 2)
+        consumer = fleet.Offer(Endpoint("b", "b", "", False), IDLE, 1, 3, 2)
+        pool.used["a"] = 1
+        with patch.object(pool.fleet, "offers", return_value=[producer, consumer]), \
+                patch.object(pool.lock, "wait", side_effect=lambda: pool.release("a")) as blocked:
+            self.assertEqual(pool.acquire(action).name, "a")
+            blocked.assert_called_once()
+        with patch.object(pool.fleet, "offers", return_value=[producer, replace(consumer, transfer=1)]):
+            self.assertEqual(pool.acquire(action).name, "b")
 
     def test_load_before_affinity(self):
         self.add_worker("b")
@@ -213,7 +279,7 @@ class Tests(unittest.TestCase):
         def fail(root, targets, options):
             (root / "out").write_text("partial")
             raise RuntimeError("failed")
-        with patch.object(worker, "lake", fail), self.assertRaisesRegex(RuntimeError, "failed"):
+        with patch.object(FixtureLake, "compile", fail), self.assertRaisesRegex(RuntimeError, "failed"):
             scheduler.run([node("a"), node("b", "a")], self.execute)
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(list(self.base.iterdir()), [self.base / "source"])

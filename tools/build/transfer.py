@@ -77,6 +77,7 @@ class Inputs:
     descriptor: dict
     records: dict
     sources: Memo = field(default_factory=lambda: Memo(32 << 20))
+    known: frozenset = frozenset()
 
     def inputs(self, directory):
         root = Path(directory).resolve()
@@ -88,6 +89,9 @@ class Inputs:
         records = []
         positions = {key: i for i, (_, key, _) in enumerate(desc["deps"])}
         for module, key, digest in desc["deps"]:
+            if key in self.known:
+                records.append(None)
+                continue
             dep, expected = self.records[key]
             require(digest == expected and dep["module"] == module)
             records.append(dict(dep, deps=[positions[k] for _, k, _ in dep["deps"]]))
@@ -111,7 +115,7 @@ class Inputs:
             require(identity({n: sha(b) for n, b in raw.items()}) == desc["config"])
             cached = {n: b64encode(b).decode() for n, b in raw.items()}
             self.sources.put(config, cached)
-        files = dict(cached)
+        files = {} if self.known else dict(cached)
         for name, digest in names.items():
             key = (root, name, digest)
             source = self.sources.get(key)
@@ -137,8 +141,12 @@ class Workspace:
     def __init__(self, store, directory):
         self.store = store
         self.directory = directory
-        self.configs = Memo(32 << 20)
-        self.imports = Memo(min(1 << 30, store.local.budget // 4))
+        self.installed = {}
+        self.sources = {}
+        self.context = None
+
+    def generation(self):
+        return Workspace(self.store, self.directory)
 
     def identity(self, pin):
         # Elan normalizes e.g. lean4:nightly-* to lean4-nightly:nightly-*.
@@ -158,32 +166,34 @@ class Workspace:
         root.mkdir(parents=True, exist_ok=True)
         desc = inputs["descriptor"]
         require(identity(desc) == key)
-        sources = {}
+        context = (root, config_key(desc))
+        require(self.context is None or self.context == context)
+        require(desc["module"] not in self.installed)
         for name, data in inputs["files"].items():
+            raw = b64decode(data, validate=True)
+            digest = sha(raw)
+            if name in self.sources:
+                require(self.sources[name] == digest)
+                continue
             path = member(ws, root, name)
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("xb") as out:
-                raw = b64decode(data, validate=True)
                 out.write(raw)
-                sources[name] = sha(raw)
+            self.sources[name] = digest
         layout = driver.layout(root)
         for name in layout.packages:
             member(ws, root, name)
-        require(driver.inputs(root) == desc["config"])
-        require(sources[desc["source"]] == desc["sha256"])
+        if self.context is None:
+            require(driver.inputs(root) == desc["config"])
+            self.context = context
+        require(self.sources[desc["source"]] == desc["sha256"])
         require(desc["env"] == {k: os.getenv(k) for k in driver.ENV})
-        for name, data in (self.configs.get(config_key(desc)) or {}).items():
-            path = root / ".lake/config" / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
-
         if not desc["deps"]:
             require(not inputs["records"])
             return root
 
-        # This is a new private directory containing only regular files
-        # we created above. Store.decode checked each module-relative path.
-        # No other process sees these inputs before the compiler starts.
+        # The generation serializes installation. Existing module files
+        # are immutable even while Lake compiles other independent targets.
         prefix = canonical(str(root))[1:-1]
         builds = {name: layout.build({"package": name}) for name in layout.packages}
         def materialize(dep, files):
@@ -196,21 +206,21 @@ class Workspace:
                 with path.open("xb") as out:
                     out.write(data)
 
-        # Only this attempt owns the records and pins. A memo hit is a
-        # strong reference to a verified copy, independent of store GC.
-        store = copy(self.store)
-        store.records = {}
+        # Each import is installed once. Its private copy outlives the pin.
+        missing = {}
         for (module, dep_key, digest), record in zip(desc["deps"], inputs["records"], strict=True):
+            if module in self.installed:
+                require(self.installed[module] == (dep_key, digest))
+                continue
+            require(record is not None)
             dep = dict(record, deps=[desc["deps"][i] for i in record["deps"]])
             require(dep["module"] == module and dep["config"] == desc["config"])
-            require(sources[dep["source"]] == dep["sha256"])
+            require(self.sources[dep["source"]] == dep["sha256"])
             require(identity(dep) == dep_key)
-            files = self.imports.get((dep_key, digest))
-            if files is None:
-                store.records[dep_key] = dep, digest
-            else:
-                materialize(dep, files)
-        if store.records:
+            missing[dep_key] = dep, digest
+        if missing:
+            store = copy(self.store)
+            store.records = missing
             owner = identity([key, str(root)])
             try:
                 pins = store.reserve(store.records, owner)
@@ -218,8 +228,8 @@ class Workspace:
                 for dep_key, (dep, digest) in store.records.items():
                     files = store.fetch(dep_key, owner, reserved=pins)
                     require(files is not None)
-                    self.imports.put((dep_key, digest), files)
                     materialize(dep, files)
+                    self.installed[dep["module"]] = (dep_key, digest)
             finally:
                 store.release(owner)
         return root
@@ -229,18 +239,5 @@ class Workspace:
         files = driver.output(root, driver.layout(root).build(descriptor), module.replace(".", "/"))
         payload = encode(files)
         decode(payload, module)
-        # Only Lake's compiled configuration is reusable. Keep generated
-        # module outputs private and let Lake validate the config trace.
-        key = config_key(descriptor)
-        if self.configs.get(key) is None:
-            config = root / ".lake/config"
-            compiled = {}
-            for path in config.rglob("lakefile.olean"):
-                trace = path.with_suffix(".olean.trace")
-                for item in (path, trace):
-                    require(item.resolve() == item and item.is_file())
-                    compiled[str(item.relative_to(config))] = item.read_bytes()
-            if compiled:
-                require(driver.inputs(root) == descriptor["config"])
-                self.configs.put(key, compiled)
+        self.installed[module] = identity(descriptor), sha(payload)
         return b64encode(payload).decode()

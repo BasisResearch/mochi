@@ -26,32 +26,36 @@ class Pool:
             self.stopped = True
             self.lock.notify_all()
 
-    def acquire(self, action, revoked):
+    def acquire(self, action):
         # A burst of leaf callbacks must not starve the next critical import.
         with self.lock:
             self.waiters[action["id"]] = action["priority"]
             try:
-                return self.choose(action, revoked)
+                return self.choose(action)
             finally:
                 del self.waiters[action["id"]]
                 self.lock.notify_all()
 
-    def choose(self, action, revoked):
+    def choose(self, action):
         while not self.stopped:
             if action["priority"] != min(self.waiters.values()):
                 self.lock.wait()
                 continue
-            eligible = [w for w in self.fleet.offers(action)
-                        if w.name not in revoked and w.slots > 0]
-            free = [w for w in eligible if self.used[w.name] < w.slots]
-            if free:
+            eligible = [w for w in self.fleet.offers(action) if w.slots > 0]
+            if eligible:
                 def rank(w):
-                    # Rendezvous hashing breaks ties without depending on report order.
+                    # Compare fetching missing imports with waiting for a producer.
+                    # A full slot always loses a tie. Only active work can delay us.
+                    busy = self.used[w.name] >= w.slots
+                    cost = w.transfer + (w.wait if busy else 0)
+                    load = (w.capacity.load + self.used[w.name]) / w.capacity.cpus
                     affinity = sha256((action["key"] + "\0" + w.name).encode()).digest()
-                    return (w.capacity.load + self.used[w.name]) / w.capacity.cpus, affinity
-                chosen = min(free, key=rank)
-                self.used[chosen.name] += 1
-                return chosen
+                    return cost, busy, load, affinity
+
+                chosen = min(eligible, key=rank)
+                if self.used[chosen.name] < chosen.slots:
+                    self.used[chosen.name] += 1
+                    return chosen
             if not any(self.used.values()):
                 raise RuntimeError(f"{action['id']}: no eligible build worker")
             self.lock.wait()
@@ -76,12 +80,11 @@ class Worker:
             raise ValueError("missing module descriptor or action key")
         self.action["pin"] = (Path(root) / "lean-toolchain").read_text()
         self.action.setdefault("scratch", 2 * GiB)
-        revoked = set()
         loss = None
         while True:
             try:
                 start = monotonic()
-                worker = self.pool.acquire(self.action, revoked)
+                worker = self.pool.acquire(self.action)
                 self.action["worker"]["queue"] += monotonic() - start
             except RuntimeError as exc:
                 raise exc from loss
@@ -90,7 +93,7 @@ class Worker:
             except Lost as exc:
                 loss = exc
                 # Only lost private attempts may be reassigned. Build errors propagate.
-                revoked.add(worker.name)
+                self.pool.fleet.retire(worker.name)
             finally:
                 self.pool.release(worker.name)
 
@@ -122,7 +125,7 @@ def run(actions, execute):
     running = {}
     # Bound outstanding store callbacks even on a graph with thousands of leaves.
     limit = 32
-    with ThreadPoolExecutor(max_workers=limit) as executor:
+    with pool.fleet, ThreadPoolExecutor(max_workers=limit) as executor:
         try:
             while graph.is_active():
                 for key in graph.get_ready():

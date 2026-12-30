@@ -3,6 +3,27 @@
 A owns this file and the driver, store and benchmark. B supplies worker,
 transfer and scheduler measurements in BUILD-PERF-B.md.
 
+## Integrated worker results on 2252
+
+Cold / warm wall seconds. The two-host runs used six slots on vibux and
+one explicitly reserved nice 19 slot on saturated aws-dev. Production
+admission would have refused that device. No deployment. Every warm run
+dispatched zero jobs. The [worker report](BUILD-PERF-B.md) gives per-phase
+totals, transport details, canonical comparisons and limitations.
+
+| Graph | Modules | One worker | Two before | Two after | AWS modules before / after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mochi | 959 | 276.332 / 3.751 | 926.611 / 3.820 | 324.260 / 3.368 | 10 / 3 |
+| Core | 71 | 94.055 / 0.698 | 207.536 / 1.164 | 125.539 / 0.922 | 3 / 1 |
+| Kensa | 677 | 380.400 / 6.796 | 649.508 / 5.249 | 339.249 / 4.373 | 9 / 3 |
+| CLI | 735 | 561.706 / 5.056 | — | — | — |
+| x64 | 354 | 175.644 / 2.200 | — | — | — |
+| A64 | 379 | 164.031 / 2.214 | — | — | — |
+
+Input locality reduced the two-host Mochi fetch total from 640.844 s to
+8.778 s. The final single-worker run beat the forced two-host run on both
+Mochi and Core. Keep activation blocked pending healthy-host scaling data.
+
 ## Persistent worker session contract
 
 A supplies driver.session_command(root, options) returning (argv, env).
@@ -416,5 +437,5 @@ Full distributed cold times for them remain unmeasured.
 
 [Worker results and protocol checks](BUILD-PERF-B.md) include transfer
 profiles and a checked model for returning compiler results before
-Lake writes traces. One Lake invocation per worker action remains a
-cold-build cost. Keep activation blocked.
+Lake writes traces. The integrated worker now keeps one native
+session per generation. See the measurements above.

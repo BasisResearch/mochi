@@ -1,3 +1,125 @@
+# Worker measurements on 2252
+
+All times are seconds. The table shows cold / warm. Each cold run used
+a fresh source tree, empty build directories and empty store layers. Warm
+used the same tree and layers. Every warm run dispatched zero jobs.
+"Before" and "after" refer to the placement change described below.
+
+| Graph | Modules | One worker | Two before | Two after | AWS modules before / after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mochi | 959 | 276.332 / 3.751 | 926.611 / 3.820 | 324.260 / 3.368 | 10 / 3 |
+| Core | 71 | 94.055 / 0.698 | 207.536 / 1.164 | 125.539 / 0.922 | 3 / 1 |
+| Kensa | 677 | 380.400 / 6.796 | 649.508 / 5.249 | 339.249 / 4.373 | 9 / 3 |
+| CLI | 735 | 561.706 / 5.056 | — | — | — |
+| x64 | 354 | 175.644 / 2.200 | — | — | — |
+| A64 | 379 | 164.031 / 2.214 | — | — | — |
+
+The final two-host run was slower on Mochi and Core. On Kensa the
+two-host run finished 41.151 s earlier, but vibux load rose from 4.92 to
+12.86 during the one-host repeat. AWS built only three Kensa modules.
+The fleet speed target remains unproven.
+
+## What changed
+
+Each worker runs one native Lake process per immutable generation. The
+coordinator sends only missing source and dependency records. The worker
+checks every dependency key and digest, installs a missing bundle once,
+and keeps the verified copy until close. The compiler returns before Lake
+finishes its trace. Only a matching positive Lake reply releases the bundle
+for verification and publication by the coordinator. Process loss invalidates
+outstanding replies and retires that worker for the build. A disconnect
+leaves a private tree that the worker reaps after 30 minutes of inactivity.
+The [model report](BUILD-SESSION-B.md) gives the checked invariants.
+
+Giving a slow device a free slot made it take jobs with large import sets.
+Mochi.Shell.LocalLandRead alone had 522 dependencies. AWS spent 220.73 s
+fetching and 20.56 s compiling it. The new ranking estimates the cost of a
+missing import with the smallest observed round trip per bundle after
+subtracting worker time. It estimates a wait for a full worker from its mean
+compile time divided by slots. Among eligible devices it minimizes transfer
+plus wait, breaking ties by availability, load and action key. These estimates
+use this build's observations only. The store protocol and resource checks
+are unchanged.
+
+Mochi's AWS fetch total fell from 632.206 s to 0.704 s, Core's from 25.449 s
+to 1.249 s, and Kensa's from 299.705 s to 2.940 s. The AWS session still
+took 61.638 s to start for the second Mochi run. Native startup is paid
+once per device even if the scheduler only uses it for a few modules.
+A slower device can still take an early critical module before feedback
+is available. Workload, timing of callbacks and host load differed between
+runs. These measurements do not establish a general scaling factor.
+
+## Scope
+
+* The scheduler and store ran on vibux. The benchmark called the same
+  driver.build_package and scheduler.run as mochi build, including graph
+  discovery, Lake replay, native linking, verification and store publication.
+  Wall time excludes copying fixtures, provisioning, outer CLI startup
+  and the additional offline digest comparison.
+* No deployment. The harness supplied the endpoint list and fixed slot
+  budgets. One device was one worker service with six slots on vibux.
+  Two used those same six and one nice 19 slot on aws-dev by permission.
+  The production load rule offered zero slots on AWS at load 140–168
+  for 32 CPUs. Both temporary devices retained actual AC, disk and
+  memory checks in the two-host harness. Discovery and capacity came
+  from fixtures for the one-host bench.py runs.
+* Both endpoints were real Linux machines with identical compiler fingerprints.
+  The measurement harness forwarded service messages and read-only store
+  requests over two mosshi-run binary pipes through the Mac. The temporary
+  authority on vibux was accessible only on loopback. A dedicated transport
+  carried one AWS call at a time and used one capacity report per graph.
+  The transfer times include that relay. They do not estimate direct network
+  bandwidth or Dango discovery overhead.
+* The Kensa snapshot came from the AWS contracts workspace based on 658.
+  Staged pinned packages and sibling sources only. Restored 25 symlink targets
+  in the private x64 and A64 fixtures after checking all 25 against m12-check.
+  Supplied Cli and ELFSage under kensa-ship from the identical manifest revisions.
+  No live checkout changed. Targets were spec defaults, lean-core defaults,
+  lean Kensa, lean-cli defaults, lean-x64 Kensa x64dec and lean-a64 Kensa.
+* The initial one-worker runs were Mochi 359.475 / 3.729, Core 120.482 /
+  0.759, Kensa 420.806 / 5.357. Clean Lake using the pinned compiler inputs
+  and six threads took 403.956 s for Mochi and 101.462 s for Core. Other
+  build jobs pushed vibux load above 20 during the Mochi reference. All
+  959 and 71 canonical bundles respectively matched those references. Both
+  fleet runs matched every bundle in those one-worker runs and all 677
+  bundles of the initial full Kensa run. No clean Lake comparison for the
+  other Kensa graphs is claimed.
+
+## Aggregate phase seconds
+
+Sum across cold module records, including concurrent work. These columns
+do not add to wall time. Queue includes scheduler wait, fetch includes
+staging inputs, start includes native session preparation, and compile
+runs from submission to Lake completion. Stage encodes the private result.
+Install writes it at the coordinator. Verify and publish are the driver's
+measurements. RPC transport outside the worker is reported separately.
+
+| Graph | Queue | Pack | Fetch | Start | Wait for startup | Compile | Stage | Install | Verify | Publish |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mochi solo | 2232.288 | 1.558 | 8.826 | 3.672 | 12.749 | 1237.759 | 15.210 | 5.142 | 6.009 | 32.885 |
+| Mochi before | 1838.611 | 1.881 | 640.844 | 67.036 | 13.551 | 1450.880 | 16.241 | 5.348 | 5.266 | 33.683 |
+| Mochi after | 1154.550 | 1.226 | 8.778 | 65.383 | 13.110 | 1237.552 | 14.827 | 4.907 | 5.299 | 32.052 |
+| Core solo | 62.843 | 0.105 | 2.436 | 1.103 | 0.166 | 227.016 | 2.279 | 0.752 | 0.332 | 4.096 |
+| Core before | 50.224 | 0.237 | 28.537 | 43.529 | 0.167 | 365.974 | 2.923 | 0.972 | 0.441 | 5.394 |
+| Core after | 66.921 | 0.114 | 4.412 | 19.154 | 0.201 | 233.861 | 2.149 | 0.684 | 0.307 | 3.812 |
+| Kensa solo | 3054.230 | 1.858 | 11.515 | 1.576 | 2.237 | 1459.899 | 15.677 | 6.166 | 5.302 | 29.041 |
+| Kensa before | 3250.543 | 2.853 | 313.188 | 40.630 | 2.197 | 1990.937 | 17.012 | 7.315 | 5.038 | 34.681 |
+| Kensa after | 2435.793 | 2.055 | 13.078 | 11.087 | 2.172 | 1358.769 | 14.318 | 5.662 | 4.158 | 27.397 |
+| CLI solo | 5393.846 | 1.761 | 10.586 | 1.461 | 0.432 | 2627.141 | 20.799 | 7.413 | 6.052 | 37.073 |
+| x64 solo | 961.082 | 0.691 | 9.399 | 1.559 | 0.410 | 714.330 | 9.064 | 3.319 | 1.909 | 16.361 |
+| A64 solo | 968.701 | 0.793 | 15.138 | 2.660 | 0.408 | 689.608 | 10.614 | 3.739 | 2.510 | 17.831 |
+
+Aggregate AWS RPC time outside the worker was 14.795 s / 1.027 s on Mochi,
+5.261 s / 0.249 s on Core, and 22.085 s / 2.781 s on Kensa, before / after.
+A worker's store reads through the Mac are counted under fetch. Per-module
+timings are emitted by tools/build/bench.py as ROW records. Production
+placement uses its own live observations and needs no timing command.
+
+All three repeated one-worker runs matched both two-host runs on all
+canonical module bundle digests. The CLI and architecture-specific jobs
+were individual cold runs. The CLI run preceded the placement change.
+Single-worker runs do not compare worker costs.
+
 # Build performance at 2249
 
 ## Worker reuse protocol, checked before implementation

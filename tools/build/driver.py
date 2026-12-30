@@ -245,7 +245,7 @@ def session_command(root, options):
     # Build one native entry point with the pinned compiler. Like LakeMain,
     # this initializes Lake's builtin extensions before elaborating the DSL.
     prefix = (shim/'lib').readlink().parent
-    source, exe = shim/'Session.c', shim/'session'
+    source, exe = shim/'Session.c', shim/'bin/session'
     subprocess.run([prefix/'bin/lean', '-c', source, script], cwd=root, check=True, timeout=120)
     subprocess.run([prefix/'bin/leanc', '-o', exe, source, '-leanshared',
                     '-lLake_shared', '-lleanshared', '-Xlinker', '-rpath',

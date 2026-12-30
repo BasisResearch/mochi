@@ -9,6 +9,7 @@ from pathlib import Path
 import shlex
 import subprocess
 import time
+from threading import Lock
 from uuid import uuid4
 
 from capacity import Capacity
@@ -53,6 +54,8 @@ class Endpoint:
         result = json.loads(reply.stdout)
         if result.get("attempt") != message["attempt"]:
             raise RuntimeError(f"{self.name}: mismatched worker reply")
+        if "lost" in result:
+            raise Lost(result["lost"])
         if "error" in result:
             raise RuntimeError(f"{self.name}: {result['error']}")
         return result
@@ -63,6 +66,8 @@ class Offer:
     endpoint: Endpoint
     capacity: Capacity
     slots: int
+    transfer: float = 0
+    wait: float = 0
 
     @property
     def name(self):
@@ -105,11 +110,60 @@ def inputs(action, sources):
     return Inputs(action["descriptor"], action["store"].records, sources)
 
 
+@dataclass
+class Costs:
+    samples: int = 0
+    compile: float = 0
+    link: float = 0
+
+    def observe(self, rpc, timing):
+        # The smallest observed round trip outside the worker approximates
+        # the cost of moving one bundle. Do not count startup or compilation.
+        wire = max(0, rpc - sum(timing[k] for k in
+                               ("fetch", "startup", "ready_wait", "compile", "stage")))
+        self.link = min(self.link, wire) if self.samples else wire
+        self.compile += timing["compile"]
+        self.samples += 1
+
+    def estimate(self, deps, known, slots):
+        if not self.samples or not slots:
+            return 0, 0
+        missing = sum(key not in known for _, key, _ in deps)
+        return missing * self.link, self.compile / (self.samples * slots)
+
+
 class Fleet:
     def __init__(self):
         from transfer import Memo
-        self.cached = {}
         self.sources = Memo(32 << 20)
+        self.cached = {}
+        self.lock = Lock()
+        self.generation = uuid4().hex
+        self.devices = {}
+        self.known = {}
+        self.costs = {}
+        self.retired = set()
+
+    def close(self):
+        for name in self.known:
+            endpoint, _ = self.devices[name]
+            try:
+                message = dict(op="close", generation=self.generation, attempt=uuid4().hex)
+                reply = endpoint.request(message, 30)
+                for log in reply["diagnostics"]:
+                    logging.error("Lake on %s: %s", name, log)
+            except (RuntimeError, ValueError) as exc:
+                logging.warning("Worker will expire abandoned session: %s", exc)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
+    def retire(self, name):
+        with self.lock:
+            self.retired.add(name)
 
     def offers(self, action):
         identity = (action["platform"], action["toolchain"])
@@ -124,19 +178,32 @@ class Fleet:
                     return None
                 if (result["platform"], result["toolchain"]) != identity:
                     return None
-                return endpoint, Capacity(**result["capacity"])
+                return endpoint, Capacity(**result["capacity"]), result["incarnation"]
 
             with ThreadPoolExecutor(max_workers=8) as threads:
                 samples = list(filter(None, threads.map(probe, discover())))
             self.cached[identity] = (time.monotonic() + REPORT_TTL, samples)
-        for endpoint, capacity in self.cached[identity][1]:
-            yield Offer(endpoint, capacity, capacity.slots(action["scratch"]))
+        for endpoint, capacity, incarnation in self.cached[identity][1]:
+            with self.lock:
+                name = endpoint.name
+                if name in self.retired or self.devices.get(name, (endpoint, incarnation)) != (endpoint, incarnation):
+                    continue
+                self.devices[name] = endpoint, incarnation
+                slots = capacity.slots(action["scratch"])
+                costs = self.costs.setdefault(name, Costs())
+                transfer, wait = costs.estimate(action["descriptor"]["deps"],
+                                                self.known.get(name, ()), slots)
+            yield Offer(endpoint, capacity, slots, transfer, wait)
 
     def build(self, worker, action, root, targets, options):
         start = time.monotonic()
         snapshot = inputs(action, self.sources)
+        with self.lock:
+            snapshot.known = frozenset(self.known.setdefault(worker.name, set()))
+            incarnation = self.devices[worker.name][1]
         attempt = uuid4().hex
         request = dict(op="build", attempt=attempt, targets=targets, options=options,
+                       generation=self.generation, incarnation=incarnation,
                        key=action["key"], pin=action["pin"], platform=action["platform"],
                        toolchain=action["toolchain"], scratch=action["scratch"],
                        inputs=snapshot.inputs(root))
@@ -145,6 +212,13 @@ class Fleet:
         received = time.monotonic()
         if result.get("key") != action["key"]:
             raise RuntimeError("worker returned the wrong action")
+        with self.lock:
+            if worker.name in self.retired:
+                raise Lost("retired generation")
+            self.costs[worker.name].observe(received-sent, result["timing"])
+            known = self.known[worker.name]
+            known.add(action["key"])
+            known.update(k for _, k, _ in action["descriptor"]["deps"])
         snapshot.install(root, result["outputs"])
         # Subtract durations, never clock readings from different hosts.
         timing = result["timing"]
