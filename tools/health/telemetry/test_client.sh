@@ -6,12 +6,13 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 {
   echo 'import Lean'
-  sed -n '/^private def projectLabel /,/^private def reportTiming /p' Main.lean | sed '$d'
+  sed -n '/^-- Forward the original streams /,/^private def reportTiming /p' Main.lean | sed '$d'
   cat <<'LEAN'
 def main : IO Unit := do
-  unless projectLabel "https://mochi.kirancodes.me/kensa?test" == "kensa" do throw (IO.userError "project")
-  unless projectLabel "https://example.org/private" == "other" do throw (IO.userError "other")
-  unless diagnostic "Authorization: Bearer x" == "sensitive diagnostic withheld" do throw (IO.userError "filter")
+  unless errorClass "land" 3 "flags: stale" == "stale" do throw (IO.userError "stale")
+  unless errorClass "land" 3 "flags: stale conflicted" == "conflict" do throw (IO.userError "conflict")
+  unless errorClass "conflicts" 4 "" == "open-items" do throw (IO.userError "open items")
+  unless errorClass "land" 1 "Authorization: Bearer x" == "exit-1" do throw (IO.userError "closed class")
   let code ← observeCli do
     IO.eprintln "note: merging"
     IO.eprintln "workspace already exists"

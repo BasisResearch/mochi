@@ -35,6 +35,7 @@ import Mochi.Foot.LocalLog
 import Mochi.Foot.LogAll
 import Mochi.Remote.HeadCkW
 import Mochi.Remote.StatusInput
+import Mochi.Remote.RemoveInput
 import Mochi.Shell.TextGate
 import Mochi.Remote.StatusRefs
 import Mochi.Forge.DiffDiskM
@@ -807,9 +808,18 @@ def joinedEvidence : IO ByteArray := do
     return .empty
   catch _ => return .empty
 
+/-- The status check has already examined the tree unless discard was
+explicit. Both input readers use the same removal continuation. -/
+private def removeInputB (ws : String) : IO Mochi.Remote.InputB := do
+  let dir := Mochi.Impl.Agent.wsDir ws
+  let base ← readArr (Mochi.Impl.Agent.baseFile dir)
+  let now ← Std.Time.Timestamp.now
+  return Mochi.Remote.RemoveInput.make base now.toMillisecondsSinceUnixEpoch.toInt.toNat
+
 /-- What the shell reads for an agent command: its directory, base, reads,
 facts and clock, plus a joined-tree receipt for head-merge publishers. -/
 def agentInput (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Impl.Agent.Input := do
+  if let .wsRm ws _ := cmd then return (← removeInputB ws).toInput
   let mut inp : Mochi.Impl.Agent.Input := {}
   if let some d := cmd.dir? then
     if ← isDirR d then
@@ -870,6 +880,7 @@ partial def walkB (root : System.FilePath) (rel : List String) : IO (List (List 
 held once as a `ByteArray`; `InputB.toInput` is what `agentInput` returns. The request is
 then written by `Remote.encodeAgentB` (`encodeAgentB_eq`: the same bytes as `encodeReq`). -/
 def agentInputB (cmd : Mochi.Impl.Agent.ACmd) : IO Mochi.Remote.InputB := do
+  if let .wsRm ws _ := cmd then return ← removeInputB ws
   let mut inp : Mochi.Remote.InputB := {}
   if let some d := cmd.dir? then
     if ← isDirR d then
@@ -1039,7 +1050,7 @@ private def localHeadNumber : IO (Option Nat) := do
   let r ← try
     IO.Process.output
       { cmd := (← IO.appPath).toString, args := #["log", "-n", "1"],
-        env := #[("MOCHI_AUTO_UPGRADE", some "0"), ("MOCHI_TELEMETRY", some "0")] }
+        env := #[("MOCHI_AUTO_UPGRADE", some "0")] }
   catch _ => return none
   if r.exitCode != 0 then return none
   let first := (r.stdout.splitOn "\n").head?.getD ""
@@ -1659,6 +1670,25 @@ abort a healthy one; those want a stall check (`--speed-limit`/`--speed-time`) i
 def maxTimeS : IO String := do
   return toString (((← IO.getEnv "MOCHI_MAX_TIME_S").bind String.toNat?).getD 2400)
 
+/-- Curl emits its timing record on stderr, separately from arbitrary reply bytes. -/
+private def curlTiming (info : String := "") : Array String :=
+  #["--write-out", "%{stderr}\nmochi-timing %{time_pretransfer} %{time_starttransfer} %{time_total}\n" ++ info]
+
+private def curlMs (s : String) : Option Nat := do
+  let [secs, fraction] := s.splitOn "." | none
+  let n ← secs.toNat?
+  let ms ← ((fraction ++ "000").take 3).toString.toNat?
+  return 1000 * n + ms
+
+private def takeCurlTiming (stderr : String) : BaseIO (String × String) := do
+  let [err, tail] := stderr.splitOn "\nmochi-timing " | return (stderr, "")
+  let line :: info := tail.splitOn "\n" | return (stderr, "")
+  if let [before, first, total] := line.splitOn " " then
+    if let (some connect, some start, some endMs) := (curlMs before, curlMs first, curlMs total) then
+      Telemetry.add "connect" connect
+      Telemetry.add "download" (endMs - start)
+  return (err, "\n".intercalate info)
+
 /-- POST `body` to `url` with `curl`; the response body, or an error. The
 token (`remoteToken`) is sent as a bearer token (through a private header
 file, not the command line). -/
@@ -1676,14 +1706,14 @@ def httpPost (url : String) (body : ByteArray) (limit : Array String := #[]) : I
   let maxTime ← maxTimeS
   let args := #["-sS", "--compressed", "--fail-with-body", "-X", "POST", "-H", "Expect:", "-H", "Content-Type: application/octet-stream",
     "--connect-timeout", "30", "--max-time", maxTime,
-    "--data-binary", "@-"] ++ limit ++ (match hdr with | some p => #["-H", s!"@{p}"] | none => #[]) ++ #[url]
+    "--data-binary", "@-"] ++ limit ++ (match hdr with | some p => #["-H", s!"@{p}"] | none => #[]) ++ (← Telemetry.requestHeaders) ++ curlTiming "" ++ #[url]
   try
     let child ← IO.Process.spawn { cmd := ← Mochi.Shell.Tool.curl, args, stdin := .piped, stdout := .piped, stderr := .piped }
     child.stdin.write body; child.stdin.flush
     let (_, child) ← child.takeStdin
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
-    let err ← IO.ofExcept errTask.get
+    let (err, _) ← takeCurlTiming (← IO.ofExcept errTask.get)
     let code ← child.wait
     if code = 0 then return .ok out
     let text := (String.fromUTF8? out).getD ""
@@ -1710,15 +1740,15 @@ def getArgs (limit : Array String) (mt : String) : Array String :=
 #guard (getArgs #["--max-time", "1.000"] "2400").size == 9
 
 /-- Keep curl's write-out metadata separate from arbitrary response bytes. -/
-private def getWithInfo (url : String) (limit : Array String) : IO (Except String (ByteArray × String)) :=
+private def getWithInfo (url : String) (limit : Array String) (info : String := "") : IO (Except String (ByteArray × String)) :=
     Mochi.Shell.Telemetry.timed "net" do
   try
     let mt ← maxTimeS
-    let child ← spawnGet (getArgs limit mt) url
+    let child ← spawnGet (getArgs limit mt ++ curlTiming info) url
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
-    let err ← IO.ofExcept errTask.get
-    if (← child.wait) = 0 then return .ok (out, err)
+    let (err, info) ← takeCurlTiming (← IO.ofExcept errTask.get)
+    if (← child.wait) = 0 then return .ok (out, info)
     let text := ((String.fromUTF8? out).getD "").trimAscii.toString
     return .error (s!"error: the remote refused or could not be reached ({err.trimAscii}) {text}\n" ++
       unreachableHint err text)
@@ -1742,8 +1772,7 @@ server too old to answer, which is why `ProjectGuard.mismatch` falls back to the
 def projectIdOf (url : String) (limit : Array String := #[]) : IO (Option String) := do
   if let some (v, _) := (← projectIdSeen.get).lookup url then return some v
   -- Missing header or old curl without %header support leaves the upload unchanged.
-  let info := #["--write-out", "%{stderr}%header{mochi-upload}"]
-  match ← getWithInfo s!"{url}/api/project" (limit ++ info) with
+  match ← getWithInfo s!"{url}/api/project" limit "%header{mochi-upload}" with
   | .ok (b, infoText) =>
     let t := (String.fromUTF8? b).getD ""
     let t := t.trimAscii.toString
@@ -1755,16 +1784,14 @@ def projectIdOf (url : String) (limit : Array String := #[]) : IO (Option String
 /-- The CLI read endpoints can return arbitrary file bytes. Keep stdout binary;
 curl's negotiated HTTP content decoding does not change the response body. -/
 def forgeGetB (url : String) (limit : Array String := #[]) : IO (Except String ByteArray) :=
-    Mochi.Shell.Telemetry.timed "net" do
+    Telemetry.timed "net" do
   try
     let mt ← maxTimeS
-    let child ← spawnGet (getArgs limit mt) url
+    let child ← spawnGet (getArgs limit mt ++ curlTiming "") url
     let errTask ← IO.asTask child.stderr.readToEnd
     let out ← child.stdout.readBinToEnd
-    let err ← IO.ofExcept errTask.get
-    let code ← child.wait
-    if code == 0 then return .ok out
-    -- the server says why (a private project names the token it wants); a binary body is not shown
+    let (err, _) ← takeCurlTiming (← IO.ofExcept errTask.get)
+    if (← child.wait) = 0 then return .ok out
     let text := (((String.fromUTF8? out).getD "").take 2000).trimAscii
     return .error s!"error: the remote refused or could not be reached ({err.trimAscii}) {text}\n"
   catch e => return .error s!"error: {e}\n"
@@ -1784,6 +1811,32 @@ export Mochi.Forge.CliText (field str arr who pad lpad changeLine blameText logL
 end ForgeCli
 
 private initialize reportRemote : IO.Ref (Option String) ← IO.mkRef none
+private initialize reportWorkspace : IO.Ref (Option String) ← IO.mkRef none
+private initialize reportAgent : IO.Ref (Option String) ← IO.mkRef none
+private initialize reportOwner : IO.Ref String ← IO.mkRef ""
+private initialize reportProjectMark : IO.Ref String ← IO.mkRef ""
+
+private def identity (kind value : String) : String :=
+  Mochi.BuildCache.sha256Hex ((kind ++ ":" ++ value).toUTF8)
+
+private def isDigest (id : String) : Bool :=
+  id.length == 64 && id.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f'))
+
+private def readSmallText (p : System.FilePath) : IO String := do
+  try
+    let file ← IO.FS.Handle.mk p .read
+    return ((String.fromUTF8? (← file.read 256)).getD "").trimAscii.toString
+  catch _ => return ""
+
+private def rememberWorkspace (ws : String) (dir : System.FilePath) : IO Unit := do
+  reportWorkspace.set (some ws)
+  reportOwner.set (← readSmallText (dir / mochiDir / "agent"))
+  reportProjectMark.set (← readSmallText (dir / mochiDir / Mochi.Shell.ProjectGuard.projectFile))
+
+private def rememberActor (cmd : Mochi.Impl.Agent.ACmd) : IO Unit := do
+  if let some ws := (Mochi.Shell.ProjectGuard.wsDirOf cmd).bind (System.FilePath.fileName ∘ System.FilePath.mk) then
+    rememberWorkspace ws (Mochi.Impl.Agent.wsDir ws)
+  if let .land _ agent .. := cmd then reportAgent.set agent
 
 /-- `mochi blame PATH | history PATH | log [-n N] | show N|PATH --remote URL` (each with `--json`):
 the forge's read endpoints as commands, C31-G6 and C27-T-M2. -/
@@ -1994,7 +2047,7 @@ private def refreshForResolve (url ws : String) : IO Bool := do
   let r ← try
     IO.Process.output
       { cmd := (← IO.appPath).toString, args := args.toArray,
-        env := #[("MOCHI_AUTO_UPGRADE", some "0"), ("MOCHI_TELEMETRY", some "0")] }
+        env := #[("MOCHI_AUTO_UPGRADE", some "0")] }
   catch _ => return false
   if r.exitCode != 0 then return false
   if !r.stderr.isEmpty then (← IO.getStderr).putStr r.stderr
@@ -2701,7 +2754,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     if short then
       let acts := ConflictView.present true (msB.map Mochi.Remote.ActionB.toAction)
       return codeOf acts (← performAll acts)
-    let ok ← performAllB msB
+    let ok ← Telemetry.timed "apply" (performAllB msB)
     let codeA : UInt32 := match Mochi.Remote.exitOfB msB with
       | some n => n.toUInt32
       | none => if ok then 0 else 1
@@ -2721,7 +2774,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
       -- C27-R-modes: the bits and symlinks the checkout could only write down
       match cmd with
       | .wsNew ws .. | .wsView ws _ | .refresh ws .. =>
-        applyModes (Mochi.Impl.Agent.wsDir ws) beforeModes
+        Telemetry.timed "apply" (applyModes (Mochi.Impl.Agent.wsDir ws) beforeModes)
       | _ => pure ()
     let h := timeCapHint b
     unless h.isEmpty do (← IO.getStderr).putStr h
@@ -2747,6 +2800,7 @@ partial def bootRead (c : Mochi.Crash.Ctl) : IO (Option (Bytes × Bytes)) :=
 /-- `mochi pull`: the remote's changes after the local store's, appended as
 one batch of the store protocol. -/
 def pull (url : String) : IO UInt32 := do
+  reportRemote.set (some url)
   unless ← waitLock do (← IO.getStderr).putStr busyWrite; return 1
   let some (co, cl) ← Mochi.Shell.PullStore.boot | do
     (← IO.getStderr).putStr "error: a system call failed; the next mochi command will recover the store\n"; return 1
@@ -2797,6 +2851,7 @@ def pull (url : String) : IO UInt32 := do
 
 /-- `mochi clone URL [DIR]`: a new store in `DIR` holding the remote's. -/
 def clone (url dir : String) : IO UInt32 := do
+  reportRemote.set (some url)
   if ← pathExistsR ((dir : System.FilePath) / mochiDir) then
     (← IO.getStderr).putStr s!"error: {dir} already has a store\n"; return 1
   let made := !(← (dir : System.FilePath).pathExists)
@@ -2887,6 +2942,7 @@ def eachFrame (src keep : IO.FS.Handle) (skip : Nat → Bool) (k : Nat → ByteA
 `.mochi/headck` (C27-R-clone). Each file is `fileOfRec` of its frame: for the remote's state,
 main's bytes (`streamFiles_eq`, `cloneFiles_eq`). -/
 def cloneHead (url dir : String) : IO UInt32 := do
+  reportRemote.set (some url)
   let err ← IO.getStderr
   let d : System.FilePath := dir
   if ← pathExistsR (d / mochiDir) then err.putStr s!"error: {dir} already has a store\n"; return 1
@@ -2961,6 +3017,7 @@ commitment is checked from the first frame before the rest arrives
 (`CkptClone.ckptFilesM_texts` with `ckptFilesB_eq`: keeping only the texts its docs name
 writes the same files). -/
 def cloneCkpt (url dir : String) : IO UInt32 := do
+  reportRemote.set (some url)
   let err ← IO.getStderr
   let d : System.FilePath := dir
   if ← pathExistsR (d / mochiDir) then err.putStr s!"error: {dir} already has a store\n"; return 1
@@ -3325,6 +3382,7 @@ def workspaceDiff (remote : Option String) (ws : String) (json : Bool)
   -- against another's main is a confident wrong answer, which is how someone is talked
   -- into the wrong land, so it refuses before the baseline is fetched.
   if let some u := url then
+    reportRemote.set (some u)
     if let some acts ← Mochi.Shell.ProjectGuard.checkDir (Mochi.Impl.Agent.wsDir ws) json u
         (← projectIdOf u) projectOverride then
       return codeOf acts (← performAll acts)
@@ -3410,7 +3468,7 @@ partial def waitFor (q : Request) (args : List String) (deadline : Nat) : IO UIn
   let now ← IO.monoMsNow
   if now >= deadline then return ← output timedOut
   let env := #[("MOCHI_WAIT_DEADLINE", some (toString deadline)), ("MOCHI_LOCK_WAIT", some "0"),
-               ("MOCHI_TELEMETRY", some "0"), ("MOCHI_AUTO_UPGRADE", some "0")]
+               ("MOCHI_AUTO_UPGRADE", some "0")]
   let p ← IO.Process.output { cmd := (← IO.appPath).toString, args := args.toArray, env }
   if (← IO.monoMsNow) >= deadline then return ← output timedOut
   let some e := Mochi.Forge.Json.parse p.stdout.trimAscii.toString.toList |
@@ -3515,6 +3573,8 @@ def run (args : List String) : IO UInt32 := do
     | _ => false
   let discardUnlanded := isRm && args.contains "--discard-unlanded"
   let args := if isRm then rmArgs else args
+  if let some cmd := Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote args).2 then
+    rememberActor cmd
   -- Removal admission is local to the client: remote workspaces live here,
   -- and a refusal must happen before dispatching the destructive command.
   if let (url, "diff" :: rest) := Mochi.Remote.takeRemote args then
@@ -3527,6 +3587,7 @@ def run (args : List String) : IO UInt32 := do
     let some ws := ws | do
       (← IO.getStderr).putStr (Mochi.Shell.Help.forArgs ["diff"])
       return 2
+    rememberWorkspace ws (Mochi.Impl.Agent.wsDir ws)
     return ← workspaceDiff url ws json projectOverride
   -- remote commands (C18)
   match args with
@@ -3969,11 +4030,15 @@ def captureRefreshModes (args : List String) : IO (Option String) := do
   return none
 
 private def cliMain (args : List String) : IO UInt32 := do
-  if let "build" :: rest := args then return ← Mochi.Shell.Build.invoke "build" rest
+  let cwd ← IO.currentDir
+  if (← Telemetry.trace.get).isSome && cwd.parent.bind (·.fileName) == some "ws" then
+    if (← pathExistsR (cwd / mochiDir / "base")) then
+      if let some ws := cwd.fileName then rememberWorkspace ws cwd
+  if let "build" :: rest := args then
+    return ← Telemetry.timed "build_ms" (Mochi.Shell.Build.invoke "build" rest)
   -- a local copy of the store's files (C27-T-D1); touches nothing else, takes no lock
   if let "mirror" :: rest := args then return ← Mochi.Disk.mirrorMain rest
   ReadHook.registerPid   -- Linux read-set capture: mochi's own reads are not the agent's (docs/linux.md)
-  let cwd ← IO.currentDir
   -- started inside a workspace `ws/NAME` (it has `.mochi/base`): run from the store's
   -- directory, as if started there, so `.mochi` is never the workspace's own
   if (Mochi.Impl.Agent.parseA (Mochi.Remote.takeRemote
@@ -4032,23 +4097,45 @@ private def cliMain (args : List String) : IO UInt32 := do
     let clean := if wantsGreen clean then withGreenBase 0 clean else clean
     match Mochi.Impl.Agent.parseA clean with
     | some (.wsNew ws ..) | some (.refresh ws ..) | some (.land ws ..) =>
-      Mochi.Shell.Build.after "prefetch" (Mochi.Impl.Agent.wsDir ws)
+      if ← Mochi.Shell.Build.enabled then
+        Telemetry.timed "build_ms" (Mochi.Shell.Build.after "prefetch" (Mochi.Impl.Agent.wsDir ws))
     | some (.wsRm ws ..) =>
-      if code == 0 then Mochi.Shell.Build.after "release" (Mochi.Impl.Agent.wsDir ws)
+      if code == 0 && (← Mochi.Shell.Build.enabled) then
+        Telemetry.timed "build_ms" (Mochi.Shell.Build.after "release" (Mochi.Impl.Agent.wsDir ws))
     | _ => pure ()
   return code
 
 @[extern "mochi_cli_peak_mb"] private opaque cliPeakMB : BaseIO UInt64
 
--- Only label a hosted project, never send the URL or its query string.
-private def projectLabel (url : String) : String := Id.run do
-  let host := "https://mochi.kirancodes.me"
-  if url == host || url == host ++ "/" then return "mochi"
-  unless url.startsWith (host ++ "/") do return "other"
-  let name := ((url.drop (host.length + 1)).takeWhile fun c => c != '/' && c != '?' && c != '#').toString
-  if name.isEmpty || name.length > 64 || !name.toList.all (fun c =>
-      c.isAlphanum || c == '-' || c == '_' || c == '.') then return "other"
-  return name
+private def projectEndpoint (url : String) : String :=
+  let url := ((url.splitOn "?").headD "").splitOn "#" |>.headD ""
+  let site := "https://mochi.kirancodes.me"
+  if url == site || url == site ++ "/" then "mochi"
+  else if url.startsWith (site ++ "/") then
+    (Mochi.Remote.Projects.projectOfUrl url).getD ("endpoint-" ++ identity "endpoint" url)
+  else
+    let url := if url.endsWith "/" then (url.dropEnd 1).toString else url
+    "endpoint-" ++ identity "endpoint" url
+
+private def reportProject (url : Option String) (ws : Option String) : IO String := do
+  let seen ← projectIdSeen.get
+  let id ← match (url.bind fun u => (seen.lookup u).map Prod.fst) with
+    | some id => pure id
+    | none => match ws with
+      | some name => readSmallText ((Mochi.Impl.Agent.wsDir name : System.FilePath) / mochiDir /
+          Mochi.Shell.ProjectGuard.projectFile)
+      | none => pure ""
+  if isDigest id then return id
+  let mark ← reportProjectMark.get
+  if isDigest mark then return mark
+  if let some u := url then return projectEndpoint u
+  let project ← try
+    let log ← IO.FS.Handle.mk logFile .read
+    pure (Mochi.Impl.Agent.ProjectGuard.projectId (← log.read 256).toList)
+  catch _ => pure none
+  if let some p := project then return p
+  let location ← IO.currentDir
+  return "local-" ++ identity "local-project" location.toString
 
 -- Forward the original streams unchanged. Only retain a bounded diagnostic,
 -- never arbitrary stdout (which can be file contents).
@@ -4075,38 +4162,70 @@ private def observeCli (run : IO UInt32) : IO UInt32 := do
         break }
   IO.withStderr stderr (IO.withStdout stdout run)
 
-private def diagnostic (s : String) : String := Id.run do
-  let lower := s.toLower
-  if ["authorization", "bearer ", "token", "password", "secret", "api_key", "api-key",
-      "cookie", "://", "private key"].any (fun key => lower.contains key) then
-    return "sensitive diagnostic withheld"
-  return ((s.take 240).toString.map fun c => if c.toNat < 32 then ' ' else c).trimAscii.toString
+private def errorClass (op : String) (code : UInt32) (detail : String) : String := Id.run do
+  let detail := detail.toLower
+  if code == 0 then return "ok"
+  if detail.startsWith "flags: " then
+    if detail.contains "conflict" then return "conflict"
+    if detail.contains "stale" then return "stale"
+  if op == "conflicts" && code == 4 then return "open-items"
+  if op == "resolve" && code == 5 then return "open-items"
+  if code == 2 then return "usage"
+  for (pattern, kind) in [
+      ("uncaught client exception", "exception"), ("workspace already exists", "workspace-exists"), ("project mismatch", "project-mismatch"),
+      ("checked merge", "merge-check"), ("statement check", "statement-check"),
+      ("time cap", "time-limit"), ("memory cap", "memory-limit"),
+      ("too many landings", "queue-full"), ("busy", "busy"),
+      ("401", "unauthorized"), ("curl: (28)", "transport-timeout"),
+      ("could not be reached", "transport"), ("protocol", "protocol")] do
+    if detail.contains pattern then return kind
+  return "exit-" ++ toString code
 
 private def reportTiming (args : List String) (elapsed : Nat) (code : UInt32) : IO Unit := do
-  let op := match args with
+  let op := if (Mochi.Shell.Help.asked args).isSome then "help" else match args with
+    | "--version" :: _ => "version"
     | "workspace" :: sub :: _ =>
         if ["new","rm","status","list","gc"].contains sub then "workspace-" ++ sub else "workspace"
     | "conflict" :: op :: _ => if op == "claim" || op == "release" then op else "conflicts"
     | cmd :: _ =>
         if ["init","snapshot","land","refresh","resolve","conflicts","diff","log","history",
             "blame","show","search","status","pull","mirror","build","build-cache","obligations",
-            "claim","release","upgrade","merge","checkout","branch","push","clone","forge"].contains cmd
+            "claim","release","upgrade","merge","checkout","branch","push","clone","forge",
+            "version","next","proposal"].contains cmd
         then cmd else "other"
     | [] => "other"
-  if args.head? == some "version" || args.head? == some "--version" then return
-  if (← IO.getEnv "MOCHI_TELEMETRY") == some "0" then return
-  -- An unnumbered build is a test or development run: it belongs to no release, and the
-  -- suites' runs outnumbered agents' reports 15 to 1 in the recorder's bounded table.
-  if Mochi.buildChange == 0 then return
+  let some trace ← Telemetry.trace.get | return
   let peak ← cliPeakMB
-  let build := Mochi.Remote.buildLine.trimAscii.toString
-  let url := (← reportRemote.get) <|> (Mochi.Remote.takeRemote args).1
-  let project := (url.map projectLabel).getD "unknown"
-  let base := s!"{op} {elapsed} {peak} {code} {build}" ++
-    Mochi.Shell.Telemetry.render (← Mochi.Shell.Telemetry.facts.get) ++ " " ++ project
-  let body ← if code == 0 then pure base else do
-    let detail := diagnostic (← failureLine.get)
-    pure (base ++ " " ++ (if detail.isEmpty then "no diagnostic" else detail))
+  let build := Mochi.buildChange
+  let ws := (← reportWorkspace.get) <|> (← startWs.get)
+  let url := (← reportRemote.get) <|> (Mochi.Remote.takeRemote args).1 <|> (← savedRemote)
+  let project ← reportProject url ws
+  let kernelHost ← readSmallText "/proc/sys/kernel/hostname"
+  let host ← if !kernelHost.isEmpty then pure kernelHost else do
+    let r ← IO.Process.output { cmd := "/bin/hostname" }
+    pure r.stdout.trimAscii.toString
+  let hostId := identity "host" host.toLower
+  let owner ← reportOwner.get
+  let actor ← reportAgent.get
+  let agent ← match actor with
+    | some a => pure (identity "agent" a)
+    | none => if isDigest owner then pure owner else
+      match ws with
+      | some a => pure (identity "agent" a)
+      | none => do
+        if (← IO.getEnv "MOCHI_AUTOMATION") == some "1" then
+          pure (identity "agent" "mochi-automation")
+        else if let some session ← IO.getEnv "COVE_SESSION" then
+          pure (identity "cove-session" session)
+        else pure ("host-" ++ hostId)
+  let facts := Lean.Json.mkObj ((← Telemetry.facts.get).map fun (k, n) => (k, Lean.toJson n))
+  let error := errorClass op code (← failureLine.get)
+  let body := "v2 " ++ (Lean.Json.mkObj [
+    ("op", Lean.toJson op), ("ms", Lean.toJson elapsed), ("rss", Lean.toJson peak.toNat),
+    ("code", Lean.toJson code.toNat), ("build", Lean.toJson build),
+    ("project", Lean.toJson project), ("agent", Lean.toJson agent), ("host", Lean.toJson hostId),
+    ("trace", Lean.toJson trace), ("sent", Lean.toJson (← Telemetry.sent.get)),
+    ("error", Lean.toJson error), ("facts", facts)]).compress
   let curl := if ← (System.FilePath.mk "/usr/bin/curl").pathExists then
     "/usr/bin/curl" else "/run/current-system/sw/bin/curl"
   -- No shell, user curl configuration, authentication, redirects or inherited stdio.
@@ -4128,7 +4247,7 @@ private def checkRelease : IO UInt32 := do
     IO.eprintln s!"mochi: release check failed: {reason}"
     return 1
 
-def main (args : List String) : IO UInt32 := do
+private def userCommand (args : List String) : IO UInt32 := do
   if let "proposal" :: rest := args then
     try
       match rest with
@@ -4136,17 +4255,25 @@ def main (args : List String) : IO UInt32 := do
       | ["file",id,path] => return ← PrivateProposal.showOne id (some path)
       | _ => IO.eprintln "usage: mochi proposal show ID | proposal file ID PATH"; return 1
     catch e => IO.eprintln e.toString; return 1
-  if args == ["--check-release"] then
-    try return ← checkRelease catch e => IO.eprintln s!"mochi: release check failed: {e}"; return 1
   if let some ws := Mochi.Shell.Help.asked args then return ← Mochi.Shell.Help.answer ws
-  -- A filter over one reply on stdin, before telemetry and store locking.
   if let "next" :: rest := args then return ← Mochi.Shell.NextAction.main rest
+  cliMain args
+
+def main (args : List String) : IO UInt32 := do
+  if args == ["--check-release"] then
+    try return ← checkRelease catch e => IO.eprintln e.toString; return 1
   let start ← IO.monoMsNow
-  let command := cliMain args
-  let code ← if args.contains "land" || args.contains "resolve" then
-      PrivateProposal.capture (observeCli command)
-    else if (← IO.getEnv "MOCHI_TELEMETRY") == some "0" then command
-    else observeCli command
+  if Mochi.buildChange != 0 then
+    try Telemetry.start catch _ => pure ()
+  let command := observeCli (userCommand args)
+  let code ← try
+    if args.contains "land" || args.contains "resolve" then
+      PrivateProposal.capture command
+    else command
+  catch e =>
+    failureLine.set "uncaught client exception"
+    try reportTiming args ((← IO.monoMsNow) - start) 1 catch _ => pure ()
+    throw e
   if (code == 1 || code == 4 || code == 5 || code == 6) && (← rerun.get).isNone then
     if let some req ← PrivateProposal.pending.get then
       let isChecked ← match ← reportRemote.get with
@@ -4164,6 +4291,13 @@ def main (args : List String) : IO UInt32 := do
         catch e =>
           IO.eprintln s!"private proposal NOT saved, keep this workspace: {e}"
   try
-    if (← rerun.get).isNone then reportTiming args ((← IO.monoMsNow) - start) code
+    if (← rerun.get).isNone then
+      if (code == 0 || code == 3) && (← Telemetry.trace.get).isSome then
+        if let (some ws, some agent) := ((← reportWorkspace.get), (← reportAgent.get)) then
+          let metadata := (Mochi.Impl.Agent.wsDir ws : System.FilePath) / mochiDir
+          if ← metadata.isDir then
+            try Mochi.Shell.BuildCache.writeAtomic (metadata / "agent") (identity "agent" agent ++ "\n").toUTF8
+            catch _ => pure ()
+      reportTiming args ((← IO.monoMsNow) - start) code
   catch _ => pure ()
   return code

@@ -148,7 +148,7 @@ static void preflight(int argc, char **argv) {
   char homevar[PATH_MAX + 6], path[PATH_MAX + 96];
   snprintf(homevar, sizeof homevar, "HOME=%s", home);
   snprintf(path, sizeof path, "PATH=/usr/bin:/bin:/run/current-system/sw/bin:%s/.elan/bin", home);
-  char *env[] = {homevar, path, "MOCHI_TELEMETRY=0", "MOCHI_RELEASE_WORKER=1", NULL};
+  char *env[] = {homevar, path, "MOCHI_RELEASE_WORKER=1", NULL};
   char *args[] = {exe, "--check-release", NULL};
   posix_spawn_file_actions_t actions;
   posix_spawnattr_t attr;

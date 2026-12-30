@@ -1,9 +1,10 @@
+import Mochi.Foot.BatchGuard
 import Mochi.Foot.PreviewKeys
 import Mochi.Foot.LandDropKeys
 import Mochi.Foot.DuoMode
 
 /-! Carry a single content preview through both branches of the landing
-check. The loaded planner remains the fallback for every refusal. -/
+check. Admission, including refusals, uses the same indexed reader. -/
 namespace Mochi.Foot.Duo
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
 open Mochi.Foot.UntouchedRd
@@ -218,8 +219,7 @@ def nativePlan (tab : Option TabI) (cache : KeyCache) (prov : Bool)
       match tryLand tab cache D.reads now ws ag it rd j inp with
       | some acts =>
         let p := actionsPlan acts
-        if admitRd D (TreeGate.checkedReqB req) (RepairGate.baseReqB req) p then p
-        else RdMachine.compatibilityPlanU prov rows now req S
+        BatchGuard.guard D (TreeGate.checkedReqB req) (RepairGate.baseReqB req) p
       | none => RdMachine.compatibilityPlanU prov rows now req S
     else RdMachine.compatibilityPlanU prov rows now req S
   | _,_ => RdMachine.compatibilityPlanU prov rows now req S
@@ -245,21 +245,18 @@ theorem nativePlan_sound (tab cache prov rows now req S T)
         | none => exact RdMachine.compatibilityPlanU_sound prov rows now _ S T h
         | some acts =>
           dsimp only
-          split
-          · next hadmit =>
-            obtain ⟨ho,hot,hlog,hreads,hload⟩ := h
-            cases hs : T.st with
-            | error e => rw [hr,hs] at hreads; exact hreads.elim
-            | ok st =>
-              rw [hr,hs] at hreads
-              have hg' : (prov && readGate D.reads) = true := by
-                simpa only [cachedGate_eq cache D.reads (hc D hr)] using hg
-              have hp := tryLand_sound T (hload st hs) hs (I st hs) hreads.reads
-                tab (ht st hs) cache (hc D hr) prov rows now ws ag it rd j inp acts hg' ha
-              rw [hp]
-              change actionsPlan acts = RepairGate.guard _ _ T.st (actionsPlan acts)
-              rw [hs,admitRd_sound (hload st hs) (I st hs) hreads _ _ _ hadmit]
-          · exact RdMachine.compatibilityPlanU_sound prov rows now _ S T h
+          obtain ⟨ho,hot,hlog,hreads,hload⟩ := h
+          cases hs : T.st with
+          | error e => rw [hr,hs] at hreads; exact hreads.elim
+          | ok st =>
+            rw [hr,hs] at hreads
+            have hg' : (prov && readGate D.reads) = true := by
+              simpa only [cachedGate_eq cache D.reads (hc D hr)] using hg
+            have hp := tryLand_sound T (hload st hs) hs (I st hs) hreads.reads
+              tab (ht st hs) cache (hc D hr) prov rows now ws ag it rd j inp acts hg' ha
+            rw [hp]
+            unfold RepairGate.guardB
+            rw [hs,BatchGuard.guard_eq (hload st hs) (I st hs) hreads]
       · exact RdMachine.compatibilityPlanU_sound prov rows now _ S T h
 
 #print axioms checked_sound

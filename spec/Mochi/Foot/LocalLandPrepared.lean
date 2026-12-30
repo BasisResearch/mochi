@@ -1,5 +1,5 @@
 import Mochi.Shell.LocalLandRead
-import Mochi.Foot.ReplyTabPlan
+import Mochi.Foot.DuoPlan
 
 /-! A one-shot client's land uses the same prepared reader and key cache as
 its mapped daemon. All equalities preserve the caller's provenance parameter. -/
@@ -51,7 +51,7 @@ and the post-landing reply. Other keys keep their per-file lifetime. -/
     (S : RdMachine.SnapF) : Plan :=
   match req with
   | .agent (.land ..) _ =>
-    ReplyTabPlan.nativePlan tab cache prov rows now req {S with rd := S.rd.map streamStore}
+    Duo.nativePlan tab cache prov rows now req {S with rd := S.rd.map streamStore}
   | _ => UFlatRetry.plan tab cache prov rows now req S
 
  theorem inner_eq (tab cache prov rows now req S T)
@@ -64,12 +64,10 @@ and the post-landing reply. Other keys keep their per-file lifetime. -/
   | agent cmd inp =>
     cases cmd <;> try rfl
     case land ws ag it rd j =>
-      simp only [inner,UFlatRetry.plan,
-        RdMachine.keyLandSnapshot_eq cache S T h I hc]
-      simp only [funext streamStore_eq]
+      rw [UFlatRetry.plan_sound tab cache prov rows now _ S T h I hc ht]
+      simp only [inner,funext streamStore_eq]
       rw [RdMachine.memoSnapshotFor_eq S T h I]
-      exact (ReplyTabPlan.nativePlan_eq tab cache prov rows now (.agent (.land ws ag it rd j) inp) S T h I hc ht).trans
-        (MappedWritePlan.nativePlan_eq tab cache prov rows now (.agent (.land ws ag it rd j) inp) S T h I ht)
+      exact Duo.nativePlan_sound tab cache prov rows now (.agent (.land ws ag it rd j) inp) S T h I hc ht
 
 @[noinline] def plan (tab : Option TabI) (cache : KeyCache) (prov : Bool)
     (rows : Option (List (ChangeId × List Flag))) (now : Nat) (req : ReqB)

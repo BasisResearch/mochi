@@ -41,7 +41,7 @@ def main():
         print('skip: planning children and /proc are Linux-only')
         return
     env = {k: v for k, v in os.environ.items() if k not in ('MOCHI_REMOTE', 'MOCHI_TOKEN')}
-    env.update(MOCHI_DISK_FLOOR='0', MOCHI_TELEMETRY='0')
+    env.update(MOCHI_DISK_FLOOR='0')
     with tempfile.TemporaryDirectory(prefix='land-off-writer-') as tmp:
         root = Path(tmp)
         store, client, src = root / 'store', root / 'client', root / 'src'

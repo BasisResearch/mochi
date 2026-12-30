@@ -2,19 +2,21 @@ import Mochi.Foot.CompactDisk
 import Mochi.Foot.KeyPrefix
 import Mochi.Foot.SharedLand
 import Mochi.Foot.WsDirect
-import Mochi.Impl.Fast.ReplayHash
+import Mochi.Foot.ReplayObjects
 
 namespace Mochi.Remote.RdMachine
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Agent Mochi.Impl.Fast Mochi.Foot
 
-/-- The same compatibility state, loaded through exact hash indexes. -/
+/-- Use the shared, content-indexed reader for requests requiring loaded state.
+Each object is validated once and land records share ancestor snapshots. -/
 def guardStateHash (S : SnapF) : Except String FState :=
   match S.rd with
   | .error e => .error e
-  | .ok _ => FState.loadHash S.bytes S.l
+  | .ok _ => (ReplayObjects.prepare S.bytes).load S.l
 
 theorem guardStateHash_eq (S : SnapF) : guardStateHash S = guardStateLinear S := by
-  cases hr : S.rd <;> simp only [guardStateHash,guardStateLinear,hr,FState.loadHash_eq]
+  cases hr : S.rd <;> simp only [guardStateHash,guardStateLinear,hr,ReplayObjects.prepare_eq,
+    LoadedReplay.load_eq,FState.loadLinear_eq]
 
 /-- Reuse the loaded daemon's thunked byte planner without forcing the store
 into list bytes. The existing PlanT theorem identifies its complete result. -/

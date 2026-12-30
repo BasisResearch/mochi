@@ -51,7 +51,7 @@ def main():
     ap.add_argument('--mochid', required=True)
     a = ap.parse_args()
     env = {k: v for k, v in os.environ.items() if k not in ('MOCHI_REMOTE', 'MOCHI_TOKEN')}
-    env.update(MOCHI_DISK_FLOOR='0', MOCHI_TELEMETRY='0')
+    env.update(MOCHI_DISK_FLOOR='0')
     bad = []
     for flags in (['--footprint'], ['--no-mapped']):
         served(a, env, bad, flags)

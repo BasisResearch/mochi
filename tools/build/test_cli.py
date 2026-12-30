@@ -35,7 +35,7 @@ def check(binary, pin):
         profile.write_text(json.dumps(dict(url=f'http://127.0.0.1:{srv.server_port}',
                                            token=str(home/'token'), cache=str(home/'cache'),
                                            budget=1 << 27)))
-        env = dict(os.environ, MOCHI_BUILD_PROFILE=str(profile), MOCHI_TELEMETRY='0',
+        env = dict(os.environ, MOCHI_BUILD_PROFILE=str(profile),
                    MOCHI_CACHE=str(home/'cas'))
         root = home/'test'
         src = root/'src'

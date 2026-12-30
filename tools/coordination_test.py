@@ -18,7 +18,7 @@ BIN = ROOT / "spec/.lake/build/bin"
 KEYS = ("imports.py", "registry.py", "tests.py")
 ENV = {k: v for k, v in os.environ.items() if not k.startswith(("MOCHI_", "MOCHID_"))}
 ENV.update(MOCHI_TOKEN="isolated", MOCHI_DISK_FLOOR="0", MOCHI_AUTO_UPGRADE="0",
-           MOCHI_TELEMETRY="0", MOCHI_NO_MIRROR="1", MOCHI_RESOLVE_RETRY="0")
+           MOCHI_NO_MIRROR="1", MOCHI_RESOLVE_RETRY="0")
 
 
 def stamp(root):

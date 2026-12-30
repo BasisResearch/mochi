@@ -10,7 +10,7 @@ M=${1:-$R/spec/.lake/build/bin/mochi}
 LF=$R/spec/.lake/build/bin/leanfacts
 [ -x "$LF" ] || { echo "setup: no leanfacts at $LF (cd spec && lake build leanfacts)"; exit 2; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-export MOCHI_TELEMETRY=0 MOCHI_DISK_FLOOR=0
+export MOCHI_DISK_FLOOR=0
 S=$T/src/spec; mkdir -p "$S/Mochi" "$T/m"
 cp "$R/spec/lean-toolchain" "$S/"
 printf 'import Lake\nopen Lake DSL\npackage fixture\nlean_lib Mochi\nlean_lib LeanFacts\n' > "$S/lakefile.lean"

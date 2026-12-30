@@ -1,3 +1,4 @@
+import Mochi.Facts.Join
 import Mochi.Facts.Repo
 import Mochi.Impl.Agent.Cli
 import Mochi.Facts.Land
@@ -13,6 +14,7 @@ is storing, in its own process, and reads the facts straight off the
 `Environment` (`Mochi/Shell/LeanFacts.lean`, `Mochi/Facts/`).
 
 ```
+leanfacts tree-join OLD NEW PINS SOURCE (HEAD NODES PINS)...  compare against numbered parents
 leanfacts DIR write            elaborate main and write .mochi/facts (C17 gate input)
 leanfacts DIR write WS         elaborate workspace WS and write WS/.mochi/facts
 leanfacts DIR write-all WS     both, in one process (what a landing runs)
@@ -857,6 +859,40 @@ def parseApprovedMeaning (b : Bytes) : List (String × String) :=
     | ["approve-meaning", n, fp] => some (n, fp)
     | _ => none
 
+/-- Each donor is built from a numbered parent. Use its own policy, never
+the policy supplied by the join, as evidence of prior approval. -/
+def readDonors (env : String) (wanted : Std.HashSet String) :
+    List String → IO (List Join.Parent)
+  | [] => pure []
+  | id :: file :: policy :: rest => do
+    let some n := id.toNat? | throw (IO.userError "bad parent number")
+    let some (_, key, nodes) ← Mochi.Shell.Olean.readNodes file
+      | throw (IO.userError s!"cannot read parent {n}")
+    unless key == env && n > 0 do throw (IO.userError s!"invalid parent {n}")
+    let pins ← readBytes policy
+    let keep := wanted.fold (fun (m : Fp.Nodes) name =>
+      match nodes[name]? with | some v => m.insert name v | none => m) {}
+    let p : Join.Parent := ⟨n,keep,(parsePolicy pins).approved,parseApprovedMeaning pins⟩
+    return p :: (← readDonors env wanted rest)
+  | _ => throw (IO.userError "expected numbered parent, nodes and policy")
+
+/-- A disappearing compiler auxiliary has no new fingerprint. Attribute it
+to the nearest written declaration only if the old declaration reached it
+and the declaration itself changed. The donor must match both the new
+declaration and the disappearance. Written deletions never qualify. -/
+def meaningClaim (old new : Fp.Nodes) (written : Std.HashSet String)
+    (rev : Thunk (Std.HashMap String (List String))) (name : String) : Join.Claim := Id.run do
+  if let some v := new[name]? then return ⟨name,name,some (nodeFingerprint v)⟩
+  let parts := name.splitOn "."
+  for i in [:parts.length] do
+    let owner := String.intercalate "." (parts.take (parts.length - i))
+    if written.contains owner then
+      if let some v := new[owner]? then
+        if old[owner]? != some v && (reaches rev.get old.size name).contains owner then
+          return ⟨name,owner,some (nodeFingerprint v)⟩
+      break
+  return ⟨name,name,some ""⟩
+
 /-- `tree-check OLD NEW [APPROVALS]`: what changed between two `tree-nodes` outputs, as JSON:
 `statements_changed`, written theorems of OLD whose statement (type, universe parameters) differs
 or which are gone; `spec_defs_changed`, written definitions under `Mochi/Spec` of OLD whose node
@@ -866,7 +902,8 @@ implementation refined under a proved equality shows here), with `meaning_causes
 changed definitions behind each of them; and the theorems NEW adds. Approved
 names (APPROVALS' `approve NAME` lines) are reported apart. Exit 0 when the first two are empty
 but for approvals, 3 otherwise, 4 when it cannot compare. -/
-def treeCheck (old new : System.FilePath) (appr : Option System.FilePath) : IO UInt32 := do
+def treeCheck (old new : System.FilePath) (appr : Option System.FilePath)
+    (join : Option (Nat × List String) := none) : IO UInt32 := do
   let some (_, kOld, Eo) ← Mochi.Shell.Olean.readNodes old | do IO.eprintln s!"leanfacts: no nodes in {old}"; return 4
   let some (_, kNew, En) ← Mochi.Shell.Olean.readNodes new | do IO.eprintln s!"leanfacts: no nodes in {new}"; return 4
   if kOld != kNew then IO.eprintln s!"leanfacts: different environments ({kOld}; {kNew})"; return 4
@@ -892,24 +929,45 @@ def treeCheck (old new : System.FilePath) (appr : Option System.FilePath) : IO U
   let (fl, exact) := Facts.Fp.flagged Eo En thms
   let meaningAll := fl.filter fun n => !stmtChanged.contains n
   let causes := meaningCauses Eo En meaningAll
-  -- A cause is approved when a line names it AND carries the fingerprint of its new node, so
-  -- the approval does not carry to a later, different change of the same constant.
-  let causeOk : String → Bool := fun d => match En[d]? with
-    | some nd => approvedMeaning.any fun (n, fp) => n == d && fp == nodeFingerprint nd
-    | none => false
-  -- A theorem is approved when EVERY cause behind it is, and when it has at least one: an
-  -- unattributed theorem stays refused, exactly as certification refuses it. Silence is not
-  -- an approval any more than it is a certificate.
+  let changed := stmtChanged ++ specChanged
+  let written := Std.HashSet.ofList (dOld.map (·.2.1))
+  let rev := Thunk.mk fun _ => revEdges Eo
+  let definitions := (causes.flatMap (·.2)).eraseDups
+  -- For an ordinary comparison report every approved change. For a
+  -- join report the residual against each input, with the exact origin
+  -- of every inherited change alongside it. Never use the join's own
+  -- policy as proof that the parent already approved a change.
+  let statements : List Join.Claim := changed.map fun n => ⟨n,n,none⟩
+  let claims := statements ++ definitions.map (meaningClaim Eo En written rev)
+  let (source,files) := join.getD (0,[])
+  let wanted := Std.HashSet.ofList (claims.flatMap fun c => [c.name,c.owner])
+  let donors ← readDonors kNew wanted files
+  let eligible := claims.filter (Join.pinned approved approvedMeaning)
+  let pending := Join.residual source donors En eligible
+  let inherited := eligible.filterMap fun c => do
+    let donor ← Join.origin source donors En c
+    return (c,donor.number)
+  let pendingNames := (pending.filter (·.fingerprint.isNone)).map (·.name)
+  let causeOk (d : String) : Bool :=
+    if join.isSome then
+      eligible.any (fun c => c.name == d && c.fingerprint.isSome) &&
+        !pending.any (fun c => c.name == d && c.fingerprint.isSome)
+    else match En[d]? with
+      | some nd => approvedMeaning.contains (d,nodeFingerprint nd)
+      | none => false
   let meaningApproved := causes.filterMap fun (t, ds) =>
     if !ds.isEmpty && ds.all causeOk then some t else none
   let meaning := meaningAll.filter fun n => !meaningApproved.contains n
   let oldNames := dOld.map (·.2.1)
   let added := (dNew.filter fun (k, n, _) => k == "theorem" && !oldNames.contains n).map (·.2.1)
-  let bad := (stmtChanged ++ specChanged).filter fun n => !approved.contains n
+  let bad := changed.filter fun n => !approved.contains n
   IO.println (Json.pretty (Json.mkObj [("ok", bad.isEmpty), ("theorems", thms.length),
     ("spec_defs", specDefs.length), ("statements_changed", toJson (stmtChanged.filter (!approved.contains ·))),
     ("spec_defs_changed", toJson (specChanged.filter (!approved.contains ·))),
-    ("approved_changed", toJson ((stmtChanged ++ specChanged).filter approved.contains)),
+    ("approved_changed", toJson pendingNames),
+    ("inherited", Json.arr (inherited.map fun (c,n) => Json.mkObj [
+      ("name",toJson c.name), ("owner",toJson c.owner), ("parent",toJson n),
+      ("fingerprint",toJson c.fingerprint)]).toArray),
     ("meaning_changed", toJson meaning), ("meaning_exact", exact),
     -- POLICY-A by cause (Kiran 2026-12-28): the changed DEFINITIONS behind each
     -- flagged theorem, so the gate can ask for one proved equality per
@@ -942,6 +1000,10 @@ where main' (args : List String) : IO UInt32 := do
   | "sorries" :: built :: out :: m :: ms => sorriesMain built out (m :: ms)
   | ["tree-check", old, new] => treeCheck old new none
   | ["tree-check", old, new, appr] => treeCheck old new (some appr)
+  | "tree-join" :: old :: new :: appr :: source :: donors => do
+    let some n := source.toNat? | throw (IO.userError "bad comparison number")
+    if n == 0 || donors.isEmpty then throw (IO.userError "missing numbered heads")
+    treeCheck old new (some appr) (some (n,donors))
   | "certify" :: built :: names => certify built names
   | dir :: rest =>
     let d : System.FilePath := dir

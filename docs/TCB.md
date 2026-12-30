@@ -805,8 +805,8 @@ forge page). `tools/remote/inetd.py` is a test harness, not shipped.
 | `handle` | One connection. Reads the head with `recvBy` (by `headMs`, at most `headBytes`), `Http.parseHead`, `checkHead` (411/401/413 before any body byte), `admit` (503 when the class is full), then reads exactly `Content-Length` body bytes by a deadline (`bodyGraceMs` + length / `bodyRate`). `Http.route`/`reqOf`, then `Remote.TextGate.refusalB` checks supplied land/resolve source bytes before queueing or planning; an accepted agent request on the landing route goes to the worker's queue and waits for its answer; anything else is `serveRead`. |
 | `serveRead` | Takes the current snapshot, computes `Http.render rt (planOn now req S).reply` on its own task, answers it, or `503` at `readSoftMs`. The read slot is held until the computation ends. |
 | `watchdog` | Every 100 ms. A landing still being planned in the daemon (in-process: `--plan-in-process`, or no child could be forked) past `landHardMs`, or whose resident memory grew by more than `landMemBytes` (Linux `/proc/self/statm`; none on macOS), is answered "not landed", and the daemon exits 75. Such a landing has had no system call of its own: the cap applies only while `planning` is set, before the machine is stepped on the plan. A read running past `readHardMs` also makes it exit 75. A stop is a crash for T10 (`daemon_run`), so acknowledged landings survive and the restart rebuilds the cache (`daemon_snaps`, `restart_extends`; checked by `daemon_crash_test.sh`). |
-| `acceptLoop`, `serve` | Takes the store lock for the daemon's life, reads the token file, starts the worker and waits for the first published snapshot (boot and recovery), starts the watchdog, listens on 127.0.0.1 (`Std.Async.TCP`, libuv), and admits connections (`admitConn`, else 503 at once). `limitsOf` reads overrides of `Limits` from the command line. |
-| `recvBy`, `readHeadBy`, `readBodyBy`, `sendClose` | Receive with a deadline (`Selectable.one` of the socket and a timer), accumulate a head or body, send and shut down. |
+| `acceptFoot`, `serveFoot` | The store lock covers boot, service and drain. After the first publication, `c/mochid_socket.c` opens or validates a listening socket on 127.0.0.1. The systemd fd store holds the same listener across stop, backup and start. SIGTERM stops acceptance on enrolled units. The handler closes before releasing its slot, and exit waits for the last writer turn. See [handoff](../tools/site/mochid/handoff/README.md). |
+| `recvBy`, `readHeadBy`, `readBodyBy`, `sendClose` | Dedicated handler threads poll to the receive deadline. The C shim sends through short writes with a 120 s send idle timeout, then shuts down the client write side. |
 
 C27-R-child-start: `Mochi.Remote.BootT` supplies proved-equal array-based
 boot transitions (`dNextT_eq_bootT`, `SnapT.boot_eq_bootB`);
@@ -817,7 +817,7 @@ observation, so the frame lists need not be allocated. This does not skip
 audit events or any syscall. No new foreign primitive or runtime assumption
 is introduced.
 
-Trusted around it: `Std.Async.TCP` and libuv, Lean's tasks, `Std.Mutex` and
+Trusted around it: POSIX sockets, systemd descriptor passing, libuv timers, Lean's tasks, `Std.Mutex` and
 `IO.Ref`. The snapshot reference holds an immutable value, so a reader sees
 one whole snapshot. Also trusted: systemd (`mochid.service`: `Restart=on-failure` (D5: back after a crash or a reboot, not after a deliberate stop),
 `MemoryMax` as a backstop), and Caddy as above, including its own header
@@ -3406,6 +3406,11 @@ comparison finds a changed, added or deleted file. `runOn_discard_eq` preserves
 the original command under explicit discard. Only the standard three axioms
 are used. Main runs read-only status with the selected local/remote reader,
 decodes its JSON, and calls the same proved `refusal` before dispatching rm.
+After admission, both input readers call `removeInputB` to read just the base
+marker and clock. The wire format is unchanged. `Remote.RemoveInput.command_eq`
+preserves the entire command with status computed on the original files.
+`Remote.RemoveInput.plan_eq` preserves the daemon plan, including its audit
+event and the client's removal action, for any snapshot.
 Trusted boundaries remain process execution, filesystem reads, JSON/UTF-8 I/O,
 and execution of the admitted actions. The workspace must not be concurrently
 edited between its status sample and removal, as with gc's status sample.

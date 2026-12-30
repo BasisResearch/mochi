@@ -6,7 +6,6 @@ set -eu
 M=${1:?usage: help_every_command.sh MOCHI [MOCHID]}
 case $M in /*) ;; *) M=$PWD/$M ;; esac
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
-MOCHI_TELEMETRY=0; export MOCHI_TELEMETRY
 unset MOCHI_REMOTE
 fail() { echo "FAIL: $*"; exit 1; }
 n=0

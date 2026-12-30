@@ -13,7 +13,7 @@ sed "s|^\".*/c/mochi_dispatch.o\"$|\"$t/dispatch.o\"|" .lake/build/bin/mochi.rsp
 grep -Fq "$t/dispatch.o" "$t/link.rsp"
 lake env leanc -o "$t/client" "@$t/link.rsp"
 # Drive both installation paths from an existing workspace.
-export HOME="$(cd "$t" && pwd -P)" MOCHI_TELEMETRY=0 MOCHI_REMOTE=http://invalid.invalid
+export HOME="$(cd "$t" && pwd -P)" MOCHI_REMOTE=http://invalid.invalid
 unset MOCHI_AUTO_UPGRADE MOCHI_CHECKED_PID
 mkdir -p "$HOME/feed" "$HOME/.local/bin" "$HOME/mochi-host/bin" "$HOME/work/.mochi"
 cd "$HOME/work"

@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV = {k: v for k, v in os.environ.items() if not k.startswith("MOCHI_")}
-ENV.update(MOCHI_TELEMETRY="0", MOCHI_AUTO_UPGRADE="0", MOCHI_DISK_FLOOR="0")
+ENV.update(MOCHI_AUTO_UPGRADE="0", MOCHI_DISK_FLOOR="0")
 UNIT = 1 if sys.platform == "darwin" else 1024  # ru_maxrss: bytes on macOS, KiB on Linux
 
 

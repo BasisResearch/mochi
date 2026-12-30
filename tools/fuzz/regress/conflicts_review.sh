@@ -4,7 +4,7 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 M=${1:-$root/spec/.lake/build/bin/mochi}
-export MOCHI_TELEMETRY=0 MOCHI_AUTO_UPGRADE=0
+export MOCHI_AUTO_UPGRADE=0
 unset MOCHI_REMOTE
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

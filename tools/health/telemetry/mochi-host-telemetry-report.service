@@ -1,0 +1,9 @@
+[Unit]
+Description=Alert on Mochi telemetry regressions in the last quarter-hour
+
+[Service]
+Type=oneshot
+Slice=mochi-host.slice
+Environment=STATE_DIRECTORY=%h/mochi-host/state/client-metrics
+ExecStart=@PYTHON@ -B %h/mochi-host/telemetry/telemetry_window.py --alerts
+SyslogLevel=warning

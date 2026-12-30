@@ -99,10 +99,9 @@ theorem nonempty (b : Bytes) : (frames [b]).isEmpty = false := by
 
 /-- Reuse the content table at the content ID. The second reader adds
 the chmod object, but the retry must still identify the first change. -/
-def finish (tab : Option TabI) (cache : KeyCache) (A : Rd) (o : CObj)
-    (acts : List Action) (inp : Input) (ag it : String) (b : Base) (files : WorkspaceB) :
+def finishOps (tab : Option TabI) (cache : KeyCache) (A : Rd) (o : CObj)
+    (acts : List Action) (ops : List ModeOp) (ag it : String) (b : Base) (files : WorkspaceB) :
     Option (List Action) :=
-  let ops := PreviewRd.modeEditsRd A inp
   if ops.isEmpty then
     if UFlatRetry.retry tab cache A ag it b files == some (some o.id) then some acts else none
   else
@@ -111,6 +110,11 @@ def finish (tab : Option TabI) (cache : KeyCache) (A : Rd) (o : CObj)
     let B := PreviewRd.result A m
     if UFlatRetry.retry (UFlatRetry.kept tab A) (cache.add m) B ag it b files == some (some o.id)
     then some (acts ++ modeActions m) else none
+
+def finish (tab : Option TabI) (cache : KeyCache) (A : Rd) (o : CObj)
+    (acts : List Action) (inp : Input) (ag it : String) (b : Base) (files : WorkspaceB) :
+    Option (List Action) :=
+  finishOps tab cache A o acts (PreviewRd.modeEditsRd A inp) ag it b files
 
 theorem frames_cat (xs ys : List Bytes) : frames (xs ++ ys) = frames xs ++ frames ys := by
   simp only [frames,List.flatMap_append]
@@ -137,7 +141,7 @@ theorem finish_sound {st u : FState} {ob lb ob' lb' : ByteArray} {A : Rd}
          if priorLandingWBU v (preHint2 st v o.id) ag it b files = some o.id then acts ++ mode
          else failA json "internal error: a retry would not recognise this landing; nothing was changed"
        | .error e => failA json s!"internal error: the landing does not load ({e}); nothing was changed") = out := by
-  unfold finish at hr
+  unfold finish finishOps at hr
   dsimp only at hr ⊢
   split at hr
   · next hempty =>

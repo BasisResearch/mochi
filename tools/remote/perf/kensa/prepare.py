@@ -6,7 +6,7 @@ os.umask(0o077)
 def env(home):
     e=dict(PATH=os.environ["PATH"], LC_ALL="C", NO_PROXY="*", no_proxy="*",
            CURL_HOME=str(home), XDG_CONFIG_HOME=str(home))
-    e.update(HOME=str(home), MOCHI_AUTO_UPGRADE="0", MOCHI_TELEMETRY="0", MOCHI_DISK_FLOOR="0", MOCHI_NO_MIRROR="1", MOCHI_TOKEN="private-fixture", LEAN_NUM_THREADS="3")
+    e.update(HOME=str(home), MOCHI_AUTO_UPGRADE="0", MOCHI_DISK_FLOOR="0", MOCHI_NO_MIRROR="1", MOCHI_TOKEN="private-fixture", LEAN_NUM_THREADS="3")
     return e
 
 def frame_ends(path):

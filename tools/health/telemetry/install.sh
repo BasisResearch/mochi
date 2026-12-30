@@ -9,7 +9,7 @@ install -d -m 0755 /var/www/mochi/telemetry
 install -d -m 755 /usr/local/lib/mochi-telemetry
 install -m 644 cli_metrics.py /usr/local/lib/mochi-telemetry/
 install -m 644 mochi-client-metrics.service /etc/systemd/system/
-install -m 0600 cli_metrics.py telemetry.py telemetry.html /srv/mochi-health/bin/
+install -m 0600 telemetry.py telemetry.html /srv/mochi-health/bin/
 cat > /etc/systemd/system/mochi-telemetry.service <<'UNIT'
 [Unit]
 Description=Public Mochi request statistics

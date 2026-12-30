@@ -1,3 +1,5 @@
+import Mochi.Foot.TreeQueryDenseLines
+import Mochi.Foot.RefreshCached
 import Mochi.Remote.PublicationIO
 
 /-! Migration prepends one unreferenced object to the offline copy. Its digest
@@ -86,6 +88,61 @@ def commit {α : Type} (a : Admission) (w : Writer) (state : Thunk (Except Strin
       if pinned ix D.reads then dispatch w (.ok D) b key r deny send ix
       else deny (.fail "refused: checked root lost its policy. Nothing written.\n")
     | .error e => deny (.fail e)
+
+/-- Materialize the checked parent's numbered files lazily from compact
+keys. A historical fork can leave headIs absent even with one tip. Keep
+the numbered observation distinct from the aggregate head in that case. -/
+def rootReader (cache : KeyCache) (R : Rd) : Rd :=
+  let indexed := SnapshotJoinMemo.reader cache R
+  match R.main.back? with
+  | none => indexed
+  | some n => memoSnapshotLazy indexed n
+
+theorem rootReader_eq {R : Rd} {s : FState} {ob lb : ByteArray}
+    (hl : FState.loadB ob lb = .ok s) (I : s.Inv) (ag : R.Agrees s)
+    {cache : KeyCache} (hc : cache.Valid R) : rootReader cache R = R := by
+  unfold rootReader
+  rw [SnapshotJoinMemo.reader_eq cache hl I ag hc]
+  cases R.main.back? <;> simp [memoSnapshotLazy_eq]
+
+
+/-- Issued only by the batch audit. The writer has no reader or history input. -/
+structure Permit where
+  private mk ::
+  key : Nat × Nat
+  batch : Crash.Batch
+
+def prepare (a : Admission) (w : Writer) (state : Thunk (Except String StoreRd))
+    (b : Crash.Batch) (key : Nat × Nat) (r : Option Receipt) (ix : Index) : Except Resp Permit :=
+  a.commit w state b key r .error (fun accepted => .ok ⟨key,accepted⟩) ix
+
+def Permit.matches (p : Permit) (key : Nat × Nat) (b : Crash.Batch) : Bool :=
+  decide (p.key = key ∧ p.batch.objs = b.objs ∧ p.batch.recs = b.recs)
+
+def resume {α : Type} (a : Admission) (b : Crash.Batch) (key : Nat × Nat)
+    (p : Option Permit) (deny : Resp → α) (send : Crash.Batch → α) : α :=
+  match a with
+  | .original => send b
+  | .readOnly => deny (.fail "refused: read-only command produced a write.\n")
+  | .installed .. =>
+    if p.any (·.matches key b) then send b
+    else deny (.fail "refused: missing or stale publication audit. Nothing written.\n")
+
+/-- The audited job, generation and both WAL streams must all match.
+The permission refers to the folded batch, including its modes. -/
+theorem prepared_matches {a : Admission} {w state b key r ix p}
+    (h : a.prepare w state b key r ix = .ok p) (k : Nat × Nat) (c : Crash.Batch) :
+    p.matches k c = true ↔ key = k ∧ b = c := by
+  have issued : p = ⟨key,b⟩ := by
+    unfold prepare commit apply dispatch at h
+    split at h
+    · contradiction
+    cases a <;> simp only at h
+    all_goals repeat' first | split at h | contradiction | (cases h; rfl)
+  subst p
+  cases b; cases c
+  simp [Permit.matches]
+
 
 /-- Numbered checkouts on clones do not need a server credential.
 No unexpected publication through a read command can reach the WAL. -/

@@ -1,0 +1,11 @@
+[Unit]
+Description=Serve the private Mochi telemetry window view on loopback
+
+[Service]
+Slice=mochi-host.slice
+Environment=STATE_DIRECTORY=%h/mochi-host/state/client-metrics
+ExecStart=@PYTHON@ -B %h/mochi-host/telemetry/telemetry_window.py --serve 7893
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

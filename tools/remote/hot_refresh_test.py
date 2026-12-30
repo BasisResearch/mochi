@@ -63,7 +63,7 @@ class Fixture:
         self.env = dict(PATH=os.environ["PATH"], LC_ALL="C", NO_PROXY="*", no_proxy="*",
                         HOME=str(root), TMPDIR=str(root), CURL_HOME=str(root),
                         XDG_CONFIG_HOME=str(root), MOCHI_TOKEN=os.urandom(16).hex(),
-                        MOCHI_TYPED_RESOLVE="0", MOCHI_DISK_FLOOR="0", MOCHI_TELEMETRY="0",
+                        MOCHI_TYPED_RESOLVE="0", MOCHI_DISK_FLOOR="0",
                         MOCHI_AUTO_UPGRADE="0", MOCHI_NO_MIRROR="1", MOCHI_RESOLVE_RETRY="0",
                         LEAN_NUM_THREADS="2")
         (root / "token").write_text(self.env["MOCHI_TOKEN"])

@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 import http.client
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -85,6 +86,35 @@ def exercise(f, flag):
         assert (f.ws("reader") / "head.txt").read_text() == "updated\n"
         assert (f.ws("reader") / "rows.txt").read_bytes() == (f.ws("writer") / "rows.txt").read_bytes()
         assert f.log().count("upload: wire_bytes=") >= 2, f.log()[-800:]
+
+        # Status still needs the real tree. Only an admitted removal may
+        # issue the small mutation request, even with large local metadata.
+        marker = len(f.log())
+        reader = f.ws("reader")
+        original = (reader / "head.txt").read_bytes()
+        (reader / "head.txt").write_bytes(b"unlanded\n")
+        f.run("workspace", "rm", "reader", failure="unlanded")
+        assert (reader / "head.txt").read_bytes() == b"unlanded\n"
+        assert "pre /api/v1 " not in f.log()[marker:]
+        (reader / "head.txt").write_bytes(original)
+        (reader / ".mochi/reads").write_bytes(os.urandom(65536))
+        before = f.disk()
+        marker = len(f.log())
+        f.run("workspace", "rm", "reader")
+        log = f.log()[marker:]
+        sizes = re.findall(r"pre /api/v1(?:\?\S*)? body bytes=(\d+)", log)
+        assert len(sizes) == 1 and int(sizes[0]) < 128, (sizes, log[-800:])
+        assert not reader.exists() and before == f.disk()
+        events = (f.store / ".mochi/events.jsonl").read_text().splitlines()
+        assert sum('"event":"workspace_rm"' in e and '"workspace":"reader"' in e
+                   for e in events) == 1
+
+        # Explicit discard does not need the file walk or the import graph.
+        # A directory in place of that optional file detects even an attempted read.
+        f.new("scratch")
+        (f.ws("scratch") / ".mochi/imports").mkdir()
+        f.run("workspace", "rm", "scratch", "--discard-unlanded")
+        assert not f.ws("scratch").exists()
 
 
 if __name__ == "__main__":

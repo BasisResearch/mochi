@@ -54,7 +54,7 @@ def migrate(source, dest, baseline, number, checker):
     if (source / '.mochi').is_symlink() or (source / '.mochi/lock').is_symlink():
         raise ValueError('linked store')
     env = {k: v for k, v in os.environ.items() if not k.startswith(('MOCHI_', 'MOCHID_'))}
-    env.update(MOCHI_AUTO_UPGRADE='0', MOCHI_TELEMETRY='0', MOCHI_NO_MIRROR='1')
+    env.update(MOCHI_AUTO_UPGRADE='0', MOCHI_NO_MIRROR='1')
     with (source / '.mochi/lock').open('rb') as lock, tempfile.TemporaryDirectory(dir=dest.parent) as td:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         tmp = Path(td)
@@ -94,7 +94,8 @@ def migrate(source, dest, baseline, number, checker):
             name = f'tip-{n}'
             tree = active / 'ws' / name
             if not tree.exists():
-                run('workspace', 'new', name, '--base', str(n))
+                # Load once offline. Mapped numbered reads can replay the log per file.
+                run('workspace', 'new', name, '--base', str(n), '--no-mapped')
             return tree / 'spec'
 
         def strict_roots(expected):

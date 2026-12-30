@@ -35,85 +35,48 @@ assert secret not in t.page([], 172803, hist, 2)
 print("history OK")
 
 import cli_metrics as c
-assert c.parse(b"land 12 44 3 1993") == ("land",12,44,3,1993)
-for body in (b"private 12 44 3 1993", b"land -1 2 3 4", b"land 1 2 3 4 path", b"land 1 2 333 4"):
+from contextlib import closing
+import http.client
+from itertools import count
+import json
+import sqlite3
+import tempfile
+import threading
+
+trace_ids = count(1)
+
+def report_body(op="land", ms=9, build=2269, code=0, project="mochi", **facts):
+    return b"v2 " + json.dumps(dict(
+        op=op, ms=ms, rss=8, code=code, build=build, project=project, agent="b"*64,
+        host="c"*64, trace=f"{next(trace_ids):032x}", sent=0,
+        error=f"exit-{code}" if code else "ok", facts=facts,
+    )).encode()
+
+# Migrate an existing database and keep its original rows.
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "requests.db"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE samples(id INTEGER PRIMARY KEY,at,op,ms,rss,code,build,message)")
+        db.execute("INSERT INTO samples VALUES(NULL,100,'land',5,33,3,1997,'historic report')")
+        c.initialize(db)
+        c.initialize(db)
+        c.record(db, 110, c.parse(report_body(project="kensa", net=5, reads=3, stale=15)))
+        assert list(db.execute("SELECT project,message,net,reads,stale FROM samples ORDER BY at")) == [
+            (None, "historic report", None, None, None), ("kensa", None, 5, 3, 15)
+        ]
+
+for body in (b"land 12 44 3 1993", b"v2 invalid", report_body(build=0), report_body(op="private"),
+             report_body(ms=-1), report_body(code=333), report_body(project="foo/bar"),
+             report_body(stale=-1), report_body(other=5)):
     try:
         c.parse(body)
         assert False
     except ValueError:
         pass
-clients = [(99,"land",12,44,3,1993),(1,secret,20,5,0,0),(0,"land",20,5,0,0)]
-assert t.client_stats(clients, 3600, 1)["land"]["nonzero"] == 1
-assert t.client_stats(clients, 3600, 1)["land"]["n"] == 1
-assert secret not in t.page([],3600,clients=clients)
-print("clients OK")
 
-# Upgrade a live-format database and ingest both generations of the protocol.
-import sqlite3
-import tempfile
+# The single HTTP message format is traced. Retries store exactly one event.
 with tempfile.TemporaryDirectory() as directory:
-    path = Path(directory).resolve() / "requests.db"
-    with sqlite3.connect(path) as db:
-        db.execute("CREATE TABLE samples(id INTEGER PRIMARY KEY,at,op,ms,rss,code,build)")
-        db.execute("INSERT INTO samples VALUES(NULL, 100, 'land', 5, 33, 3, 1997)")
-        c.initialize(db)
-        c.initialize(db)
-        c.record(db, 110, c.parse(b"land 12 44 0 2003"))
-        for at in (150, 170):
-            c.record(db, at, c.parse(f"workspace-new {at} 41 1 2005 kensa failed </script> é".encode()))
-    reports = c.recent(200, path)
-    groups = t.failures(reports, 200, 1)
-    assert len(reports) == 4 and len(groups) == 2
-    assert groups[0] == dict(op="workspace-new", count=2, last=170, ms=170, code=1,
-                             build=2005, project="kensa", message="failed </script> é")
-    assert groups[1]["build"] == 1997 and groups[1]["project"] == "unknown"
-    assert t.failures(reports, 3770, 1) == []
-    page = t.page([], 200, clients=reports)
-    assert "failed </script>" not in page and r"failed \u003c/script>" in page
-for invalid in (b"land 5 6 0 7 foo error", b"land 5 6 1 7 foo/bar error",
-                b"land 5 6 1 7 foo \n", b"land 5 6 1 7 foo " + b"a"*241):
-    try:
-        c.parse(invalid)
-        assert False
-    except ValueError:
-        pass
-print("diagnostics OK")
-
-# Facts sit between the fixed fields and a failure's project and message.
-assert c.parse(b"land 9 8 0 7 net=5 reads=3 hook=1 stale=15") == ("land",9,8,0,7,None,None,5,3,1,15,None)
-assert c.parse(b"land 9 8 3 7 net=5 kensa flags: stale=1") == ("land",9,8,3,7,"kensa","flags: stale=1",5,None,None,None,None)
-for invalid in (b"land 9 8 0 7 other=5", b"land 9 8 0 7 net=x", b"land 9 8 0 7 net=5 kensa failed"):
-    try:
-        c.parse(invalid)
-        assert False
-    except ValueError:
-        pass
-with sqlite3.connect(":memory:") as db:
-    c.initialize(db)
-    c.record(db, 1, c.parse(b"land 9 8 0 7 stale=15"))
-    c.record(db, 2, c.parse(b"land 9 8 0 7"))
-    assert list(db.execute("SELECT at,stale,net FROM samples")) == [(1, 15, None), (2, None, None)]
-print("facts OK")
-
-# A success carries its project; only a failure carries a message.
-assert c.parse(b"land 9 8 0 7 net=5 kensa") == ("land",9,8,0,7,"kensa",None,5,None,None,None,None)
-assert c.parse(b"land 9 8 0 7 kensa") == ("land",9,8,0,7,"kensa",None)
-try:
-    c.parse(b"land 9 8 3 7 kensa")
-    assert False
-except ValueError:
-    pass
-with sqlite3.connect(":memory:") as db:
-    c.initialize(db)
-    c.record(db, 1, c.parse(b"land 9 8 0 7 kensa"), 85)
-    assert list(db.execute("SELECT project,message,load FROM samples")) == [("kensa", None, 85)]
-print("project OK")
-
-# Over HTTP: a numbered report is kept, an unnumbered build's is answered and dropped.
-import http.client
-import threading
-with tempfile.TemporaryDirectory() as directory:
-    path = Path(directory).resolve() / "requests.db"
+    path = Path(directory) / "requests.db"
     ready, box = threading.Event(), []
 
     def serve():
@@ -130,33 +93,168 @@ with tempfile.TemporaryDirectory() as directory:
 
     def post(body):
         conn = http.client.HTTPConnection("127.0.0.1", box[0].server_port, timeout=5)
-        conn.request("POST", "/telemetry/v1/cli", body)
-        return conn.getresponse().status
+        with closing(conn):
+            conn.request("POST", "/telemetry/v1/cli", body)
+            return conn.getresponse().status
 
     try:
-        # more unnumbered reports than one second admits: they do not use up the limit
-        assert {post(b"land 9 8 0 0 other") for _ in range(60)} == {204}
-        assert post(b"forge 9 8 0 2238 mochi") == 204
-        assert post(b"nonsense 9 8 0 2238 mochi") == 400
+        assert post(b"forge 9 8 0 2238 mochi") == 400
+        assert post(report_body(build=0)) == 400
+        report = report_body(op="forge", build=2269)
+        assert post(report) == post(report) == 204
     finally:
         box[0].shutdown()
         thread.join()
     with sqlite3.connect(path) as db:
-        assert list(db.execute("SELECT op,build FROM samples")) == [("forge", 2238)]
+        assert list(db.execute("SELECT op,build,trace IS NOT NULL FROM samples")) == [("forge", 2269, 1)]
 print("recorder OK")
 
-import regress as g
-import random
-r = random.Random(4)
-base = [r.choice((400, 500, 30000, 40000)) for _ in range(60)]
-def rows(build, values, project="mochi", load=50, code=0):
-    return [("land", v, code, build, project, load) for v in values]
-assert g.findings(rows(1, base) + rows(2, r.sample(base, 60))) == []
-hit = g.findings(rows(1, [1000 + k for k in range(40)]) + rows(2, [2000 + k for k in range(40)]))
-assert [(f["project"], f["p"], f["old"], f["new"]) for f in hit] == [("mochi", 50, 1, 2), ("mochi", 90, 1, 2)]
-# not from another project, a loaded machine, failures, or too few samples
-slow = [2000 + k for k in range(40)]
-for other in (rows(2, slow, project="kensa"), rows(2, slow, load=250), rows(2, slow, load=None),
-              rows(2, slow, code=1), rows(2, slow[:10])):
-    assert g.findings(rows(1, [1000 + k for k in range(40)]) + other) == []
-print("regress OK")
+
+# Detailed reports join retries and auxiliary reads by sequence, even across
+# project aliases. Old samples keep their original dates and exit codes.
+import os
+import subprocess
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import telemetry_window as window
+
+project = "endpoint-" + "a" * 64
+agent, host, trace = "b" * 64, "c" * 64, "d" * 32
+sample = dict(op="land", ms=2500, rss=80, code=1, build=2263, project=project,
+              agent=agent, host=host, trace=trace, sent=2, error="transport",
+              facts={"net": 2400, "connect": 4, "download": 20, "apply": 6, "pack_ms": 5})
+encoded = b"v2 " + json.dumps(sample).encode()
+for invalid in ({**sample, "agent": "someone@example.org"}, {**sample, "host": "private.local"},
+                {**sample, "error": "file not found"}, {**sample, "facts": {"connect": True}}):
+    try:
+        c.parse(b"v2 " + json.dumps(invalid).encode())
+        assert False
+    except ValueError:
+        pass
+
+def event(unit, message):
+    return json.dumps({"_SYSTEMD_USER_UNIT": unit, "MESSAGE": message})
+
+messages = [
+    event("mochid-host-skills.service", f"mochid: request id=1 kind=project ms=4 trace={trace}.1 outcome=answered"),
+    event("mochid-host-skills.service", f"mochid: request id=2 kind=agent:land ws=secret-workspace ms=2300"
+          f" plan_work_ms=1500 plan_work_ms=100 queue_ms=500 writer_wait_ms=300 writer_wait_ms=200"
+          f" check_ms=10 commit_ms=30 send_ms=1 trace={trace}.2 outcome=refused:time"),
+    event("other.service", f"mochid: request id=2 kind=agent:land ms=10 trace={trace}.2 outcome=answered"),
+]
+calls = window.requests(messages)
+assert not window.requests(messages, {"0" * 32})
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "requests.db"
+    with sqlite3.connect(path) as db:
+        c.initialize(db)
+        c.record(db, 172801, c.parse(encoded))
+        c.record(db, 172802, c.parse(encoded))
+        db.execute("INSERT INTO samples(at,op,ms,rss,code,build,project) VALUES(172803,'refresh',9,8,0,2242,'other')")
+    bounds = window.select_window(259200, since="1970-01-03", until="1970-01-04")
+    rows, oldest = window.load(path, bounds.previous_start, bounds.end)
+    assert len(rows) == 2
+    analysis = window.analyse(bounds, rows, calls, oldest)
+    page = window.render_html(analysis, "1970-01-03", "1970-01-04")
+    text = window.render_text(analysis)
+    assert rows[0]["project"] == "skills" and rows[0]["error_class"] == "time-limit"
+    assert rows[0]["calls"][-1]["plan_work_ms"] == 1600
+    assert rows[0]["calls"][-1]["writer_wait_ms"] == 500
+    for rendered in (page, text):
+        assert "1/1 network commands fully joined" in rendered
+        assert "secret-workspace" not in rendered and project not in rendered
+        assert "Unattributed (legacy)" in rendered and "1600" in rendered
+        assert "time-limit" in rendered
+
+    marker = Path(directory) / "current"
+    marker.write_text("4 2263\n")
+    os.utime(marker, (172800, 172800))
+    release = window.select_window(174600, since="release", release=marker)
+    assert release == window.Window(172800, 174600, 2263)
+    assert release.previous_start == 171000
+    assert window.select_window(174600, since="15m").start == 173700
+    assert window.select_window(174600, since="1h").start == 171000
+    custom = window.select_window(174600, since="1970-01-03T01:00+01:00", until="1970-01-03T00:30Z")
+    assert (custom.start, custom.end, custom.previous_start) == (172800, 174600, 171000)
+    for options in (dict(since="0h"),
+                    dict(since="1970-01-03", until="1970-01-03"),
+                    dict(since="release", until="1970-01-03")):
+        try:
+            window.select_window(259200, **options)
+            assert False
+        except ValueError:
+            pass
+
+    # An empty grep returns exit 1 on systemd. Exercise the CLI and HTTP using
+    # the same database and an isolated journal command.
+    journal = Path(directory) / "journalctl"
+    journal.write_text("#!/bin/sh\nexit 1\n")
+    journal.chmod(0o755)
+    command = [sys.executable, "-B", window.__file__, "--db", str(path)]
+    env = {**os.environ, "PATH": directory + os.pathsep + os.environ["PATH"]}
+    cli = subprocess.check_output([*command, "--since", "1970-01-03", "--until", "1970-01-04"],
+                                  env=env, text=True)
+    assert "0/1 network commands fully joined" in cli and "0 → 2 commands" in cli
+    journal.write_text("#!/bin/sh\ncat " + directory + "/journal.json\n")
+    journal_file = Path(directory) / "journal.json"
+    journal_file.write_text("\n".join(messages) + "\n")
+    saved = os.environ["PATH"]
+    os.environ["PATH"] = env["PATH"]
+    with window.HTTPServer(("127.0.0.1", 0), window.Handler) as server:
+        server.db, server.release = path, marker
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+
+        def get(target):
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            with closing(conn):
+                conn.request("GET", target)
+                response = conn.getresponse()
+                return response.status, response.read().decode(), response.getheader("Cache-Control")
+
+        try:
+            status, body, cache = get("/telemetry/window?since=1970-01-03&until=1970-01-04")
+            assert status == 200 and cache == "private, no-store"
+            assert "1600" in body and "1/1 network commands fully joined" in body
+            assert get("/telemetry/daily")[0] == 404
+            assert get("/telemetry/window?since=15m&since=1h")[0] == 400
+            assert get("/telemetry/v1/cli")[0] == 404
+        finally:
+            server.shutdown()
+            thread.join()
+            os.environ["PATH"] = saved
+
+# Nearest-rank percentiles, half-open boundaries, and alert qualification.
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "requests.db"
+    bounds = window.Window(1800, 2700)
+    with sqlite3.connect(path) as db:
+        c.initialize(db)
+        for at in (899, 900, 1800, 2699, 2700):
+            c.record(db, at, c.parse(report_body(op="forge", build=2260, project="kensa")))
+        for i in range(100):
+            c.record(db, 1799, c.parse(report_body(ms=i + 500, build=2262)))
+            ms = i + 500 if i < 98 else 1500
+            c.record(db, 1800, c.parse(report_body(ms=ms, build=2263, code=int(i < 5))))
+        for i in range(19):
+            for at, ms in ((1799, 500), (1800, 5000)):
+                c.record(db, at, c.parse(report_body(op="log", ms=ms, build=2262)))
+        for i in range(20):
+            for at, ms in ((1799, 500), (1800, 5000 if i < 19 else 500)):
+                # Only the low percentiles jump. p99 stays at the same value.
+                latency = 5000 if at == 1799 and i == 19 else ms
+                c.record(db, at, c.parse(report_body(op="status", ms=latency, build=2262)))
+    with patch.object(window, "journal", return_value={}):
+        result = window.read_analysis(bounds, path, now=2700)
+    ops = {op: comparison for (op,), comparison in result.dimensions["Commands"]}
+    assert (ops["forge"].previous.count, ops["forge"].current.count) == (1, 2)
+    assert ops["land"].previous.quantiles == (549, 589, 598)
+    assert ops["land"].current.quantiles == (549, 589, 1500)
+    assert ops["land"].regressions() == ("p99", "errors")
+    assert ops["status"].regressions() == ("p50", "p90")
+    alerts = list(window.alert_lines(result))
+    assert len(alerts) == 1 and "op=land" in alerts[0]
+    assert "triggers=p99,errors" in alerts[0] and "error_rate=0.0%->5.0%" in alerts[0]
+    assert (2263, 100, 0) in result.builds
+print("window telemetry OK")

@@ -21,19 +21,22 @@ theorem allows_iff (before after : FState) :
 
 /-- Only evaluated on refusal. Include every implicated inode and its last
 known path, including duplicate placements and children of removed parents. -/
-def clashes (before st : FState) : List String :=
-  let ops := (tree st).ops
+def treeClashes (before st : TreeK.TSnap) : List String :=
+  let ops := st.ops
   (treeConflicts ops).eraseDups.map fun f =>
     s!"F{f} " ++ (match (lastPath ops (ops.length + 1) f).orElse (fun _ =>
-        lastPath (tree before).ops ((tree before).ops.length + 1) f) with
+        lastPath before.ops (before.ops.length + 1) f) with
       | some p => pathStr p
       | none => s!"(inode {f}, path unavailable)")
+
+def clashes (before st : FState) : List String :=
+  treeClashes (tree before) (tree st)
 
 theorem clashes_nonempty (before st : FState) (h : valid st = false) :
     clashes before st ≠ [] := by
   intro hc
   have ht : treeConflicts (tree st).ops = [] := by
-    simp only [clashes, List.map_eq_nil_iff] at hc
+    simp only [clashes, treeClashes, List.map_eq_nil_iff] at hc
     apply List.eq_nil_iff_forall_not_mem.mpr
     intro f hf
     have hm := List.mem_eraseDups.mpr hf
@@ -49,10 +52,12 @@ theorem clashes_nonempty (before st : FState) (h : valid st = false) :
   rw [h] at hs
   cases hs
 
-def message (before st : FState) : String :=
+def treeMessage (before st : TreeK.TSnap) : String :=
   "refused: this change would introduce directory-tree conflicts: " ++
-    ", ".intercalate (clashes before st) ++
+    ", ".intercalate (treeClashes before st) ++
     ". Refresh this workspace on current main and retry; nothing was changed\n"
+
+def message (before st : FState) : String := treeMessage (tree before) (tree st)
 
 def reject (m : String) : Plan := ⟨none, [], .fail m⟩
 
@@ -78,6 +83,10 @@ theorem broken_base_permitted (before after : FState)
     (h : valid before = false) : allows before after = true := by
   simp [allows, h]
 
+def invalidBatch (e : String) : Plan :=
+  reject ("refused: candidate store failed validation: " ++ e ++
+    ". Refresh this workspace on current main and retry; nothing was changed\n")
+
 /-- Replaying only this batch uses the same state transition as SnapT.after.
 No store bytes, event messages or client actions are performed here. -/
 def guard (checked : Bool) (state : Except String FState) (p : Plan) : Plan :=
@@ -87,8 +96,7 @@ def guard (checked : Bool) (state : Except String FState) (p : Plan) : Plan :=
       if valid before then
         match before.extend b.objs b.recs with
         | .ok after => check before after p
-        | .error e => reject ("refused: candidate store failed validation: " ++ e ++
-            ". Refresh this workspace on current main and retry; nothing was changed\n")
+        | .error e => invalidBatch e
       else p
     | .error e, some _ => reject ("refused: cannot validate the current main tree: " ++ e ++
         ". Refresh this workspace on current main and retry; nothing was changed\n")
@@ -177,7 +185,7 @@ theorem accepted_preserves_tree (st : FState) (p : Plan) (b : Crash.Batch)
   | none => simp [guard, hp] at ha
   | some b0 =>
     cases he : st.extend b0.objs b0.recs with
-    | error e => simp [guard, hp, hb, he, reject] at ha
+    | error e => simp [guard, hp, hb, he, invalidBatch, reject] at ha
     | ok after =>
       by_cases hv : valid after = true
       · have hp' : guard true (.ok st) p = p := guard_eq_old st after b0 p hp he (fun _ => hv)

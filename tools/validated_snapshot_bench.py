@@ -41,7 +41,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="validated-bench-") as temp:
         root = Path(temp).resolve()
         env = dict(HOME=str(root), PATH="/usr/bin:/bin", MOCHI_CACHE=str(root / "cache"), MOCHI_DISK_FLOOR="0",
-                   MOCHI_TELEMETRY="0", MOCHI_AUTO_UPGRADE="0", NO_PROXY="*")
+                   MOCHI_AUTO_UPGRADE="0", NO_PROXY="*")
 
         def cli(*args):
             return subprocess.run([str(mochi), *args], cwd=root, env=env, check=True,

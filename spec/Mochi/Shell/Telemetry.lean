@@ -3,27 +3,41 @@ import Std.Data.HashMap
 /-!
 # Numbers a command reports about itself
 
-`Main.reportTiming` sends one line per command. The facts it cannot see from outside
-(how long the command waited on the server, how many reads a landing declared) are noted
-here by the code that knows them, and sent as `key=number`.
+`Main.reportTiming` sends one record per command. Command phases and counts are
+recorded here as the command runs.
 -/
 
 namespace Mochi.Shell.Telemetry
 
 initialize facts : IO.Ref (List (String × Nat)) ← IO.mkRef []
 
+/-- An invocation can make several requests, including concurrent auxiliary reads. -/
+initialize trace : IO.Ref (Option String) ← IO.mkRef none
+initialize sent : IO.Ref Nat ← IO.mkRef 0
+
+def start : IO Unit := do
+  let random ← IO.getRandomBytes 16
+  let hex := String.join (random.toList.map fun b =>
+    String.mk (Nat.toDigits 16 (256 + b.toNat) |>.drop 1))
+  trace.set (some hex)
+
+def requestHeaders : BaseIO (Array String) := do
+  let some id ← trace.get | return #[]
+  let n ← sent.modifyGet fun n => (n + 1, n + 1)
+  return #["-H", s!"Mochi-Trace: {id}.{n}"]
+
 def put (k : String) (n : Nat) : BaseIO Unit :=
   facts.modify fun fs => (k, n) :: fs.filter (·.1 != k)
+
+def add (k : String) (n : Nat) : BaseIO Unit :=
+  facts.modify fun fs => (k, (fs.lookup k).getD 0 + n) :: fs.filter (·.1 != k)
 
 /-- Run `act`, adding the time it took to fact `k`. -/
 def timed (k : String) (act : IO α) : IO α := do
   let t0 ← IO.monoMsNow
   try act finally
     let ms := (← IO.monoMsNow) - t0
-    facts.modify fun fs => (k, (fs.lookup k).getD 0 + ms) :: fs.filter (·.1 != k)
-
-def render (fs : List (String × Nat)) : String :=
-  String.join (fs.reverse.map fun (k, n) => s!" {k}={n}")
+    add k ms
 
 /-- A manifest: each path with the ids of its text (`Mochi.Remote.StatusRefs.Held`). -/
 abbrev Manifest := List (List String × Option (List Nat))
@@ -42,6 +56,5 @@ def staleCopies (base head : Manifest) (edited : List String → Bool) : List (L
   [(["a"], some [9]), (["b"], some [7]), (["c"], some [3]), (["e"], some [5])]
   (· == ["a"]) == [["b"], ["d"], ["c"]]
 #guard staleCopies [(["a"], some [1])] [(["a"], some [1])] (fun _ => false) == []
-#guard render [("reads", 3), ("net", 20)] == " net=20 reads=3"
 
 end Mochi.Shell.Telemetry

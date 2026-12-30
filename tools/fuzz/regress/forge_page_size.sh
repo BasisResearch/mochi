@@ -11,7 +11,7 @@ R=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 M=${1:-$R/spec/.lake/build/bin/mochi}
 LIMIT=300000
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-export MOCHI_TELEMETRY=0 MOCHI_DISK_FLOOR=0
+export MOCHI_DISK_FLOOR=0
 mkdir -p "$T/m"
 d=0; while [ $d -lt 10 ]; do
   P=$T/src/a-directory-with-a-long-name/deep-$d; mkdir -p "$P"

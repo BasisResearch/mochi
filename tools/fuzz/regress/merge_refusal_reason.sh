@@ -7,7 +7,6 @@ M=${1:?usage: merge_refusal_reason.sh MOCHI [MOCHID]}
 case $M in /*) ;; *) M=$PWD/$M ;; esac
 T=$(mktemp -d); S=
 trap '[ -z "$S" ] || kill "$S" 2>/dev/null; rm -rf "$T"' EXIT; cd "$T"
-MOCHI_TELEMETRY=0; export MOCHI_TELEMETRY
 cat > s.py <<'PY'
 import http.server
 R = {"missing": (404, b""), "old": (404, b"not found\n"), "older": (200, b"mochi checked merge 1\n"),

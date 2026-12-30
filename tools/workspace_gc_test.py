@@ -24,7 +24,7 @@ def run(root, *args, code=0, errors=False):
     # Name what the code under test spawns instead: curl for the remote read, stat and
     # mktemp for gc's own identity and quarantine steps.
     env = dict(HOME=str(root), PATH=path_for("curl", "stat", "mktemp"), MOCHI_CACHE=str(root / "cache"),
-               MOCHI_DISK_FLOOR="0", MOCHI_TELEMETRY="0", MOCHI_AUTO_UPGRADE="0",
+               MOCHI_DISK_FLOOR="0", MOCHI_AUTO_UPGRADE="0",
                LEAN_NUM_THREADS="2", NO_PROXY="*")
     result = subprocess.run([MOCHI, *args], cwd=root, env=env, capture_output=True,
                             text=True, timeout=20)

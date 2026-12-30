@@ -172,7 +172,7 @@ class Store:
         # the two cannot drift: it still puts the FHS directories first, so on an FHS host
         # this is byte-for-byte the old value.
         self.env = dict(HOME=str(root), PATH=vs.default_search_path(), MOCHI_CACHE=str(root / "cache"), MOCHI_DISK_FLOOR="0",
-                        MOCHI_TELEMETRY="0", MOCHI_AUTO_UPGRADE="0", LEAN_NUM_THREADS="2", NO_PROXY="*")
+                        MOCHI_AUTO_UPGRADE="0", LEAN_NUM_THREADS="2", NO_PROXY="*")
         (root / "src").mkdir()
         (root / "src/tracked").write_text("good\n")
         self.cli("init")

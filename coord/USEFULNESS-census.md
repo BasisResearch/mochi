@@ -47,4 +47,4 @@ On the server, planning is 41.2 of refresh's 41.7 s mean and 24.5 of land's 30.6
 - Stale flags are rare: 9 of the last 100 changes were stale without a conflict, and 5 of those came
   from the 2220 fork. Not worth work now.
 - Comparing builds with "25% and 500 ms worse" flags `land` about 40% of the time when a build is
-  compared with itself. tools/health/telemetry/regress.py uses a shuffle test per project instead.
+  compared with itself. This census also compared builds with a per-project shuffle test.

@@ -53,7 +53,7 @@ def certify_causes(facts, build, verdict, env, root):
     Kiran 2026-12-28 "certify by cause" and 2026-12-29 "conditional certify" are
     implemented in `mochi-statement-check`, which is what judges a LANDED head.
     The merge path judges a JOINED TREE, and it gets its verdict by running
-    `leanfacts tree-check` here -- and tree-check never emits
+    `leanfacts tree-join` here. The comparison never emits
     `meaning_certified`, because certification is a separate step that asks the
     real environment. So `meaning_ok` saw a non-empty `meaning_changed` with no
     certificates and refused every certified refinement, which is how a join of
@@ -336,13 +336,22 @@ def main():
                 return output
 
             joined = nodes(spec)
-            inputs = [(baseline, old)]
+            # Only numbered checkouts may donate an approval. Even if the
+            # baseline is a head, verify the supplied bytes before sharing it.
+            inputs = [(baseline, nodes(old))]
+            donors = []
             for head in heads:
+                parent = checkout(str(head)) / "spec"
+                built = nodes(parent)
+                donors.extend([str(head), str(built), str(parent / "pinned")])
                 if head != baseline:
-                    inputs.append((head, checkout(str(head)) / "spec"))
+                    inputs.append((head, built))
+                elif built != inputs[0][1]:
+                    raise RuntimeError("baseline differs from numbered parent; no publisher sent")
             checks = []
             for number, previous in inputs:
-                checked = subprocess.run([str(facts), "tree-check", str(nodes(previous)), str(joined), str(spec / "pinned")],
+                checked = subprocess.run([str(facts), "tree-join", str(previous), str(joined),
+                                          str(spec / "pinned"), str(number), *donors],
                                          cwd=root, env=env, capture_output=True, text=True)
                 report.write_text(checked.stdout)
                 if checked.returncode:
@@ -356,7 +365,7 @@ def main():
                 certify_causes(facts, spec, verdict, env, root)
                 report.write_text(json.dumps(verdict, indent=1) + "\n")
                 if not clean(verdict):
-                    raise RuntimeError(f"joined-tree check from {number} is not an exact empty delta; no publisher sent")
+                    raise RuntimeError(f"joined-tree check from {number} is not an exact empty residual delta; no publisher sent")
                 checks.append(dict(at=number, verdict=verdict))
             report.write_text(json.dumps(checks[0]["verdict"], indent=1) + "\n")
             receipt = dict(mochi_joined_check=2, baseline=baseline, heads=heads, checks=checks)

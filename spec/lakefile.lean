@@ -98,10 +98,16 @@ lean_exe mochi where
   moreLinkObjs := (#[mochiFs, mochiMmap, mochiDispatch] : TargetArray System.FilePath) ++ uploadObjects
   moreLinkArgs := if System.Platform.isOSX then #[] else #["-lz"]
 
-/-- The server (C18): one HTTP request per process, behind Caddy. -/
+target mochidSocket pkg : System.FilePath := do
+  let src ← inputTextFile <| pkg.dir / "c" / "mochid_socket.c"
+  buildO (pkg.buildDir / "c" / "mochid_socket.o") src
+    (weakArgs := #["-I", (← getLeanIncludeDir).toString])
+    (traceArgs := #["-O2", "-fPIC", "-Wall"])
+
+/-- The long-lived HTTP server behind Caddy. -/
 lean_exe mochid where
   root := `Mochid
-  moreLinkObjs := (#[mochiFs, mochiMmap, mochidFork] : TargetArray System.FilePath) ++ uploadObjects
+  moreLinkObjs := (#[mochiFs, mochiMmap, mochidFork, mochidSocket] : TargetArray System.FilePath) ++ uploadObjects
   moreLinkArgs := if System.Platform.isOSX then #[] else #["-lz"]
 
 lean_exe readcheck where

@@ -1,0 +1,12 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-telemetry-private-route",
+  "state": "decide",
+  "owner": "lead",
+  "ord": 200014,
+  "title": "Publish daily telemetry on the private Mochi site",
+  "detail": "The client recorder serves the daily report at /telemetry/daily on loopback. It includes project names and agent and host digests. Add the private-report.caddy route to the tailnet-only Mochi site during a lead-approved deployment. The private site's Caddy admin API is disabled, so its route change requires a separate restart.",
+  "done_when": "The private URL loads the current report and the public URL does not expose it. Handoff includes matched production p99 phases for land and refresh."
+ }
+]

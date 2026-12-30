@@ -197,3 +197,33 @@ approve-meaning Mochi.Foot.buildReadsRd 600b346a61a7256b
 approve-meaning Mochi.Foot.buildReadsRdM cef0654571bc07f6
 approve-meaning Mochi.Foot.WriteReadCache.graph 2ea843a7abd433a1
 approve-meaning Mochi.Foot.WriteReadCache.graphA bdf0fe1fda5628de
+
+# Request 58, approved by the Mochi lead, 2026-12-30. The candidate
+# lemmas carry mode edits, invariance and loadability. The projection
+# and plan equalities now target Duo. The end-to-end plan_eq stays fixed.
+# Admission checks the entire proposed batch, including its companion.
+# The reader guard reuses the refusal text and the loaded reader shares
+# content hashes and ancestor snapshots.
+approve Mochi.Foot.TreeQueryLand.acts_candidate
+approve Mochi.Foot.TreeQueryLand.acts_map
+approve Mochi.Foot.TreeQueryLand.checked_candidate
+approve Mochi.Foot.TreeQueryLand.checked_map
+approve Mochi.Foot.TreeQueryLand.nativePlan_eq
+approve-meaning Mochi.Foot.Duo.finish 742f0e6ddde09210
+approve-meaning Mochi.Foot.TreeQueryAdmission.prepared 35c5fe0753ad93e3
+approve-meaning Mochi.Remote.RdMachine.guardStateHash 3946c61c7eba8ea9
+approve-meaning Mochi.Remote.RepairGate.invalidMessage aa35ad596c968d12
+approve-meaning Mochi.Remote.RepairGate.movedMessage 3ab6e4d871d6f6e8
+approve-meaning Mochi.Remote.TreeGate.clashes e456e19c00521f55
+approve-meaning Mochi.Remote.TreeGate.guard aa4be8a9f36da36b
+approve-meaning Mochi.Remote.TreeGate.message b7ff0314945a58a7
+approve-meaning Mochi.Foot.TreeQueryLand.plan.match_1 6755f1418401ca15
+approve-meaning Mochi.Foot.TreeQueryLand.nativePlan.match_3 d1d0c3ba1e84da6a
+approve-meaning Mochi.Foot.TreeQueryLand.nativePlan.match_1 2c6e5fddf5e6f79d
+approve-meaning Mochi.Foot.TreeQueryLand.nativePlan._sparseCasesOn_5 c5e75598c250e42d
+approve-meaning Mochi.Foot.TreeQueryLand.nativePlan 8f1635eed39899cf
+approve-meaning Mochi.Foot.TreeQueryLand.checked 6b9ef4a773878566
+approve-meaning Mochi.Foot.TreeQueryLand.acts.match_1 9840f3f1b83481a9
+approve-meaning Mochi.Foot.TreeQueryLand.acts 698e3f3c091dc7bf
+approve-meaning Mochi.Foot.LocalLand.inner 1ac22219c4c429c9
+approve-meaning Mochi.Foot.Duo.nativePlan 95b89abb0aa10e22

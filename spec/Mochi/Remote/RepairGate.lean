@@ -73,16 +73,22 @@ theorem baseReqB_eq (r : ReqB) : baseReqB r = baseReq r.toReq := by
 
 def movedPrefix : String := "refused: dirty-tree repair base is behind current main"
 
-def movedMessage (st : FState) (base : Base) : String :=
+def movedTreeMessage (tree : TreeK.TSnap) (base : Base) (unseen : List ChangeId) : String :=
   movedPrefix ++ " (base " ++ (Base.render base).trimAscii.toString ++ "; unseen changes " ++
-    ", ".intercalate ((st.main.toList.filter fun m => !contains st base m).map toString) ++
-    "; current tree conflicts " ++ ", ".intercalate (TreeGate.clashes st st) ++
+    ", ".intercalate (unseen.map toString) ++
+    "; current tree conflicts " ++ ", ".intercalate (TreeGate.treeClashes tree tree) ++
     "). Refresh to head and retry; nothing was changed\n"
 
-def invalidMessage (before after : FState) : String :=
+def movedMessage (st : FState) (base : Base) : String :=
+  movedTreeMessage (TreeGate.tree st) base (st.main.toList.filter fun m => !contains st base m)
+
+def invalidTreeMessage (before after : TreeK.TSnap) : String :=
   "refused: dirty-tree repair must produce a flattenable directory tree: " ++
-    ", ".intercalate (TreeGate.clashes before after) ++
+    ", ".intercalate (TreeGate.treeClashes before after) ++
     ". Refresh to head and retry; nothing was changed\n"
+
+def invalidMessage (before after : FState) : String :=
+  invalidTreeMessage (TreeGate.tree before) (TreeGate.tree after)
 
 def unavailable (why : String) : Plan := TreeGate.reject
   ("refused: cannot validate the dirty-tree repair base or result: " ++ why ++

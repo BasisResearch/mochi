@@ -1,7 +1,7 @@
 #!/bin/sh
 # Human bootstrap; no store, root access, shell-profile edits or Git required.
 set -eu
-echo 'Mochi reports anonymous command timings and peak memory. Disable with MOCHI_TELEMETRY=0.' >&2
+echo 'Mochi reports command timings and peak memory.' >&2
 URL=${MOCHI_INSTALL_URL:-https://mochi.kirancodes.me}
 URL=${URL%/}
 DEST=${1:-$HOME/.local/bin/mochi}

@@ -370,7 +370,7 @@ class Client:
     def __init__(self, mochi, root, remote):
         self.mochi, self.root = str(Path(mochi).resolve(strict=True)), Path(root).resolve(strict=True)
         self.remote = ["--remote", remote] if remote else []
-        self.env = dict(os.environ, MOCHI_AUTO_UPGRADE="0", MOCHI_TELEMETRY="0")
+        self.env = dict(os.environ, MOCHI_AUTO_UPGRADE="0")
 
     def call(self, *args):
         result = subprocess.run([self.mochi, *args, *self.remote], cwd=self.root, env=self.env,

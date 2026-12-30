@@ -12,15 +12,19 @@ def baseOK (R : Rd) (base : Option Base) : Bool :=
   | none => false
   | some tree => (TreeK.flatten tree).isSome
 
-def prepared (D : StoreRd) (N A : Rd) (o : CObj) (checked : Bool)
+def preparedBatch (D : StoreRd) (N A : Rd) (xs ys : List Bytes) (checked : Bool)
     (base : Option Base) (p : Plan) : Bool :=
   match p.batch with
   | some b =>
-    if b.objs == [cobjC.enc o] && b.recs == records o then
+    if b.objs == xs && b.recs == ys then
       if !checked then true else
       baseOK N base && (TreeK.flatten ⟨(A.head []).treeOps.toList⟩).isSome
     else admitRd D checked base p
   | none => admitRd D checked base p
+
+def prepared (D : StoreRd) (N A : Rd) (o : CObj) (checked : Bool)
+    (base : Option Base) (p : Plan) : Bool :=
+  preparedBatch D N A [cobjC.enc o] (records o) checked base p
 
 theorem baseOK_map (g : Tree.Op → Tree.Op) (R : Rd) (V : TreeReadMap.Valid g R)
     (base : Option Base) : baseOK (TreeReadMap.reader g R) base = baseOK R base := by
@@ -45,23 +49,23 @@ theorem baseOK_map (g : Tree.Op → Tree.Op) (R : Rd) (V : TreeReadMap.Valid g R
         exact congrArg Option.isSome (flatten_map (show Keeps (R.snap i []).treeOps.toList g from V.2 i))
       · simp only [h,Bool.false_eq_true,ite_false]
 
-theorem prepared_eq {D : StoreRd} {st u : FState} {ob lb : ByteArray}
+theorem preparedBatch_eq {D : StoreRd} {st u : FState} {ob lb : ByteArray}
     (hl : FState.loadB ob lb = .ok st) (I : st.Inv) (hD : D.Agrees st)
-    (g : Tree.Op → Tree.Op) (V : TreeReadMap.Valid g D.reads) (o : CObj)
-    (he : st.extend [cobjC.enc o] (records o) = .ok u)
-    (hA : (PreviewRd.result D.reads o).Agrees u)
-    (Vp : TreeReadMap.Valid g (PreviewRd.result D.reads o))
+    (g : Tree.Op → Tree.Op) (V : TreeReadMap.Valid g D.reads) (xs ys : List Bytes)
+    {A : Rd} (he : st.extend xs ys = .ok u)
+    (hA : A.Agrees u)
+    (Vp : TreeReadMap.Valid g A)
     (checked : Bool) (base : Option Base) (p : Plan) :
-    prepared D (TreeReadMap.reader g D.reads) (TreeReadMap.reader g (PreviewRd.result D.reads o))
-      o checked base p = admitRd D checked base p := by
-  unfold prepared
+    preparedBatch D (TreeReadMap.reader g D.reads) (TreeReadMap.reader g A)
+      xs ys checked base p = admitRd D checked base p := by
+  unfold preparedBatch
   cases hp : p.batch with
   | none => rfl
   | some b =>
     simp only [hp]
     split
     · next hb =>
-      obtain ⟨hx,hy⟩ : (b.objs == [cobjC.enc o]) = true ∧ (b.recs == records o) = true := by
+      obtain ⟨hx,hy⟩ : (b.objs == xs) = true ∧ (b.recs == ys) = true := by
         simpa only [Bool.and_eq_true] using hb
       have hx := (beq_iff_eq).mp hx
       have hy := (beq_iff_eq).mp hy
@@ -72,10 +76,10 @@ theorem prepared_eq {D : StoreRd} {st u : FState} {ob lb : ByteArray}
       | error e => rw [hn] at hs; exact hs.elim
       | ok next =>
         rw [hn] at hs
-        have hf : (TreeK.flatten ⟨((TreeReadMap.reader g (PreviewRd.result D.reads o)).head []).treeOps.toList⟩).isSome =
+        have hf : (TreeK.flatten ⟨((TreeReadMap.reader g A).head []).treeOps.toList⟩).isSome =
             (TreeK.flatten ⟨(next.reads.head []).treeOps.toList⟩).isSome := by
           simp only [TreeReadMap.reader,TreeReadMap.get,TreePastCut.frc_treeOps,Array.toList_map,
-            flatten_map (show Keeps ((PreviewRd.result D.reads o).head []).treeOps.toList g from Vp.1)]
+            flatten_map (show Keeps (A.head []).treeOps.toList g from Vp.1)]
           simp only [hA.head,hs.reads.head]
         rw [baseOK_map g D.reads V,hf]
         cases checked with
@@ -87,6 +91,17 @@ theorem prepared_eq {D : StoreRd} {st u : FState} {ob lb : ByteArray}
           | some tree =>
             cases h : (TreeK.flatten tree).isSome <;> simp [h,treePath]
     · rfl
+
+theorem prepared_eq {D : StoreRd} {st u : FState} {ob lb : ByteArray}
+    (hl : FState.loadB ob lb = .ok st) (I : st.Inv) (hD : D.Agrees st)
+    (g : Tree.Op → Tree.Op) (V : TreeReadMap.Valid g D.reads) (o : CObj)
+    (he : st.extend [cobjC.enc o] (records o) = .ok u)
+    (hA : (PreviewRd.result D.reads o).Agrees u)
+    (Vp : TreeReadMap.Valid g (PreviewRd.result D.reads o))
+    (checked : Bool) (base : Option Base) (p : Plan) :
+    prepared D (TreeReadMap.reader g D.reads) (TreeReadMap.reader g (PreviewRd.result D.reads o))
+      o checked base p = admitRd D checked base p := by
+  exact preparedBatch_eq hl I hD g V _ _ he hA Vp checked base p
 
 #print axioms prepared_eq
 end Mochi.Foot.TreeQueryAdmission
