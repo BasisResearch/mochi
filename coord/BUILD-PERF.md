@@ -1,0 +1,278 @@
+# Mochi build measurements
+
+A owns this file and the driver, store and benchmark. B supplies worker,
+transfer and scheduler measurements in BUILD-PERF-B.md.
+
+## Joint interface
+
+Store.reserve(keys, owner) returns a map of pins acquired atomically by
+the authority. Set reserved=that_map on fetch calls for this batch. A
+single fetch also uses reserve. Collect the unique closure once per job.
+The coordinator uses Store.digests(config, owner) to read only key hashes.
+Each action has its descriptor and store set before worker.build. The
+records map holds every dependency needed for worker transfer.
+
+A adds driver.layout(root) to enumerate allowed sources and their build
+directories. B must keep package-relative paths, including .lake/packages
+and declared sibling roots. Use driver.layout(root).config_files() for
+config inputs, driver.layout(root).build(desc) for output roots. The
+descriptor has package = relative directory of the Lake package producing
+the module ('.' for the current one). Keys include config file paths and
+content. Short fixture packages need no special handling. Use
+driver.lake_args(root) before build on workers to select locked dependencies
+without access to the network. The driver handles queries and final linking.
+
+## Direct baseline
+
+Vibux, Mochi spec 2238, Lean 4.34.1, 958 modules, 12 CPUs available
+according to nproc, shared host. Plain Lake from an absent .lake took
+302.156 seconds. Replay took 0.562 seconds. The earlier 1589.94 second
+measurement included the initial store prototype. Its load was different.
+The 6548.41 second run on two one-slot services on the same machine
+included real compilation and store I/O. Discovery and wire were simulated.
+
+## Protocol
+
+The batched reserve operation pins the intersection of requested and
+committed keys atomically. It projects to the same retain step in the
+Veil proof. TLC checked 164917 generated states, 8100 distinct, depth 17.
+KeySound, NoLostPin, NoStarvation, Collect and deadlock checks passed
+before changing the transaction. Build 2248 set the listener backlog to
+128. The prior setting of five lost 2 of 1024 requests at concurrency 32.
+After the change three 1024-request trials completed without loss.
+
+## Store profile before changes
+
+The same 958-module plain build supplied verified outputs for an isolated
+HTTP store. Two complete warm builds with the scheduler took 23.08 and
+34.74 seconds. Lake graph queries and translation took 4.27 and 3.98
+seconds. Both sent 958 pin requests. Reading outputs for final verification
+took 5.98 and 12.36 seconds. Recompressing them took another 5.47 and 10.95
+seconds. These last two phases ran serially after Lake. Pin calls summed
+to 22.47 and 20.28 seconds across callback threads. Do not add concurrent
+durations to wall time.
+
+## Worker profile
+
+B measured change 2249 on vibux. Plain Lake took 333.569 s. A single
+service with six slots took 1049.901 s cold and 10.031 s warm. All 959
+actions ran cold. No actions ran warm. These were shared-host runs, not
+a matched load comparison. This misses the cold target.
+
+| Cold stage | median s/module | p95 s/module | sum s |
+|---|---:|---:|---:|
+| Queue for a slot | 0.949 | 92.894 | 13718.806 |
+| Pack inputs | 0.141 | 0.456 | 162.842 |
+| Toolchain probe | 0.132 | 0.311 | 153.270 |
+| Fetch and prepare inputs | 2.120 | 6.405 | 2375.005 |
+| Lake including compile | 1.837 | 6.294 | 2573.491 |
+| Stage output | 0.020 | 0.057 | 24.905 |
+| Install | 0.010 | 0.054 | 14.834 |
+| Coordinator verification | 0.00063 | 0.00185 | 0.988 |
+| Publish to authority and local cache | 0.055 | 0.197 | 75.499 |
+
+B's full.log had 227544 dependency entries and 66508 store fetches.
+Those fetch calls accounted for 430.79 s of input preparation. Rebuilding
+private trees and processing their inputs cost more than downloading
+artifacts. Upload to the store includes validation at both layers. Queue
+time overlaps worker execution. Worker transport was in-process.
+
+For a fresh isolated profile, run
+`python3 tools/build/bench.py --workers 1 --slots 6 spec` in a disposable
+workspace. Every ROW records one action. The current queue includes the
+time from readiness to callback start as well as slot acquisition. RPC and
+dispatch include nested times. Neither should be added to their components.
+
+B's five-run median in seconds was 0.0026 for true, 0.0652 for lake
+--version, 0.0677 for lean --version and 0.544 for an up-to-date Lake
+module. A's two single-module runs took 8.345 and 5.856 s with fresh
+configuration and 1.182 and 0.906 s with the compiled configuration reused.
+B's 15-module control used two one-slot services. Total time inside Lake
+went from 68.08 to 19.485 s with config reuse. Wall time fell from
+44.370 to 15.469 s. Direct builds of the same targets took 9.022 and
+9.543 s wall time. In a separate single-threaded trace with the config
+already compiled, one invocation took 27.057 s including 24.496 s in
+Lean. Fifteen invocations took 51.900 s including 29.168 s in Lean.
+The Lean version probes alone rose from 0.185 to 1.943 s. Repeated Lake
+work is still a blocker for cold parity.
+
+## Changes and replay
+
+The driver reserves candidate keys in one transaction and reuses the
+descriptors of the dependency-closed pinned subset. It reads the verified
+archive manifest and compares the actual workspace file set and bytes.
+A stale file or a missing member forces reinstall. Final Lake replay checks
+inputs again and the driver compares output hashes. Graph reuse requires
+the same source inventory and content, options, targets and toolchain.
+Adding or editing a module invalidates that memo.
+
+On 2238, 958 resident hits took 5.886 and 5.018 s, then 4.055 and 3.089 s. Each run sent one
+index, one pin and one release. There were zero worker calls. An earlier
+iteration measured 4.25 s, then 12.42 s under load with file-set checks.
+The schema 2 repeat took 9.859 and 4.832 s with the original direct output
+fixture. These measurements do not establish near-instant replay.
+
+## External packages
+
+The coordinator reads the locked package directories, projects declared
+path dependencies into private output roots and gives Lake an override file.
+Workers need no checkout of those dependencies. Lake still reads each
+package configuration. The coordinator must have the source checkouts,
+including pinned .lake/packages. No command in this test fetched from Git.
+The sibling Kensa libraries and packages stayed on aws-dev.
+
+The private test used a working tree based at Kensa 658. A fresh Mochi
+checkout returned HTTP 401. The fixture contained source and configuration,
+with source links materialized and the locked dependencies staged locally.
+The AWS host was shared, with observed load averages above 150 on 32 CPUs.
+The timings below are elapsed seconds. A full store replay packs each
+action's source and external inputs, returns Lake's already compiled files
+through the worker output decoder, verifies and publishes, then exercises
+the scheduler against that authority with a new machine cache and again
+with resident files. The replay test does not measure distributed compilation.
+
+
+| Package | Modules | Direct cold | Direct warm | Empty machine cache | Resident |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| lean-core | 71 | 569.025 | 0.699 | 5.719 | 3.441 |
+| lean Kensa | 677 | 1141.065 | 2.709 | 35.469 | 17.457 |
+| lean-a64 Kensa, initial graph | 338 | 543.504 | 1.068 | 42.404 | 12.081 |
+| lean-x64 Kensa x64dec | 354 | 720.561 | 0.448 | 36.504 | 15.053 |
+| lean-cli including native kensa | 735 | 1408.313 | 1.537 | 63.162 | 16.308 |
+
+Two private worker services on the same host also compiled
++Arm64.Trusted.Spec.AsciiNum:leanArts on 4.35.0 in 26.622 s cold and
+1.786 s warm for two modules. On the CLI nightly the seven native jobs
+for +Batteries.Data.List.Perm:o took 83.875 and 3.362 s. After the
+source path fix that sample took 106.015 and 3.304 s. Both used five
+slots per service, simulated discovery and wire, real Lake and a loopback
+authority. The five full replays used the earlier driver during development.
+B tested Main:o with all 734 CLI imports already built.
+
+B handoff for path independence. In worker.lake call
+`env = dict(driver.lake_env(root), LEAN_NUM_THREADS="1")` once for
+each private attempt. Keep the Lake arguments unchanged. The driver
+ensures Lean sees package-relative source names before serialization.
+
+The initial AArch64 replay omitted shared-library members outside the
+Lean import closure. A stricter inventory check exposed an extra c.o
+during final Lake replay. Lake's precompileImports and library modules
+queries resolved 50 Arm64 modules instead of nine. Kensa.A64 now carries
+41 additional shared-library inputs. These affect the key, while Lean's
+setup file lists only its actual imports. The plugin path for the pinned
+toolchain is relocated when installing setup files. A worker restores
+that path with driver.localize(root, data, prefix). After this change and
+explicit -j1 the two-module and seven-module worker checks took respectively
+13.677 and 96.755 s cold, 2.365 and 1.667 s warm.
+
+A clean AArch64 reference compiled through the filename adapter in
+667.937 s. The corrected 379-action graph took 20.121 s with an empty
+machine cache and 6.851 s resident. The first worker comparison differed
+on the diagnostic command path in Kensa.A64.trace. Recompiling that
+target with the relative sysroot and canonical command paths gave an
+exact match on every returned file, including the trace. The consumer
+worker fetched 67 inputs, including 41 shared-library members outside
+the Lean closure. The 68-action slice took 8.078 s to restore and
+3.143 s resident. No five-package distributed cold time is claimed.
+
+## One service after worker changes
+
+B's next run at 2249, one six-slot worker, took 885.488 s cold and
+3.722 s warm. This was 2.65 times the 333.569 s direct Lake time. Fetch
+fell from 2375.005 to 1015.335 aggregate seconds. Aggregate Lake time
+rose to 3177.866 s. These runs preceded the portable source fix.
+
+| Cold stage | median s/module | p95 s/module | sum s |
+| --- | ---: | ---: | ---: |
+| Queue from readiness | 1.028 | 61.299 | 10233.339 |
+| Pack | 0.211 | 0.664 | 249.615 |
+| Input fetch and preparation | 0.896 | 2.251 | 1015.335 |
+| Compile via Lake | 2.453 | 7.290 | 3177.866 |
+| Stage | 0.019 | 0.089 | 26.730 |
+| Install | 0.010 | 0.061 | 16.089 |
+| Verify and hash | 0.019 | 0.069 | 26.104 |
+| Publish | 0.078 | 0.226 | 92.417 |
+
+The first, middle and last rows sorted by closure size illustrate the
+critical-path scheduling policy. Times are in seconds.
+
+| Module | Imports | Queue | Fetch | Compile | Stage | Verify | Publish |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mochi.BuildCache.Sound | 0 | 220.024 | 0.187 | 1.727 | 0.048 | 0.009 | 0.094 |
+| Mochi.Hot.RefreshH | 212 | 0.084 | 1.115 | 2.012 | 0.056 | 0.023 | 0.080 |
+| Mochi | 946 | 0.0001 | 1.837 | 1.217 | 0.006 | 0.005 | 0.032 |
+
+## Two services after worker changes
+
+B split six slots between two services on the same host, which took
+480 and 479 jobs. Cold was 770.709 s and warm 4.280 s with zero worker
+calls. This still cost 2.31 times direct Lake. It does not demonstrate
+multi-device scaling. Store publication and coordinator verification
+accounted for 85.634 aggregate seconds. Input preparation and compilation
+accounted for 3338.546. The current per-module Lake startup and dependency
+materialization still block deployment.
+
+| Cold stage | median s/module | p95 s/module | sum s |
+| --- | ---: | ---: | ---: |
+| Queue from readiness | 0.611 | 34.458 | 5464.228 |
+| Pack | 0.121 | 1.357 | 305.897 |
+| Input fetch and preparation | 0.532 | 5.265 | 1173.233 |
+| Compile via Lake | 1.623 | 5.394 | 2165.313 |
+| Stage | 0.018 | 0.062 | 23.196 |
+| Install | 0.008 | 0.036 | 11.602 |
+| Verify and hash | 0.014 | 0.091 | 24.898 |
+| Publish | 0.049 | 0.160 | 60.736 |
+
+## Source path reproducibility
+
+Plain and dispatched builds at 2249 differed on 859 traces. Of those,
+592 differed only in inputs and depHash. Another 261 had different inputs
+and olean bytes. Six had the same recorded inputs and different oleans.
+Mochi.Git.Object.olean contained the full absolute filename, including
+the randomly generated worker directory. Eight repeat builds at the same
+path with one or six Lean threads gave one digest.
+
+Schema 2 separates the earlier keys. Lake's LAKE_OVERRIDE_LEAN mechanism
+lets an attempt pass the relative source name to the pinned compiler.
+The compiler generates the binary once. The driver normalizes toolchain
+paths only in the diagnostic command lines in the trace. Native object
+bundles for Mochi.Git.Object and Mochi.Impl.ListEqTR matched across
+different-length roots with one and six threads. Direct Lake replay
+left them unchanged. test_portable.py also asks Lean to persist its input
+file name, then compares complete bundles across directories.
+
+
+Relative filenames alone left five differing oleans and 444 differing
+traces across two clean 958-module builds. LEAN_NUM_THREADS=1 alone
+did not stabilize parallel elaboration. Passing -j1 to Lean for each
+module produced a single olean digest per module over six runs each of
+TreeGate, ResolveAtomic, SnapshotMemo, ResolveSeen and ResolveReplyEffect.
+B compared all 959 module bundles from two clean Lake runs at 2249 with
+relative filenames and -j1. All matched. The runs took 360.983 and
+260.580 s. These isolate compiler reproducibility, without the scheduler.
+
+Even with identical objects, the Nix compiler wrapper placed a temporary
+toolchain directory in the Linux shared library RUNPATH. The worker and
+coordinator now give Lake a relative sysroot. The two-root Nix probe
+then produced identical shared library bytes. The macOS linker records
+the absolute output name by default. The driver sets the library install
+name to @rpath and the library basename. Toolchain identity includes the
+compiler argument adapters. The operating system and machine architecture
+remain separate action inputs.
+
+The four-module shared-library dispatch and replay passed on Linux
+and macOS. The macOS run used two single-slot test services and took
+20.819 s cold and 2.761 s warm. The three loopback tests needed local
+listener permission. No production listeners were used.
+
+## Repeat with B's input packing changes
+
+At 2249, a further six-slot single-service run of 959 actions took
+494.443 s cold and 3.438 s warm with no warm dispatch. Total worker
+seconds were 12.725 packing, 460.770 fetching, 1898.245 compiling,
+15.250 staging and 6.304 installing. The coordinator spent 20.130 s
+verifying and 33.839 s publishing. Median queue time was 0.440 s and
+p95 was 28.232 s. The run still took 1.48 times the original direct
+Lake baseline. Shared-host load varied. See B's measurements for
+subsequent scheduler runs. Neither cold parity nor a fleet speedup has
+been established. Leave activation blocked.

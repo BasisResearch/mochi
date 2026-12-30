@@ -138,10 +138,26 @@ class Layer:
                 require(any(p.endswith(('.o', '.o.export', '.o.noexport')) for p in files))
         with closing(self.open()) as db, db:
             if op == 'index':
+                if arg.get('compact'):
+                    return canonical(dict(db.execute('SELECT k,digest FROM entries WHERE scope=?',
+                                                     (arg['scope'],))))
                 rows = db.execute('SELECT k,descriptor,digest FROM entries WHERE scope=? '
                                   'ORDER BY used DESC', (arg['scope'],))
                 return canonical([[k, json.loads(d), h] for k, d, h in rows])
             db.execute('BEGIN IMMEDIATE')
+            if op == 'pin' and 'keys' in arg:
+                # Reserve the live intersection in a single write transaction.
+                keys = arg['keys']
+                require(isinstance(keys, list) and all(HEX.fullmatch(k) for k in keys))
+                rows = db.execute('SELECT k,digest FROM entries WHERE k IN '
+                                  '(SELECT value FROM json_each(?))', (json.dumps(keys),))
+                found = dict(rows)
+                db.executemany('INSERT OR IGNORE INTO pins VALUES (?,?)',
+                               ((owner, k) for k in found))
+                now = time.time_ns()
+                db.executemany('UPDATE entries SET used=? WHERE k=?',
+                               ((now, k) for k in found))
+                return canonical(found)
             if op == 'release':
                 if 'keep' in arg:
                     keep = set(arg['keep'])
@@ -241,17 +257,43 @@ class Store:
             self.records[k] = d, h
         return result
 
-    def fetch(self, key, workspace):
+    def digests(self, scope, workspace):
+        return json.loads(self.rpc('index', dict(scope=scope, owner=workspace, compact=True)))
+
+    def reserve(self, keys, workspace):
+        """A GC between discovery and admission turns an unpinned key into a miss."""
+        if not keys:
+            return {}
+        arg = dict(keys=list(keys), owner=workspace)
+        pinned = json.loads(self.rpc('pin', arg))
+        require(pinned.keys() <= set(keys))
+        for key, digest in pinned.items():
+            require(digest == self.records[key][1])
+        self.local.request('pin', dict(keys=list(pinned), owner=workspace))
+        return pinned
+
+    def manifests(self, reserved):
+        """Verify local archives against the pinned digest before reading
+        just the manifest. Never trust a local sidecar or file timestamp."""
+        with closing(self.local.open()) as db:
+            for key, digest in reserved.items():
+                row = db.execute('SELECT payload FROM entries WHERE k=?', (key,)).fetchone()
+                if row and sha(row[0]) == digest:
+                    # The authority decoded the complete archive before commit.
+                    header = zlib.decompressobj().decompress(row[0], 65536)
+                    yield key, json.loads(header.split(b'\n', 1)[0])
+
+    def fetch(self, key, workspace, *, reserved=None):
         desc, expected = self.records[key]
         arg = dict(key=key, owner=workspace)
-        digest = self.rpc('pin', arg)
-        if not digest:
+        if reserved is None:
+            reserved = self.reserve([key], workspace)
+        if key not in reserved:
             return None
-        require(digest.decode() == expected)
-        try:
-            payload = self.local.request('fetch', arg)
-        except ValueError:
-            payload = None
+        require(reserved[key] == expected)
+        with closing(self.local.open()) as db:
+            row = db.execute('SELECT payload FROM entries WHERE k=?', (key,)).fetchone()
+        payload = row[0] if row else None
         if not payload or sha(payload) != expected:
             payload = self.rpc('fetch', arg)
             require(sha(payload) == expected)

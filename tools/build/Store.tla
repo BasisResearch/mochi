@@ -27,11 +27,12 @@ Finish(w) ==
           /\ pins' = [pins EXCEPT ![w] = @ \cup {k}]
        \/ UNCHANGED <<committed,pins>>  \* loss or invalid bytes
     /\ UNCHANGED observed
-Fetch(w,k) ==
-    /\ \E p \in committed : p[1] = k
-    /\ pins' = [pins EXCEPT ![w] = @ \cup {k}]
-    /\ observed' = observed \cup {p \in committed : p[1] = k}
-    /\ UNCHANGED <<stage,committed>>
+Reserve(w,want) ==
+    LET found == {p \in committed : p[1] \in want}
+        held == {p[1] : p \in found}
+    IN /\ pins' = [pins EXCEPT ![w] = @ \cup held]
+       /\ observed' = observed \cup found
+       /\ UNCHANGED <<stage,committed>>
 Drop(w,keep) ==
     /\ pins' = [pins EXCEPT ![w] = @ \cap keep]
     /\ UNCHANGED <<stage,committed,observed>>
@@ -42,7 +43,8 @@ GC == /\ Garbage # {}
       /\ committed' = committed \ Garbage
       /\ UNCHANGED <<stage,pins,observed>>
 Next == GC \/ \E w \in W :
-    Transfer(w) \/ Finish(w) \/ Release(w) \/ \E k \in K : Start(w,k) \/ Fetch(w,k)
+    Transfer(w) \/ Finish(w) \/ Release(w) \/
+    (\E k \in K : Start(w,k)) \/ (\E want \in SUBSET K : Reserve(w,want))
 Spec == Init /\ [][Next]_vars /\ WF_vars(GC) /\ (\A w \in W : WF_vars(Finish(w)))
 KeySound == \A p \in committed \cup observed : p[1] = p[2] /\ p[1] \in K
 NoLostPin == \A k \in Live : <<k,k>> \in committed
