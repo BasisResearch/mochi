@@ -6,7 +6,8 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root/spec"
 t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
-sed 's|PATH=/usr/bin:/bin:/run/current-system/sw/bin:%s/.elan/bin|PATH=%s/feed:/usr/bin:/bin:/run/current-system/sw/bin|' c/mochi_dispatch.c >"$t/dispatch.c"
+cc -O2 "$root/tools/site/mochid/client-pack.c" -o "$t/pack"
+sed -e 's/return 60000;/return 5000;/' -e 's|PATH=/usr/bin:/bin:/run/current-system/sw/bin:%s/.elan/bin|PATH=%s/feed:/usr/bin:/bin:/run/current-system/sw/bin|' c/mochi_dispatch.c >"$t/dispatch.c"
 cc -c "$t/dispatch.c" -o "$t/dispatch.o"
 sed "s|^\".*/c/mochi_dispatch.o\"$|\"$t/dispatch.o\"|" .lake/build/bin/mochi.rsp >"$t/link.rsp"
 grep -Fq "$t/dispatch.o" "$t/link.rsp"
@@ -31,11 +32,14 @@ while [ "$#" -gt 1 ]; do
 done
 echo "$1" >>"$HOME/requests"
 case "$1" in
-  https://mochi.kirancodes.me/dl/current) cat "$HOME/feed/current" ;;
-  https://mochi.kirancodes.me/dl/v*/mochi-*.sha256) cat "$HOME/feed/hash" ;;
-  https://mochi.kirancodes.me/dl/v*/mochi-*)
+  https://mochi.kirancodes.me/dl/current)
+    if [ -e "$HOME/hang" ]; then exec sleep 60; fi
+    cat "$HOME/feed/current" ;;
+  https://mochi.kirancodes.me/dl/v*/mochi-*.m1) cat "$HOME/feed/index" ;;
+  https://mochi.kirancodes.me/dl/v*/packs/mochi-*/*.gz)
+    test "${1##*/}" = "$(cat "$HOME/feed/id").gz" || exit 22
     if [ -e "$HOME/partial" ]; then echo truncated >"$out"; exit 18; fi
-    cp "$HOME/feed/asset" "$out" ;;
+    cp "$HOME/feed/asset.gz" "$out" ;;
   *) exit 1 ;;
 esac
 EOF
@@ -59,8 +63,14 @@ read -r input
 echo "$1|\$PWD|\$#|\$1|\$2|\$input|\$MOCHI_REMOTE"
 exit 37
 EOF
-  if command -v sha256sum >/dev/null; then sha256sum "$feed/asset"
-  else shasum -a 256 "$feed/asset"; fi >"$feed/hash"
+  "$HOME/pack" "$feed/asset" >"$feed/pages"
+  gzip -nc "$feed/pages" >"$feed/asset.gz"
+  sha "$feed/asset.gz" >"$feed/id"
+  echo "$(sha "$feed/asset") $(cat "$feed/id") - -" >"$feed/index"
+}
+sha() {
+  if command -v sha256sum >/dev/null; then sha256sum "$1"
+  else shasum -a 256 "$1"; fi | cut -d' ' -f1
 }
 call() {
   rc=0
@@ -71,43 +81,68 @@ call() {
 client=$HOME/.local/bin/mochi
 cp "$HOME/client" "$client"
 offer "$B"
-MOCHI_AUTO_UPGRADE=0 "$client" --help >/dev/null
 "$client" version >/dev/null
 test ! -e "$HOME/requests"
 touch "$HOME/partial"
-"$client" --help >/dev/null
+MOCHI_AUTO_UPGRADE=0 "$client" --help >/dev/null 2>err
+grep -q 'curl 18' err
+test ! -e "$HOME/probes"
+# The same failure must never dispatch below a known floor.
+echo "$((V+1)) $B" >"$feed/current"
+if "$client" --help >out 2>err; then exit 1; fi
+test ! -s out
+grep -q "server requires $((V+1))" err
 rm "$HOME/partial"
-test -s "$HOME/requests" && test ! -e "$HOME/probes"
-echo bad >"$feed/hash"
-"$client" --help >/dev/null
+offer "$B"
+echo bad >>"$feed/asset.gz"
+"$client" --help >/dev/null 2>err
+grep -q 'compressed SHA-256 mismatch' err
+offer "$B"
+echo "$(sha "$HOME/client") $(cat "$feed/id") - -" >"$feed/index"
+"$client" --help >/dev/null 2>err
+grep -q 'SHA-256 mismatch' err
 test ! -e "$HOME/probes"
 offer "$B" "$((V+1))"
-"$client" --help >/dev/null
+"$client" --help >/dev/null 2>err
+grep -q 'protocol/build mismatch' err
 test -s "$HOME/probes"
 echo "$V $((B+1))" >"$feed/current"
-"$client" --help >/dev/null
+"$client" --help >/dev/null 2>err
+grep -q 'protocol/build mismatch' err
 cmp "$HOME/client" "$client"
 test ! -e "$HOME/runs"
-# The earlier command has staged its candidate. Publish the newer one first.
+# The fake transfer ignores curl deadlines. The launcher must still stop it.
+touch "$HOME/hang"
+start=$(date +%s)
+if "$client" --help >out 2>err; then exit 1; fi
+test "$(( $(date +%s) - start ))" -lt 10
+grep -q 'exceeded 5000 ms' err
+test ! -s out
+rm "$HOME/hang"
+# Hold the first probe while two more commands arrive, one in the other slot.
 offer "$B"
+host=$HOME/mochi-host/bin/mochi
+cp "$HOME/client" "$host"
+: >"$HOME/requests"
 touch "$HOME/pause-$B"
-call slow "$((B+1))" &
+call slow "$B" &
 pid=$!
-for i in $(seq 1 200); do [ ! -e "$HOME/waiting" ] || break; sleep .05; done
+for i in $(seq 1 70); do [ ! -e "$HOME/waiting" ] || break; sleep .05; done
 test -e "$HOME/waiting"
-offer "$((B+1))"
-call fast "$((B+1))"
+call fast "$B" &
+second=$!
+(client=$host; call host "$B") &
+third=$!
+for i in $(seq 1 55); do [ "$(grep -c '/current$' "$HOME/requests")" = 3 ] && break; sleep .05; done
+test "$(grep -c '/current$' "$HOME/requests")" = 3
 rm "$HOME/pause-$B"
-wait "$pid"
+wait "$pid"; wait "$second"; wait "$third"
 cmp "$feed/asset" "$client"
-test "$(wc -l <"$HOME/runs")" -eq 2
-client=$HOME/mochi-host/bin/mochi
-cp "$HOME/client" "$client"
-offer "$B"
-call host "$B"
-cmp "$feed/asset" "$client"
-if [ -d /run/current-system ]; then grep -q -- '-nix.sha256$' "$HOME/requests"; fi
-# An aliased home is legitimate. A link under it must not redirect an update.
+cmp "$feed/asset" "$host"
+test "$(wc -l <"$HOME/runs")" -eq 3
+test "$(grep -c '\.gz$' "$HOME/requests")" = 1
+if [ -d /run/current-system ]; then grep -q -- '-nix.m1$' "$HOME/requests"; fi
+# An aliased HOME is legitimate. Links underneath it are not.
 mkdir -p "$HOME/linked/.local"
 ln -s "$HOME/.local/bin" "$HOME/linked/.local/bin"
 ln -s "$HOME" "$HOME/alias"
@@ -117,4 +152,27 @@ HOME="$HOME/linked" "$client" --help >/dev/null
 cmp "$HOME/client" "$client"
 HOME="$HOME/alias" call aliased "$B"
 cmp "$feed/asset" "$client"
+# Exercise the release script's real index with a multi-page basis.
+# Removing the full pack makes an unintended second download visible.
+if [ "$(uname -s)" = Linux ]; then
+  platform=linux-$(uname -m)
+  [ "$platform" != linux-aarch64 ] || platform=linux-arm64
+  if [ -d /run/current-system ]; then platform=$platform-nix; fi
+  export WWW="$HOME/www"
+  site=$WWW/dl/v$V
+  mkdir -p "$site"
+  entry=mochi-$platform
+  echo "$V $B" >"$WWW/dl/current"
+  cp "$feed/asset" old
+  awk 'BEGIN {for(i=0;i<2000;i++)print "# existing client page",i}' >>old
+  cp old "$site/$entry"
+  sed 's/page 127$/page one-two-seven/' old >new
+  sh "$root/tools/site/mochid/publish-clients.sh" --add "$platform" "$V" <new
+  read -r target full prior delta <"$site/$entry.m1"
+  test "$prior" = "$(sha old)"
+  test "$target" = "$(sha new)"
+  rm "$site/packs/$entry/$full.gz"
+  "$HOME/client" upgrade --remote "file://$WWW" --output "$PWD/old"
+  cmp old new
+fi
 echo "automatic client updates passed"

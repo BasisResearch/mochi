@@ -83,16 +83,26 @@ target mochiUpload pkg : System.FilePath := do
     (weakArgs := #["-I", (← getLeanIncludeDir).toString])
     (traceArgs := #["-O2", "-fPIC", "-Wall"])
 
+/-- Lean's Darwin sysroot omits zlib. Ask the active SDK for just its
+link stub, leaving the remaining Lean library search order unchanged. -/
+target macZlib _pkg : System.FilePath := do
+  let r ← IO.Process.output {cmd := "xcrun", args := #["--sdk", "macosx", "--show-sdk-path"]}
+  unless r.exitCode == 0 do error s!"cannot locate macOS SDK: {r.stderr}"
+  inputTextFile (System.FilePath.mk r.stdout.trimAscii.toString / "usr/lib/libz.tbd")
+
+def uploadObjects : TargetArray System.FilePath :=
+  if System.Platform.isOSX then #[mochiUpload, macZlib] else #[mochiUpload]
+
 lean_exe mochi where
   root := `Main
-  moreLinkObjs := #[mochiFs, mochiMmap, mochiDispatch, mochiUpload]
-  moreLinkArgs := #["-lz"]
+  moreLinkObjs := (#[mochiFs, mochiMmap, mochiDispatch] : TargetArray System.FilePath) ++ uploadObjects
+  moreLinkArgs := if System.Platform.isOSX then #[] else #["-lz"]
 
 /-- The server (C18): one HTTP request per process, behind Caddy. -/
 lean_exe mochid where
   root := `Mochid
-  moreLinkObjs := #[mochiFs, mochiMmap, mochidFork, mochiUpload]
-  moreLinkArgs := #["-lz"]
+  moreLinkObjs := (#[mochiFs, mochiMmap, mochidFork] : TargetArray System.FilePath) ++ uploadObjects
+  moreLinkArgs := if System.Platform.isOSX then #[] else #["-lz"]
 
 lean_exe readcheck where
   root := `ReadCheck

@@ -14,8 +14,7 @@ cd ws/<you>/spec && lake build
 ```
 
 Installed clients check the canonical release before each command in any
-workspace. A verified newer build runs that command once. Pin a diagnostic
-run with `MOCHI_AUTO_UPGRADE=0`. Landing needs the token in `~/.config/mochi/token`. `mochi` is
+workspace. A verified newer build runs that command once. Landing needs the token in `~/.config/mochi/token`. `mochi` is
 `~/Documents/code/mochi/spec/.lake/build/bin/mochi` until it is on your PATH.
 
 ## Land

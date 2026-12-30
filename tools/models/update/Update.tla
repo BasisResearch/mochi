@@ -1,60 +1,59 @@
----------------------------- MODULE Update ----------------------------
+----------------------------- MODULE Update -----------------------------
 EXTENDS Naturals
-CONSTANTS Clients, Last, Recheck
-VARIABLES installed, peak, phase, offered, verified, owner, runs, image
-vars == <<installed, peak, phase, offered, verified, owner, runs, image>>
+CONSTANTS Clients, Limit, Guard, Deadline
+VARIABLES phase, owner, observed, live, cache, fetched, age, image, peak
+vars == <<phase,owner,observed,live,cache,fetched,age,image,peak>>
 Init ==
-  /\ installed = 1 /\ peak = 1 /\ owner = 0
-  /\ phase = [c \in Clients |-> "check"]
-  /\ offered = [c \in Clients |-> 0]
-  /\ verified = {} /\ runs = [c \in Clients |-> 0]
-  /\ image = [c \in Clients |-> 0]
-Move(c, p) == phase' = [phase EXCEPT ![c] = p]
+  /\ phase = [c \in Clients |-> "check"] /\ owner = 0
+  /\ observed = [c \in Clients |-> 0]
+  /\ live = 1 /\ peak = 1 /\ cache = {} /\ fetched = [b \in 1..3 |-> 0]
+  /\ age = 0 /\ image = [c \in Clients |-> 0]
+Protocol(b) == IF b = 3 THEN 2 ELSE 1
+Active(c) == phase[c] \notin {"ran","failed"}
+Move(c,p) == phase' = [phase EXCEPT ![c] = p]
 Check(c) ==
-  /\ phase[c] = "check" /\ \E b \in 1..Last :
-        /\ offered' = [offered EXCEPT ![c] = b]
-        /\ Move(c, IF b > 1 THEN "download" ELSE "ready")
-  /\ UNCHANGED <<installed, peak, verified, owner, runs, image>>
-Download(c) ==
-  /\ phase[c] = "download" /\ Move(c, "verify")
-  /\ UNCHANGED <<installed, peak, offered, verified, owner, runs, image>>
-Verify(c) ==
-  /\ phase[c] = "verify" /\ Move(c, "wait")
-  /\ verified' = verified \cup {c}
-  /\ UNCHANGED <<installed, peak, offered, owner, runs, image>>
-Acquire(c) ==
-  /\ phase[c] = "wait" /\ owner = 0
-  /\ owner' = c /\ Move(c, "locked")
-  /\ UNCHANGED <<installed, peak, offered, verified, runs, image>>
+  /\ phase[c] = "check"
+  /\ \E b \in 1..3 : observed' = [observed EXCEPT ![c] = b]
+  /\ Move(c,"wait")
+  /\ UNCHANGED <<owner,live,cache,fetched,image,peak>>
+Lock(c) ==
+  /\ phase[c] = "wait" /\ owner = 0 /\ owner' = c
+  /\ Move(c,IF observed[c] <= live THEN "ready"
+            ELSE IF observed[c] \in cache THEN "install" ELSE "download")
+  /\ UNCHANGED <<observed,live,cache,fetched,image,peak>>
+Verified(c) ==
+  /\ phase[c] = "download" /\ Move(c,"install")
+  /\ cache' = cache \cup {observed[c]}
+  /\ fetched' = [fetched EXCEPT ![observed[c]] = @ + 1]
+  /\ UNCHANGED <<observed,live,image,owner,peak>>
 Publish(c) ==
-  /\ phase[c] = "locked" /\ owner = c
-  /\ installed' = IF Recheck /\ installed >= offered[c] THEN installed ELSE offered[c]
-  /\ peak' = IF installed' > peak THEN installed' ELSE peak
-  /\ owner' = 0 /\ Move(c,"ready")
-  /\ UNCHANGED <<offered, verified, runs, image>>
-\* Offline, interrupted download, bad verification, or death before rename.
-Abort(c) ==
-  /\ phase[c] \in {"check","download","verify","wait","locked"}
-  /\ Move(c,"fallback") /\ owner' = IF owner = c THEN 0 ELSE owner
-  /\ UNCHANGED <<installed, peak, offered, verified, runs, image>>
-Dispatch(c) ==
-  /\ phase[c] \in {"ready","fallback"} /\ Move(c,"running")
-  /\ runs' = [runs EXCEPT ![c] = @ + 1]
-  /\ image' = [image EXCEPT ![c] = IF phase[c] = "fallback" THEN 1 ELSE installed]
-  /\ UNCHANGED <<installed, peak, offered, verified, owner>>
-Finish(c) ==
-  /\ phase[c] = "running" /\ Move(c,"done")
-  /\ UNCHANGED <<installed, peak, offered, verified, owner, runs, image>>
-Step(c) == Check(c) \/ Download(c) \/ Verify(c) \/ Acquire(c) \/ Publish(c)
-           \/ Abort(c) \/ Dispatch(c) \/ Finish(c)
-Done == \A c \in Clients : phase[c] = "done"
-Next == (\E c \in Clients : Step(c)) \/ (Done /\ UNCHANGED vars)
-Spec == Init /\ [][Next]_vars /\ \A c \in Clients : WF_vars(Step(c))
-Complete == {installed} \subseteq ({1} \cup {offered[c] : c \in verified})
-NoRollback == installed = peak
-Once == \A c \in Clients : runs[c] = IF phase[c] \in {"running","done"} THEN 1 ELSE 0
-Current == \A c \in Clients : phase[c] = "ready" => installed >= offered[c]
-Exclusive == \A c \in Clients : (phase[c] = "locked") <=> (owner = c)
-Stable == \A c \in Clients : \A b \in 1..Last : [](image[c] = b => [](image[c] = b))
+  /\ phase[c] = "install" /\ observed[c] \in cache
+  /\ live' = observed[c] /\ peak' = IF peak < live' THEN live' ELSE peak
+  /\ Move(c,"ready") /\ UNCHANGED <<observed,cache,fetched,image,owner>>
+Finish(c,success) ==
+  /\ Active(c)
+  /\ LET run == IF Guard THEN observed[c] # 0 /\ Protocol(live) >= Protocol(observed[c])
+                  ELSE TRUE
+     IN /\ Move(c, IF run THEN "ran" ELSE "failed")
+        /\ image' = [image EXCEPT ![c] = IF run THEN live ELSE 0]
+  /\ owner' = IF owner = c THEN 0 ELSE owner
+  /\ success => phase[c] = "ready"
+  /\ UNCHANGED <<observed,live,cache,fetched,peak>>
+Step(c) == Check(c) \/ Lock(c) \/ Verified(c) \/ Publish(c) \/ Finish(c,TRUE) \/ Finish(c,FALSE)
+Done == \A c \in Clients : ~Active(c)
+Tick ==
+  /\ ~Done /\ age' = age + 1
+  /\ phase' = [c \in Clients |-> IF Deadline /\ age' >= Limit /\ Active(c) THEN "failed" ELSE phase[c]]
+  /\ owner' = IF Deadline /\ age' >= Limit THEN 0 ELSE owner
+  /\ UNCHANGED <<observed,live,cache,fetched,image,peak>>
+Next == ((\E c \in Clients : Step(c)) /\ UNCHANGED age) \/ Tick \/ (Done /\ UNCHANGED vars)
+Spec == Init /\ [][Next]_vars /\ WF_vars(Tick)
+NoRollback == live = peak
+VerifiedOnly == live = 1 \/ live \in cache
+Shared == \A b \in 1..3 : fetched[b] <= 1
+ProtocolFloor == \A c \in Clients : phase[c] = "ran" =>
+  observed[c] # 0 /\ Protocol(image[c]) >= Protocol(observed[c])
+Bounded == age < Limit \/ (age = Limit /\ Done)
+Exclusive == \A c \in Clients : phase[c] \in {"download","install","ready"} <=> owner = c
 Progress == <>Done
-=======================================================================
+=========================================================================

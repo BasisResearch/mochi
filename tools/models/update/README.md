@@ -1,34 +1,48 @@
-# Installed client publication
+# Bounded release checks
 
-One installation, two commands, and three build numbers. Each command may
-see a different release. An interrupted check, download, verification or
-lock holder can abandon the attempt. Private staging never changes the
-installed image. Publication takes the install lock, compares with the live
-build and renames once. The process dispatches only after that decision.
-An existing process keeps its mapped image.
+Two invocations observe builds 1 through 3. Build 3 requires protocol 2.
+The model treats acquisition, verification, publication and dispatch as
+separate steps. The lock owner can disappear at any point. An interrupted
+download leaves no verified object. The next owner may retry. A successful
+transfer supplies both callers.
 
-Run in this directory with a user-local JRE and TLC jar.
+Run from this directory with a user-local JRE and TLC jar.
 
 ```sh
-java -cp "$TLA2TOOLS" tlc2.TLC -workers 1 -config Update.cfg Update.tla
-sed 's/Recheck = TRUE/Recheck = FALSE/' Update.cfg > /tmp/Unchecked.cfg
-java -cp "$TLA2TOOLS" tlc2.TLC -workers 1 -config /tmp/Unchecked.cfg Update.tla
+java -cp "$TLA2TOOLS" tlc2.TLC -workers 2 -config Update.cfg Update.tla
+for check in Guard Deadline; do
+  sed "s/$check = TRUE/$check = FALSE/" Update.cfg >"/tmp/$check.cfg"
+  java -cp "$TLA2TOOLS" tlc2.TLC -workers 2 -config "/tmp/$check.cfg" Update.tla
+done
 ```
 
-TLC explored 1,121 distinct states (2,465 generated, depth 15). It found
-no deadlock or violation of verified visibility, monotonicity, exclusion,
-single dispatch, freshness after a successful check, stable running images
-or progress under weak fairness. Omitting the locked comparison permits
-builds 1, 3, 2. Failed checks may keep the original process or observe
-another winner. The model assumes eventual completion or failure of each
-I/O step, an OS-released lock on death and atomic rename. It does not model
-power-loss durability, compromised releases or termination of a user command.
+TLC explored 992 distinct states (2,907 generated, depth 13). It found no
+deadlock or violation of exclusive ownership, verified publication, one
+verified transfer per build, monotonic installation, dispatch floor or
+deadline. Disabling Guard violates ProtocolFloor. Disabling Deadline
+violates Bounded. Time can advance with a permanently blocked worker.
+Progress needs only weak fairness of the clock.
 
 Use the [scratch Veil dependency](../conflicts/README.md) with
 `lake build Mochi.Shell.Upgrade` in spec. Run its final Lean command with
 `tools/models/update/Update.lean` in place of the conflict model.
-`Update.noRollback` uses the actual `canPublish` guard for arbitrary builds.
-It proves monotone installation and characterizes exactly which offers
-change it. The shell supplies verification via `acceptBuild` and serializes
-that comparison with rename. `tools/fuzz/regress/client_update.sh` exercises
-the boundary using the linked client and a fixture transport.
+`Update.noRollback` and `Update.boundedDispatch` use the executable
+`canPublish` and `mayDispatch` guards for arbitrary natural numbers.
+The waiting invariant is strict. Each clock tick consumes one unit of
+budget and the last tick stops the worker even without a reply. A running
+command has a known protocol floor and a compatible image.
+
+The floor is the published protocol observed for this invocation. An
+independent server can advance after observation. Wire requests still
+undergo protocol checking. The model assumes a trusted release origin,
+monotone protocol publication, flock exclusion, atomic rename and OS
+release on death. A cache entry models the same verified generation and
+basis across participants. Corruption or eviction can require a refetch.
+The real watchdog uses CLOCK_MONOTONIC and polls every 10 ms. Scheduling,
+local OS calls and error reporting can add latency. This proves a bound
+on update waiting, not a real-time guarantee on a suspended machine or
+a bound on the requested command.
+
+The launcher regression uses a five-second budget and a blocked transfer,
+unavailable or incompatible releases, bad hashes, three concurrent commands
+across both managed slots and a real multi-page update on Linux.

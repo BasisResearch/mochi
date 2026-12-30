@@ -194,25 +194,31 @@ At startup, `~/.local/bin/mochi` and `~/mochi-host/bin/mochi` check
 dispatching a mirror read. The release origin is fixed even inside another
 clone. No timer, agent setting or workspace refresh is needed.
 
-When the build advances without a protocol downgrade, the client stages
-the platform executable beside the installation. It checks the published
-SHA-256 before execution, then probes protocol and build. Under an exclusive
-lock it rereads the installed build and renames only a newer candidate.
-The original process execs the winner with the same arguments, working
-directory and streams. A command already running keeps its original image.
-See [the model](../tools/models/update/README.md).
+The update takes a per-user lock under `~/.cache/mochi/updates` before
+fetching a payload. Waiters reread the installed build. Both slots can
+reuse the last verified executable. The client checks the compressed
+pack's SHA-256, reconstructs the candidate, checks its SHA-256 and probes
+its protocol and build before renaming it into place. Running commands
+keep their original image.
 
-An offline check, incomplete download, missing platform release or failed
-verification leaves the installed client available. The next command checks
-again. A verified binary with an incompatible loader can use the checked
-source build. NixOS prefers the original store-linked executable. Ordinary
-Linux gets the portable loader. macOS uses the matching Darwin binary once
-the release builder adds it.
+One M1 index gives four fields separated by spaces. They name the target
+digest, full pack digest, previous executable digest and incremental pack
+digest. A dash marks each missing prior field. The previous digest must
+match the installed bytes to select the incremental pack. Both pack types
+use the same decoder. Each gzip stream contains pages of up to 16 KiB,
+each prefixed by a four-byte little-endian basis offset. Add the bytes
+modulo 256 to the corresponding basis bytes. Offset 0xffffffff denotes
+zeroes. Only the final page can be short.
 
-`version`, `--version`, explicit `upgrade`, custom install paths (including
-Lake build trees) and `MOCHI_AUTO_UPGRADE=0` skip preflight. A home directory
-alias works. Links below it cannot redirect publication. Rollout must seed
-old installations lacking automatic checks once.
+The launcher gives the worker 60 seconds including lock contention and
+probes. It reports a failed check on stderr. A verified compatible installed
+client may continue after an update failure. An unknown server protocol,
+older installed protocol or expired deadline stops dispatch.
+See [the model and timing assumptions](../tools/models/update/README.md).
+Version probes, the upgrade operation itself and custom paths (including
+Lake builds) are outside normal dispatch. There is no environment opt-out.
+NixOS selects the store-linked client. Linux elsewhere uses the portable
+loader. macOS uses the matching Darwin artifact.
 
 A deploy publishes the clients of the protocol it deploys, beside the forge:
 
@@ -222,6 +228,8 @@ A deploy publishes the clients of the protocol it deploys, beside the forge:
 | `version` | The deployed protocol version |
 | `vN/mochi-linux-x86_64-nix` | NixOS build with the original loader |
 | `vN/mochi-linux-x86_64`, `vN/mochi-darwin-arm64` | Client binaries of protocol `N` |
+| `vN/mochi-PLATFORM.m1` | Content hashes for the platform |
+| `vN/packs/mochi-PLATFORM/HASH.gz` | Immutable compressed M1 pack |
 | `vN/*.sha256` | Their SHA-256 (`sha256sum` format) |
 | `vN/src.tar.gz` (+ `.sha256`) | The source they were built from |
 | `vN/head` | The build: the change the clients were built from (`mochi version --build`) |

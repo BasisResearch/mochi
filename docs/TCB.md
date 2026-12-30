@@ -1046,12 +1046,12 @@ bytes are the published bytes and say the remote's protocol). Trusted:
 
 | Function | What it does | Logic of its own |
 |---|---|---|
-| `preflight`, `checkRelease` | Before mirror or CLI dispatch, run a separate worker with clean environment and null streams for the two managed slots. Re-exec the installed path on inode change with a per-process recursion guard. | Path identity, OS execution and preservation of the original invocation |
-| `release`, `fetch`, `download` | Automatic checks use the canonical HTTPS origin, no redirects or curl configuration. Read the atomic protocol/build pointer and fetch the platform hash and bytes. Explicit upgrades also support legacy servers. | Trust the release host, local TLS roots and toolchain. A digest from that host detects corruption and mixed generations. |
+| `preflight`, `checkRelease`, `authorize` | Run a clean worker in a separate process group before dispatch. Bound its wait with a monotonic watchdog. Require a compatible image and re-exec once. | OS scheduling, time, process groups, path identity, stable protocol floor from the observed pointer |
+| `release`, `fetch`, `download`, `unpack` | Fetch the pointer, platform index and a digest-named gzip pack. Verify the compressed digest before decompression and the reconstructed digest before execution. | Canonical TLS origin, SHA-256 tools, local gzip and file I/O. The encoder's page matching only affects compression. |
 | `checkedVersionOf` | Probe a hash-checked candidate for protocol and build | OS process status and execution errors |
 | `fromSource` | With no runnable published client (or `--from-source`): fetches and hash-checks `vN/src.tar.gz`, unpacks it with `tar`, optionally uses `MOCHI_LAKE_SEED`, otherwise gets the shared cache through Mochi; builds with `nice lake build mochi`, `LEAN_NUM_THREADS=6`; the candidate's hash is its own | that the published source builds a client of its protocol (still checked by `acceptBuild`) |
-| `staging`, `publish` | Private directory on the destination filesystem. Lock, probe the installed executable again, then rename if `canPublish` accepts. | Local flock exclusion, atomic rename, trusted installation directory and OS executable lifetime. See `tools/models/update`. |
-| `upgrade` | The steps above in order. Checks the published hash before executing; a process/loader failure of an intact downloaded binary falls back to hash-checked published source. Hash and protocol/build mismatches remain refusals with distinct diagnostics. The final native/downloaded candidate must satisfy the unchanged `acceptBuild`; the temporary directory is removed | process failure chooses the native-source transport; no acceptance bypass |
+| `staging`, `install`, `installLocked` | Lock both slots before a payload transfer, reread the installed build, verify the cached or fresh bytes, stage beside the destination and rename only an accepted candidate. | Per-user flock, atomic rename, trusted installation directory |
+| `upgrade` | Legacy transport and source builds remain available to explicit callers. Automatic updates use only the indexed pack and report errors. | See `tools/models/update` for the checked protocol and assumptions. |
 
 The human bootstrap `install-client.sh`, published as `dl/install.sh`, discovers
 the platform and deployed version, checks the download with `sha256sum` or

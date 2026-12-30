@@ -1885,8 +1885,6 @@ def localLog (n : Nat) (json : Bool) (mapFlags : List String) : IO UInt32 := do
     (fun ob lb => (none, render (Mochi.Impl.Fast.loadCA ck lb (some ob)), []))
     (fun co cl => (none, render (Mochi.Impl.Fast.loadCB ck cl (some co)), []))
 
-@[extern "mochi_managed_client"] private opaque managedClient : BaseIO UInt8
-
 /-- A reply saying this client is older than the remote (`Remote.upgradeNeeded`):
 print the remote's words and the exact command to upgrade. With
 `MOCHI_AUTO_UPGRADE=1` (agent launchers set it), upgrade (`mochi upgrade`) and
@@ -1905,7 +1903,7 @@ def refusedOld (url : String) (b : ByteArray) : IO (Option UInt32) := do
   let auto := (← IO.getEnv "MOCHI_AUTO_UPGRADE") == some "1"
   -- An installed client already checked the canonical release before dispatch.
   -- A workspace server can refuse it, but cannot choose an executable for it.
-  if (← managedClient) != 0 || !auto || (← IO.getEnv "MOCHI_UPGRADED").isSome then
+  if (← Mochi.Shell.Upgrade.managedClient) != 0 || !auto || (← IO.getEnv "MOCHI_UPGRADED").isSome then
     err.putStr (Mochi.Remote.upgradeHint url); return some 1
   err.putStr "mochi: MOCHI_AUTO_UPGRADE=1, so upgrading this client and running the command again\n"
   match ← Mochi.Shell.Upgrade.upgrade { url } with
@@ -4122,11 +4120,13 @@ private def reportTiming (args : List String) (elapsed : Nat) (code : UInt32) : 
 /-- The launcher waits for this worker before dispatch. No command arguments,
 workspace state, caller PATH, token, or file descriptors for stdio enter it. -/
 private def checkRelease : IO UInt32 := do
-  if (← managedClient) == 0 || (← IO.getEnv "MOCHI_RELEASE_WORKER") != some "1" then return 0
+  if (← Mochi.Shell.Upgrade.managedClient) == 0 || (← IO.getEnv "MOCHI_RELEASE_WORKER") != some "1" then return 1
   IO.Process.setCurrentDir "/"
   match ← Mochi.Shell.Upgrade.upgrade {url := Mochi.Shell.Upgrade.defaultUrl, automatic := true} with
   | .ok _ => return 0
-  | .error _ => return 1
+  | .error reason =>
+    IO.eprintln s!"mochi: release check failed: {reason}"
+    return 1
 
 def main (args : List String) : IO UInt32 := do
   if let "proposal" :: rest := args then
@@ -4137,7 +4137,7 @@ def main (args : List String) : IO UInt32 := do
       | _ => IO.eprintln "usage: mochi proposal show ID | proposal file ID PATH"; return 1
     catch e => IO.eprintln e.toString; return 1
   if args == ["--check-release"] then
-    try return ← checkRelease catch _ => return 1
+    try return ← checkRelease catch e => IO.eprintln s!"mochi: release check failed: {e}"; return 1
   if let some ws := Mochi.Shell.Help.asked args then return ← Mochi.Shell.Help.answer ws
   -- A filter over one reply on stdin, before telemetry and store locking.
   if let "next" :: rest := args then return ← Mochi.Shell.NextAction.main rest

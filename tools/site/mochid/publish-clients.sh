@@ -16,7 +16,48 @@
 # written beside its name and renamed, so a client never fetches half of one.
 set -e
 WWW=${WWW:-/var/www/mochi}
+# Content-addressed M1 packs. A full pack uses the same format with zero
+# basis. Retain only this and the immediately preceding generation per slot.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cc -O2 "$(dirname "$0")/client-pack.c" -o "$tmp/pack"
+digest() { sha256sum "$1" | cut -d' ' -f1; }
+pack() {
+  "$tmp/pack" "$@" > "$tmp/data" || return 1
+  gzip -nc6 "$tmp/data" > "$tmp/data.gz" || return 1
+  id=$(digest "$tmp/data.gz") || return 1
+  cp "$tmp/data.gz" "$objects/$id.tmp" || return 1
+  chmod 644 "$objects/$id.tmp" || return 1
+  mv -f "$objects/$id.tmp" "$objects/$id.gz" || return 1
+  echo "$id"
+}
+pack_client() {
+  objects="$D/packs/$2"
+  install -d -m755 "$objects"
+  prior="$D/$2"
+  [ -f "$prior" ] || prior="$D/.$2.previous"
+  target=$(digest "$1")
+  full=$(pack "$1")
+  old=-; delta=-
+  if [ -s "$prior" ]; then
+    old=$(digest "$prior")
+    delta=$(pack "$1" "$prior")
+  fi
+  index="$D/$2.m1"
+  # A reader of the previous index may still be fetching its pack.
+  for f in "$objects"/*.gz; do
+    [ -f "$f" ] || continue
+    name=${f##*/}; id=${name%.gz}
+    case "$id" in "$full"|"$delta") continue ;; esac
+    if ! grep -Fq "$id" "$index" 2>/dev/null; then rm -f "$f"; fi
+  done
+  echo "$target $full $old $delta" >"$index.tmp"
+  chmod 644 "$index.tmp"
+  mv -f "$index.tmp" "$index"
+  rm -f "$D/.$2.previous"
+}
 put() { # put FILE NAME: FILE as $D/NAME with its .sha256, both by rename
+  case "$2" in mochi-*) pack_client "$1" "$2" ;; esac
   chmod 644 "$1"; [ "${2#mochi-}" = "$2" ] || chmod 755 "$1"
   (cd "$(dirname "$1")" && sha256sum "$(basename "$1")" | sed "s/ .*/  $2/") > "$D/$2.sha256.tmp"
   mv -f "$1" "$D/$2"; chmod 644 "$D/$2.sha256.tmp"; mv -f "$D/$2.sha256.tmp" "$D/$2.sha256"
@@ -103,9 +144,10 @@ put "$D/src.tar.gz.tmp" src.tar.gz
 # older binary) until deploy.sh adds that platform's client again
 dropped=
 for f in "$D"/mochi-*; do
-  case "$f" in *.sha256|*.tmp|"$D/mochi-linux-$arch"|"$nix") continue;; esac
+  case "$f" in *.sha256|*.m1|*.tmp|"$D/mochi-linux-$arch"|"$nix") continue;; esac
   [ -f "$f" ] || continue
-  rm -f "$f.sha256" "$f"
+  rm -f "$f.sha256" "$f.m1"
+  mv -f "$f" "$D/.${f##*/}.previous"
   dropped="$dropped $(basename "$f" | sed 's/^mochi-//')"
   echo "publish-clients: dropped $(basename "$f") (an older build; deploy.sh adds it again)"
 done
