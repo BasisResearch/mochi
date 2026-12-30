@@ -212,6 +212,48 @@ def lake_args(root):
     return ['--packages=.lake/mochi-packages.json']
 
 
+@lru_cache(maxsize=1)
+def session_source():
+    # SourceFileLoader and zipimporter both read trusted resources from
+    # the same location as this driver, including the Dango zipapp.
+    return __loader__.get_data(str(Path(__file__).with_name('Session.lean')))
+
+
+def session_command(root, options):
+    """Start once per worker snapshot, after staging its package configs."""
+    env = lake_env(root)
+    shim = root/env['LEAN_SYSROOT']
+    # The pinned Lake launcher on Nix supplies the matching C compiler.
+    # Preserve the same choice for the session's native targets.
+    cc = shim/'bin/cc'
+    if cc.is_symlink():
+        env.setdefault('LEAN_CC', str(cc.readlink()))
+    script = shim/'Session.lean'
+    script.write_bytes(session_source())
+    flags = []
+    args = iter(options)
+    for arg in args:
+        if arg in ('-v', '--verbose', '-q', '--quiet'):
+            continue
+        require(arg.startswith('-K'))
+        setting = next(args, '') if arg == '-K' else arg[2:]
+        name, _, value = setting.partition('=')
+        require(name and not name.startswith('-'))
+        flags.append([name, value])
+    packages = lake_args(root)
+    overrides = packages[0].partition('=')[2] if packages else None
+    # Build one native entry point with the pinned compiler. Like LakeMain,
+    # this initializes Lake's builtin extensions before elaborating the DSL.
+    prefix = (shim/'lib').readlink().parent
+    source, exe = shim/'Session.c', shim/'session'
+    subprocess.run([prefix/'bin/lean', '-c', source, script], cwd=root, check=True, timeout=120)
+    subprocess.run([prefix/'bin/leanc', '-o', exe, source, '-leanshared',
+                    '-lLake_shared', '-lleanshared', '-Xlinker', '-rpath',
+                    '-Xlinker', prefix/'lib/lean'], cwd=root, check=True, timeout=120)
+    env['LAKE_HOME'] = str(prefix)
+    return [str(exe), canonical([flags, overrides]).decode()], env
+
+
 def inputs(root):
     return identity({name: sha((root/name).read_bytes()) for name in layout(root).config_files()})
 

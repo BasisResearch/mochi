@@ -3,6 +3,112 @@
 A owns this file and the driver, store and benchmark. B supplies worker,
 transfer and scheduler measurements in BUILD-PERF-B.md.
 
+## Persistent worker session contract
+
+A supplies driver.session_command(root, options) returning (argv, env).
+B starts that command with cwd=root and pipes stdin and stdout. Ship
+Session.lean beside driver.py. One process and one private tree belong
+to one immutable build snapshot on one worker. Reuse a loaded workspace
+across all its requests. Do not replace a module, source or import while
+the session is alive. A different toolchain, configuration, source map
+or dependency digest needs a new session. B owns staging and lifetime.
+
+The protocol is newline-delimited UTF-8. Send JSON [id, targets] with a
+unique unsigned integer id and a nonempty list of Lake target strings.
+A ready line is `MOCHI_LAKE ready`. Completion lines are
+`MOCHI_LAKE ok ID` or `MOCHI_LAKE failed ID`. Other output is diagnostic.
+Completions may be out of order. Drain diagnostics while sending work.
+Send EOF to close. Treat process loss as loss of every outstanding private
+attempt. Reject duplicate or unknown ids. Only acknowledge a build after
+Lake completes the facet, including the trace. The coordinator still checks
+the complete result and owns publication. Do not run Lake per module.
+
+### Handoff to B
+
+The Dango zipapp includes the driver resource. Call session_command
+once for the worker generation. It prepares a native entry point using
+the pinned lean and leanc, so include that preparation in startup time.
+Keep stderr draining. Each worker sets LEAN_NUM_THREADS according to
+its slots. Each Lean compiler still receives -j1. One Lake Workspace
+and one runFetchM retain the loaded configuration and Lake job table.
+Only one reader mutates the table. Completion tasks serialize replies.
+A failed request reports failure before EOF. Close and discard a failed
+generation. The coordinator can publish only a checked, current attempt.
+
+Materialize the pinned package configs before launch. Install missing
+imports and their sources before submitting each new target. Reuse
+existing files only for matching keys and digests. Synchronize that
+installation with other requests. Do not replay worker config files into
+a running session. On full cache hits there is no session startup.
+
+### Model checked before implementation
+
+Session.tla explores two workers, two independent modules, their join,
+at most one worker loss and late replies. With weak fairness TLC generated
+15,821 states, 6,461 distinct, to depth 28. It found no deadlock,
+incomplete reply, missing import, stale publication, lost update or
+starvation. Every run closed. Allowing reply at compiler return before
+the trace violated Complete at depth four. This is a finite check.
+The Veil transition system in tools/build/proof/Session.lean refines
+Mochi.BuildCache.Sound.Reach. Its keySound theorem gives equality to
+building the key under the same producer and digest assumptions.
+The refinement assumes an immutable generation and checked publication.
+It does not verify the worker implementation.
+
+### Process boundary on the 15-module probe
+
+Vibux, change 2249 sources, Lean 4.34.1, one slot, B's 15 modules
+in dependency order. Each run began with no .lake. A wrapper timed the
+actual Lean subprocess on both runs. All 15 normalized bundles matched.
+The direct run retained compiled config across invocations. The session
+paid 2.183 s for preparation and 3.994 s to reach ready, once. The
+first direct invocation took 3.102 s to reach the compiler.
+The later median fell from 0.500 s to 0.038 s. The host was shared
+with a separate clean build. The comparison excludes transport and store.
+
+| Execution | Wall s | Sum before Lean s | Lean s | Sum after Lean s |
+| --- | ---: | ---: | ---: | ---: |
+| Lake per module | 21.178 | 10.098 | 9.570 | 1.457 |
+| One session | 16.416 | 0.560 | 9.411 | 0.100 |
+
+Wall includes setup and shutdown. The session columns exclude one-time
+setup. Version probes within the direct pre-compile time took 0.646 s.
+There were no probes in the session request intervals.
+
+On macOS the same source built TOML and Lean DSL packages on Lean
+4.29.1, 4.34.1 and 4.37.1. On vibux the sandbox zipapp built both
+formats on 4.34.1 and 4.37.1 using private Nix-compatible launchers.
+Each test requested leanArts and then a native object with stdin open.
+The native entry point initializes Lake as LakeMain does. Interpreting
+the script crashed during DSL initialization on 4.29.1.
+
+### Single-worker compiler comparison
+
+Vibux, six slots. Submit one target per module after its imports complete,
+prioritizing the longest remaining path. Keep at most six requests in flight.
+The session timer starts before session_command and ends at process exit.
+Each root starts without .lake. Compare every file returned by driver.output
+against the same sources built by one clean Lake invocation with the same
+path adapter, -j1 Lean compiler and LEAN_NUM_THREADS=6. Planning is measured
+separately. These tests stage all sources up front. They exclude transfer,
+store, scheduler and final coordinator replay.
+
+| Sources | Targets | Plan s | Session ready s | Session total s | Clean Lake s | Bundles differing |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mochi 2249, Lean 4.34.1 | 959 | 3.576 | 4.618 | 264.344 | 298.590 | 0 |
+| Kensa Core 658, Lean 4.34.0 | 71 | 0.464 | 3.507 | 109.386 | 97.301 | 0 |
+
+Mochi's median module latency was 0.882 s. A preliminary interpreted
+session took 356.458 s on a busier host and also matched all 959 bundles.
+One-minute load at completion was 11.53 for that run, 8.15 for the clean
+reference and 8.19 for the native session. Only the native entry point ships.
+Kensa Core took 12.4% longer in the session. Load at completion was 5.91
+for the session and 4.97 for the clean reference. Direct warm Lake took
+0.214 s. These single runs do not establish an end-to-end speedup.
+The other Kensa packages still need full worker runs. Keep activation
+blocked until B replaces per-action Lake startup and measures the complete
+path, including warm hits and two real workers.
+
 ## Joint interface
 
 Store.reserve(keys, owner) returns a map of pins acquired atomically by
