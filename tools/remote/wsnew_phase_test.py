@@ -533,7 +533,8 @@ def main():
             # move the head, so a delta has something in it
             (fx.ws("src") / "head.txt").write_text("moved by the gate\n")
             fx.land("src", "gate", "move the head")
-            fx.run("workspace", "new", "plain", "--base", "head")
+            # naming no real workspace asks for the whole tree; without it a neighbour is reused
+            fx.run("workspace", "new", "plain", "--base", "head", "--reuse", "absent")
             fx.run("workspace", "new", "reused", "--base", "head", "--reuse", "src")
             # a reuse with nothing to reuse from must fall back, not fail
             fx.run("workspace", "new", "nofrom", "--base", "head", "--reuse", "absent")

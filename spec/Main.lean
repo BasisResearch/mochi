@@ -2285,7 +2285,7 @@ one side's bytes at the file's own path and the sides under `.mochi/conflicts/`
 under that directory sends this back to the canonical GET, because a dictionary
 that says "unchanged" for a file whose base bytes it has wrong would make
 `workspace status` miss a real edit. -/
-def basisOfCheckout (ws : String) (msB : List Mochi.Remote.ActionB) :
+def checkoutWrites (ws : String) (msB : List Mochi.Remote.ActionB) :
     Option Mochi.Impl.Fast.WorkspaceB :=
   let dir := Mochi.Impl.Agent.wsDir ws
   let under := dir ++ "/"
@@ -2293,14 +2293,17 @@ def basisOfCheckout (ws : String) (msB : List Mochi.Remote.ActionB) :
   let depth := (dir.splitOn "/").length
   if msB.any (fun a => match a with | .write f _ => f.startsWith sides | _ => false) then none
   else
-    let fs := msB.filterMap fun a => match a with
+    some <| msB.filterMap fun a => match a with
       | .write f b =>
         if f.startsWith under then
           let parts := (f.splitOn "/").drop depth
           if parts.isEmpty || parts.contains ".mochi" then none else some (parts, b)
         else none
       | _ => none
-    if fs.isEmpty then none else some fs
+
+def basisOfCheckout (ws : String) (msB : List Mochi.Remote.ActionB) :
+    Option Mochi.Impl.Fast.WorkspaceB :=
+  (checkoutWrites ws msB).filter (!·.isEmpty)
 
 /-- Keep the manifest of this workspace's base (C31-R-wsnew-delta): the paths and
 text ids it holds, so a later checkout made from it can say what it already has
@@ -2382,22 +2385,72 @@ never leak into a fresh checkout. Returns the manifest to send, so the reply
 carries only the files whose text ids differ from it. Any mismatch -- no
 manifest, no dictionary, a manifest for another change, an existing directory
 -- returns `none` and leaves the ordinary whole-tree checkout. -/
-def reuseFrom (url old new : String) : IO (Option Mochi.Remote.StatusRefs.Held) := do
+def reuseFrom (url old new : String) :
+    IO (Option (Mochi.Remote.StatusRefs.Held × Mochi.Impl.Fast.WorkspaceB)) := do
   let some (rn, held) ← readRows old | return none
-  let some (bn, fs) ← readStatusBasis url old | return none
-  if rn != bn || fs.isEmpty || held.isEmpty then return none
+  -- Earlier clients saved only the files a compact checkout sent as its base, and a tree
+  -- laid down from that lacks the rest. The manifest names every file, so ask it.
+  -- A workspace that has moved since keeps the base it was made with, which is the manifest's.
+  let some fs := Mochi.Remote.WorkspaceDiff.heldBase rn (← readStatusRoot url old) (some (rn, held))
+    | return none
+  if fs.isEmpty then return none
   let dir := Mochi.Impl.Agent.wsDir new
   if ← pathExistsR dir then return none
   try
     for pb in fs do
       let f : System.FilePath := Mochi.Impl.Agent.underDir dir pb.1
       if let some d := f.parent then IO.FS.createDirAll d
-      IO.FS.writeBinFile f pb.2
-    return some held
+      -- through the machine cache, as a delivered file is, so workspaces share their disk
+      Mochi.Shell.Cas.materialize f pb.2
+    return some (held, fs)
   catch _ =>
     -- a half-written tree is worse than none: take it back and use the whole checkout
     try IO.FS.removeDirAll dir catch _ => pure ()
     return none
+
+/-- Make a checkout of main's head from a workspace beside it: of those that keep a manifest
+from the same server, the one whose manifest is newest, or the next if its base no longer
+matches. The manifest is sent with the request, so one over 1 MiB is not worth sending. A
+poor choice only means a longer reply. -/
+def reuseSibling (url new : String) :
+    IO (Option (Mochi.Remote.StatusRefs.Held × Mochi.Impl.Fast.WorkspaceB)) := do
+  let some root := (Mochi.Impl.Agent.wsDir new : System.FilePath).parent | return none
+  let mut found : Array (Nat × String) := #[]
+  try
+    for e in ← root.readDir do
+      let d := e.path / mochiDir
+      let n ← try
+          if e.fileName == new || (← (d / "rows").metadata).byteSize > 1048576 then pure none
+          else if (← IO.FS.readFile (d / "remote")).trimAscii.toString != url then pure none
+          else pure ((← readRows e.fileName).map (·.1))
+        catch _ => pure none
+      if let some n := n then found := found.push (n, e.fileName)
+  catch _ => pure ()
+  for (_, old) in (found.qsort fun a b => a.1 > b.1).toList.take 3 do
+    if let some r ← reuseFrom url old new then return some r
+  return none
+
+/-- Take away the staged files a reply cannot be written over: a file where it has a
+directory, and a directory where it has a file. -/
+def clearStaged (ws : String) (old delta : Mochi.Impl.Fast.WorkspaceB) : IO Unit := do
+  let dir := Mochi.Impl.Agent.wsDir ws
+  let files : Std.HashSet (List String) := old.foldl (fun s f => s.insert f.1) {}
+  let above (p : List String) := (List.range p.length).drop 1 |>.map p.take
+  let dirs : Std.HashSet (List String) := old.foldl (fun s f => (above f.1).foldl (·.insert ·) s) {}
+  for (p, _) in delta do
+    for q in above p do
+      if files.contains q then
+        try IO.FS.removeFile (Mochi.Impl.Agent.underDir dir q) catch _ => pure ()
+    if dirs.contains p then
+      try IO.FS.removeDirAll (Mochi.Impl.Agent.underDir dir p) catch _ => pure ()
+
+/-- Take away the staged files the new base does not have. A whole-tree reply names no
+deletions, so the base decides and not the reply. -/
+def dropStaged (ws : String) (old : Mochi.Impl.Fast.WorkspaceB) (base : List (List String)) : IO Unit := do
+  let keep : Std.HashSet (List String) := base.foldl (·.insert ·) {}
+  for (p, _) in old do
+    unless keep.contains p do
+      try IO.FS.removeFile (Mochi.Impl.Agent.underDir (Mochi.Impl.Agent.wsDir ws) p) catch _ => pure ()
 
 /-- Write a dictionary the checkout already delivered, under the base the
 workspace records: the same file and the same encoding `primeStatusBasis`
@@ -2687,6 +2740,7 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
   -- from our own staged files.
   let reuseHeld ← match cmd, reuseWs with
     | .wsNew nm _ _, some old => reuseFrom url old nm
+    | .wsNew nm none _, none => reuseSibling url nm
     | _, _ => pure none
   let unstage : IO Unit := do
     if let (some _, .wsNew nm _ _) := (reuseHeld, cmd) then
@@ -2718,16 +2772,24 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
         (if qs.isEmpty then "" else "?" ++ "&".intercalate qs)
       let body := Mochi.Remote.encodeAgentB cmd inp
       match reuseHeld with
-      | some held =>
+      | some (held, _) =>
         -- C31-R-wsnew-delta: the same request with the manifest of what this
         -- client already holds beside it. The daemon plans, reserves and audits
         -- the inner request exactly as `/api/v1` does and subtracts the files
         -- whose text ids match, so the query (adoption, automation, the lease,
         -- the checked-head witness) travels with it unchanged.
         let site := if url.endsWith "/" then (url.dropEnd 1).toString else url
-        httpPost (site ++ "/api/cli/checkout" ++ (if qs.isEmpty then "" else "?" ++ "&".intercalate qs))
+        let r ← httpPost (site ++ "/api/cli/checkout" ++ (if qs.isEmpty then "" else "?" ++ "&".intercalate qs))
           (Mochi.Remote.StatusRefs.encode Mochi.Remote.StatusRefs.checkoutB (held, body))
           (← statusLimit deadline)
+        match r with
+        -- a server without this route did nothing, so the ordinary request is the first one
+        | .error e =>
+          if (e.splitOn "404").length > 1 then
+            httpPost endpoint body (← statusLimit deadline)
+          else
+            pure r
+        | .ok _ => pure r
       | none =>
         let supported := ((← projectIdSeen.get).lookup url).any Prod.snd
         let wire ← if supported then
@@ -2754,6 +2816,13 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
     if short then
       let acts := ConflictView.present true (msB.map Mochi.Remote.ActionB.toAction)
       return codeOf acts (← performAll acts)
+    -- Over staged files the reply's own deletions are left out: one may name a path that is
+    -- now a directory. `dropStaged` makes them below, from the new base.
+    let msB ← match reuseHeld, cmd with
+      | some (_, old), .wsNew ws .. => do
+        clearStaged ws old ((checkoutWrites ws msB).getD [])
+        pure (msB.filter fun a => match a with | .rmtree _ => false | _ => true)
+      | _, _ => pure msB
     let ok ← Telemetry.timed "apply" (performAllB msB)
     let codeA : UInt32 := match Mochi.Remote.exitOfB msB with
       | some n => n.toUInt32
@@ -2763,14 +2832,53 @@ def remoteAgent (url : String) (cmd : Mochi.Impl.Agent.ACmd) (showAll : Bool := 
       -- speculative transfer. Status still has its usual uncached path.
       noteFromHead cmd
       if let .wsNew ws .. := cmd then
-        if b.size ≤ 128 * 1024 * 1024 then
-          -- the bytes just delivered, or the canonical GET when they are not the base's
-          match basisOfCheckout ws msB with
-          | some fs => primeStatusBasisFrom url ws fs
-          | none => primeStatusBasis url ws
-        -- and the manifest of this base, so a checkout made from this workspace
+        -- the manifest of this base, so a checkout made from this workspace
         -- can say what it already holds
         primeRows url ws
+        if b.size ≤ 128 * 1024 * 1024 then
+          -- the bytes just delivered, or the canonical GET when they are not the base's.
+          -- A compact checkout delivers only what differs: the rest is the base it was laid
+          -- down from, and the new manifest says which files there are.
+          let whole ← match reuseHeld with
+            | none => pure (basisOfCheckout ws msB)
+            | some (_, old) => do
+              let some delta := checkoutWrites ws msB | pure none
+              let some (_, rows) ← readRows ws | pure none
+              pure (Mochi.Remote.WorkspaceDiff.ofRows
+                (Mochi.Remote.WorkspaceDiff.overlay delta old) rows)
+          match whole with
+          | some fs => primeStatusBasisFrom url ws fs
+          | none => primeStatusBasis url ws
+        if let some (_, old) := reuseHeld then
+          let now ← readArr (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir ws))
+          let some (.change n) := Mochi.Impl.Agent.Base.parse now.toList | do
+            unstage
+            (← IO.getStderr).putStr "error: the checkout has no base\n"
+            return 1
+          -- which files change `n` has: from its base, else from its manifest
+          let known ← match ← readStatusBasis url ws with
+            | some (k, fs) => pure (if k == n then some (fs.map (·.1)) else none)
+            | none => pure none
+          let known ← match known with
+            | some ps => pure (some ps)
+            | none => pure ((← readRows ws).bind fun (k, rows) => if k == n then some (rows.map (·.1)) else none)
+          match known with
+          | some ps => dropStaged ws old ps
+          | none =>
+            -- neither is served, as for a base with a conflicted file just landed: take the
+            -- tree again whole, at the change the reply named
+            unstage
+            let again : Mochi.Impl.Agent.ACmd := .wsNew ws (some n) cmd.json
+            let reply ← httpPost (Mochi.Remote.endpoint url) (Mochi.Remote.encodeAgentB again inp)
+              (← statusLimit deadline)
+            let written ← match reply with
+              | .ok b2 => performAllB ((Mochi.Remote.clientActsB again (Mochi.Remote.decodeRespB b2)).filter
+                  fun a => match a with | .write .. => true | _ => false)
+              | .error e => do (← IO.getStderr).putStr e; pure false
+            if !written || !(← pathExistsR (Mochi.Impl.Agent.baseFile (Mochi.Impl.Agent.wsDir ws))) then
+              unstage
+              (← IO.getStderr).putStr "error: the checkout is incomplete; run the command again\n"
+              return 1
       -- C27-R-modes: the bits and symlinks the checkout could only write down
       match cmd with
       | .wsNew ws .. | .wsView ws _ | .refresh ws .. =>
@@ -3362,6 +3470,22 @@ def workspaceRemote (cmd : Mochi.Impl.Agent.ACmd) : IO (Option String) := do
     if let some u ← read (Mochi.Impl.Agent.wsDir n) then return some u
   return (← IO.getEnv "MOCHI_REMOTE").filter (!·.isEmpty)
 
+/-- The numbered base of a diff, without fetching the whole tree: the server-sent copy
+the workspace already holds when it is that very change (`WorkspaceDiff.heldBase`), else
+the base's differing files from the compact status reply (`hintBase`). `none` sends the
+caller to the full download. Writes nothing: a diff changes neither side. -/
+def diffBaseHeld (url ws : String) (n : Nat) (inp : Mochi.Remote.InputB) :
+    IO (Option Mochi.Impl.Fast.WorkspaceB) := do
+  let held ← readStatusBasis url ws
+  if let some fs := Mochi.Remote.WorkspaceDiff.heldBase n held (← readRows ws) then return some fs
+  let some (k, fs) := held | return none
+  let req := (ws, false, n, k, Mochi.Remote.StatusRefs.pack fs inp.files)
+  let base := if url.endsWith "/" then (url.dropEnd 1).toString else url
+  let .ok raw ← httpPost (base ++ "/api/cli/status")
+      (Mochi.Remote.StatusRefs.encode Mochi.Remote.StatusRefs.requestB req) #[] | return none
+  let some (_, hint) := Mochi.Remote.StatusRefs.envelopeB.decode raw | return none
+  return Mochi.Remote.WorkspaceDiff.hintBase n inp.files hint
+
 /-- A read-only workspace comparison. The remote returns the numbered base's
 checkout bytes; local stores use that same proved checkout reader. -/
 def workspaceDiff (remote : Option String) (ws : String) (json : Bool)
@@ -3381,16 +3505,21 @@ def workspaceDiff (remote : Option String) (ws : String) (json : Bool)
   -- reaches `remoteAgent`, so the guard is repeated here. A diff of one project's tree
   -- against another's main is a confident wrong answer, which is how someone is talked
   -- into the wrong land, so it refuses before the baseline is fetched.
+  let mut near : Option Mochi.Impl.Fast.WorkspaceB := none
   if let some u := url then
     reportRemote.set (some u)
+    let pid ← projectIdOf u
     if let some acts ← Mochi.Shell.ProjectGuard.checkDir (Mochi.Impl.Agent.wsDir ws) json u
-        (← projectIdOf u) projectOverride then
+        pid projectOverride then
       return codeOf acts (← performAll acts)
+    -- Only a server that answered this client (so, with a private project's token) lets
+    -- a held copy stand in for its reply: an unreachable or refusing one refuses below.
+    if pid.isSome then near ← diffBaseHeld u ws n inp
   let baseline : Except String Mochi.Impl.Fast.WorkspaceB ← match url with
     | some u => do
       let u := if u.endsWith "/" then (u.dropEnd 1).toString else u
       let mut reason := "the remote cannot supply this workspace base\n"
-      let mut found := none
+      let mut found := near
       -- Older daemons can supply clean bases through their status endpoint.
       -- Never infer a baseline from the working file or a stale client cache.
       for route in ["diff-basis", "basis"] do

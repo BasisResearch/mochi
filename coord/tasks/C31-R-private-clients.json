@@ -1,0 +1,12 @@
+[
+ {
+  "group": "C31-R",
+  "id": "C31-R-private-clients",
+  "state": "decide",
+  "owner": "private-opus",
+  "title": "Private projects: compress the tailnet door, and publish the client that keeps a reused checkout whole",
+  "detail": "The private door sends replies uncompressed; the public one compresses them. A checkout or base of Dashboard is 11.9 MB raw and 4.9 MB compressed. Recommended: copy the encode block of tools/site/mochid/mochi-private.caddy.example into the server's private door and reload it. Not done here: it is a production change.",
+  "risk": "Clients before this change damage a second-generation `workspace new --reuse`: a checkout made with --reuse from a workspace itself made with --reuse lacks every file the first reply left out, and landing it would delete them on main. Nothing documented the flag and no landed script uses it outside a test. The daemon's journal records these requests as /api/v1, so whether anyone has used it is unknown. Until the new client is published, do not pass --reuse.",
+  "test": "tools/remote/reuse_checkout_test.py, --earlier-mochi CLIENT for the damaged case"
+ }
+]

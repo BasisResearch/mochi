@@ -104,6 +104,15 @@ check "land"                 "$(cli land --agent t --intent 'a private change' w
 check "log"                  "$(cli log --remote "$U")" ok
 check "log names the change" "$(grep -c 'a private change' "$T/cli.out")" 1
 check "show"                 "$(cli show hello.txt --remote "$U")" ok
+echo changed > "$C/ws/w/hello.txt"
+check "diff"                 "$(cli diff w --remote "$U")" ok
+check "diff shows the edit"  "$(grep -c '^+changed$' "$T/cli.out")" 1
+printf 'nope\n' > "$C/home/.config/mochi/token"
+check "diff, wrong token"    "$(cli diff w --remote "$U")" no
+check "status, wrong token"  "$(cli workspace status w --remote "$U")" no
+printf '%s\n' "$TOKEN" > "$C/home/.config/mochi/token"
+check "status"               "$(cli workspace status w --remote "$U")" ok
+echo hello > "$C/ws/w/hello.txt"
 check "refresh"              "$(cli refresh w --remote "$U")" ok
 # mochid serves no /api/mirror today (404, public or private); what is checked is the token
 cli mirror "$C/m1" --remote "$U" >/dev/null

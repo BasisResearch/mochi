@@ -71,6 +71,29 @@ for mode in local loaded mapped socket; do
   cmp "$D/diff" "$D/inside" || fail 'inferred workspace differs'
   state >"$D/after"
   cmp "$D/before" "$D/after" || fail 'diff changed the store or workspace'
+  # The workspace already holds the server's copy of its base: no whole-tree download,
+  # and the same report as the download gives once that copy is gone.
+  fetched() { grep -c 'request id=.*kind=\(diff\|status\)-basis' "$D/daemon.log" || :; }
+  if [ "$mode" = loaded ] || [ "$mode" = mapped ]; then
+    [ "$(grep -c 'request id=.*kind=diff-basis' "$D/daemon.log" || :)" = 0 ] || fail 'diff downloaded a base the workspace holds'
+    mv ws/dev/.mochi/status-basis "$D/held"
+    cli diff dev >"$D/downloaded"
+    [ "$(grep -c 'request id=.*kind=diff-basis' "$D/daemon.log" || :)" = 1 ] || fail 'diff without a held base did not download it'
+    cmp "$D/diff" "$D/downloaded" || fail 'held and downloaded bases differ'
+    mv "$D/held" ws/dev/.mochi/status-basis
+    # A landing moves the base past the held copy: only the differing files are asked for.
+    cli workspace new mover --base 2 >/dev/null
+    printf 'landed\n' >ws/mover/moved.txt
+    cli land --intent mover mover >/dev/null
+    printf 'edited\n' >ws/mover/moved.txt
+    was=$(fetched)
+    cli diff mover >"$D/moved"
+    grep -q '^-landed$' "$D/moved" && grep -q '^+edited$' "$D/moved" || fail 'moved base diff is wrong'
+    [ "$(fetched)" = "$was" ] || fail 'diff downloaded the whole moved base'
+    rm ws/mover/.mochi/status-basis; rm -f ws/mover/.mochi/status-tip
+    cli diff mover >"$D/downloaded"
+    cmp "$D/moved" "$D/downloaded" || fail 'moved base differs from the download'
+  fi
   set +e
   "$M" diff dev --remote http://127.0.0.1:1 >"$D/out" 2>"$D/err"
   code=$?
@@ -91,7 +114,7 @@ for mode in local loaded mapped socket; do
   [ "$code" = 3 ] || fail "expected conflicting land: $(cat "$D/err")"
   cli refresh bob >/dev/null
   cli diff bob --json >"$D/json"
-  "$PYTHON" -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["base"]==5 and p["clean"] and p["files"]==[]' "$D/json"
+  "$PYTHON" -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["base"]==int(sys.argv[2]) and p["clean"] and p["files"]==[]' "$D/json" "$(cat ws/bob/.mochi/base)"
   cli diff bob >"$D/clean"
   [ ! -s "$D/clean" ] || fail 'clean workspace printed differences'
   printf 'picked bob\n' >ws/bob/a.txt

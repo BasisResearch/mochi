@@ -4378,7 +4378,8 @@ def wsFootAttempt (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (job : Job) 
             (Mochi.Foot.PlainCheckout.keepHeld
               (Mochi.Foot.PlainCheckout.heldPaths (Mochi.Impl.Agent.wsDir name) mine rs))
             (Mochi.Foot.PlainCheckout.goneItems (Mochi.Impl.Agent.wsDir name) mine rs)
-            saved f.flat f.keys.get job.now job.rt job.reqB.toReq D.reads
+            saved f.flat f.keys.get job.now job.rt (Mochi.Foot.PlainCheckout.headForm
+              (Mochi.Foot.readFrontier D.reads) (Mochi.Foot.readMainHas D.reads) job.reqB).toReq D.reads
         else plain ()
       | _, _, _ => plain ()
     | .error _ => none
@@ -4591,7 +4592,12 @@ def planFoot (d : Daemon) (f : FootRuntime) (S : FootSnapshot) (rows : Option (L
   if d.L.landHardMs == 0 then return .error "time"
   d.attempts.modify (·.insert aid (t0, ← residentBytes, job, false, t0 + d.L.landHardMs, none))
   try
-    if (match job.reqB with | .agent (.wsNew _ none _) _ | .agent (.wsView ..) _ => true | _ => false) then
+    let compactHead (i : Nat) : Bool := job.clientRows.isSome &&
+      (match S.rd with | .ok D => D.reads.main.back? == some i | .error _ => false)
+    if (match job.reqB with
+        | .agent (.wsNew _ none _) _ | .agent (.wsView ..) _ => true
+        | .agent (.wsNew _ (some i) _) _ => compactHead i
+        | _ => false) then
       let left := Mochi.Remote.ReplanDeadline.remaining t0 d.L.landHardMs (← IO.monoMsNow)
       if left == 0 then return .error "time"
       let short := { d with L := { d.L with landHardMs := left } }

@@ -94,7 +94,8 @@ build and the health page take their names from it.
 A private project is reached over the tailnet, at `http://BOX:7980/NAME`:
 `mochi-private.service` on the box runs a second Caddy, bound to the tailnet address
 only, that strips `/NAME` and proxies to the project's port (`/etc/caddy/mochi-private.caddy`,
-written by hand; `install.sh` does not touch it). The name is in the URL so that the
+written by hand from `tools/site/mochid/mochi-private.caddy.example`; `install.sh` does not
+touch it). It compresses replies as the public door does: a checkout sends every file. The name is in the URL so that the
 client finds `~/.config/mochi/tokens/NAME`.
 
 An operator can hold one project's GitHub mirror by creating

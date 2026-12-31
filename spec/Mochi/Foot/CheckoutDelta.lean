@@ -237,6 +237,28 @@ theorem bytesDelta_all (old : Option FlatBootReuse.SavedRows) (tab : Option TabI
     bytesDelta (fun _ => true) [] old tab cache b now json n R i = bytes old tab cache b now json n R i := by
   simp only [bytesDelta, bytes, filter_all, List.append_nil]
 
+/-- A checkout of a numbered change that is main's only head, asked for as the head. -/
+def headForm (fr : List Nat) (landed : Nat → Bool) : ReqB → ReqB
+  | .agent (.wsNew n (some i) j) inp =>
+    if fr == [i] && landed i then .agent (.wsNew n none j) inp else .agent (.wsNew n (some i) j) inp
+  | r => r
+
+/-- The reference planner gives both forms one plan, so the compact planner, which is
+written for the head form, may answer the numbered one. -/
+theorem headForm_plan (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : Nat)
+    (R : Rd) (req : ReqB) (S : SnapB) :
+    planWsF prov rows now R (headForm (readFrontier R) (readMainHas R) req) S =
+      planWsF prov rows now R req S := by
+  unfold headForm
+  split
+  · next n i j inp =>
+    split
+    · next h =>
+      simp only [Bool.and_eq_true, beq_iff_eq] at h
+      simp only [planWsF, h.1, h.2, ↓reduceIte]
+    · rfl
+  · rfl
+
 /-- The checkout planner, with a client manifest to subtract. Keeping every item
 is the planner that was there before (`wsDelta_all`), so a request that sends no
 manifest is planned and answered exactly as it was. -/
@@ -272,4 +294,5 @@ theorem wsDelta_all (old : Option FlatBootReuse.SavedRows) (tab : Option TabI)
 #print axioms filter_all
 #print axioms bytesDelta_all
 #print axioms wsDelta_all
+#print axioms headForm_plan
 end Mochi.Foot.PlainCheckout

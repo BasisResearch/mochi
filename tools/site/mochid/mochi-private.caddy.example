@@ -1,0 +1,24 @@
+# The tailnet-only door to the private projects (docs/mochid.md, "Projects"). Copy it, put
+# in the server's tailnet address, and keep one handle_path per private project. Each
+# daemon refuses a request without its own token; the public host has no route here.
+{
+	admin off
+	auto_https off
+}
+http://:7980 {
+	bind TAILNET_ADDRESS
+	# Caddy's default types leave out Mochi's binary replies, and a checkout is one.
+	encode gzip {
+		match {
+			header Content-Type application/octet-stream*
+			header Content-Type application/json*
+			header Content-Type text/*
+		}
+	}
+	handle_path /NAME/* {
+		reverse_proxy 127.0.0.1:PORT
+	}
+	handle {
+		respond 404
+	}
+}
