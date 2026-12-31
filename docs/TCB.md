@@ -326,7 +326,6 @@ tools/migrate_publication.py
 tools/publication_check.py
 tools/checked_history.py
 tools/site/mochid/head-view.py
-tools/site/mochid/mochi-statement-check
 tools/site/mochid/deploy-from-mochi.sh
 tools/site/mochid/publish-clients.sh
 tools/site/mochid/install-client.sh

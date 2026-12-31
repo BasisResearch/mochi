@@ -2,8 +2,7 @@
 # Nightly (mochi-lean-versions@mochi.timer, run as mochi): does Mochi's spec at main's head
 # build, with every exe, impl_check passing and no sorry, on its pinned Lean and on each
 # toolchain listed in /etc/mochid/lean-versions? (C29; the lead's decision C29-D1: nightly,
-# not per landing.) Checks out head from a snapshot of the store (as mochi-statement-check
-# does) and runs that head's tools/lean_versions_check.sh with the toolchains in
+# not per landing.) Checks out head from a snapshot of the store and runs that head's tools/lean_versions_check.sh with the toolchains in
 # /opt/mochi-lean (no elan; C29-D2 keeps them apart from root's elan).
 #
 # Each verdict is appended to $WWW/lean-versions/NAME.json (the last 100), served with the

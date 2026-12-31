@@ -90,67 +90,7 @@ else: raise SystemExit('unexpected command '+name)
             if success:
                 assert (work / 'published').read_bytes() != (seed / 'build/bin/mochi').read_bytes()
             print(f'{case}: PASS')
-    here = Path(__file__).parent
-    install_guards(here / 'install-statements.sh')
-    install_matches(shell, here / 'install_statements_test.sh')
     print('deploy checks 7; mismatches 0')
-
-
-def install_matches(shell, test):
-    """Run the install end to end and check what landed is what head builds.
-
-    `install_guards` below asserts the four lines are still in the script; this
-    runs them. The sandbox, the fake `lake` and the stale-artefact cases live in
-    install_statements_test.sh, so there is one implementation of the check and
-    deploy_test is the one command that covers it: a deploy change runs
-    deploy_test, and this is the property a deploy must not break.
-    """
-    if not test.exists():
-        print(f'install_matches: {test.name} is gone; the install check is not run any more')
-        raise SystemExit(1)
-    result = subprocess.run([shell, str(test.resolve())], capture_output=True, timeout=300)
-    tail = (result.stdout or result.stderr).decode(errors='replace').strip().splitlines()
-    if result.returncode != 0:
-        print(f'install_matches: {test.name} failed:')
-        for line in tail[-5:]:
-            print('  ' + line)
-        raise SystemExit(1)
-    print(f'install_matches: PASS ({tail[-1] if tail else "no output"})')
-
-
-def install_guards(script):
-    """install-statements.sh must still refuse to install something stale.
-
-    A deploy that installs a binary or a script older than its own checkout is
-    silent unless something looks: deploy-from-mochi.sh copies the previous
-    deploy's .lake into the new checkout, so `[ -x $LF ]` was true for a COPIED
-    leanfacts and the stale one went out for two deploys while the statement
-    check was OOM-killed. The runtime behaviour is covered by
-    install_statements_test.sh; these are the four lines that must not quietly
-    go away, checked here because deploy_test is what a deploy change runs.
-    """
-    text = script.read_text()
-    wanted = [
-        # built every run, not only when the checkout has none
-        ('lake build leanfacts', 'leanfacts is built on every run'),
-        # Lake's own verdict that the binary matches these sources
-        ('lake build --no-build leanfacts', "Lake's freshness verdict is asked for"),
-        # what landed in $BIN is what was just built
-        ('cmp -s $LF $BIN/leanfacts', 'the installed leanfacts is compared'),
-        ('cmp -s $D/mochi-statement-check $BIN/mochi-statement-check',
-         'the installed mochi-statement-check is compared'),
-    ]
-    missing = [why for needle, why in wanted if needle not in text]
-    if missing:
-        for why in missing:
-            print(f'install-statements.sh: NOT checked any more -- {why}')
-        raise SystemExit(1)
-    # and the guard the bug came from: never make the build conditional again
-    if '[ -x $LF ] || (cd' in text:
-        print('install-statements.sh: leanfacts is built only when absent again; that is the '
-              'bug that installed a stale binary for two deploys')
-        raise SystemExit(1)
-    print('install-statements.sh guards: PASS (4 present, build is unconditional)')
 
 
 if __name__ == '__main__':

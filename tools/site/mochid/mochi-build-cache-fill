@@ -3,7 +3,7 @@
 # server's build cache (https://mochi.kirancodes.me/build-cache) from main's head, so a fresh
 # workspace of head gets every .olean with `mochi build-cache get` and Lake compiles no module
 # (C15a, the lead's decision C15a-D1; docs/build-cache.md). Checks out head from a snapshot of
-# the store (as mochi-statement-check does; never through mochid), builds the default targets and
+# the store (never through mochid), builds the default targets and
 # every lean_exe in a build directory kept between runs (Lake rebuilds only what the landing
 # changed), then `mochi build-cache put --no-build` into the served cache, which only appends
 # (spec/Mochi/BuildCache/Log.lean: filling after each landing, or catching up on several, gives
@@ -17,7 +17,7 @@ WWW=${MOCHI_WWW:-/var/www/mochi}
 CACHE=${MOCHI_BUILD_CACHE:-$WWW/build-cache}
 W=${MOCHI_FILL_DIR:-/var/lib/mochi/build-cache-fill}
 LEAN=${MOCHI_LEAN:-/opt/mochi-lean}
-# Bounded for the same reason as mochi-statement-check, as insurance: this one
+# Bounded as insurance: this one
 # pulls the artefacts first so it usually has little to compile, but a cache miss
 # would leave it building everything with one `lean` per core.
 THREADS=${MOCHI_LEAN_THREADS:-4}

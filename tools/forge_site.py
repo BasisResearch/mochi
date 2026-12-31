@@ -63,7 +63,7 @@ Usage:
     --no-blame         no blame files: no file view, no line search
     --no-raw           no raw files: a README's images will not load
     --sorry NAME=FILE  Lean's own report of the project's declarations that depend on
-                       `sorryAx` (`leanfacts sorries`, published by mochi-statement-check).
+                       `sorryAx` (`leanfacts sorries`, when that file is there).
                        Without it the page says sorries are not checked; text is never counted
     --disk NAME        build the project's answer with `mochi forge site-disk` (C16-R-disk): from
                        the store's mapped tables instead of loading it, so its memory follows

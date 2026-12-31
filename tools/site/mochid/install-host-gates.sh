@@ -2,10 +2,6 @@
 # Install the SUITE gate on vibux as a USER unit (systemctl --user), from this checkout.
 # Idempotent. It starts nothing and reconfigures no daemon.
 #
-# The STATEMENT gate is NOT here: the lead's mochi-host-statements@mochi.service already
-# runs it on vibux, with its own state copied from the box, and two checkers writing
-# www/statements/mochi.json would race. One gate, one writer.
-#
 # WHY THIS EXISTS. On the Hetzner box the gates were system units with User=mochi, and
 # `install-suite.sh` was never run there at all -- which is why no revision had a passing
 # suite verdict for a week and the box sat on a build from 2026-12-18 while main reached
@@ -14,8 +10,7 @@
 # paths from the environment, as they already did.
 #
 # What a deploy then needs from them: `head-view.py` refuses a revision with no passing
-# statement verdict and no passing suite verdict. Producing the verdicts is this script's
-# job; consulting them is the deploy's.
+# suite verdict. Producing the verdict is this script's job; consulting it is the deploy's.
 set -eu
 SRC=${SRC:-$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)}
 D=$SRC/tools/site/mochid
@@ -48,4 +43,3 @@ systemctl --user enable --now mochi-host-suite.path
 echo "host gates installed from change $(cat "$SRC/.mochi/base" 2>/dev/null || echo unknown):"
 echo "  suite: $(systemctl --user is-active mochi-host-suite.path)"
 echo "  verdict: $HOST/www/mochi/statements/mochi-suite.json"
-echo "  statements are the lead's mochi-host-statements@mochi.service, not this script's"

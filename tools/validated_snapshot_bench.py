@@ -22,7 +22,6 @@ import tempfile
 
 sys.dont_write_bytecode = True
 import validated_snapshot as vs
-from validated_snapshot_test import box_row
 from fuzz.checked_genesis import genesis
 
 TOOL = Path(vs.__file__).resolve()
@@ -63,9 +62,7 @@ def main():
         policy, evidence = root / "policy.json", root / "evidence"
         policy.write_text(json.dumps(dict(format=1, checks=[
             dict(name="present", argv=["/bin/sh", "-c", "test -f d0/f0"], timeout_sec=60)])))
-        history = root / "box.json"
-        history.write_text(json.dumps([box_row(vs.landed_rows(cli("log", "--json")), n)]))
-        common = ["--box-history", str(history), "--policy", str(policy), "--evidence", str(evidence), "--mochi", str(mochi)]
+        common = ["--policy", str(policy), "--evidence", str(evidence), "--mochi", str(mochi)]
         subprocess.run([sys.executable, str(TOOL), "check", str(n), *common], cwd=root, env=env, check=True,
                        stdout=subprocess.DEVNULL)
         cases = {"head": lambda w: [str(mochi), "workspace", "new", w, "--base", "head"],

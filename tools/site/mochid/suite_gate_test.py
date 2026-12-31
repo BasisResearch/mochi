@@ -287,8 +287,8 @@ def main():
         check('the deploy has no suite bypass',
               '--force' not in (D / 'deploy-from-mochi.sh').read_text(), True)
         check('the deploy helper version moved with the gate',
-              'selector 4' in (D / 'deploy-from-mochi.sh').read_text()
-              and hv.VERSION == 'mochi deploy numbered selector 4', True)
+              'selector 5' in (D / 'deploy-from-mochi.sh').read_text()
+              and hv.VERSION == 'mochi deploy numbered selector 5', True)
     return 1 if FAILED else 0
 
 

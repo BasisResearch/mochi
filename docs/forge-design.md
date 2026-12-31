@@ -85,7 +85,7 @@ What the forge looks like and why. `forge-ui-plan.md` is the task;
 | Conflict sides | `forge site` `conflictSides` | conflicts page, per file | one click |
 | Declarations, kind, line | `forge site` `decls` | file outline, jump | one click (a panel) |
 | What a declaration uses | `forge site` `decls.uses` | outline entry | hover |
-| `sorry` per declaration, and the counts | `statements/NAME-sorry.json`: Lean's list of declarations that depend on `sorryAx` (`leanfacts sorries`, written by `mochi-statement-check`), never the text | gutter marker, outline, proofs page, with the change it was checked at; "not checked" without one | marker first |
+| `sorry` per declaration, and the counts | `statements/NAME-sorry.json`: Lean's list of declarations that depend on `sorryAx` (`leanfacts sorries`, read when the file is there), never the text | gutter marker, outline, proofs page, with the change it was checked at; "not checked" without one | marker first |
 | Obligation queue and holders | `forge site` `obligations` | proofs page | first screen of that page |
 | Proof progress per directory | `forge site` `progress` | proofs page | first screen of that page |
 | File bytes | `raws` | `raw/`, images, downloads | invisible, it just works |

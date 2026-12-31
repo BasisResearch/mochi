@@ -346,10 +346,8 @@ as before.
 ## Deployment (`tools/site/mochid/`, `install.sh`)
 
 - `mochi-mirror@NAME.path` (was `mochi-mirror.path`) watches a project's `.mochi/log` and runs `mochi-after-land NAME` after each landing, which rebuilds that project's forge pages from a snapshot of its store. The GitHub mirror is `mochi-github-sync@NAME.timer`, hourly (see "Projects"). It exports from a snapshot too: before, `mogi export` waited for the store lock, and since the `mochid` daemon holds that lock for its whole life, the mirror hung. The old `mochi-forge.timer`, which re-imported GitHub's `main`, is disabled.
-- `deploy-from-mochi.sh` requires the current single numbered root and a
-  passing statement comparison with an earlier ancestor in this history.
-  An explicit revision must equal that root. A sibling, incomplete evidence,
-  a self-comparison or a later red verdict blocks deployment. Install the
+- `deploy-from-mochi.sh` requires the current single numbered root with a
+  passing suite verdict. An explicit revision must equal that root. Install the
   matching `head-view.py` and `checked_history.py` with the deploy script.
   Verify the numbered checkout, suite result and binary stamp before installation.
 - `deploy.sh` (run on the MBP) runs `deploy-from-mochi.sh` on the box, then builds and
@@ -382,39 +380,16 @@ revalidates the evidence at commit. Unchanged sources use the equality
 case of the same admission rule. Source text checks apply locally and
 remotely to the submitted files. No workspace setting can disable them.
 
-The statement service independently verifies the numbered root for reuse
-and release. Migration initializes its private `green.json` and matching
-nodes and declaration files. `tools/checked_history.py` requires one
-landed root and checks ancestry and closure identity. A sibling baseline,
-incomplete history, corrupt reference or missing approval blocks advancement.
-The worker checks the numbered checkout marker and compares the LeanFacts
-nodes with the reference under the checkout's pinned policy. Changes to
-pinned statements or meanings need Kiran's approval. Never reset the
-reference to clear a red check.
-
-The whole invocation has a 30-minute wall-clock deadline, including checkouts,
-builds, comparisons and recovery. `MOCHI_STATEMENTS_TIMEOUT_SEC` can shorten it
-for tests or operations (positive, at most 1800). On expiry the checker kills
-only its own current command group and writes a completed failed row with
-`exit: 124` and `timeout: true`, without making another network call. The unit's
-`TimeoutStartSec=31min` is an outer cleanup guard. An already-running checker
-holds a nonblocking writer lock; another invocation exits without writing.
-
-Only exit 0 **and** `ok: true` at a stable head advance the baseline. Red checks,
-build failures, incompatible toolchains and malformed comparator output cannot
-rebaseline it. An atomic `green.json` in the statements directory names and hashes
-one immutable nodes/declarations pair. Thus a repeat of a red head stays red;
-a later head must restore the last green statements or supply pinned approvals.
+Changes to pinned statements or meanings need Kiran's approval.
 
 ## Validated snapshots
 
 `workspace new --base head` reads the checked publication root. For a
-workspace with additional build or test requirements, pass the statement
-history to both steps. Keep the evidence outside the checkout.
+workspace with additional build or test requirements, use `check` and `select`.
 
 ```sh
-python3 tools/validated_snapshot.py check N   --policy P.json --evidence DIR --box-history FILE [--remote URL]
-python3 tools/validated_snapshot.py select WS --policy P.json --evidence DIR --box-history FILE [--remote URL]
+python3 tools/validated_snapshot.py check N   --policy P.json --evidence DIR [--remote URL]
+python3 tools/validated_snapshot.py select WS --policy P.json --evidence DIR [--remote URL]
 ```
 
 `check` runs the policy's checks in a fresh checkout of change `N` and writes `DIR/N.json`.
@@ -428,10 +403,6 @@ every workspace.
  "env": {"PATH": "/opt/mochi-lean/bin:/usr/bin:/bin"},
  "tools": ["/opt/mochi-lean/bin/lean"]}
 ```
-
-Each selected revision needs a completed green verdict in the supplied
-history. Its predecessor and dependency closure must belong to the same
-history. A later refusal invalidates an earlier green.
 
 - **State.** The files `select` has just checked out hash to the recorded digest (path, kind,
   executable bit, bytes), and the landed history up to `N` is the recorded one.

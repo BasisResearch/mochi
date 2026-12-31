@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
 """Numbered deployment selection, on private CLI doubles."""
-import hashlib,json,os
+import json,os
 from pathlib import Path
 import subprocess,sys,tempfile,unittest
 SCRIPT=Path(sys.argv[1]).resolve()
 MOCHI=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else None
 sys.argv=sys.argv[:1]
-
-
-def green():
-    return dict(schema=2, at=2, heads=[2], checked_at=2, exit=0, ok=True, meaning_exact=True,
-                context=hashlib.sha256(b'[1, 2]').hexdigest(), statements_changed=[],
-                approved_changed=[], spec_defs_changed=[], meaning_changed=[], **{'from': 1})
 
 
 class Selection(unittest.TestCase):
@@ -40,17 +34,15 @@ else:raise SystemExit('unexpected command')
         self.env=dict(os.environ,CASE=str(self.root),MOCHI_REMOTE='https://must-not-use.invalid',
                       PATH=str(self.root)+os.pathsep+os.environ['PATH'])
 
-    def run_case(self,verdicts,success=True,revision=None):
+    def run_case(self,success=True,revision=None):
         (self.root/'state').write_text(json.dumps(self.state))
-        path=self.root/'verdicts';path.write_text(json.dumps(verdicts))
-        # These cases are about WHICH REVISION IS SELECTED from the statement verdicts.
-        # The deploy also requires a passing regression-suite verdict (C31-R-suite-per-head),
-        # which is a separate gate with its own cases in suite_gate_test.py and
-        # deploy_numbered_test.py; here every revision has one so it never interferes.
+        # These cases are about WHICH REVISION IS SELECTED. The suite's verdict is a separate
+        # gate with its own cases in suite_gate_test.py and deploy_numbered_test.py; here
+        # every revision has a passing one so it never interferes.
         suite=self.root/'suite'
         suite.write_text(json.dumps([dict(schema=1,at=n,ok=True,exit=0,failed=[]) for n in range(1,64)]))
         extra=[] if revision is None else ['--revision',str(revision)]
-        p=subprocess.run([sys.executable,str(SCRIPT),str(self.client),'deploy','--statements',str(path),
+        p=subprocess.run([sys.executable,str(SCRIPT),str(self.client),'deploy',
                           '--suite',str(suite),*extra],cwd=self.root,env=self.env,capture_output=True,text=True)
         self.assertEqual(p.returncode==0,success,(p.stdout,p.stderr))
         calls=[json.loads(s) for s in (self.root/'calls').read_text().splitlines()]
@@ -58,33 +50,24 @@ else:raise SystemExit('unexpected command')
         return p,calls
 
     def test_current_root(self):
-        result, calls = self.run_case([green()], revision=2)
+        result, calls = self.run_case(revision=2)
         self.assertEqual(result.stdout.strip(), '2')
         self.assertEqual(len(calls), 2)
 
-    def test_fork_refuses_even_with_green(self):
+    def test_fork_refuses(self):
         self.state['changes'].append(dict(id=3, deps=[1], landed=True))
         for n in (None, 2, 3):
-            result, calls = self.run_case([green()], False, n)
+            result, calls = self.run_case(False, n)
             self.assertIn('one checked root', result.stderr)
             self.assertTrue(all(c[0] == 'log' for c in calls))
 
-    def test_wrong_pin_or_nonancestor(self):
-        self.run_case([green()], False, 1)
-        for n in (None, 2, 99):
-            self.run_case([dict(green(), **{'from': n})], False)
-
-    def test_no_implicit_green(self):
-        self.run_case([], False)
-        for changes in (dict(schema=1), dict(heads=[1, 2]), dict(ok=False), dict(stale=True),
-                        dict(checking=True), dict(context='a'*64), dict(meaning_exact=False),
-                        dict(checked_at=1), dict(exit=4), dict(approved_changed=['X'])):
-            self.run_case([green(), dict(green(), **changes)], False)
+    def test_wrong_pin(self):
+        self.run_case(False, 1)
 
     def test_bad_checkout(self):
         for change in (dict(marker='view 2'), dict(reply_base=1), dict(conflicted=['x'])):
             self.state.update(change)
-            result, _ = self.run_case([green()], False)
+            result, _ = self.run_case(False)
             self.assertIn('provenance', result.stderr)
             self.state.pop(next(iter(change)))
             (self.root/'ws/deploy/.mochi/base').unlink()

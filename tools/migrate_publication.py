@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import tempfile
 
-from checked_history import comparison
+from checked_history import checked_root
 from publication_check import binding_frame, hashfile, manifest, open_store, prime, prime_unpoliced, require_clean, unpack, verify
 
 TOOLS = Path(__file__).resolve().parent
@@ -97,8 +97,7 @@ def migrate(source, dest, baseline, number, checker):
                 raise ValueError('trailing migration data')
         rows = json.loads(subprocess.check_output(
             [BIN / 'mochi', 'log', '--json'], cwd=active, env=env))['changes']
-        observed, _ = comparison(rows, number or head)
-        if observed['at'] != head:
+        if checked_root(rows)[1] != head:
             raise ValueError('migration root and statement target differ')
 
         checked = manifest(tip)
@@ -131,18 +130,7 @@ def migrate(source, dest, baseline, number, checker):
         if manifest(source) != original or not os.path.samestat(os.fstat(lock.fileno()), (source / '.mochi/lock').stat()):
             raise ValueError('source changed')
         digest = install(wal, tip if policed else None, head, stage/'seed', checker)
-        # The worker rotates its own pair. Never let it mutate the sealed seed.
-        checks = stage / 'checks'
-        checks.mkdir(mode=0o700)
-        if policed:
-            nodes = checks / f'green-{head}.nodes'
-            decls = checks / (nodes.name + '.decls')
-            shutil.copyfile(stage / 'seed/baseline', nodes)
-            shutil.copyfile(stage / 'seed/baseline.decls', decls)
-            green = dict(observed, schema=2, nodes=nodes.name, nodes_sha256=hashfile(nodes),
-                         decls_sha256=hashfile(decls))
-            (checks / 'green.json').write_text(json.dumps(green, sort_keys=True))
-        record = dict(baseline=number, policy='pinned' if policed else 'none', tips=[head], head=head, superseded=settled['superseded'], binding=digest, wal=manifest(wal), checks=manifest(checks),
+        record = dict(baseline=number, policy='pinned' if policed else 'none', tips=[head], head=head, superseded=settled['superseded'], binding=digest, wal=manifest(wal),
                       archive=hashfile(stage / 'archive.json'), source=checked)
         (stage / 'trusted.json').write_text(json.dumps(record, sort_keys=True))
         for d, _, files in os.walk(stage, topdown=False):

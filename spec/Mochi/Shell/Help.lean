@@ -28,7 +28,7 @@ private def entry (words args does : String) : Entry :=
     usage := s!"usage: mochi {words}{if args.isEmpty then "" else " " ++ args}\n" }
 
 def entries : List Entry := [
-  entry "workspace new" "NAME --base N|head|green [--from WS] [--reuse WS] [--view] [--adopt] [--json] [--remote URL]"
+  entry "workspace new" "NAME --base N|head [--from WS] [--reuse WS] [--view] [--adopt] [--json] [--remote URL]"
     "make ws/NAME from change N or main's head. --from carries WS's edits over; --reuse takes unchanged files from WS; --view is read-only and needs --base head; --adopt takes a name the store already knows",
   entry "workspace status" "NAME [--json] [--remote URL]" "list the files you added, changed or removed",
   entry "workspace rm" "NAME [--discard-unlanded] [--json] [--remote URL]" "delete ws/NAME; refused while it holds edits that have not landed",

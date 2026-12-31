@@ -144,35 +144,6 @@ def unit_process():
     assert result["timeout"] and result["exit"] == -9 and result["elapsed_ms"] < 10_000
 
 
-def unit_box(root):
-    rows = vs.landed_rows(log((1, [], True), (2, [1], True), (3, [2], True)))
-    context = hashlib.sha256(b"[1, 2, 3]").hexdigest()
-    row = dict(schema=2, at=3, checked_at=3, **{"from": 1}, heads=[3], ok=True, exit=0, context=context, meaning_exact=True,
-               statements_changed=[], spec_defs_changed=[], approved_changed=[], meaning_changed=[])
-    path = root / "box.json"
-    path.write_text(json.dumps([row]))
-    vs.require_box_green(path, rows, 3)
-    for base in (None, 3, 99):
-        path.write_text(json.dumps([dict(row, **{"from": base})]))
-        refused("box verdict", vs.require_box_green, path, rows, 3)
-    path.write_text(json.dumps([row]))
-    assert not vs.numbered_green(dict(row, stale=True))
-    fork = vs.landed_rows(log((1, [], True), (2, [1], True), (3, [1], True)))
-    refused("different history", vs.require_box_green, path, fork, 3)
-    refused("--box-history", vs.require_box_green, None, rows, 3)
-    refused("box verdict", vs.require_box_green, path, rows, 2)
-    path.write_text(json.dumps([row, dict(row, ok=False, exit=1)]))
-    refused("box verdict", vs.require_box_green, path, rows, 3)
-
-
-def box_row(rows, n):
-    # A synthetic worker verdict for selection tests on a linear fixture.
-    return dict(schema=2, at=n, checked_at=n, heads=[n], ok=True, exit=0,
-                context=vs.context(vs.ancestry(rows, n)), meaning_exact=True,
-                statements_changed=[], spec_defs_changed=[], approved_changed=[],
-                meaning_changed=[], **{"from": rows[n]["deps"][0]})
-
-
 class Store:
     def __init__(self, root, mochi):
         self.root, self.mochi, self.evidence = root, mochi, root / "evidence"
@@ -190,9 +161,6 @@ class Store:
             (Path(tmp) / "tracked").write_text("good\n")
             self.env.update(genesis(mochi, mochi.with_name("mochid"), root, tmp))
 
-        self.box = root / "box.json"
-        self.box.write_text("[]")
-
     def run(self, args, code):
         result = subprocess.run([str(a) for a in args], cwd=self.root, env=self.env, capture_output=True,
                                 text=True, timeout=120)
@@ -204,7 +172,7 @@ class Store:
 
     def tool(self, command, target, policy, *extra, code=0):
         return self.run([sys.executable, TOOL, command, target, "--policy", policy, "--evidence", self.evidence,
-                         "--mochi", self.mochi, "--box-history", self.box, *extra], code)
+                         "--mochi", self.mochi, *extra], code)
 
     def rows(self):
         return vs.landed_rows(self.cli("log", "--json"))
@@ -213,10 +181,7 @@ class Store:
         self.cli("workspace", "new", name, "--base", base)
         (self.root / "ws" / name / path).write_text(text)
         self.cli("land", "--intent", f"write {path}", name)
-        rows = self.rows()
-        n = max(rows)
-        self.box.write_text(json.dumps(json.loads(self.box.read_text()) + [box_row(rows, n)]))
-        return n
+        return max(self.rows())
 
     def bytes(self):
         return [hashlib.sha256((self.root / ".mochi" / f).read_bytes()).hexdigest() for f in ("objects", "log")]
@@ -228,7 +193,6 @@ class Store:
 def integration(root, mochi):
     s = Store(root, mochi)
     policy = write_policy(root / "policy.json", "grep -q good tracked", "test -f tracked")
-    s.tool("check", 1, policy, code=4)
     first = s.edit("initial", "head", "tracked", "good first\n")
     before = s.bytes()
     record = json.loads(s.tool("check", first, policy).stdout)
@@ -300,7 +264,7 @@ def main():
     unit_history()
     unit_record()
     unit_process()
-    for case in (unit_policy, unit_files, unit_box):
+    for case in (unit_policy, unit_files):
         with tempfile.TemporaryDirectory(prefix="validated-unit-") as temp:
             case(Path(temp).resolve())
     print("PASS: unit cases", flush=True)

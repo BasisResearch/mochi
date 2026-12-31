@@ -6,7 +6,7 @@
 # candidate) and a copy of each listed toolchain and of the pin in /opt/mochi-lean, readable by
 # mochi (C29-D2: the checks use their own copies, not root's elan). It never restarts or
 # reconfigures mochid. Idempotent. Run as root on the box from a checkout (SRC, default
-# /srv/mochid-src); deploy-from-mochi.sh runs it after install-statements.sh, and a failure here
+# /srv/mochid-src); deploy-from-mochi.sh runs it, and a failure here
 # never stops a deploy.
 set -e
 export HOME=/root PATH=/root/.elan/bin:$PATH

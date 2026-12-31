@@ -152,8 +152,5 @@ else
 fi
 # the forge page now comes from the canonical store, not from an import of GitHub's main
 systemctl disable --now mochi-forge.timer 2>/dev/null || true
-# the check of spec/'s pinned statements, on its own so it never stops an install (a deploy runs
-# it last itself and sets MOCHI_STATEMENTS_LATER)
-[ -n "$MOCHI_STATEMENTS_LATER" ] || sh $D/install-statements.sh || echo "install.sh: the statement check did not install (install-statements.sh)" >&2
 [ -n "$MOCHI_STATEMENTS_LATER" ] || sh $D/install-lean-versions.sh || echo "install.sh: the nightly Lean-version check did not install (install-lean-versions.sh)" >&2
 [ -n "$MOCHI_STATEMENTS_LATER" ] || sh $D/install-build-cache.sh || echo "install.sh: the build-cache fill did not install (install-build-cache.sh)" >&2

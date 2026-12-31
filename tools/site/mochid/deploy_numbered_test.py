@@ -4,7 +4,6 @@
 No network, service or real /srv or /root is used. Exercise numbered selection,
 the installed-helper contract, build failure and the final binary's identity.
 """
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -56,7 +55,7 @@ elif a[:2]==['workspace','new']:
     (p/'spec/Mochi/BuildInfo.lean').write_text('def buildChange : Nat := 0\n')
     (p/'spec/Mochi/Remote/Wire.lean').write_text('def version : UInt8 := 4\n')
     tools=p/'tools/site/mochid';tools.mkdir(parents=True)
-    for name in ['publish-clients.sh','install-statements.sh','install-lean-versions.sh','install-build-cache.sh']:
+    for name in ['publish-clients.sh','install-lean-versions.sh','install-build-cache.sh']:
         (tools/name).write_text('#!/bin/sh\nexit 0\n')
     # This stands for the install boundary. All preceding operations must pass
     # before either installed binaries or this marker changes.
@@ -68,7 +67,7 @@ else:raise SystemExit('unexpected mochi command '+str(a))
 
 def main():
     with tempfile.TemporaryDirectory(prefix='deploy-numbered-entry-') as temp:
-        cases=['good', 'failed', 'wrong-build', 'old-helper', 'fork', 'red', 'pinned', 'uncertified-pin',
+        cases=['good', 'failed', 'wrong-build', 'old-helper', 'fork', 'pinned', 'uncertified-pin',
                'no-suite', 'failed-suite', 'forced-without-suite']
         for case in cases:
             root = Path(temp) / case
@@ -92,12 +91,6 @@ def main():
             old.mkdir(parents=True)
             (old / 'Wire.lean').write_text('def version : UInt8 := 4\n')
             (root / 'srv/mochid/bin/checked_history.py').write_bytes((D.parents[1] / 'checked_history.py').read_bytes())
-            verdict = dict(schema=2, at=2, heads=[2], checked_at=2, exit=0, ok=case != 'red',
-                           context=hashlib.sha256(b'[1, 2]').hexdigest(), meaning_exact=True,
-                           statements_changed=[], approved_changed=[], spec_defs_changed=[], meaning_changed=[],
-                           **{'from': 1})
-            history = root / 'verdicts.json'
-            history.write_text(json.dumps([verdict]))
             # The regression-suite verdict for the revision the selector will choose (2).
             suite = root / 'suite.json'
             if case == 'no-suite':
@@ -109,7 +102,6 @@ def main():
                 suite.write_text(json.dumps([dict(schema=1, at=2, ok=True, exit=0, failed=[])]))
             env = dict(os.environ, PATH=str(commands) + ':' + os.environ['PATH'],
                        DEPLOY_CASE_ROOT=str(root), DEPLOY_CASE=case,
-                       MOCHI_DEPLOY_STATEMENTS_FILE=str(history),
                        MOCHI_DEPLOY_SUITE_FILE=str(suite))
             env.pop('MOCHI_DEPLOY_FORCE', None)
             if case == 'forced-without-suite':

@@ -3,7 +3,7 @@
 
 Change 1404 made `mappedLocal` decide for every local command, agent commands
 included. Five scripts under tools/site run a local mochi command on /srv/mochi. Four run
-`workspace new --base head` -- `mochi-statement-check`, `mochi-build-cache-fill`,
+`workspace new --base head` -- `mochi-build-cache-fill`,
 `mochi-lean-versions` and `deploy-from-mochi.sh` -- and the first two sat for
 41 minutes after the deploy with no statement verdicts, because on a store that
 size the mapped `workspace new` had to flatten the head's live files one at a
@@ -58,26 +58,20 @@ COMMANDS = [
 # A local command on a "copy" of a production-sized store is the expensive case
 # and this check says so, because that is what nobody looked at: 1404's
 # measurements were on a clone whose footprint a daemon had already published,
-# and mochi-statement-check and mochi-build-cache-fill run in a copy that has
+# and mochi-build-cache-fill runs in a copy that has
 # none. Measured on a 1,175-landing clone in exactly that state, a local
 # `workspace new --base head` was still running after ten minutes; the same
 # command asked of the daemon with --remote is 12.7 s cold and 6.8 s warm.
 DECLARED = {
-    "tools/site/mochid/mochi-statement-check": [
-        ("workspace new", "remote", "asked of the project's own daemon by mochi-project-env's "
-                                    "headws(): 6-8 s, against over ten minutes when it snapshotted "
-                                    "the store and checked out locally with no footprint"),
-    ],
     "tools/site/mochid/mochi-build-cache-fill": [
-        ("workspace new", "remote", "headws(), same as mochi-statement-check"),
+        ("workspace new", "remote", "mochi-project-env's headws(): asked of the project's own daemon"),
+    ],
+    "tools/site/mochid/mochi-after-land": [
+        ("workspace new", "remote", "headws(), when the read-only view cannot be served"),
     ],
     "tools/site/mochid/mochi-lean-versions": [
         ("workspace new", "remote", "headws() for the head checkout, and its own --remote $URL "
                                     "for the board workspace it lands from"),
-    ],
-    "tools/site/mochid/deploy-from-mochi.sh": [
-        ("workspace new", "clone", "a throwaway clone at deploy time, taken over the read "
-                                   "endpoint; once per deploy, not per landing"),
     ],
     "tools/site/mochid/mochi-github-sync": [
         ("log", "copy", "a read in a snapshot copy, which needs the store files; it builds the "

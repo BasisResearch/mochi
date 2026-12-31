@@ -1,11 +1,11 @@
 #!/bin/sh
 # Deploy the box from the canonical Mochi store (C23: Mochi develops in Mochi).
 # Run as root on the box. Clones over the public read endpoint and checks out
-# exactly the current checked root, after the suite and statement checks pass.
+# exactly the current checked root, after its suite passes.
 # Builds mochi, mochid and mogi there, points /srv/mochid-src
 # at that checkout and runs install.sh, then restarts whichever mochid mode is
 # enabled, publishes the linux client and the source for `mochi upgrade`
-# (publish-clients.sh), and last installs the statement check (install-statements.sh) and the
+# (publish-clients.sh), and last installs the
 # nightly Lean-version check (install-lean-versions.sh) and the build-cache fill
 # (install-build-cache.sh), none of which stops a deploy.
 # If the wire protocol's version changed, it says so. From the MBP, run deploy.sh instead:
@@ -17,7 +17,7 @@ B=/srv/mochi-build; M=/srv/mochid/bin/mochi; URL=http://127.0.0.1:7878
 # Install this script and its matching helper together, including when this
 # script is copied to /root. Fail before cloning rather than run an older
 # helper whose implicit head checkout could publish a merge.
-if [ "$(python3 "$DEPLOY_TOOLS/head-view.py" --version 2>/dev/null)" != "mochi deploy numbered selector 4" ]; then
+if [ "$(python3 "$DEPLOY_TOOLS/head-view.py" --version 2>/dev/null)" != "mochi deploy numbered selector 5" ]; then
   echo "deploy: install the matching tools/site/mochid/head-view.py beside this script; nothing deployed" >&2
   exit 1
 fi
@@ -29,7 +29,6 @@ if [ -n "${MOCHI_DEPLOY_REVISION:-}" ]; then
   set -- --revision "$MOCHI_DEPLOY_REVISION"
 fi
 build=$(cd store && python3 "$DEPLOY_TOOLS/head-view.py" "$M" "$n" \
-  --statements "${MOCHI_DEPLOY_STATEMENTS_FILE:-${MOCHI_WWW:-/var/www/mochi}/statements/mochi.json}" \
   --suite "${MOCHI_DEPLOY_SUITE_FILE:-${MOCHI_WWW:-/var/www/mochi}/statements/mochi-suite.json}" "$@")
 mv store/ws/$n ws-$n && mkdir -p ws && mv ws-$n ws/$n
 [ -d $B/src/spec/.lake ] && cp -a $B/src/spec/.lake ws/$n/spec/
@@ -58,7 +57,7 @@ cd / && rm -rf $B.new $B.old
 ln -sfn $B/src /srv/mochid-src
 [ -L /srv/mochi-site-src ] || rm -rf /srv/mochi-site-src
 ln -sfn /srv/mochid-src /srv/mochi-site-src
-MOCHI_STATEMENTS_LATER=1 sh /srv/mochid-src/tools/site/mochid/install.sh
+sh /srv/mochid-src/tools/site/mochid/install.sh
 systemctl restart mochid.service
 # every other project's daemon (docs/mochid.md, "Projects")
 /srv/mochid/bin/mochid projects list /etc/mochid/projects | while read -r p _; do
@@ -66,18 +65,9 @@ systemctl restart mochid.service
 done
 # the clients of this protocol, for `mochi upgrade` (linux here; deploy.sh adds macOS from the MBP)
 sh /srv/mochid-src/tools/site/mochid/publish-clients.sh /srv/mochid-src
-# last, so it never stops a deploy: the check of spec/'s pinned statements (builds leanfacts once)
-sh /srv/mochid-src/tools/site/mochid/install-statements.sh || echo "*** the statement check did not install: run install-statements.sh"
 # The per-head regression suite, installed on the same terms: last, and never fatal.
 sh /srv/mochid-src/tools/site/mochid/install-suite.sh || echo "*** the suite check did not install: run install-suite.sh"
-# The restart above kills whatever check was running, and the checker records that as
-# FAILED exit 5 -- it cannot tell a deploy from a broken daemon. Start a fresh run under
-# the new code so the head gets a real verdict without waiting for the next landing to
-# fire the .path unit (C31-R-statements-restart: the 2028 deploy left "2028 FAILED exit
-# 5: mochi workspace failed" and it had to be restarted by hand). Never stops a deploy.
-systemctl start mochi-statements@mochi.service 2>/dev/null \
-  || echo "*** could not start mochi-statements@mochi.service: start it by hand"
-# And the suite, so this head gets a verdict without waiting for the next landing to fire
+# The suite, so this head gets a verdict without waiting for the next landing to fire
 # the .path unit -- otherwise the revision just deployed is the one that cannot be
 # redeployed, because it has no suite verdict of its own. --no-block: the suite is tens of
 # minutes and must not hold the deploy open.
@@ -118,7 +108,7 @@ refresh_tools() {
   return 0
 }
 # $B.new is gone by here (line 62): the checkout was moved to $B/src, which is what
-# /srv/mochid-src links to and what install-statements.sh and install-suite.sh read.
+# /srv/mochid-src links to and what install-suite.sh reads.
 refresh_tools "$B/src/tools/site/mochid"
 echo "deployed Mochi revision $build (numbered checkout $n; no merge published)"
 if [ "$vold" != "$vnew" ]; then

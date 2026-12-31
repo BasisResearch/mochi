@@ -52,7 +52,7 @@ From a fresh workspace, `mochi workspace new bump-lean --base head`:
    its `.olean` files: "incompatible header").
 5. `mochi land --agent <you> --intent "Move Mochi to Lean <new>" bump-lean --remote https://mochi.kirancodes.me`.
 6. Tell the lead. The server builds with its own toolchain directory
-   (`/opt/mochi-lean/<toolchain>`, `tools/site/mochid/mochi-statement-check`), so the box
+   (`/opt/mochi-lean/<toolchain>`, `tools/site/mochid/mochi-suite-check`), so the box
    needs the new toolchain there before its next statement check. That check exits 4 on a
    toolchain change and rebaselines (expected once per bump). The deploy
    (`deploy-from-mochi.sh`) builds with elan, which fetches the toolchain itself.

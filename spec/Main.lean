@@ -2071,49 +2071,6 @@ def takeReuse : List String → Option String × List String
   | a :: rest => let (f, r) := takeReuse rest; (f, a :: r)
   | [] => (none, [])
 
-/-! ## `--base green` (K-green-head)
-
-Green is the newest revision whose statements the box checked against the last
-green one: `mochi-statement-check` publishes it as `URL/statements/green.json`
-(`{at, heads, context, checked}`), and `at` is the revision. A workspace based on
-it is an ORDINARY `--base N` checkout -- the token is resolved to that number
-here, before `parseA`, so the base marker, the store and every proof about them
-are untouched. Main stays the record; green is a second, lagging pointer that
-never advances past a landing the gate did not pass (the Kensa coordinator's
-option (a), approved by Kiran).
-
-It is a served read, so it needs `--remote`, and a green that cannot be read is a
-refusal rather than a silent fall back to head: checking out the wrong revision is
-worse than not checking one out. -/
-
-/-- Does this command ask for `--base green`? -/
-def wantsGreen : List String → Bool
-  | "--base" :: "green" :: _ => true
-  | _ :: rest => wantsGreen rest
-  | [] => false
-
-/-- `--base green` replaced by `--base N`, so `parseA` sees the command it knows. -/
-def withGreenBase (n : Nat) : List String → List String
-  | "--base" :: "green" :: rest => "--base" :: toString n :: rest
-  | a :: rest => a :: withGreenBase n rest
-  | [] => []
-
-/-- The green revision a remote publishes, or why it could not be read. -/
-def greenAt (url : String) : IO (Except String Nat) := do
-  let base := if url.endsWith "/" then (url.dropEnd 1).toString else url
-  match ← forgeGet s!"{base}/statements/green.json" with
-  | .error e => return .error e
-  | .ok b =>
-    let some s := String.fromUTF8? b
-      | return .error "error: this remote's green pointer is not text; nothing was checked out\n"
-    -- trimmed, as the client's other JSON reads are: the file is written with a
-    -- trailing newline and `Json.parse` does not tolerate one
-    let some j := Mochi.Forge.Json.parse s.trimAscii.toString.toList
-      | return .error "error: this remote's green pointer is not JSON; nothing was checked out\n"
-    match Mochi.Impl.Agent.Workspaces.field j "at" with
-    | some (.num n) => return .ok n
-    | _ => return .error "error: this remote's green pointer names no revision (no `at`); nothing was checked out\n"
-
 /-- The numbered checkout is authoritative for both diff and carry. -/
 def workspaceBasis (url : Option String) (n : Nat) : IO (Except String Mochi.Impl.Fast.WorkspaceB) := do
   match url with
@@ -2747,20 +2704,6 @@ def run (args : List String) : IO UInt32 := do
   -- sees the command it already knows.
   let (fromWs, args) := takeFrom args
   let (reuseWs, args) := takeReuse args
-  -- `--base green`: the green revision is a served read, resolved to its change
-  -- number here so that everything after this point is an ordinary `--base N`.
-  let args ← if !wantsGreen args then pure args else
-    match (Mochi.Remote.takeRemote args).1 with
-    | none => do
-      (← IO.getStderr).putStr
-        "error: --base green needs --remote: green is a revision the server publishes\n"
-      return 1
-    | some url => do
-      match ← greenAt url with
-      | .error e => do
-        (← IO.getStderr).putStr (if e.endsWith "\n" then e else e ++ "\n")
-        return 1
-      | .ok n => pure (withGreenBase n args)
   -- C27-R-cross-project-land: the escape hatch for one project reached two ways, taken
   -- out here so `parse`/`parseA` see the command they already know
   let projectOverride := args.contains "--project-override"
@@ -3140,7 +3083,6 @@ private def cliMain (args : List String) : IO UInt32 := do
   if code == 0 || code == 3 then
     let filtered := waitArgs.filter fun a => a != "--adopt" && a != "--discard-unlanded"
     let clean := (takeReuse (takeFrom filtered).2).2
-    let clean := if wantsGreen clean then withGreenBase 0 clean else clean
     match Mochi.Impl.Agent.parseA clean with
     | some (.wsNew ws ..) | some (.refresh ws ..) | some (.land ws ..) =>
       if ← Mochi.Shell.Build.enabled then

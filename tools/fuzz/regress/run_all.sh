@@ -61,15 +61,12 @@ while read -r RG_NAME RG_BUG; do
   fi
 done <"$RG_WORK/known"
 
-# Build what the regressions ACTUALLY need, not just the two binaries. Three of
-# them run the box statement checker, which spawns `leanfacts` (its own lean_exe
+# Build what the regressions ACTUALLY need, not just the two binaries. Several
+# of them run `leanfacts` (its own lean_exe
 # target, not pulled in by `mochi mochid`), and others run a tools/*.lean through
 # `lake env lean --run`, which needs the library's oleans -- `Mochi` and friends
 # are default targets and are not built by naming the executables either. On a
-# pristine checkout the missing pieces made statement_check.sh fail 12 of its 13
-# cases, with the failure surfacing deep inside Python as a missing-file error
-# rather than as "this was never built" (itemsc found it; the checker's own
-# FAILED line, added in 1956, is what made it legible).
+# pristine checkout a missing piece would otherwise surface deep inside a test.
 echo 'fuzz regressions: building current mochi, mochid, leanfacts and the libraries (6 Lean threads)'
 if ! (cd "$RG_ROOT/spec" && env LEAN_NUM_THREADS=6 nice lake build mochi mochid leanfacts \
         && env LEAN_NUM_THREADS=6 nice lake build) >"$RG_WORK/build.log" 2>&1; then

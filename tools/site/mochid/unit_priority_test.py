@@ -8,7 +8,7 @@ landing) took 8 min 31 s of CPU and 13.2 GB at normal priority with no CPU or IO
 and `mochi-github-sync@mochi` 4 min 34 s and 13.1 GB with no priority and no memory bound
 of any kind -- while a landing in the same hour spent 242 s in its planning child with four
 requests contending for three slots. The units that were written with the problem in mind
-(statements Nice=10, build-cache Nice=15, suite Nice=19) all yield; the two most expensive
+(build-cache Nice=15, suite Nice=19) all yield; the two most expensive
 did not, and nothing said so.
 
 What this pins, per unit and not as a blanket rule: a nice level, a CPU and IO weight, a
@@ -28,12 +28,9 @@ HEAVY = {
     'mochi-mirror@.service': True,
     'mochi-github-sync@.service': True,
     'mochi-build-cache@.service': True,
-    'mochi-statements@.service': True,
     'mochi-suite@.service': True,
     # vibux runs Mochi as user services from ~/mochi-host, so its suite gate is its own
     # unit (install-host-gates.sh). The invariant is the same whoever the manager is.
-    # The statement gate there is the lead's mochi-host-statements@mochi.service, which is
-    # not in this tree, so this cannot see it -- see SPEED-vibux-gates.
     'mochi-host-suite.service': True,
 }
 

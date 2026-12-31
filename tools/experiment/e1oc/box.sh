@@ -138,13 +138,13 @@ check() {
     echo "forge $p $c"; [ "$c" = 200 ] || bad=1
   done
   for u in mochid mochid-project@cove mochid-project@kensa caddy ssh llama-server e2iso-egress mochi-dos \
-           mochi-statements@mochi.path mochi-mirror@{mochi,cove,kensa}.path mochi-site.timer \
+           mochi-mirror@{mochi,cove,kensa}.path mochi-site.timer \
            mochi-github-sync@{mochi,cove}.timer; do
     s=$(systemctl is-active $u || true); [ "$s" = active ] || { echo "NOT ACTIVE $u: $s"; bad=1; }
   done
   # failures count only in runs; "start" since apply shows they still run (they start on the next landing)
   echo "applied at $( [ -e $STATE/applied_at ] && date -d @"$(cat $STATE/applied_at)" || echo '(not applied)')"
-  for u in mochi-statements@mochi mochi-mirror@{mochi,cove,kensa} mochi-github-sync@{mochi,cove}; do
+  for u in mochi-mirror@{mochi,cove,kensa} mochi-github-sync@{mochi,cove}; do
     s=$(systemctl show $u.service -p Result --value); echo "$u result=$s last start: $(systemctl show $u.service -p ExecMainStartTimestamp --value)"
     [ "$s" = success ] || bad=1
   done

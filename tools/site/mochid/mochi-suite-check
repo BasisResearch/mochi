@@ -32,7 +32,7 @@ import sys
 import time
 import uuid
 
-# The first argument is the BIN DIRECTORY, as it is for mochi-statement-check -- the
+# The first argument is the BIN DIRECTORY -- the
 # client is inside it. Treating it as the executable gave "Permission denied: .../bin".
 bin_dir, name, port, www, work, deadline_s, store, lean = sys.argv[1:]
 sys.path.insert(0, bin_dir)
@@ -144,7 +144,7 @@ def run(args, **kw):
 def root_number():
     p = run([client, 'log', '--json', '--remote', url], capture_output=True)
     if p.returncode != 0:
-        raise RuntimeError(f'mochi log failed ({p.returncode}): {p.stderr.strip()[-300:]}')
+        raise RuntimeError(f'reading the log failed ({p.returncode}): {p.stderr.strip()[-300:]}')
     changes = json.loads(p.stdout)['changes']
     return checked_root(changes)[1]
 
@@ -231,8 +231,8 @@ def suite_env(src):
     """`run_all.sh` builds with `lake`, and nothing on the box puts one on PATH.
 
     The toolchains live in /opt/mochi-lean, one directory per pinned version, with no
-    elan (C29-D2 keeps them apart from root's); `mochi-statement-check` already reads a
-    checkout's `lean-toolchain` and maps it to a directory the same way. Without this the
+    elan (C29-D2 keeps them apart from root's); this reads the
+    checkout's `lean-toolchain` and maps it to a directory. Without this the
     suite could never pass here: the build failed within seconds of every run, which is
     why no revision ever had a suite verdict and `head-view.py` refused every deployment
     for want of one -- the box sat on build 2115 while main reached 2125.
