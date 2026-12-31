@@ -1,0 +1,16 @@
+[
+ {
+  "group": "SPEED",
+  "id": "SPEED-status-basis-is-an-8s-child",
+  "state": "task",
+  "owner": "claude-speed1",
+  "ord": 190318,
+  "crit": true,
+  "title": "mochi workspace status costs a median 8.4 s and a p90 of 17.9 s because every call builds its canonical basis in a bounded child: 342 builds in 24 hours, 58.8 minutes of the daemon's day, and twelve reads refused outright at the 30 s cap",
+  "detail": "claude-speed1 2026-12-30, from the 24-hour production profile taken while fixing `SPEED-log-json-whole-is-30pc-of-the-daemon`. Filed, not started: `status` is the second-biggest agent-facing cost after the whole-log route, and nothing on the board owns it.",
+  "measured_on_production": "`journalctl --user -u mochid-host.service --since '24 hours ago'`:\n  kind=status        355 calls  p50 5,897 ms  p90 21,768 ms   48.0 min/day\n  kind=status-basis  145 calls  p50 6,645 ms  p90 16,324 ms   18.4 min/day\n  kind=agent:status   97 calls  p50 3,662 ms  p90  5,964 ms    6.8 min/day\nand the daemon's own `status basis:` lines, which is where that time is:\n  342 basis builds, EVERY ONE in a child (`child=true`)\n  wall_ms p50 8,385   p90 17,852   max 31,078   total 58.8 min/day\nTwo of them, verbatim: `status basis: base=1721 child=true wall_ms=7650` and `base=2270 child=true wall_ms=19829`. The second sits inside `request id=723 kind=status ws=astra-single-telemetry ms=33153 outcome=refused:soft-time` -- past `readSoftMs`, so that agent's `workspace status` returned 'the read took too long'. Twelve reads were refused that way in the day.",
+  "why_it_matters_more_than_the_minutes": "An agent runs `workspace status` to decide what to do next. At p90 17.9 s it is the slowest thing between an agent and a decision, and at the tail it does not answer at all. The 48 minutes of daemon time is the smaller half of the cost.",
+  "what_to_look_at_first": "`statusBasisInFoot` and `basisWarmLoop`. There is already a cache (`f.bases`, `d.statusBases`, `statusBasisFor`) and a warm loop, and a negative cache for bases no basis could be built for (`noBasis`) and for bases whose whole-view read did not fit (`noReadFit`, bounded to 64). So the machinery to answer this from a kept value exists and 342 builds a day say it is missing most of the time. The first question is not how to make the build faster, it is why a basis is being BUILT 342 times for a store whose head moves about twenty times a day -- which is the same question the whole-log route turned out to be, and the same shape of answer may apply (a basis is a function of the base change and the generation, and a base change's view does not change, which is the immutability `noBasis` already rests on).",
+  "measure_before_changing_anything": "The lesson this fleet keeps relearning, including by me twice this week: take the A/B before writing the change. A copy of the production store under `serve --hot --footprint` reproduces the production numbers exactly -- the whole-log route measured 1,840-2,146 ms in that lab against a production p50 of 2,212 ms -- so the lab is good enough to settle this one too."
+ }
+]

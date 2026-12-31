@@ -4091,6 +4091,24 @@ structure FootRuntime where
   it is paths rather than the tree record -- a few hundred kilobytes, not the thing
   SPEED-tree-record-past warns against keeping resident. -/
   cliPaths : IO.Ref (Option (Nat × Option (List (Nat × List String))))
+  /-- **The COMPLETE log's reply, for as long as this generation lasts.**
+  `SPEED-log-json-ignores-n` gave the JSON log the limit it had been discarding, and
+  `log-json/N` now reads only what it prints. The CALLER never changed: in 24 hours of
+  production this daemon answered 2,897 requests for the UNLIMITED `/api/cli/log-json`
+  at a median of 2,212 ms each -- 100 minutes of a daemon that was busy 335 minutes
+  all day, so the one route is 30% of its entire work -- while `/api/cli/log-all/20`
+  answered the same store in 14 ms. That item's last paragraph asked who was calling it;
+  the answer is that the calls arrive through the tunnel, about two a minute, and they
+  are not ours to change.
+  A generation is an immutable published snapshot, so a reply made from one stays right,
+  exactly as `cliPaths` above argues, and only the generation it was made for is kept.
+  ONLY THE UNLIMITED ROUTES are kept, for two reasons: a limited one already reads just
+  what it prints, and its `N` comes from the client, so keying on `N` would let a client
+  grow this without bound. And ONLY THE JSON ONE: `log-all/0` is not the whole text log,
+  it answers `no changes` -- `n = 0` meaning `all` was the JSON branch's own bug, the one
+  `SPEED-log-json-ignores-n` fixed by giving that branch the limit, and neither route
+  table has an unlimited text form to keep. -/
+  cliLogJson : IO.Ref (Option (Nat × ByteArray))
 
 /-- The same flat-cache producer and writer. Its temporary graphs live in the
 existing bounded child; a failed transport takes the original producer. -/
@@ -5313,14 +5331,14 @@ def wireFoot (d : Daemon) (f : Unit → ByteArray) (deadline : Option Nat := non
 /-- The soft deadline answers early; its admission slot lasts until the
 bounded computation ends, as in the existing serveRead. -/
 def serveFootWire (d : Daemon) (rid : Nat) (c : Connection) (f : Unit → ByteArray)
-    (deadline : Option Nat := none) : IO Unit := do
+    (deadline : Option Nat := none) (keep : ByteArray → IO Unit := fun _ => pure ()) : IO Unit := do
   unless d.child do
     if let some r := (← d.active.get)[rid]? then d.reading.modify (·.insert rid r)
   let task ← IO.asTask (prio := .dedicated) (wireFoot d f deadline)
   let timer ← (Std.Async.sleep (.ofNat d.L.readSoftMs.toUInt32.toNat)).toIO
   let result ← IO.waitAny [task.map some, Task.map (x := timer) (sync := true) (fun _ => none)]
   match result with
-  | some (.ok (.ok bytes)) => sendCloseB c bytes
+  | some (.ok (.ok bytes)) => keep bytes; sendCloseB c bytes
   | some (.ok (.error what)) => sendCloseB c (← readFailureBytes d rid what)
   | some (.error e) =>
     noteReadFailure d rid "exception"
@@ -5896,11 +5914,29 @@ def handleFoot (d : Daemon) (f : FootRuntime) (c : Connection) : IO Unit := do
                 | some (gen, fs) =>
                   if gen == P.gen then pure fs else buildCliPaths f P.gen D.reads
                 | none => buildCliPaths f P.gen D.reads
-            serveFootWire d rid c (fun _ =>
-              match target with
-              | .log n => Mochi.Foot.LogAll.replyRd logJson n D.reads
-              | _ => (Mochi.Foot.CliReadRd.replyPaths D.reads fs target).getD
-                  (responseB 404 "text/plain" "no readable file or change\n".toUTF8))
+            -- The UNLIMITED JSON log is the whole of `rowsRd` over every object, and the
+            -- one route that dominates this daemon's day (`cliLogJson` above). It is a
+            -- function of this generation, so answer it from the generation's own kept
+            -- reply when there is one, and keep the reply when there is not. Nothing else
+            -- is kept: a LIMITED log already reads only what it prints and its `N` is the
+            -- client's, and `log-all/0` is `no changes` rather than a whole text log.
+            -- `keep` runs on the ANSWERED branch of `serveFootWire` alone, so a read that
+            -- timed out or was refused stores nothing.
+            let whole := logJson && (match target with | .log 0 => true | _ => false)
+            let kept ← if whole then
+                match ← f.cliLogJson.get with
+                | some (gen, b) => pure (if gen == P.gen then some b else none)
+                | none => pure none
+              else pure none
+            match kept with
+            | some b => serveFootWire d rid c (fun _ => b)
+            | none =>
+              serveFootWire d rid c (fun _ =>
+                match target with
+                | .log n => Mochi.Foot.LogAll.replyRd logJson n D.reads
+                | _ => (Mochi.Foot.CliReadRd.replyPaths D.reads fs target).getD
+                    (responseB 404 "text/plain" "no readable file or change\n".toUTF8))
+                (keep := fun b => if whole then f.cliLogJson.set (some (P.gen, b)) else pure ())
             endReq d rid h.target "answered"
             return
       if specialFoot h then
@@ -6353,7 +6389,8 @@ def serveFoot (args : List String) : IO UInt32 := do
     -- The first publication builds its table from saved; accept waits for it.
     -- Keeping another immutable copy here pins all boot line IDs after a merge.
     let f : FootRuntime := ⟨← IO.mkRef none,prepared.keys,packedKeys,rfl,none,← IO.mkRef [],← IO.mkRef saved,
-      objectPrefix,om,D.small.headIs,none,← IO.mkRef [],← IO.mkRef [],← IO.mkRef none⟩
+      objectPrefix,om,D.small.headIs,none,← IO.mkRef [],← IO.mkRef [],← IO.mkRef none,
+      ← IO.mkRef none⟩
     footprintPhase "runtime"
     let F := Mochi.Remote.RdMachine.opsNative d.prov none objects lb reads
     let F := { F with after := fun R b => Mochi.Foot.AfterLookup.indexed f.keys.get R b.objs b.recs }
