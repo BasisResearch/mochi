@@ -12,6 +12,7 @@ import tempfile
 import unittest
 
 import mogi_incremental as importer
+from fuzz.checked_genesis import fixture_project, genesis
 
 
 MOCHI = Path(sys.argv[1] if len(sys.argv) > 1 else
@@ -32,15 +33,15 @@ class ImportTest(unittest.TestCase):
         self.git("init", "-q")
         (self.repo / "plain").write_bytes(b"first\n")
         (self.repo / "switch").write_bytes(b"file before directory\n")
+        fixture_project(self.repo)
         self.commit("base")
         self.start = self.git("rev-parse", "HEAD").decode().strip()
         self.store = self.root / "store"
         self.store.mkdir()
-        self.cli("init")
         initial = self.root / "initial"
         initial.mkdir()
         importer.materialize(initial, importer.archive(self.repo, self.start))
-        self.cli("snapshot", "--agent", "Kiran Gopinathan", "--intent", "seed", str(initial))
+        self.env.update(genesis(MOCHI, MOCHI.with_name("mochid"), self.store, initial))
         self.base = max(r["id"] for r in json.loads(self.cli("forge", "changes"))["changes"])
         self.stamp = hashlib.sha256((self.store / ".mochi/log").read_bytes()).hexdigest()
         self.initial = self.store_bytes()
@@ -64,12 +65,11 @@ class ImportTest(unittest.TestCase):
     def store_bytes(self):
         return tuple((self.store / ".mochi" / x).read_bytes() for x in ("objects", "log"))
 
-    def command(self, *, mochi=MOCHI, record="record.json", tip="HEAD", stamp=None, start=None, loaded=False):
+    def command(self, *, mochi=MOCHI, record="record.json", tip="HEAD", stamp=None, start=None):
         return [sys.executable, str(Path(importer.__file__).resolve()), "--mochi", str(mochi),
                 "--mochid", str(MOCHI.with_name("mochid")), "--store", str(self.store), "--git", str(self.repo), "--from", start or self.start,
                 "--to", tip, "--base", str(self.base), "--expect-log-sha256", stamp or self.stamp,
-                "--author", "Kiran Gopinathan", "--record", str(self.root / record)] + (
-                    ["--no-mapped"] if loaded else [])
+                "--author", "Kiran Gopinathan", "--record", str(self.root / record)]
 
     def history(self):
         (self.repo / "plain").chmod(0o755)
@@ -98,57 +98,55 @@ class ImportTest(unittest.TestCase):
         self.git("merge", "--no-ff", "-qm", "first-parent merge includes the side tree", "side")
         return self.git("rev-list", "--first-parent", "--reverse", self.start + "..HEAD").decode().splitlines()
 
-    def test_modes_and_bytes_at_every_commit_both_readers(self):
+    def test_modes_and_bytes_at_every_commit(self):
         commits = self.history()
-        for loaded in (False, True):
-            with self.subTest(loaded=loaded):
-                for name, data in zip(("objects", "log"), self.initial):
-                    (self.store / ".mochi" / name).write_bytes(data)
-                # Remove derived caches from the prior test's longer history.
-                for path in self.store.iterdir():
-                    if path.name != ".mochi":
-                        if path.is_dir():
-                            shutil.rmtree(path)
-                        else:
-                            path.unlink()
-                for path in (self.store / ".mochi").iterdir():
-                    if path.name not in ("objects", "log"):
-                        if path.is_dir():
-                            shutil.rmtree(path)
-                        else:
-                            path.unlink()
-                record = f"record-{loaded}.json"
-                proc = self.call(self.command(record=record, loaded=loaded), self.root)
-                self.assertIn(b"mismatches 0", proc.stdout)
-                evidence = json.loads((self.root / record).read_text())
-                self.assertEqual(evidence["status"], "done")
-                self.assertEqual([s["git"] for s in evidence["commits"]], commits)
-                for index, step in enumerate(evidence["commits"]):
-                    self.assertTrue(step["verified"])
-                    self.assertTrue(all(r["agent"] == "Kiran Gopinathan" and step["git"] in r["intent"]
-                                        for r in step["changes"]))
-                    # Independent oracle: Git's tree/blob commands, rather than
-                    # the importer's archive parser, against a NEW checkout.
-                    name = f"independent-{loaded}-{index}"
-                    self.cli("workspace", "new", name, "--base", str(step["final_change"]))
-                    root = self.store / "ws" / name
-                    listing = self.git("ls-tree", "-r", "-z", step["git"])
-                    wanted = {}
-                    for line in listing.split(b"\0"):
-                        if not line:
-                            continue
-                        meta, path = line.split(b"\t", 1)
-                        mode, kind, obj = meta.decode().split()
-                        self.assertEqual(kind, "blob")
-                        wanted[path.decode()] = importer.Entry(mode, self.git("cat-file", "blob", obj))
-                    self.assertEqual(importer.observed(root), wanted)
+        for name, data in zip(("objects", "log"), self.initial):
+            (self.store / ".mochi" / name).write_bytes(data)
+        # Remove derived caches from the prior test's longer history.
+        for path in self.store.iterdir():
+            if path.name != ".mochi":
+                if path.is_dir():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink()
+        for path in (self.store / ".mochi").iterdir():
+            if path.name not in ("objects", "log"):
+                if path.is_dir():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink()
+        record = "record-modes.json"
+        proc = self.call(self.command(record=record), self.root)
+        self.assertIn(b"mismatches 0", proc.stdout)
+        evidence = json.loads((self.root / record).read_text())
+        self.assertEqual(evidence["status"], "done")
+        self.assertEqual([s["git"] for s in evidence["commits"]], commits)
+        for index, step in enumerate(evidence["commits"]):
+            self.assertTrue(step["verified"])
+            self.assertTrue(all(r["agent"] == "Kiran Gopinathan" and step["git"] in r["intent"]
+                                for r in step["changes"]))
+            # Independent oracle: Git's tree/blob commands, rather than
+            # the importer's archive parser, against a NEW checkout.
+            name = f"independent-{index}"
+            self.cli("workspace", "new", name, "--base", str(step["final_change"]))
+            root = self.store / "ws" / name
+            listing = self.git("ls-tree", "-r", "-z", step["git"])
+            wanted = {}
+            for line in listing.split(b"\0"):
+                if not line:
+                    continue
+                meta, path = line.split(b"\t", 1)
+                mode, kind, obj = meta.decode().split()
+                self.assertEqual(kind, "blob")
+                wanted[path.decode()] = importer.Entry(mode, self.git("cat-file", "blob", obj))
+            self.assertEqual(importer.observed(root), wanted)
 
     def test_stale_store_refused_before_any_import(self):
         self.history()
-        extra = self.root / "extra"
-        extra.mkdir()
+        self.cli("workspace", "new", "extra", "--base", "head")
+        extra = self.store / "ws/extra"
         (extra / "concurrent").write_text("main moved\n")
-        self.cli("snapshot", "--intent", "concurrent", str(extra))
+        self.cli("land", "--agent", "intruder", "--intent", "concurrent", "extra")
         before = self.store_bytes()
         proc = self.call(self.command(), self.root, check=False)
         self.assertNotEqual(proc.returncode, 0)
@@ -182,14 +180,14 @@ class ImportTest(unittest.TestCase):
 
     def test_concurrent_local_writer_cannot_change_the_import_store(self):
         self.history()
-        extra = self.root / "extra"
-        extra.mkdir()
+        self.cli("workspace", "new", "extra", "--base", "head")
+        extra = self.store / "ws/extra"
         (extra / "concurrent").write_text("writer between commands\n")
         marker = self.root / "rival-refused"
         wrapper = self.wrapper(
             "p=subprocess.run([real,*sys.argv[1:]])\n"
             "if p.returncode==0 and sys.argv[1]=='land':\n"
-            f" q=subprocess.run([real,'snapshot','--agent','intruder','--intent','concurrent',{str(extra)!r}],cwd={str(self.store)!r},capture_output=True)\n"
+            f" q=subprocess.run([real,'land','--agent','intruder','--intent','concurrent','extra'],cwd={str(self.store)!r},capture_output=True)\n"
             " assert q.returncode!=0, 'rival wrote through the import lock'\n"
             f" open({str(marker)!r},'w').write('refused')\n"
             "sys.exit(p.returncode)\n")

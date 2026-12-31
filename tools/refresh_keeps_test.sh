@@ -15,6 +15,7 @@
 # Before the fix the first two were DELETED with exit 0 and a reply saying "keeping its
 # edits", and the bytes were in no file on the machine.
 # Usage: tools/refresh_keeps_test.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/fuzz/checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}; D=${2:-$B/mochid}
@@ -33,7 +34,7 @@ printf 'r0\n' > S/src/r.txt
 printf 'd0\n' > S/src/d.txt
 printf 'c0\n' > S/src/c.txt
 printf 'g0\n' > S/src/g.txt
-(cd S && $M init >/dev/null && $M snapshot --agent setup src >/dev/null) || fail "seed"
+checked_store "$M" "S" "S/src" || fail "seed"
 echo tok > token; export MOCHI_TOKEN=tok
 (cd S && exec "$D" serve --port $PORT --token-file ../token) > serve.log 2>&1 & SPID=$!
 i=0; while [ $i -lt 200 ]; do curl -s -o /dev/null "$URL/api" 2>/dev/null && break; i=$((i+1)); sleep 0.05; done

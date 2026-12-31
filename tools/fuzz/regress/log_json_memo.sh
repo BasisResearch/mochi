@@ -22,10 +22,8 @@
 #      `SPEED-log-json-ignores-n` fixed -- so there is no text memo to check, and this
 #      file pins that reading of `log-all/0` so the two cannot drift back together.
 #
-# THROUGH A FOOTPRINT DAEMON (`serve --hot --footprint`), because that is the serve path
-# production runs and the only one the memo is on; `log_json_limit.sh` covers the loaded
-# path, which still computes the whole log per request.
 # Usage: tools/fuzz/regress/log_json_memo.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}; D=${2:-$B/mochid}
@@ -48,17 +46,19 @@ MOCHI_DISK_FLOOR=0; export MOCHI_DISK_FLOOR
 PORT=$((23000 + $$ % 9000)); URL=http://127.0.0.1:$PORT
 fail() { echo "REPRODUCED: $*"; exit 1; }
 
-mkdir -p S/src || fail_setup "cannot make the store dir"
-(cd S && $M init >/dev/null 2>&1) || fail_setup "mochi init failed"
-i=1; while [ $i -le 4 ]; do
-  printf 'v%s\n' "$i" > S/src/f$i.txt
-  (cd S && $M snapshot --agent t --intent "change $i" src >/dev/null 2>&1) || fail_setup "snapshot $i"
+mkdir -p S src || fail_setup "cannot make the store dir"
+printf 'v1\n' > src/f1.txt
+checked_store "$M" S src || fail_setup "genesis"
+(cd S && "$M" workspace new t --base head >/dev/null) || fail_setup "workspace new t"
+i=2; while [ $i -le 4 ]; do
+  printf 'v%s\n' "$i" > S/ws/t/f$i.txt
+  (cd S && "$M" land --agent t --intent "change $i" t >/dev/null) || fail_setup "land $i"
   i=$((i+1))
 done
 echo tok > token; MOCHI_TOKEN=tok; export MOCHI_TOKEN
 # The daemon's own lifetime is bounded: a trap cannot save us if this script is killed
 # without a signal, which is how eight lab daemons once leaked overnight.
-(cd S && exec timeout -s KILL 600 "$D" serve --hot --footprint --port $PORT --token-file ../token) > serve.log 2>&1 &
+(cd S && exec timeout -s KILL 600 "$D" serve --port $PORT --token-file ../token) > serve.log 2>&1 &
 i=0; while [ $i -lt 600 ]; do
   curl -s -o /dev/null "$URL/api/project" 2>/dev/null && break
   i=$((i+1)); sleep 0.1
@@ -86,9 +86,8 @@ still=$(curl -s "$URL/api/cli/log-json" | ids)
 
 # 1: THE ONE THAT MATTERS. Land while both memos are warm; the whole log must grow.
 $M workspace new w --base head --remote $URL >/dev/null 2>&1 || fail_setup "workspace new"
-mkdir -p ws/w/src || fail_setup "cannot write in the workspace"
-printf 'v5\n' > ws/w/src/f5.txt
-[ -f ws/w/src/f5.txt ] || fail_setup "the workspace edit was not written"
+printf 'v5\n' > ws/w/f5.txt
+[ -f ws/w/f5.txt ] || fail_setup "the workspace edit was not written"
 LAND=$($M land --agent w --intent "change 5" w --remote $URL 2>&1)
 printf '%s\n' "$LAND" | grep -qE 'change [0-9]+ landed' \
   || { printf '%s\n' "$LAND" | tail -3; fail_setup "the land produced no change"; }

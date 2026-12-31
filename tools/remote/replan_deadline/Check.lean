@@ -16,7 +16,7 @@ partial def burn (n acc : UInt64) : UInt64 :=
 def request (name : String) : ReqB := .agent (.land name none "deadline regression" [] false) {}
 
 def daemon : IO Daemon := do
-  let d ← newFootDaemon ["--land-hard-ms","150","--land-mem-mb","3222","--plan-pool","2"]
+  let d ← newFootDaemon ["--land-hard-ms","150","--plan-child-mb","3222","--plan-pool","2"]
   let memo := fun (m : Mochi.Remote.ReplanViews.Memo) (_ : Option (List (ChangeId × List Flag)))
     (_ : Option PreK) (_ : Option Mochi.Impl.Fast.TabI) (now : Nat) (req : ReqB) (_ : SnapT) =>
       (value now req,m)

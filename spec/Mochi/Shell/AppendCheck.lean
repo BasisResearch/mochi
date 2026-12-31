@@ -41,7 +41,7 @@ open Mochi Mochi.Impl Mochi.Impl.Cli
 there (a store being created). -/
 def storeSizes : IO (Nat × Nat) := do
   let size (p : String) : IO Nat := do
-    try return (← (p : System.FilePath).metadata).byteSize.toNat catch _ => return 0
+    try return (← Fs.metadata p).byteSize.toNat catch _ => return 0
   return (← size objFile, ← size logFile)
 
 /-- Is the tail of `p` from `start` exactly `want`, and nothing after it? -/
@@ -61,8 +61,8 @@ def appendedIs (objSize logSize : Nat) (b : Mochi.Crash.Batch) : IO Bool := do
 /-- The store as the next boot will read it. -/
 def storeLoads : IO (Except String Unit) := do
   try
-    let ob ← retryIntr (IO.FS.readBinFile objFile)
-    let lb ← retryIntr (IO.FS.readBinFile logFile)
+    let ob ← Fs.readBinFile objFile
+    let lb ← Fs.readBinFile logFile
     return Mochi.Remote.PullClientB.checkLoad ob lb
   catch e => return .error s!"the store could not be read: {e}"
 

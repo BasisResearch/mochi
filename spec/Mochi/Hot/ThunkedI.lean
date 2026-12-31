@@ -35,11 +35,11 @@ def refreshOnFHK (rep : FState → ChangeId → Except String (FState × Change 
       let (_, sds) := reportHunks st2 src2 c r
       let cs := r.conflicts.map (showKey src2)
       (if json then [outJ (.obj [("ok", .bool false), ("workspace", .str (wsId ws)),
-          ("error", .str "your edits conflict with main; land them (mochi land), then resolve"),
+          ("error", .str Mochi.Impl.Agent.refreshConflictAdvice),
           ("conflicts", .arr (cs.map .str)),
           ("sides", .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
             ("workspace", .str (agentOfC st2 i)), ("diff", .str d)])), ("exit", .num exitFlagged)])]
-       else [.err s!"refresh refused: your edits conflict with main in {", ".intercalate cs}; land them (mochi land), then resolve\n"] ++
+       else [.err s!"refresh refused: {Mochi.Impl.Agent.refreshConflictAdvice}. Conflicting paths: {", ".intercalate cs}\n"] ++
         sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabelC st2 i}'s side\n{d}\n") ++
       [.exit exitFlagged]
     else
@@ -59,7 +59,7 @@ def refreshOnFHK (rep : FState → ChangeId → Except String (FState × Change 
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => fileAt oldV p != fileAt newV p
     if !moved.isEmpty then
-      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed. {Mochi.Impl.Agent.refreshReadAdvice}"
     else
     let src := LogF.srcH st
     let based := ((changeOf st n).map fun c0 =>
@@ -83,7 +83,7 @@ def refreshOnFHK (rep : FState → ChangeId → Except String (FState × Change 
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
       (if keptP.isEmpty then [] else
-        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base. {Mochi.Impl.Agent.refreshKeptAdvice}\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
@@ -111,11 +111,11 @@ def refreshOnFHKM (rep : FState → ChangeId → Except String (FState × Change
       let (_, sds) := reportHunks st2 src2 c r
       let cs := r.conflicts.map (showKey src2)
       (if json then [outJ (.obj [("ok", .bool false), ("workspace", .str (wsId ws)),
-          ("error", .str "your edits conflict with main; land them (mochi land), then resolve"),
+          ("error", .str Mochi.Impl.Agent.refreshConflictAdvice),
           ("conflicts", .arr (cs.map .str)),
           ("sides", .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
             ("workspace", .str (agentOfC st2 i)), ("diff", .str d)])), ("exit", .num exitFlagged)])]
-       else [.err s!"refresh refused: your edits conflict with main in {", ".intercalate cs}; land them (mochi land), then resolve\n"] ++
+       else [.err s!"refresh refused: {Mochi.Impl.Agent.refreshConflictAdvice}. Conflicting paths: {", ".intercalate cs}\n"] ++
         sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabelC st2 i}'s side\n{d}\n") ++
       [.exit exitFlagged]
     else
@@ -133,7 +133,7 @@ def refreshOnFHKM (rep : FState → ChangeId → Except String (FState × Change
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
-      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed. {Mochi.Impl.Agent.refreshReadAdvice}"
     else
     let src := LogF.srcH st
     let based := ((changeOf st n).map fun c0 =>
@@ -157,7 +157,7 @@ def refreshOnFHKM (rep : FState → ChangeId → Except String (FState × Change
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
       (if keptP.isEmpty then [] else
-        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base. {Mochi.Impl.Agent.refreshKeptAdvice}\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
@@ -209,11 +209,11 @@ def refreshOnFHKV (rep : FState → ChangeId → Except String (FState × Change
       let (_, sds) := reportHunksV st2 src2 fo2 c r
       let cs := r.conflicts.map (showKeyV src2 fo2)
       (if json then [outJ (.obj [("ok", .bool false), ("workspace", .str (wsId ws)),
-          ("error", .str "your edits conflict with main; land them (mochi land), then resolve"),
+          ("error", .str Mochi.Impl.Agent.refreshConflictAdvice),
           ("conflicts", .arr (cs.map .str)),
           ("sides", .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
             ("workspace", .str (agentOfC st2 i)), ("diff", .str d)])), ("exit", .num exitFlagged)])]
-       else [.err s!"refresh refused: your edits conflict with main in {", ".intercalate cs}; land them (mochi land), then resolve\n"] ++
+       else [.err s!"refresh refused: {Mochi.Impl.Agent.refreshConflictAdvice}. Conflicting paths: {", ".intercalate cs}\n"] ++
         sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabelC st2 i}'s side\n{d}\n") ++
       [.exit exitFlagged]
     else
@@ -231,7 +231,7 @@ def refreshOnFHKV (rep : FState → ChangeId → Except String (FState × Change
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
-      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed. {Mochi.Impl.Agent.refreshReadAdvice}"
     else
     let src := LogF.srcH st
     let fo := Repo.files src
@@ -256,7 +256,7 @@ def refreshOnFHKV (rep : FState → ChangeId → Except String (FState × Change
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
       (if keptP.isEmpty then [] else
-        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base. {Mochi.Impl.Agent.refreshKeptAdvice}\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
@@ -285,11 +285,11 @@ def refreshOnFHKShared (rep : FState → ChangeId → Except String (FState × C
       let (_, sds) := reportHunksV st2 src2 fo2 c r
       let cs := r.conflicts.map (showKeyV src2 fo2)
       (if json then [outJ (.obj [("ok", .bool false), ("workspace", .str (wsId ws)),
-          ("error", .str "your edits conflict with main; land them (mochi land), then resolve"),
+          ("error", .str Mochi.Impl.Agent.refreshConflictAdvice),
           ("conflicts", .arr (cs.map .str)),
           ("sides", .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
             ("workspace", .str (agentOfC st2 i)), ("diff", .str d)])), ("exit", .num exitFlagged)])]
-       else [.err s!"refresh refused: your edits conflict with main in {", ".intercalate cs}; land them (mochi land), then resolve\n"] ++
+       else [.err s!"refresh refused: {Mochi.Impl.Agent.refreshConflictAdvice}. Conflicting paths: {", ".intercalate cs}\n"] ++
         sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabelC st2 i}'s side\n{d}\n") ++
       [.exit exitFlagged]
     else
@@ -306,7 +306,7 @@ def refreshOnFHKShared (rep : FState → ChangeId → Except String (FState × C
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
-      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed. {Mochi.Impl.Agent.refreshReadAdvice}"
     else
     let src := LogF.srcH st
     let fo := Thunk.mk fun _ => Repo.files src
@@ -331,7 +331,7 @@ def refreshOnFHKShared (rep : FState → ChangeId → Except String (FState × C
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
       (if keptP.isEmpty then [] else
-        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base. {Mochi.Impl.Agent.refreshKeptAdvice}\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
@@ -358,19 +358,6 @@ def refreshOnFHKShared (rep : FState → ChangeId → Except String (FState × C
   refreshOnFHK_eq_M.trans refreshOnFHKM_eq_shared
 
 
-def refreshMergeOnHK (rep : FState → ChangeId → Except String (FState × Change R × Report))
-    (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState) (n : ChangeId) : List Action :=
-  let a1 := mergeHeadsOn st (wsId ws) "merge heads"
-  if !snapAppends a1 then failA json (errText a1) else
-  let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
-  match afterOn st a1 with
-  | some (.ok st1) => mergeThen json a1 (refreshOnFHK rep inp json ws (Thunk.pure d1.objs) (Thunk.pure d1.log) st1 n (st1.nextChange - 1))
-  | some (.error e) => failA json e
-  | none =>
-    match FState.load d1.objs d1.log with
-    | .error e => failA json e
-    | .ok st1 => mergeThen json a1 (refreshOnFHK rep inp json ws (Thunk.pure d1.objs) (Thunk.pure d1.log) st1 n (st1.nextChange - 1))
-
 def refreshActsOnHK (rep : FState → ChangeId → Except String (FState × Change R × Report))
     (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) (st : FState) : List Action :=
   let dir := wsDir ws
@@ -382,8 +369,7 @@ def refreshActsOnHK (rep : FState → ChangeId → Except String (FState × Chan
     if !st.mainSet.contains n then failA json s!"change {n} has not landed" else
     match st.frontier with
     | [h] => refreshOnFHK rep inp json ws o l st n h
-    | _ =>
-      refreshMergeOnHK rep inp json ws o l st n
+    | _ => failA json "expected one checked root"
 
 def runAOnGHK (hot : Bool) (cmd : ACmd) (inp : Input) (o l : Thunk Bytes) (st : FState) : List Action :=
   let json := cmd.json
@@ -391,11 +377,11 @@ def runAOnGHK (hot : Bool) (cmd : ACmd) (inp : Input) (o l : Thunk Bytes) (st : 
   | .wsNew n none _ =>
     if !validWsName n then failA json s!"invalid workspace name {n}" else
     if !inp.files.isEmpty || !inp.base.isEmpty then failA json s!"workspace {n} already exists" else
-    headWorkspaceOnK inp json n o l st
+    headWorkspace inp json n st
   | .wsView n _ =>
     if !validWsName n then failA json s!"invalid workspace name {n}" else
     if !inp.files.isEmpty || !inp.base.isEmpty then failA json s!"workspace {n} already exists" else
-    headViewOnK inp json n o l st
+    headView inp json n st
   | .refresh ws _ => refreshActsOnHK (if hot then hotRep else reportDataOn) inp json ws o l st
   | .land .. => if hot then runAOnHK cmd inp o l st else runAOnFK cmd inp o l st
   | cmd => runAOnFK cmd inp o l st
@@ -420,11 +406,11 @@ def refreshOnFIK (its : FState → Except String (List Item)) (rep : FState → 
       let (_, sds) := reportHunks st2 src2 c r
       let cs := r.conflicts.map (showKey src2)
       (if json then [outJ (.obj [("ok", .bool false), ("workspace", .str (wsId ws)),
-          ("error", .str "your edits conflict with main; land them (mochi land), then resolve"),
+          ("error", .str Mochi.Impl.Agent.refreshConflictAdvice),
           ("conflicts", .arr (cs.map .str)),
           ("sides", .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
             ("workspace", .str (agentOfC st2 i)), ("diff", .str d)])), ("exit", .num exitFlagged)])]
-       else [.err s!"refresh refused: your edits conflict with main in {", ".intercalate cs}; land them (mochi land), then resolve\n"] ++
+       else [.err s!"refresh refused: {Mochi.Impl.Agent.refreshConflictAdvice}. Conflicting paths: {", ".intercalate cs}\n"] ++
         sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabelC st2 i}'s side\n{d}\n") ++
       [.exit exitFlagged]
     else
@@ -444,7 +430,7 @@ def refreshOnFIK (its : FState → Except String (List Item)) (rep : FState → 
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => fileAt oldV p != fileAt newV p
     if !moved.isEmpty then
-      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed. {Mochi.Impl.Agent.refreshReadAdvice}"
     else
     let src := LogF.srcH st
     let based := ((changeOf st n).map fun c0 =>
@@ -468,7 +454,7 @@ def refreshOnFIK (its : FState → Except String (List Item)) (rep : FState → 
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
       (if keptP.isEmpty then [] else
-        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base. {Mochi.Impl.Agent.refreshKeptAdvice}\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
@@ -496,11 +482,11 @@ def refreshOnFIKM (its : FState → Except String (List Item)) (rep : FState →
       let (_, sds) := reportHunks st2 src2 c r
       let cs := r.conflicts.map (showKey src2)
       (if json then [outJ (.obj [("ok", .bool false), ("workspace", .str (wsId ws)),
-          ("error", .str "your edits conflict with main; land them (mochi land), then resolve"),
+          ("error", .str Mochi.Impl.Agent.refreshConflictAdvice),
           ("conflicts", .arr (cs.map .str)),
           ("sides", .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
             ("workspace", .str (agentOfC st2 i)), ("diff", .str d)])), ("exit", .num exitFlagged)])]
-       else [.err s!"refresh refused: your edits conflict with main in {", ".intercalate cs}; land them (mochi land), then resolve\n"] ++
+       else [.err s!"refresh refused: {Mochi.Impl.Agent.refreshConflictAdvice}. Conflicting paths: {", ".intercalate cs}\n"] ++
         sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabelC st2 i}'s side\n{d}\n") ++
       [.exit exitFlagged]
     else
@@ -518,7 +504,7 @@ def refreshOnFIKM (its : FState → Except String (List Item)) (rep : FState →
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
-      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed. {Mochi.Impl.Agent.refreshReadAdvice}"
     else
     let src := LogF.srcH st
     let based := ((changeOf st n).map fun c0 =>
@@ -542,7 +528,7 @@ def refreshOnFIKM (its : FState → Except String (List Item)) (rep : FState →
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
       (if keptP.isEmpty then [] else
-        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base. {Mochi.Impl.Agent.refreshKeptAdvice}\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
@@ -576,11 +562,11 @@ def refreshOnFIKV (its : FState → Except String (List Item)) (rep : FState →
       let (_, sds) := reportHunksV st2 src2 fo2 c r
       let cs := r.conflicts.map (showKeyV src2 fo2)
       (if json then [outJ (.obj [("ok", .bool false), ("workspace", .str (wsId ws)),
-          ("error", .str "your edits conflict with main; land them (mochi land), then resolve"),
+          ("error", .str Mochi.Impl.Agent.refreshConflictAdvice),
           ("conflicts", .arr (cs.map .str)),
           ("sides", .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
             ("workspace", .str (agentOfC st2 i)), ("diff", .str d)])), ("exit", .num exitFlagged)])]
-       else [.err s!"refresh refused: your edits conflict with main in {", ".intercalate cs}; land them (mochi land), then resolve\n"] ++
+       else [.err s!"refresh refused: {Mochi.Impl.Agent.refreshConflictAdvice}. Conflicting paths: {", ".intercalate cs}\n"] ++
         sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabelC st2 i}'s side\n{d}\n") ++
       [.exit exitFlagged]
     else
@@ -598,7 +584,7 @@ def refreshOnFIKV (its : FState → Except String (List Item)) (rep : FState →
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
-      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed. {Mochi.Impl.Agent.refreshReadAdvice}"
     else
     let src := LogF.srcH st
     let fo := Repo.files src
@@ -623,7 +609,7 @@ def refreshOnFIKV (its : FState → Except String (List Item)) (rep : FState →
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
       (if keptP.isEmpty then [] else
-        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base. {Mochi.Impl.Agent.refreshKeptAdvice}\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
@@ -652,11 +638,11 @@ def refreshOnFIKShared (its : FState → Except String (List Item)) (rep : FStat
       let (_, sds) := reportHunksV st2 src2 fo2 c r
       let cs := r.conflicts.map (showKeyV src2 fo2)
       (if json then [outJ (.obj [("ok", .bool false), ("workspace", .str (wsId ws)),
-          ("error", .str "your edits conflict with main; land them (mochi land), then resolve"),
+          ("error", .str Mochi.Impl.Agent.refreshConflictAdvice),
           ("conflicts", .arr (cs.map .str)),
           ("sides", .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
             ("workspace", .str (agentOfC st2 i)), ("diff", .str d)])), ("exit", .num exitFlagged)])]
-       else [.err s!"refresh refused: your edits conflict with main in {", ".intercalate cs}; land them (mochi land), then resolve\n"] ++
+       else [.err s!"refresh refused: {Mochi.Impl.Agent.refreshConflictAdvice}. Conflicting paths: {", ".intercalate cs}\n"] ++
         sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabelC st2 i}'s side\n{d}\n") ++
       [.exit exitFlagged]
     else
@@ -673,7 +659,7 @@ def refreshOnFIKShared (its : FState → Except String (List Item)) (rep : FStat
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
-      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed. {Mochi.Impl.Agent.refreshReadAdvice}"
     else
     let src := LogF.srcH st
     let fo := Thunk.mk fun _ => Repo.files src
@@ -698,7 +684,7 @@ def refreshOnFIKShared (its : FState → Except String (List Item)) (rep : FStat
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
       (if keptP.isEmpty then [] else
-        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base. {Mochi.Impl.Agent.refreshKeptAdvice}\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
@@ -737,8 +723,7 @@ def refreshActsOnIK (its : FState → Except String (List Item))
     if !st.mainSet.contains n then failA json s!"change {n} has not landed" else
     match st.frontier with
     | [h] => refreshOnFIK its rep inp json ws o l st n h
-    | _ =>
-      refreshMergeOnHK rep inp json ws o l st n
+    | _ => failA json "expected one checked root"
 
 def runAOnGIK (hot : Bool) (its : FState → Except String (List Item)) (cmd : ACmd) (inp : Input) (o l : Thunk Bytes)
     (st : FState) : List Action :=
@@ -784,26 +769,19 @@ theorem refreshOnFHK_eq (rep : FState → ChangeId → Except String (FState × 
     refreshOnFHK rep inp json ws (Thunk.pure o) (Thunk.pure l) st n h = refreshOnFH rep inp json ws o l st n h := by
   rfl
 
-theorem refreshMergeOnHK_eq (rep : FState → ChangeId → Except String (FState × Change R × Report))
-    (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (n : ChangeId) :
-    refreshMergeOnHK rep inp json ws (Thunk.pure o) (Thunk.pure l) st n = refreshMergeOnH rep inp json ws o l st n := by
-  unfold refreshMergeOnHK refreshMergeOnH
-  simp only [refreshOnFHK_eq]
-  rfl
-
 theorem refreshActsOnHK_eq (rep : FState → ChangeId → Except String (FState × Change R × Report))
     (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) :
     refreshActsOnHK rep inp json ws (Thunk.pure o) (Thunk.pure l) st = refreshActsOnH rep inp json ws o l st := by
   unfold refreshActsOnHK refreshActsOnH
-  simp only [refreshOnFHK_eq, refreshMergeOnHK_eq]
+  simp only [refreshOnFHK_eq]
   rfl
 
 theorem runAOnGHK_eq (hot : Bool) (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) :
     runAOnGHK hot cmd inp (Thunk.pure o) (Thunk.pure l) st = runAOnGH hot cmd inp o l st := by
   unfold runAOnGHK runAOnGH
   cases cmd with
-  | wsNew n b j => cases b <;> simp only [headWorkspaceOnK_eq, runAOnFK_eq]
-  | wsView n j => simp only [headViewOnK_eq]
+  | wsNew n b j => cases b <;> first | rfl | simp only [runAOnFK_eq]
+  | wsView n j => rfl
   | _ => simp only [refreshActsOnHK_eq, runAOnHK_eq, runAOnFK_eq]
 
 theorem refreshOnFIK_eq (its : FState → Except String (List Item)) (rep : FState → ChangeId → Except String (FState × Change R × Report))
@@ -815,7 +793,7 @@ theorem refreshActsOnIK_eq (its : FState → Except String (List Item)) (rep : F
     (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) :
     refreshActsOnIK its rep inp json ws (Thunk.pure o) (Thunk.pure l) st = refreshActsOnI its rep inp json ws o l st := by
   unfold refreshActsOnIK refreshActsOnI
-  simp only [refreshOnFIK_eq, refreshMergeOnHK_eq]
+  simp only [refreshOnFIK_eq]
   rfl
 
 theorem runAOnGIK_eq (hot : Bool) (its : FState → Except String (List Item)) (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) :

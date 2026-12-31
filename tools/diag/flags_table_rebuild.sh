@@ -43,7 +43,7 @@ echo "=== (a) in-daemon warmup, from a store with the table removed again"
 rm -f "$T/S/.mochi-flags" "$T/S/.mochi/lock"
 PORT=$((16000 + $$ % 900))
 : > "$T/d.rss"
-("$B/mochid" serve --port "$PORT" --hot --footprint --token-file "$T/token") 2>&1 \
+("$B/mochid" serve --port "$PORT" --token-file "$T/token") 2>&1 \
   | stdbuf -oL awk '{printf "%d %s\n", systime(), $0; fflush()}' > "$T/d.log" &
 sleep 1
 DP=$(ps -eo pid,args | grep "$T/token" | grep -v grep | awk '{print $1}' | head -1)

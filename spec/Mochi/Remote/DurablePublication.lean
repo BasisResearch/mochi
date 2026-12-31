@@ -16,12 +16,12 @@ theorem reachable_seed {o l s} (h : FGood o l s) : DocReach s := by
 /-- Observation law. Both the serving view and every newly numbered
 checkout survive the gate at their actual recovery cut. -/
 def Published (check : Image → Image → Prop) (s : FState) (a z : Root) (t : FState) : Prop :=
-  t.Inv ∧ Justified s.main.toList a z t ∧
+  t.Inv ∧ Justified (LandAdmission.protectedState s) s.main.toList a z t ∧
   ∃ v, observed t = some v ∧ (v = a ∨ v = z) ∧ check (source a.image) (source v.image)
 
 theorem justified_publish {s t : FState} {a z : Root} {check : Image → Image → Prop}
     (refl : ∀ x, check x x) (green : check (source a.image) (source z.image))
-    (h : Justified s.main.toList a z t) (reach : DocReach t) :
+    (h : Justified (LandAdmission.protectedState s) s.main.toList a z t) (reach : DocReach t) :
     Published check s a z t := by
   refine ⟨reach.1,h,?_⟩
   rcases h.2 with ⟨_,old⟩ | ⟨_,new,_⟩
@@ -140,21 +140,20 @@ theorem decision_recovery {fs : Crash.FS} {hist lo ll}
     (log : Crash.Proof.Durable fs Crash.logF lb.toList)
     (hl : FState.loadB ob lb = .ok s) (valid : DocReach s) (hD : D.Agrees s)
     {w : Writer}
-    (protectedRoot : RequiredMerge.pinned D.reads = true)
     {check : Image → Image → Prop} (refl : ∀ x, check x x)
     {key receipt} (trusted : Trusted check receipt)
     {ix : Index} (admitted : decision w (.ok D) b key receipt ix = none)
     (htab : ix.Valid D.reads s) :
     ∃ a q z t, observed s = some a ∧ target a w = some q ∧
-      Mochi.Publication.Step check a q z ∧
-      FState.load (frames os) (frames rs) = .ok t ∧ DocReach t ∧ Published check s a z t ∧
+      Mochi.Publication.Step (Policed s check) a q z ∧
+      FState.load (frames os) (frames rs) = .ok t ∧ DocReach t ∧ Published (Policed s check) s a z t ∧
       (ack = true → observed t = some z) := by
   obtain ⟨a,q,z,old,asked,_,green,cuts,_⟩ :=
-    refines hl valid hD protectedRoot refl trusted admitted htab
+    refines hl valid hD refl trusted admitted htab
   obtain ⟨xs,ys,ho,hlg,cut,whole⟩ := durable start obj log run
   obtain ⟨t,load,reach,views,full⟩ := cuts xs ys cut
   rw [ho,hlg]
-  exact ⟨a,q,z,t,old,asked,green,load,reach,justified_publish refl green.2.2 views reach,
+  exact ⟨a,q,z,t,old,asked,green,load,reach,justified_publish (fun x _ => refl x) green.2.2 views reach,
     fun acked => full (whole acked).1 (whole acked).2⟩
 
 #print axioms decision_recovery

@@ -64,7 +64,7 @@ class Holds(unittest.TestCase):
         for name in ('mochi','mochid','mogi'):
             executable(src/'spec/.lake/build/bin'/name, '#!'+sys.executable+'\n'+STUB)
         for name in ('mochi-after-land','mochi-github-sync','mochid-project','mochi-project-env',
-                     'projects','mochid.service','mochid.socket','mochid@.service',
+                     'projects','mochid.service',
                      'mochid-project@.service','mochi-mirror@.path','mochi-mirror@.service',
                      'mochi-github-sync@.service','mochi-github-sync@.timer','Caddyfile'):
             shutil.copyfile(D/name, tools/name)

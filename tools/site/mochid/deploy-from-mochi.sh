@@ -1,8 +1,7 @@
 #!/bin/sh
 # Deploy the box from the canonical Mochi store (C23: Mochi develops in Mochi).
 # Run as root on the box. Clones over the public read endpoint and checks out
-# one numbered revision: the sole head, or the newest box-green numbered
-# snapshot when main has several heads. Never creates or deploys a merged view.
+# exactly the current checked root, after the suite and statement checks pass.
 # Builds mochi, mochid and mogi there, points /srv/mochid-src
 # at that checkout and runs install.sh, then restarts whichever mochid mode is
 # enabled, publishes the linux client and the source for `mochi upgrade`
@@ -18,7 +17,7 @@ B=/srv/mochi-build; M=/srv/mochid/bin/mochi; URL=http://127.0.0.1:7878
 # Install this script and its matching helper together, including when this
 # script is copied to /root. Fail before cloning rather than run an older
 # helper whose implicit head checkout could publish a merge.
-if [ "$(python3 "$DEPLOY_TOOLS/head-view.py" --version 2>/dev/null)" != "mochi deploy numbered selector 3" ]; then
+if [ "$(python3 "$DEPLOY_TOOLS/head-view.py" --version 2>/dev/null)" != "mochi deploy numbered selector 4" ]; then
   echo "deploy: install the matching tools/site/mochid/head-view.py beside this script; nothing deployed" >&2
   exit 1
 fi
@@ -28,12 +27,6 @@ $M clone $URL store >/dev/null
 set --
 if [ -n "${MOCHI_DEPLOY_REVISION:-}" ]; then
   set -- --revision "$MOCHI_DEPLOY_REVISION"
-fi
-# MOCHI_DEPLOY_FORCE=1 deploys a revision with no passing regression-suite verdict. It
-# is an operator decision and head-view.py says so on stderr, so the journal shows a
-# forced deploy rather than a gated one.
-if [ -n "${MOCHI_DEPLOY_FORCE:-}" ]; then
-  set -- "$@" --force
 fi
 build=$(cd store && python3 "$DEPLOY_TOOLS/head-view.py" "$M" "$n" \
   --statements "${MOCHI_DEPLOY_STATEMENTS_FILE:-${MOCHI_WWW:-/var/www/mochi}/statements/mochi.json}" \
@@ -66,7 +59,7 @@ ln -sfn $B/src /srv/mochid-src
 [ -L /srv/mochi-site-src ] || rm -rf /srv/mochi-site-src
 ln -sfn /srv/mochid-src /srv/mochi-site-src
 MOCHI_STATEMENTS_LATER=1 sh /srv/mochid-src/tools/site/mochid/install.sh
-if systemctl is-enabled -q mochid.service 2>/dev/null; then systemctl restart mochid.service; else systemctl restart mochid.socket; fi
+systemctl restart mochid.service
 # every other project's daemon (docs/mochid.md, "Projects")
 /srv/mochid/bin/mochid projects list /etc/mochid/projects | while read -r p _; do
   [ "$p" = mochi ] || systemctl restart mochid-project@$p.service

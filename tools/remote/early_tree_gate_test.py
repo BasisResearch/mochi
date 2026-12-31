@@ -22,7 +22,7 @@ THE NEGATIVE HALF MATTERS AS MUCH: a workspace at the same base that creates a p
 nobody else took must still land. A check that refused that would be worse than the cost
 it removes.
 
-The hoist lives in the footprint route, so the daemon runs `--footprint`.
+The hoist lives in the daemon's one route.
 Usage: early_tree_gate_test.py --mochi PATH --mochid PATH
 """
 import argparse
@@ -34,6 +34,9 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
 
 
 def free_port():
@@ -60,7 +63,7 @@ def main():
     env = dict(os.environ)
     for key in ('MOCHI_REMOTE', 'MOCHI_TOKEN', 'MOCHI_READS_LOG'):
         env.pop(key, None)
-    env.update(MOCHI_DISK_FLOOR='0', MOCHI_RESOLVE_RETRY='0')
+    env.update(MOCHI_DISK_FLOOR='0')
     store, client = work / 'store', work / 'client'
     store.mkdir()
     client.mkdir()
@@ -74,18 +77,16 @@ def main():
         return r.returncode, out
 
     try:
-        subprocess.run([M, 'init'], cwd=store, env=env, check=True, capture_output=True)
         src = work / 'src'
         src.mkdir()
         for i in range(40):
             (src / f'f{i:02d}.txt').write_text(f'line {i}\n')
-        subprocess.run([M, 'snapshot', '--agent', 'gate', '--intent', 'the base', str(src)],
-                       cwd=store, env=env, check=True, capture_output=True)
+        env.update(genesis(M, D, store, src))
 
         port = free_port()
         url = f'http://127.0.0.1:{port}'
         log = (work / 'daemon.log').open('w')
-        daemon = subprocess.Popen([D, 'serve', '--hot', '--footprint', '--port', str(port),
+        daemon = subprocess.Popen([D, 'serve', '--port', str(port),
                                    '--plan-pool', '1'],
                                   cwd=store, env=env, stdout=log, stderr=log,
                                   start_new_session=True)
@@ -138,17 +139,19 @@ def main():
             print('--- journal line ---')
             print(land_lines[-1])
 
-            # THE NEGATIVE HALF: same base, a path nobody took, must still land.
+            # A stale but noncolliding edit is a proposal, not a tree error.
             run(['workspace', 'new', 'c', '--base', base, '--remote', url], client)
-            (client / 'ws/c/fresh.txt').write_text('a path no one else has\n')
-            code, out = run(['land', '--agent', 'gate', '--intent', 'creates fresh.txt', 'c',
-                             '--remote', url], client, check=False)
-            if code != 0:
-                fail('an ordinary landing from the same base was refused: ' + out.strip())
-            if 'landed' not in out:
-                fail(f'an ordinary landing from the same base did not land: {out.strip()!r}')
-            print('PASS: the duplicate is refused before planning, and an ordinary landing '
-                  'from the same base still lands')
+            fresh = client / 'ws/c/fresh.txt'
+            fresh.write_text('a path no one else has\n')
+            submit = ['land', '--agent', 'gate', '--intent', 'creates fresh.txt', 'c',
+                      '--remote', url]
+            code, out = run(submit, client, check=False)
+            assert code == 1 and 'private proposal' in out and 'directory-tree conflicts' not in out, out
+            run(['refresh', 'c', '--remote', url], client)
+            assert fresh.read_text() == 'a path no one else has\n'
+            code, out = run(submit, client)
+            assert code == 0 and 'landed' in out, out
+            print('PASS: early duplicate refusal and ordinary edit after refresh')
             return 0
         finally:
             try:

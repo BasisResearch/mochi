@@ -144,7 +144,7 @@ def main():
                   url=url, requests=[], passed=False, nice_increment=args.nice,
                   counter_note='250ms polling; sampled child exit CPU/wait are lower bounds')
     save(out / 'report.json', report)
-    command = ['nice', '-n', str(args.nice), str(bins / 'mochid'), 'serve', '--hot', '--no-mapped',
+    command = ['nice', '-n', str(args.nice), str(bins / 'mochid'), 'serve', '--no-mapped',
                '--plan-pool', '1', '--port', str(port), '--token-file', str(out / 'token'),
                '--land-hard-ms', str(args.request_timeout * 1000), '--land-mem-mb', '16384']
     report['serve_command'] = command

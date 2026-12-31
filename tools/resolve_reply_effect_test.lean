@@ -2,8 +2,7 @@ import Mochi.Remote.ResolveReplyEffectPacked
 import Mochi.Impl.Agent.FramesBridge
 
 /-! Permanent regression for the approved resolve reply/effect policy. No filesystem/store action is executed: only the current
-planners and pure Disk/Batch model run. The seed uses valid core snapshots and
-merge commands. All refusal/retry requests have a real, nonempty ID list. -/
+planners and pure Disk/Batch model run. The seed uses valid archived core snapshots. All refusal/retry requests have a real, nonempty ID list. -/
 namespace ResolveReplyEffectTest
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
 open Mochi.Forge.Json
@@ -16,13 +15,14 @@ def step (d : Disk) (fs : List (List String × Bytes)) (on : Option ChangeId)
   let cid := match FState.load d.objs d.log with | .ok st => st.nextChange | .error _ => 0
   d.performAll (landStore d.objs d.log fs "fixture" ag it rd on cid)
 
-def seed : Disk :=
-  step (step (step ⟨[], []⟩ (files "a0" "b0") none "setup" "seed" [])
-    (files "a0" "b1") (some 1) "y" "edit" [])
-    (files "a1" "b0") (some 1) "x" "edit" [["b"]]
+def history (extra : List (List String × Bytes)) : Disk :=
+  step (step (step ⟨[], []⟩ ((files "a0" "b0") ++ extra) none "setup" "seed" [])
+    ((files "a0" "b1") ++ extra) (some 1) "y" "edit" [])
+    ((files "a1" "b0") ++ extra) (some 1) "x" "edit" [["b"]]
 
-def ready : Disk :=
-  seed.performAll (Fast.run (.mergeHeads "fixture" "join") seed.objs seed.log [])
+  |> fun seed => step seed ((files "a1" "b1") ++ extra) none "fixture" "archived tip" []
+
+def ready := history []
 
 def input : Input :=
   { files := files "a1" "b1", base := (Base.change 4).render.toUTF8.toList,
@@ -162,29 +162,28 @@ def main : IO Unit := do
   IO.println s!"resolve reply-effect regression: {← count.get} checks passed, mismatches 0 (A/B fixed; no planned IO executed)"
 end ResolveReplyEffectTest
 
-namespace ResolveReplyEffectTest
-open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
-/-- Export only the valid core history and original Input, to private stores.
-The replay applies the store batch and retains the old Input: a lost ack. -/
-def writeSeed (root : System.FilePath) (d : Disk) : IO Unit := do
-  IO.FS.createDirAll (root / ".mochi")
-  IO.FS.createDirAll (root / "ws/worker/.mochi")
-  IO.FS.writeBinFile (root / ".mochi/objects") d.objs.toByteArray
-  IO.FS.writeBinFile (root / ".mochi/log") d.log.toByteArray
-  IO.FS.writeFile (root / ".mochi/events.jsonl") ""
-  IO.FS.writeBinFile (root / "ws/worker/.mochi/base") input.base.toByteArray
-  IO.FS.writeBinFile (root / "ws/worker/.mochi/reads") input.reads.toByteArray
-  IO.FS.writeFile (root / "ws/worker/a") "a1\n"
-  IO.FS.writeFile (root / "ws/worker/b") "b1\n"
-end ResolveReplyEffectTest
+open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Agent Mochi.Remote ResolveReplyEffectTest
+
+-- Reconstruct the historical L3 obligation before migration. Revision five,
+-- when present, was durable before the worker received its acknowledgement.
+def writeArchive (dir : System.FilePath) (d : Disk) : IO Unit := do
+  IO.FS.createDir dir
+  IO.FS.writeBinFile (dir / "objects") d.objs.toByteArray
+  IO.FS.writeBinFile (dir / "log") d.log.toByteArray
+  IO.FS.writeFile (dir / "lock") ""
+  IO.FS.writeFile (dir / "events.jsonl") ""
 
 def main (args : List String) : IO Unit := do
   ResolveReplyEffectTest.main
-  if let [root] := args then
-    let d := ResolveReplyEffectTest.ready
-    let (batch, _) := Mochi.Remote.ResolveSides.make ResolveReplyEffectTest.successCmd
-      ResolveReplyEffectTest.input d.objs d.log
-    let some b := batch | throw (IO.userError "missing replay batch")
-    let root : System.FilePath := root
-    ResolveReplyEffectTest.writeSeed (root / "fresh") d
-    ResolveReplyEffectTest.writeSeed (root / "replay") (ResolveReplyEffectTest.applyBatch d b)
+  if args.isEmpty then return
+  let [src, paths, dest] := args | throw <| IO.userError "expected source, paths, destination"
+  let extra ← ((← IO.FS.readFile paths).splitOn "\n").mapM fun (path : String) => do
+    return (path.splitOn "/", (← IO.FS.readBinFile (System.FilePath.mk src / path)).toList)
+  let d := history extra
+  let inp := {input with files := input.files ++ extra}
+  let root := System.FilePath.mk dest
+  writeArchive (root / "fresh/.mochi") d
+  for (name, cmd) in [("replay", successCmd), ("collision", ACmd.land "worker" none "resolve L3" [] true)] do
+    let (batch, _) := ResolveSides.make cmd inp d.objs d.log
+    let some b := batch | throw (IO.userError s!"missing {name} batch")
+    writeArchive (root / name / ".mochi") (applyBatch d b)

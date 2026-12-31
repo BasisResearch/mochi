@@ -167,7 +167,7 @@ theorem wsNewLocal_eq (tab : Option TabI) {R : Rd} {st : FState}
         rw [WsNewB.runAOnF_wsNew]
         simp only [hv, hfi', hba', Bool.not_true, Bool.or_false, Bool.false_eq_true,
           ↓reduceIte]
-        rw [WsNewB.headWorkspace_one inp.toInput json n o l st f hfr]
+        rw [WsNewB.headWorkspace_one inp.toInput json n st f hfr]
         exact checkoutActsTab_eq tab I hR ht _ json n f (wsDir n) (.change f)
       · exact absurd h (by simp)
     · exact absurd h (by simp)

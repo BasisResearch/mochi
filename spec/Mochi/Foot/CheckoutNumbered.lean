@@ -4,6 +4,7 @@ import Mochi.Foot.WsNewLocal
 import Mochi.Foot.LandTextCache
 import Mochi.Foot.SnapshotPrefix
 import Mochi.Foot.CheckoutTree
+import Mochi.Foot.ClientPlan
 
 /-! Numbered workspace creation uses the same saved/flat checkout as the head
 route. A missing saved base retains compact historical reconstruction. -/
@@ -134,6 +135,45 @@ theorem nativePlan_sound (tab cache prov rows now req S T)
   rw [nativePlan_eq tab cache prov rows now req S T h I hc ht]
   exact LandTextCache.plan_sound tab cache prov rows now req S T h I hc ht
 
+/-- The local client's numbered checkout: the daemon's `numbered`, so each file
+is read off the key cache rather than by its own walk of main. -/
+def clientPlan (tab : Option TabI) (cache : KeyCache) (prov : Bool)
+    (rows : Option (List (ChangeId × List Flag))) (now : Nat) (req : ReqB)
+    (S : RdMachine.SnapF) : Plan :=
+  match S.rd,req with
+  | .ok D,.agent (.wsNew n (some i) j) inp => numbered none tab cache now D.reads n i j inp
+  | _,_ => clientPlanTab tab prov rows now req S
+
+theorem clientPlan_eq {D : Mochi.Disk.RdTables} {objects : Thunk ByteArray} {lb : ByteArray}
+    {st : FState} (hl : FState.loadB objects.get lb = .ok st) (I : st.Inv)
+    (hD : D.Written objects.get lb) (tab : Option TabI) (hT : TabIFor st tab)
+    (cache : KeyCache) (hc : cache.Valid (clientStore D).reads)
+    (prov rows now req) :
+    clientPlan tab cache prov rows now req (clientSnap D objects lb) =
+      loadedPlan prov rows now req (loadedSnap objects lb) st := by
+  have hrd : (clientSnap D objects lb).rd = .ok (clientStore D) := rfl
+  have hT' : ∀ s, (loadedSnap objects lb).st = .ok s → TabIFor s tab := by
+    intro s hs
+    rw [loadedSnap, hl] at hs
+    cases hs
+    exact hT
+  have hc' : ∀ A, (clientSnap D objects lb).rd = .ok A → cache.Valid A.reads := by
+    intro A hA
+    rw [hrd] at hA
+    cases hA
+    exact hc
+  cases req with
+  | other q => exact clientPlanTab_eq hl I hD tab hT prov rows now _
+  | agent cmd inp =>
+    cases cmd <;> try exact clientPlanTab_eq hl I hD tab hT prov rows now _
+    case wsNew n base j =>
+      cases base with
+      | none => exact clientPlanTab_eq hl I hD tab hT prov rows now _
+      | some i =>
+        exact nativePlan_sound tab cache prov rows now (.agent (.wsNew n (some i) j) inp) _ _
+          (clientSnap_rel hl I hD) (invSnap_loadedSnap hl I) hc' hT'
+
+#print axioms clientPlan_eq
 #print axioms checkout_eq
 #print axioms query_eq
 #print axioms numbered_eq

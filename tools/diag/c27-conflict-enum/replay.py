@@ -19,7 +19,7 @@ for k in ['MOCHI_REMOTE','MOCHI_TOKEN','MOCHI_LEANFACTS','MOCHID_FOOTPRINT']:env
 binary=a.binary.resolve();cli=a.cli.resolve()
 summary={'binary':str(binary),'sha256':hashlib.sha256(binary.read_bytes()).hexdigest(),'head':804,'base':804,'reads':0,'url':url}
 with (out/'daemon.log').open('wb') as log:
- d=subprocess.Popen([str(binary),'serve','--port',str(port),'--hot','--plan-pool','1','--land-hard-ms','1800000'],cwd=store,env=env,stdout=log,stderr=subprocess.STDOUT)
+ d=subprocess.Popen([str(binary),'serve','--port',str(port),'--plan-pool','1','--land-hard-ms','1800000'],cwd=store,env=env,stdout=log,stderr=subprocess.STDOUT)
  stop=threading.Event();peak={'parent_rss_kb':0,'child_rss_kb':0,'parent_private_kb':0,'child_private_kb':0}
  def sample():
   while not stop.is_set():

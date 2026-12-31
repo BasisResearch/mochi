@@ -11,6 +11,7 @@
 # Plus the fail-closed case: a marked request that is not a checkout is not given the
 # lane, and a marked LANDING still lands.
 set -eu
+R=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 CLI=${1:-spec/.lake/build/bin/mochi}
 BIN=${2:-spec/.lake/build/bin/mochid}
 for f in "$CLI" "$BIN"; do [ -x "$f" ] || { echo "auto_lane_test: no binary at $f" >&2; exit 2; }; done
@@ -28,9 +29,9 @@ check() { if [ "$2" = "$3" ]; then printf '  ok   %-42s %s\n' "$1" "$2"
 
 # A store with one change to check out.
 mkdir -p "$T/src/sub"; printf 'hello\n' > "$T/src/a.txt"; printf 'x\n' > "$T/src/sub/b.txt"
-mkdir -p "$T/store"
-( cd "$T/store" && "$CLI" init >/dev/null && "$CLI" snapshot --agent setup ../src >/dev/null ) ||
-  { echo "auto_lane_test: setup failed" >&2; exit 1; }
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$CLI" --mochid "$BIN" \
+  --store "$T/store" --source "$T/src" --env "$T/genesis.env" >/dev/null || exit 1
+. "$T/genesis.env"
 printf 'auto-lane-token' > "$T/token"
 
 ( cd "$T/store" && exec "$BIN" serve --port "$PORT" --token-file "$T/token" ) > "$T/d.log" 2>&1 &

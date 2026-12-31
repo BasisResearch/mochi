@@ -3,8 +3,7 @@ import Mochi.Impl.Agent.FramesBridge
 
 /-! Finite executable counterexamples to the proposed unrestricted resolve A
 and per-attempt B. No filesystem/store action is executed: only the current
-planners and pure Disk/Batch model run. The seed uses valid core snapshots and
-merge commands. All refusal/retry requests have a real, nonempty ID list. -/
+planners and pure Disk/Batch model run. The seed uses valid archived core snapshots. All refusal/retry requests have a real, nonempty ID list. -/
 namespace ResolveEffectCounterexample
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
 open Mochi.Forge.Json
@@ -23,7 +22,7 @@ def seed : Disk :=
     (files "a1" "b0") (some 1) "x" "edit" [["b"]]
 
 def ready : Disk :=
-  seed.performAll (Fast.run (.mergeHeads "fixture" "join") seed.objs seed.log [])
+  step seed (files "a1" "b1") none "fixture" "archived tip" []
 
 def input : Input :=
   { files := files "a1" "b1", base := (Base.change 4).render.toUTF8.toList,

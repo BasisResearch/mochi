@@ -18,7 +18,7 @@ D = Path(__file__).resolve().parent
 B = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else D.parents[2] / 'spec/.lake/build/bin'
 TOOLCHAIN = (D.parents[2] / 'spec/lean-toolchain').read_text().strip()
 LEAN = Path(os.environ.get('ELAN_HOME', str(Path.home() / '.elan'))) / 'toolchains'
-# The auto-merge service has a private HOME and uses the installed /opt copy.
+# The service uses a private HOME and a pinned toolchain.
 if 'MOCHI_LEAN' in os.environ:
     LEAN = Path(os.environ['MOCHI_LEAN'])
 elif not (LEAN / TOOLCHAIN.replace('/', '--').replace(':', '---') / 'bin/lake').is_file():
@@ -41,21 +41,14 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
     store.mkdir(); client.mkdir()
     env = {k: v for k, v in os.environ.items() if not k.startswith(('MOCHI_', 'MOCHID_'))}
     env.update(MOCHI_AUTO_UPGRADE='0', MOCHI_CAS='0', MOCHI_DISK_FLOOR='1G', LEAN_NUM_THREADS='6')
-    env.update(MOCHI_CHECKER_ROOT=str(D.parents[2]), MOCHI_PROPOSALS=str(root / 'private'),
-               MOCHI_PUBLICATION_CHECKER=str(D.parents[1] / 'publication_check.py'),
-               MOCHI_PUBLICATION_TIMEOUT_MS='60000')
+    sys.path.insert(0, str(D.parents[1] / 'fuzz'))
+    from checked_genesis import genesis
+    env.update(genesis(B / 'mochi', B / 'mochid', store, source))
     def run(args, cwd=store, remote=False):
         p = subprocess.run([str(B / 'mochi'), *args, *(['--remote', url, '--json'] if remote else [])],
                            cwd=cwd, env=env, capture_output=True, text=True, timeout=120)
         assert p.returncode == 0, (args, p.returncode, p.stdout, p.stderr)
         return json.loads(p.stdout) if remote else p.stdout
-    run(['init']); run(['snapshot', '--agent', 'fixture', str(source)])
-    stage = root/'stage'
-    subprocess.run([sys.executable, '-B', D.parents[1]/'migrate_publication.py', store, stage,
-                    '--baseline', spec, '--baseline-change', '1', '--checker', env['MOCHI_PUBLICATION_CHECKER']],
-                   env=env, check=True)
-    store = stage/'active'
-    env['MOCHI_PUBLICATION_SEED'] = str(stage/'seed')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
     url = 'http://127.0.0.1:' + str(port)
@@ -64,6 +57,7 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
     helper = root / 'bin'; helper.mkdir()
     for n in ('mochi', 'mochid', 'leanfacts'):
         (helper / n).symlink_to(B / n)
+    (helper / 'checked_history.py').symlink_to(D.parents[1] / 'checked_history.py')
     (helper / 'mochi-project-env').write_text((D / 'mochi-project-env').read_text())
     registry = root / 'projects'
     registry.write_text(f'mochi {port} fixture/private main\n')
@@ -85,10 +79,14 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
                     '\nexec ' + shlex.quote(str(actual / 'bin/lake')) + ' \"$@\"\n')
     lake.chmod(0o755)
     checker_env = dict(env, MOCHI_BIN_DIR=str(helper), MOCHI_PROJECTS=str(registry),
-                       MOCHI_WWW=str(root / 'www'), MOCHI_STATEMENTS_STORE=str(store), MOCHI_STATEMENTS_DIR=str(root / 'checks'),
+                       MOCHI_WWW=str(root / 'www'), MOCHI_STATEMENTS_STORE=str(store),
                        MOCHI_BUILD_CACHE=str(root / 'cache'), MOCHI_LEAN=str(leanroot),
                        MOCHI_TOKEN_FILE=str(token), MOCHI_TOKENS_DIR=str(root / 'no-tokens'))
     public = root / 'www/statements/mochi.json'
+    checker_env['MOCHI_STATEMENTS_SETTLE_WAIT_S'] = '0'
+    checks = Path(env['MOCHI_STATEMENTS_DIR'])
+    green = checks / 'green.json'
+
     def check(ok):
         before = {n: hashlib.sha256((store / '.mochi' / n).read_bytes()).hexdigest()
                   for n in ('objects', 'log')}
@@ -96,8 +94,8 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
                            capture_output=True, text=True, timeout=180)
         assert p.returncode == (0 if ok else 1), (p.returncode, p.stdout, p.stderr,
             public.read_text() if public.exists() else 'no verdict',
-            (root / 'checks/check.err').read_text() if (root / 'checks/check.err').exists() else '',
-            (root / 'checks/build.log').read_text()[-2000:] if (root / 'checks/build.log').exists() else '')
+            (checks / 'check.err').read_text() if (checks / 'check.err').exists() else '',
+            (checks / 'build.log').read_text()[-2000:] if (checks / 'build.log').exists() else '')
         assert before == {n: hashlib.sha256((store / '.mochi' / n).read_bytes()).hexdigest()
                           for n in before}, 'audit changed live store objects/log'
         v = json.loads(public.read_text())[-1]
@@ -123,7 +121,7 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
         assert body == (client / 'ws' / n / path).read_text()
         return body
     with (root / 'daemon.log').open('w') as log:
-        daemon = subprocess.Popen([str(B / 'mochid'), 'serve', '--hot', '--port', str(port),
+        daemon = subprocess.Popen([str(B / 'mochid'), 'serve', '--port', str(port),
                                    '--token-file', str(token)], cwd=store, env=env,
                                   stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -137,7 +135,14 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
                 except Exception:
                     assert time.monotonic() < deadline, 'private daemon did not start'
                     time.sleep(.05)
-            initial = check(True)
+            initial = json.loads(green.read_text())
+            assert initial['at'] == 1
+            green.unlink()
+            missing = check(False)
+            assert 'missing migrated statement receipt' in missing['error'] and not green.exists()
+            green.write_text(json.dumps(dict(initial, context='0' * 64)))
+            assert 'different history' in check(False)['error']
+            green.write_text(json.dumps(initial))
             left, right = workspace('left'), workspace('right')
             (left / 'spec/Mochi/Left.lean').write_text(original + 'theorem addedLeft : True := True.intro\n')
             (right / 'spec/Mochi/Right.lean').write_text('theorem addedRight : True := True.intro\n')
@@ -148,8 +153,8 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
             fresh = workspace('fresh')
             (fresh / 'spec/Mochi/Right.lean').write_text(saved)
             land('fresh')
-            merged = check(True)
-            assert merged['heads'] == [merged['at']] and merged['theorems_added'] == ['addedRight'], merged
+            second = check(True)
+            assert second['heads'] == [second['at']] and second['theorems_added'] == ['addedRight'], second
             bad = workspace('bad')
             path = 'spec/Mochi/Left.lean'
             good_text = (bad / path).read_text()
@@ -161,14 +166,20 @@ with tempfile.TemporaryDirectory(prefix='statement-check-real-') as temp:
             (approval / path).write_text(altered)
             (approval / 'spec/pinned').write_text('approve keep\n')
             refused('approval', path)
-            assert json.loads((root / 'checks/green.json').read_text())['at'] == merged['at']
+            assert json.loads((checks / 'green.json').read_text())['at'] == second['at']
             restore = workspace('restore')
             assert (restore / path).read_text() == good_text
             (restore / path).write_text(good_text + 'theorem recovered : True := True.intro\n')
             land('restore')
             fixed = check(True)
-            assert fixed['from'] == merged['at'] and fixed['at'] == merged['at'] + 1, fixed
+            assert fixed['from'] == second['at'] and fixed['at'] == second['at'] + 1, fixed
             assert fixed['theorems_added'] == ['recovered'], fixed
+            docs = workspace('docs')
+            (docs / 'README').write_text('documentation only')
+            land('docs')
+            cached = check(True)
+            assert cached['unchanged_lean'] and cached['from'] == fixed['at'], cached
+            assert cached['statements_changed'] == [] and cached['meaning_changed'] == []
             print('PASS: private stale, red and self-approved edits. Clean retry advances green.')
         finally:
             daemon.terminate()

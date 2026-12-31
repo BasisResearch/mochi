@@ -30,12 +30,15 @@ def why (n : String) : String :=
     does not allow (no sorry, no new axioms, no native_decide)"
 L
 echo 'theorem nobodyBuiltThis : 1 = 1 := by sorry' > "$S/Loose.lean"
+touch "$S/pinned"
+sed 's/"mochi"/"fixture"/' "$R/spec/lake-manifest.json" > "$S/lake-manifest.json"
 cp -R "$S" "$T/build"
 (cd "$T/build" && lake build Mochi Mochi.Real LeanFacts && "$LF" sorries . "$T/report" Mochi Mochi.Real LeanFacts) \
   > "$T/lean.log" 2>&1 || { cat "$T/lean.log"; echo "FAIL: no report"; exit 1; }
 cd "$T/m"
-"$M" init >/dev/null
-"$M" snapshot --agent setup "$T/src" >/dev/null
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$M" --mochid "$R/spec/.lake/build/bin/mochid" \
+  --store "." --source "$T/src" --env "$T/0.env" >/dev/null || exit 1
+. "$T/0.env"
 "$M" forge site > "$T/site.json"
 MOCHI_BIN=$M python3 -B - "$R" "$T" <<'PY'
 import json, re, subprocess, sys

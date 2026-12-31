@@ -163,6 +163,9 @@ def checkAfter (st : FState) (o : CObj) : IO Nat := do
       bad := bad + (← note "unit preserved snapshot" (sameRC (A.snap i p) (landed.snapAt i p)))
   return bad
 
+private def refusedRefresh (p : Mochi.Remote.Plan) (json : Bool) : Bool :=
+  p.batch.isNone && planData p == planData (actionsPlan (failA json "expected one checked root"))
+
 /-- Exercise all read refresh routes on a small state, including unchanged and edited bases. -/
 def refreshRouteChecks (st : FState) : IO Nat := do
   let R := Rd.ofState st
@@ -173,11 +176,14 @@ def refreshRouteChecks (st : FState) : IO Nat := do
     for files in [W, changed] do
       for json in [false, true] do
         let inp : Mochi.Remote.InputB := { files, base := (Base.change n).render.toUTF8 }
-        let some got := RefreshRd.tryPlan R [] 99 "unit-routes" json inp
-          | throw (IO.userError s!"refresh route unexpectedly deferred at base {n}")
+        let got := RefreshRd.tryPlan R [] 99 "unit-routes" json inp
         let req := Mochi.Remote.ReqB.agent (.refresh "unit-routes" json) inp
         let want := daemonPlan true (some []) 99 req ⟨ByteArray.empty,ByteArray.empty,.ok st⟩
-        bad := bad + (← note "complete refresh route plan" (planData got == planData want))
+        if st.frontier.length != 1 then
+          bad := bad + (← note "fork cannot refresh" (got.isNone && refusedRefresh want json))
+        else
+          let some plan := got | throw (IO.userError s!"refresh unexpectedly deferred at base {n}")
+          bad := bad + (← note "complete refresh route plan" (planData plan == planData want))
   return bad
 
 /-- Two landings on one base read each other's distinct file. The second
@@ -265,8 +271,13 @@ def unitChecks : IO Nat := do
     viewFilesAny conflicted conflicted.headView))
   bad := bad + (← refreshRouteChecks s2)
   bad := bad + (← refreshRouteChecks conflicted)
-  let .ok (mergedConflict, _) := conflicted.doMergeHeads "unit" "merged conflict"
-    | throw (IO.userError "unit conflict merge failed")
+  -- Replay an archived conflicted revision. No publication command creates it.
+  let obj : CObj := ⟨conflicted.nextChange, conflicted.frontier, [], ⟨"unit", "archived conflict"⟩, [], []⟩
+  let some (hash, objects) := conflicted.objs.putObj cobjC obj | throw (IO.userError "archive object failed")
+  let some submitted := ({conflicted with objs := objects} : FState).submit obj
+    | throw (IO.userError "archive submit failed")
+  let some landed := submitted.land obj.id | throw (IO.userError "archive land failed")
+  let mergedConflict := {landed with log := conflicted.log ++ [.submit hash, .land obj.id]}
   bad := bad + (← refreshRouteChecks mergedConflict)
   for ag in ["unit", "missing"] do
     for it in ["base", "main", "missing"] do
@@ -365,12 +376,11 @@ def coveResolveChecks (st : FState) (R : Rd) (ob lb : ByteArray) (W : WorkspaceB
   for json in [false,true] do
     let inp : Mochi.Remote.InputB := { files := W, base := (Base.change n).render.toUTF8 }
     let ws := "footcheck_p6_multi"
-    IO.println s!"checking complete streamed multihead refresh json={json}"
+    IO.println s!"checking fork refusal for refresh json={json}"
     (← IO.getStdout).flush
     let got ← timed "Cove multihead refresh" fun _ => RefreshRd.tryPlan B rows 123 ws json inp
-    let some got := got | throw (IO.userError "Cove multihead refresh unexpectedly deferred")
     let want := daemonPlan true (some rows) 123 (.agent (.refresh ws json) inp) ⟨ob2,lb2,.ok sb⟩
-    bad := bad + (← note "Cove complete streamed multihead refresh plan" (planData got == planData want))
+    bad := bad + (← note "Cove fork cannot refresh" (got.isNone && refusedRefresh want json))
   return bad
 
 def run (dir ws : String) : IO UInt32 := do

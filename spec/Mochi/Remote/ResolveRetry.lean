@@ -7,8 +7,7 @@ import Mochi.Impl.Fast.LandResolveKeeps
 batch, so nothing lands. One of the outcomes it refuses is not the resolver's fault at all:
 the resolving change reads files that changed on `main` between the workspace's base and the
 head it is landing onto, so the LANDING is flagged stale (exit 3) even though the item it
-names does close. `main` takes a landing every minute or two on this fleet -- about a third
-of them are the merge changes a refresh lands on a multi-head main -- so the window between
+names does close. `main` takes a landing every minute or two on this fleet, so the window between
 `mochi refresh` and `mochi resolve` is usually enough for that to happen, and the resolve has
 to be sent again by hand. Measured on a scratch store (`tools/resolve_race_test.sh`): with the
 workspace at base 4 and head at 5, `resolve L3` is refused with `committed: false`; after one

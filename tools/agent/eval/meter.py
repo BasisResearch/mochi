@@ -10,7 +10,6 @@ Mistakes, from the Bash commands the agent ran:
   mochi_err    a mochi command that exited 1 or 2 (usage, refused, not a workspace)
   reland       a second `mochi land` after a flagged one (instead of refresh/resolve)
   resolve5     a resolve that left an item open (exit 5) or conflicted again
-  (help also counts `mochi merge-heads`: improvising with a command the loop does not use)
   reread       cat/sed/head of a whole file the land report had already shown
 Outcome, from the store: landed (dev landed at least once), open (items open on main),
 both (main has bob's titlecase and the agent's slugify).
@@ -60,8 +59,6 @@ def main(path, store):
             flagged = flagged or "flags: stale" in out or "flags: conflicted" in out
         if re.search(r"mochi\s+resolve\b", c) and (code == 5 or re.search(r"submitted\s*\n?.*landed\s*\n?.*flags: conflicted", out, re.S) and "resolve" in c.split("land")[-1]):
             mk["resolve5"] += 1  # a resolve that could not close (exit 5, or it conflicted again)
-        if re.search(r"mochi\s+merge-heads\b", c):
-            mk["help"] += 1      # improvising with a command the task does not need
         if flagged and re.search(r"\b(cat|head|sed -n)\b.*(\.py|conflicts/)", c):
             mk["reread"] += 1
     def run(*a):

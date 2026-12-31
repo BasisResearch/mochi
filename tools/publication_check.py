@@ -85,12 +85,23 @@ def prime(src, dest, facts):
         stage.rename(dest)
 
 
+def prime_unpoliced(dest, facts):
+    """The seed of a store whose main has no `pinned`: it records that, and holds no build."""
+    dest.mkdir(mode=0o700)
+    (dest/'seal.json').write_text(json.dumps(dict(tool=hashfile(facts), policy='none'), sort_keys=True))
+
+
 def verify(seed, facts):
+    """The checked source, or None for a store bound with no policy."""
     if not seed.is_absolute() or seed.is_symlink() or seed.stat().st_mode & 0o077 or seed.stat().st_uid != os.getuid():
         raise ValueError('private operator seed required')
     meta = json.loads((seed/'seal.json').read_text())
     files = manifest(seed)
     del files['seal.json']
+    if meta.get('policy') == 'none':
+        if meta['tool'] != hashfile(facts) or files or 'source' in meta:
+            raise ValueError('invalid checker seed')
+        return None
     if meta['tool'] != hashfile(facts) or meta['files'] != files or meta['source'] != manifest(seed/'spec',True):
         raise ValueError('invalid checker seed')
     return meta['source']
@@ -160,15 +171,20 @@ def read_binding(seed, checker):
     return binding
 
 
+def require_clean(result):
+    fields = ("statements_changed", "spec_defs_changed", "approved_changed",
+              "meaning_changed", "meaning_approved")
+    if (result.get("ok") is not True or result.get("meaning_exact") is not True
+            or any(result.get(k) != [] for k in fields)):
+        raise ValueError("statement or meaning changed")
+
+
 def main():
     root = Path(os.environ["MOCHI_CHECKER_ROOT"]).resolve()
     facts = root / "spec/.lake/build/bin/leanfacts"
     if sys.argv[1:] == ['--open-store']:
         print(*open_store(Path('.mochi'), Path(os.environ['MOCHI_PUBLICATION_SEED']),
                           Path(os.environ['MOCHI_PUBLICATION_CHECKER']), facts))
-        return
-    if len(sys.argv)==4 and sys.argv[1]=='--prime':
-        prime(Path(sys.argv[2]).resolve(),Path(sys.argv[3]).resolve(),facts)
         return
     with tempfile.TemporaryDirectory(prefix="mochi-check-") as tmp:
         old, new = (Path(tmp) / s for s in ("old", "new"))
@@ -179,19 +195,13 @@ def main():
                 raise ValueError("unexpected trailing bytes")
         if not (new / "pinned").is_file():
             raise ValueError("missing policy")
-        if name := os.environ.get("MOCHI_PUBLICATION_SEED"):
-            seed = Path(name)
-            reference = verify(seed,facts)
-            a,b = [incremental(x,seed,reference,facts) for x in (old,new)]
-            cmd = [facts,'tree-check',a,b,new/'pinned']
-        else:
-            cmd = ["bash",root/'tools/spec_statements.sh',old,new,facts]
-        verdict = subprocess.run(cmd,cwd=root,stdout=subprocess.PIPE)
-        result = json.loads(verdict.stdout)
-        if (verdict.returncode or result.get("ok") is not True or result.get("meaning_exact") is not True
-            or any(result.get(k) != [] for k in ("statements_changed", "spec_defs_changed",
-                                                   "approved_changed", "meaning_changed","meaning_approved"))):
-            raise ValueError("statement or meaning changed")
+        seed = Path(os.environ["MOCHI_PUBLICATION_SEED"])
+        reference = verify(seed, facts)
+        if reference is None:
+            raise ValueError("store bound with no policy; migrate it again to check statements")
+        a, b = [incremental(x, seed, reference, facts) for x in (old, new)]
+        verdict = subprocess.check_output([facts, 'tree-check', a, b, new/'pinned'], cwd=root)
+        require_clean(json.loads(verdict))
     print("mochi publication checked 1")
 
 

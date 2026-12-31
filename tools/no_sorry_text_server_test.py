@@ -2,6 +2,7 @@
 """Exercise the source-text gate through the real client and both HTTP servers."""
 import argparse, json, os, socket, subprocess, sys, tempfile, time
 from pathlib import Path
+from fuzz.checked_genesis import genesis
 
 p=argparse.ArgumentParser()
 p.add_argument('--root',type=Path,default=Path(__file__).resolve().parents[1])
@@ -31,16 +32,15 @@ with tempfile.TemporaryDirectory(prefix='mochi-text-gate-') as tmp:
  r=subprocess.run(['lake','env','lean',str(dead)],cwd=root/'spec',env=env,text=True,capture_output=True,timeout=90)
  assert r.returncode==0 and 'sorryAx' not in r.stdout+r.stderr,(r.stdout,r.stderr)
  print('dead all_goals sorry elaborates with no sorryAx',flush=True)
- for mode in ('oneshot','serve'):
+ for mode in ('serve',):
   d=tmp/mode;d.mkdir();store=d/'S';client=d/'C';src=d/'src'
   for f in (store,client,src):f.mkdir()
   (src/'Good.lean').write_text(GOOD);(src/'a.txt').write_text('a\n');(src/'b.txt').write_text('b\n')
-  run(store,['init']);run(store,['snapshot','--agent','setup',str(src)])
+  env.update(genesis(bins/'mochi',bins/'mochid',store,src))
   with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
   logpath=d/'server.log'
   with logpath.open('w') as log:
-   args=([str(bins/'mochid'),'serve','--port',str(port)] if mode=='serve' else
-         [sys.executable,str(root/'tools/remote/inetd.py'),str(bins/'mochid'),str(store),str(port)])
+   args=[str(bins/'mochid'),'serve','--port',str(port)]
    server=subprocess.Popen(args,cwd=store,env=env,stdout=log,stderr=subprocess.STDOUT)
    try:
     for _ in range(200):
@@ -67,21 +67,22 @@ with tempfile.TemporaryDirectory(prefix='mochi-text-gate-') as tmp:
     (client/'ws/a/a.txt').write_text('changed a\n')
     (client/'ws/b/b.txt').write_text('changed b\n')
     (client/'ws/b/.mochi/reads').write_text('a.txt\n')
-    remote(['land','a']);remote(['land','b'],(0,3,4,5))
-    found=json.loads(remote(['conflicts','--json'],(0,4)).stdout)
-    items=found if isinstance(found,list) else found['items']
-    flag=next(i['id'] for i in items if i.get('workspace')=='b' and i.get('open'))
-    remote(['workspace','new','resolver','--base','head'])
-    fixture=client/'ws/resolver/Good.lean'
+    remote(['land','a'])
+    before=image(store)
+    refused=remote(['land','b'],(1,))
+    assert 'private proposal' in refused.stderr and before==image(store),refused
+    # The read is stale, so the edit is reviewed on current main in a fresh workspace.
+    remote(['workspace','new','reviewed','--base','head'])
+    assert (client/'ws/reviewed/a.txt').read_text()=='changed a\n'
+    (client/'ws/reviewed/b.txt').write_bytes((client/'ws/b/b.txt').read_bytes())
+    fixture=client/'ws/reviewed/Good.lean'
     for name,text in DEAD.items():
      fixture.write_text(text)
-     reject(['resolve',flag,'--workspace','resolver','--intent',f'reject dead {name}'],'resolve '+name)
+     reject(['land','--intent',f'reject dead {name}','reviewed'],'reviewed land '+name)
     fixture.write_text(ALLOWED)
-    remote(['resolve',flag,'--workspace','resolver','--intent','clean resolve'])
-    found=json.loads(remote(['conflicts','--json'],(0,4)).stdout)
-    items=found if isinstance(found,list) else found['items']
-    assert any(i['id']==flag and not i['open'] for i in items),items
-    print(mode,'clean resolve accepted',flush=True)
+    remote(['land','--intent','clean reviewed edit','reviewed'])
+    assert not any(i['open'] for i in json.loads(remote(['conflicts','--json']).stdout)['items'])
+    print(mode,'clean reviewed edit accepted',flush=True)
    finally:
     server.terminate()
     try:server.wait(timeout=10)

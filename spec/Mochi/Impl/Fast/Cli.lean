@@ -65,29 +65,13 @@ author saw it at, and the kind it should have; the change lands on main's newest
 (`newest`), so it never joins heads.
 This is how a mode reaches the store without the snapshot having to carry one: `mogi import`
 reads git's modes and lands them here, and the mirror can land a CHANGED mode (including
-dropping a bit), which keepmodes could never do. With no entries it is a merge of the head
-with nothing, so it is never worth landing -- callers check first. -/
+dropping a bit). An empty edit list records a claim or release on the same parent. -/
 def doChmods (st : FState) (ms : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
     (agent intent : String) : Except String (FState × List Action) := do
   let cid := st.nextChange
   let edits : List CEdit := ms.zipIdx.map fun ((f, p, n, k), j) =>
     .tree (st.nextId + j) (.chmod f p n k)
   let o : CObj := ⟨cid, st.newest, [], ⟨agent, intent⟩, edits, []⟩
-  let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
-  let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
-  let some s := s.land cid | throw "cannot land"
-  let recs : List (Record Cli.Hash) := [.submit h, .land cid]
-  pure ({ s with log := st.log ++ recs }, [.append objFile (frame (cobjC.enc o)),
-    .append logFile (writeRecords Codec.bytes recs), say s!"change {cid} landed\n"])
-
-/-- What a merge of the frontier lands, on the fast store. -/
-def mergeObj (st : FState) (info : Meta) : CObj :=
-  mergeOf st.nextChange st.frontier info st.nextId (st.headView.get treePath).treeOps.toList
-    st.headView.shown (st.frontier.map fun i => (st.changeView i).shown)
-
-def doMergeHeads (st : FState) (agent intent : String) : Except String (FState × List Action) := do
-  let cid := st.nextChange
-  let o := st.mergeObj ⟨agent, intent⟩
   let some (h, objs) := st.objs.putObj cobjC o | throw "hash collision"
   let some s := ({ st with objs } : FState).submit o | throw "duplicate change id"
   let some s := s.land cid | throw "cannot land"
@@ -180,9 +164,6 @@ def run (cmd : Cmd) (objBytes logBytes : Bytes) (files : List (List String × By
       | .show (some i) p =>
         if st.mainSet.contains i then FState.showView (st.changeView i) p
         else [.err s!"change {i} has not landed\n"]
-      | .mergeHeads ag it => match st.doMergeHeads ag it with
-        | .ok (_, acts) => acts
-        | .error e => [.err (e ++ "\n")]
       | .chmods ag it ops => match st.doChmods ops ag it with
         | .ok (_, acts) => acts
         | .error e => [.err (e ++ "\n")]

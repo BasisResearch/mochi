@@ -22,6 +22,9 @@ re-implementation here could pass while the shipped code was wrong.
            must not approve a meaning change by accident)
   A -> B   where a theorem has TWO causes and one is approved  REFUSED for that theorem,
            accepted for its single-cause sibling
+  A definition that the new tree deletes has no fingerprint:
+  h drops its helper k          REFUSED until h's move and `k deleted` are both approved
+  k only changes                REFUSED with `k deleted`
 """
 import json
 from pathlib import Path
@@ -46,14 +49,17 @@ theorem u : d 1 = 1 ∧ e 1 = 1 := by simp [d, e]
 end Mochi
 """
 
-def build_nodes(tmp, leanfacts, tag, d_body, e_body):
+def helper(k, h):
+    return f"namespace Mochi\n\n{k}\ndef h (n : Nat) : Nat := {h}\n\ntheorem w : h 1 = 1 := rfl\n\nend Mochi\n"
+
+def build_nodes(tmp, leanfacts, tag, d_body, e_body, text=None):
     tree = Path(tmp) / tag
     (tree / "Mochi").mkdir(parents=True)
     (tree / "lakefile.lean").write_text(
         "import Lake\nopen Lake DSL\npackage fixture\nlean_lib Mochi\n")
     (tree / "lean-toolchain").write_bytes((ROOT / "spec/lean-toolchain").read_bytes())
     (tree / "Mochi.lean").write_text("import Mochi.Basic\n")
-    (tree / "Mochi" / "Basic.lean").write_text(source(d_body, e_body))
+    (tree / "Mochi" / "Basic.lean").write_text(text or source(d_body, e_body))
     b = subprocess.run(["lake", "build", "Mochi"], cwd=tree, capture_output=True,
                        text=True, timeout=1800)
     if b.returncode != 0:
@@ -67,10 +73,8 @@ def build_nodes(tmp, leanfacts, tag, d_body, e_body):
                          % (tag, n.stdout[-2000:], n.stderr[-2000:]))
     return out
 
-def check(leanfacts, old, new, pinned=None):
-    args = [str(leanfacts), "tree-check", str(old), str(new)]
-    if pinned is not None:
-        args.append(str(pinned))
+def check(leanfacts, old, new, pinned):
+    args = [str(leanfacts), "tree-check", str(old), str(new), str(pinned)]
     p = subprocess.run(args, capture_output=True, text=True, timeout=1800)
     try:
         return json.loads(p.stdout)
@@ -96,7 +100,9 @@ def main():
         c = build_nodes(tmp, leanfacts, "c", "n + 0 + 0", "n")
         be = build_nodes(tmp, leanfacts, "be", "n + 0", "n + 0")
 
-        base = check(leanfacts, a, b)
+        pin = Path(tmp) / "pinned"
+        pin.write_text("")
+        base = check(leanfacts, a, b, pin)
         if "Mochi.t" not in base["meaning_changed"]:
             bad.append("setup: Mochi.t is not a meaning change A->B: %s" % base["meaning_changed"])
         fps = base.get("meaning_cause_fingerprints") or {}
@@ -106,7 +112,6 @@ def main():
             print("\n".join(bad), file=sys.stderr); return 1
         print("fingerprint of Mochi.d after the move: %s" % fp)
 
-        pin = Path(tmp) / "pinned"
 
         # 1. the approved move is accepted
         pin.write_text("approve-meaning Mochi.d %s\n" % fp)
@@ -141,12 +146,32 @@ def main():
             bad.append("a theorem with an unapproved second cause was cleared: changed=%s approved=%s"
                        % (v["meaning_changed"], v.get("meaning_approved")))
 
+        # 6. a deleted cause is approved by name as deleted, and only while it is gone
+        old = build_nodes(tmp, leanfacts, "old", "", "", helper("def k (n : Nat) : Nat := n", "k n"))
+        gone = build_nodes(tmp, leanfacts, "gone", "", "", helper("", "n"))
+        moved = build_nodes(tmp, leanfacts, "moved", "", "", helper("def k (n : Nat) : Nat := n + 0", "n"))
+        pin.write_text("")
+        fps = check(leanfacts, old, gone, pin)["meaning_cause_fingerprints"]
+        if fps.get("Mochi.k") != "deleted" or fps.get("Mochi.h") in (None, "deleted"):
+            bad.append("the deleted cause is not published as deleted: %s" % fps)
+        h = "approve-meaning Mochi.h %s\n" % fps.get("Mochi.h")
+        for new, lines, ok in ((gone, h, False), (gone, "approve-meaning Mochi.k deleted\n", False),
+                               (gone, h + "approve-meaning Mochi.k 0000000000000000\n", False),
+                               (gone, h + "approve Mochi.k\n", False),
+                               (gone, h + "approve-meaning Mochi.k deleted\n", True),
+                               (moved, h + "approve-meaning Mochi.k deleted\n", False)):
+            pin.write_text(lines)
+            v = check(leanfacts, old, new, pin)
+            if ("Mochi.w" in v["meaning_changed"]) == ok or ("Mochi.w" in v["meaning_approved"]) != ok:
+                bad.append("deleted cause, expected %s with %r: changed=%s approved=%s"
+                           % (ok, lines, v["meaning_changed"], v["meaning_approved"]))
+
     if bad:
         print("approve_meaning_test: %d case(s) failed" % len(bad), file=sys.stderr)
         for line in bad:
             print("  " + line, file=sys.stderr)
         return 1
-    print("approve_meaning_test: 5 cases pass")
+    print("approve_meaning_test: 6 cases pass")
     return 0
 
 if __name__ == "__main__":

@@ -6,13 +6,15 @@ the server waited behind it. Here the landing's planning child is stopped with S
 plans for as long as the test likes:
   1. another agent's `workspace new`, `workspace rm` and `refresh` are answered meanwhile;
   2. a second landing waits its turn and is not lost;
-  3. released, both landings land clean, with both edits on main;
-  4. when main moves during the plan (`workspace new --base head` publishes a merge of two
-     heads), the landing is planned again on the new main and still lands.
+  3. the second writer receives its private proposal after main advances;
+  4. refresh and resubmission preserve both edits on one checked chain.
 Usage: land_plans_off_writer_test.py --mochi PATH --mochid PATH
 """
 import argparse, os, signal, socket, subprocess, sys, tempfile, time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
 
 LIMIT = 15  # seconds an unrelated write may take while the landing is stopped
 
@@ -57,14 +59,13 @@ def main():
                 fail(f'mochi {" ".join(args)} exits {r.returncode}: {r.stdout.strip()[-400:]}')
             return r.stdout
 
-        run('init', cwd=store)
-        run('snapshot', '--agent', 'seed', str(src), cwd=store)
+        env.update(genesis(a.mochi, a.mochid, store, src))
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0))
             port = s.getsockname()[1]
         remote = ('--remote', f'http://127.0.0.1:{port}')
         log = (root / 'log').open('w')
-        daemon = subprocess.Popen([a.mochid, 'serve', '--hot', '--port', str(port), '--plan-pool', '2'],
+        daemon = subprocess.Popen([a.mochid, 'serve', '--port', str(port), '--plan-pool', '2'],
                                   cwd=store, env=env, stdout=log, stderr=log, start_new_session=True)
         stopped = None
         try:
@@ -115,34 +116,28 @@ def main():
                 fail('a landing was answered while its turn had not come')
             os.kill(stopped, signal.SIGCONT)
             stopped = None
-            for name, p in (('slow', slow), ('second', second)):
-                out = p.communicate(timeout=60)[0]
-                if p.returncode != 0:
-                    fail(f'the {name} landing exits {p.returncode}: {out[-400:]}')
-            for f, want in (('f0000.txt', 'slow'), ('f0001.txt', 'second')):
-                if run('show', f, *remote).strip() != want:
-                    fail(f'{f} on main is not the {want} landing\'s')
-            print('ok: both landings landed, in turn')
-            (client / 'ws/moved/f0002.txt').write_text('moved\n')
-            mark = len((root / 'log').read_text())
-            moved, stopped = start_stopped('moved')
-            before = run('log', '-n', '1', *remote).split()[0]
-            run('workspace', 'new', 'merger', '--base', 'head', *remote, timeout=LIMIT)
-            if run('log', '-n', '1', *remote).split()[0] == before:
-                fail('main did not move while the landing was stopped (setup, not the bug)')
-            os.kill(stopped, signal.SIGCONT)
-            stopped = None
-            out = moved.communicate(timeout=60)[0]
-            if moved.returncode != 0:
-                fail(f'the landing main moved under exits {moved.returncode}: {out[-400:]}')
-            lines = [l for l in (root / 'log').read_text()[mark:].splitlines()
-                     if 'request id=' in l and 'kind=agent:land' in l]
-            if len(lines) != 1 or ' off_lane=true' not in lines[0] or ' replan_ms=0 ' in lines[0]:
-                fail(f'the landing was not planned again ahead of the writer: {lines}')
+            slow_out = slow.communicate(timeout=90)[0]
+            if slow.returncode != 0:
+                fail(slow_out)
+            out = second.communicate(timeout=90)[0]
+            if second.returncode != 1 or 'private proposal ' not in out:
+                fail(f'expected refusal of the displaced proposal: {out}')
+            key = out.split('private proposal ', 1)[1].split()[0]
+            assert run('proposal', 'file', key, 'f0001.txt') == 'second\n'
+            assert run('log', '-n', '1', *remote).split()[0] == '2'
+            for name, path in [('second', 'f0001.txt'), ('moved', 'f0002.txt')]:
+                if name == 'moved':
+                    (client / 'ws' / name / path).write_text(name + '\n')
+                run('refresh', name, *remote)
+                assert (client / 'ws' / name / path).read_text() == name + '\n'
+                run('land', '--agent', name, '--intent', name, name, *remote)
+            rows = [l for l in (root / 'log').read_text()[mark:].splitlines()
+                    if 'request id=' in l and 'kind=agent:land' in l]
+            assert len(rows) == 4 and all(' off_lane=true' in l for l in rows if 'durable=1' in l), rows
+            assert run('log', '-n', '1', *remote).split()[0] == '4'
             for f, want in (('f0000.txt', 'slow'), ('f0001.txt', 'second'), ('f0002.txt', 'moved')):
                 if run('show', f, *remote).strip() != want:
-                    fail(f'{f} on main is not the {want} landing\'s after main moved')
-            print('ok: main moved during the plan; planned again and landed')
+                    fail(f'{f} lost after main moved')
         finally:
             if stopped:
                 try:

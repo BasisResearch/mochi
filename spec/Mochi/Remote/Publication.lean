@@ -6,7 +6,6 @@ import Mochi.Foot.FlatDelta
 import Mochi.Foot.UFlatRetry
 import Mochi.Impl.Fast.DocHealth
 import Mochi.Publication
-import Mochi.Foot.RequiredMerge
 import Mochi.Foot.AfterLookup
 
 /-! The commit lane checks the batch it is about to give the WAL.
@@ -14,22 +13,6 @@ The submitting client has no role in supplying a successful check. -/
 namespace Mochi.Remote.Publication
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Foot
 open Mochi.Publication
-
-/-- Which workspace needs composition is shared by local and remote shells. -/
-def refreshBase (base : Bytes) (tip : ChangeId) : Option ChangeId :=
-  match Base.parse base with
-  | some (.change n) => if n = tip then none else some n
-  | _ => none
-
-theorem refreshBase_iff (base : Bytes) (tip n : ChangeId) :
-    refreshBase base tip = some n ↔ Base.parse base = some (.change n) ∧ n ≠ tip := by
-  unfold refreshBase
-  cases Base.parse base with
-  | none => simp
-  | some b =>
-    cases b with
-    | head => simp
-    | change k => by_cases h : k = tip <;> simp [h] <;> grind
 
 def attach (files : WorkspaceB) (modes : List (Path × Tree.Kind)) : Image :=
   let index := firstMap modes
@@ -149,13 +132,6 @@ theorem empty_valid (R : Rd) (s : FState) : Index.Valid {} R s := by
   · constructor
     · intro c m h; simp [PackedKeys.cache] at h
     · intro f ids v h; simp [Thunk.get] at h
-
-def pinned (ix : Index) (R : Rd) : Bool :=
-  RequiredMerge.pinnedAt R (LandAdmission.frontier ix.cells R)
-
-theorem pinned_eq {ix : Index} {R s} (h : ix.Valid R s) :
-    pinned ix R = RequiredMerge.pinned R := by
-  rw [pinned,LandAdmission.frontier_eq _ _ h.2.1]; rfl
 
 def atHead (ix : Index) (R : Rd) (n : Nat) : Option WorkspaceB :=
   let tops := (R.head treePath).treeOps.toList
@@ -306,24 +282,25 @@ private theorem rendered_step {m : Rendered} {R T : Rd2} {g r}
       simp only [Rd2.submitted,miss]
 
 /-- A prefix may expose only the original frontier or the complete result,
-including modes. A new number must also name that exact result. -/
-def acceptsView (old : List ChangeId) (a z : Root) (ix : Index) (R : Rd) : Bool :=
-  pinned ix R &&
+including modes. A new number must also name that exact result. A root that
+had a policy (`policed`) keeps one. -/
+def acceptsView (policed : Bool) (old : List ChangeId) (a z : Root) (ix : Index) (R : Rd) : Bool :=
+  (!policed || LandAdmission.protectedTree R) &&
     (decide (R.main.toList = old ∧ indexed ix R = some a) ||
      decide (R.main.toList = old ++ [z.tip] ∧
        indexed {ix with flat := some (buildFlatDelta PrepareResolve.empty R ix.flat z.tip)} R = some z ∧
        (R.headIs = some z.tip ∨ numbered R z.tip = some z.image)))
 
-def Justified (old : List ChangeId) (a z : Root) (s : FState) : Prop :=
-  RequiredMerge.pinnedState s = true ∧
+def Justified (policed : Bool) (old : List ChangeId) (a z : Root) (s : FState) : Prop :=
+  (policed = true → LandAdmission.protectedState s = true) ∧
     ((s.main.toList = old ∧ observed s = some a) ∨
      (s.main.toList = old ++ [z.tip] ∧ observed s = some z ∧
       image ((s.changeView z.tip).get treePath).treeOps.toList
         (viewFilesB (s.changeView z.tip)) = some z.image))
 
-theorem view_sound {R s old a z} {ix : Index} (ag : Rd.Agrees R s) (I : s.Inv)
+theorem view_sound {R s policed old a z} {ix : Index} (ag : Rd.Agrees R s) (I : s.Inv)
     {ob lb : ByteArray} (hl : FState.loadB ob lb = .ok s) (ht : ix.Valid R s)
-    (h : acceptsView old a z ix R = true) : Justified old a z s := by
+    (h : acceptsView policed old a z ix R = true) : Justified policed old a z s := by
   -- The appended reader already represents the new tip. Replaying the
   -- historical tree to rebuild this table would decode the entire store.
   have fresh : Index.Valid {ix with flat := some (buildFlatDelta PrepareResolve.empty R ix.flat z.tip)} R s := by
@@ -333,8 +310,8 @@ theorem view_sound {R s old a z} {ix : Index} (ag : Rd.Agrees R s) (I : s.Inv)
     rw [buildFlatDelta_eq hl I ag _ (PrepareResolve.empty_valid R) ix.flat ht.1,buildFlatTab_eq I ag]
     exact TabI.build_ok s z.tip
   simp only [acceptsView,Bool.and_eq_true,Bool.or_eq_true,decide_eq_true_eq,
-    ag.main,pinned_eq ht,indexed_eq ag I ht,indexed_eq ag I fresh,RequiredMerge.pinned_eq ag I] at h
-  refine ⟨h.1,?_⟩
+    ag.main,indexed_eq ag I ht,indexed_eq ag I fresh,LandAdmission.protectedTree_eq ag I] at h
+  refine ⟨fun p => by simpa [p] using h.1,?_⟩
   rcases h.2 with ⟨same,before⟩ | ⟨add,obs,read⟩
   · exact .inl ⟨same,(observe_eq ag).symm.trans before⟩
   · have mem : z.tip ∈ s.main.toList := by rw [add]; simp
@@ -404,7 +381,7 @@ def audit (D : StoreRd) (a z : Root) (b : Crash.Batch) (ix : Index) : Option Rd2
   let g ← putsF D.objects b.objs
   let rs ← b.recs.mapM (Record.codec Codec.bytes).decode
   let R := Rd2.ofRd (tipRead D.reads)
-  walk ix.rendered g (acceptsView D.reads.main.toList a z {ix with flat := UFlatRetry.kept ix.flat D.reads})
+  walk ix.rendered g (acceptsView (LandAdmission.protectedTree D.reads) D.reads.main.toList a z {ix with flat := UFlatRetry.kept ix.flat D.reads})
     {R with hasObj := fun k => (g k).isSome} rs
 
 private theorem decoded_take {α β : Type} {f : α → Option β} {xs : List α} {ys : List β}
@@ -433,11 +410,11 @@ private theorem put_take {xs : List Bytes} {s t : FObjs} (h : putAll xs s = some
 The full cut yields precisely the reads used for the commit decision. -/
 theorem audit_sound {D : StoreRd} {a z b Z} {s : FState} {ob lb : ByteArray}
     (hl : FState.loadB ob lb = .ok s) (valid : DocReach s) (hD : D.Agrees s)
-    (pin : RequiredMerge.pinned D.reads = true)
     {ix : Index} (ht : ix.Valid D.reads s)
     (ha : observe D.reads = some a) (ok : audit D a z b ix = some Z)
     {xs ys} (cut : Cut b xs ys) :
-    ∃ t, s.extend xs ys = .ok t ∧ DocReach t ∧ Justified s.main.toList a z t ∧
+    ∃ t, s.extend xs ys = .ok t ∧ DocReach t ∧
+      Justified (LandAdmission.protectedState s) s.main.toList a z t ∧
       (xs = b.objs → ys = b.recs → Z.toRd.Agrees t) := by
   simp only [audit,tipRead_eq valid.1 hD.reads,Option.bind_eq_bind,Option.bind_eq_some_iff] at ok
   obtain ⟨g,hg,rs,hr,walked⟩ := ok
@@ -458,17 +435,17 @@ theorem audit_sound {D : StoreRd} {a z b Z} {s : FState} {ob lb : ByteArray}
       rw [lookup_inst k os.objs]
       exact congrArg Option.isSome (put k)
     have old : observed s = some a := (observe_eq hD.reads).symm.trans ha
-    have marker := (RequiredMerge.pinned_eq hD.reads valid.1).symm.trans pin
+    have marker := LandAdmission.protectedTree_eq hD.reads valid.1
     let saved := {ix with flat := UFlatRetry.kept ix.flat D.reads}
     have hv : TabIFor s saved.flat := UFlatRetry.kept_ok ix.flat ht.1
-    have init : acceptsView D.reads.main.toList a z saved T.toRd = true := by
+    have init : acceptsView (LandAdmission.protectedTree D.reads) D.reads.main.toList a z saved T.toRd = true := by
       have eq : observe T.toRd = some a := (observe_eq start.agrees.toAgrees).trans old
       have same : T.toRd.main = D.reads.main := rfl
       unfold acceptsView
-      have marked : RequiredMerge.pinned T.toRd = true :=
-        (RequiredMerge.pinned_eq start.agrees.toAgrees (valid.with_ol os s.log).1).trans marker
+      have marked : LandAdmission.protectedTree T.toRd = LandAdmission.protectedTree D.reads :=
+        (LandAdmission.protectedTree_eq start.agrees.toAgrees (valid.with_ol os s.log).1).trans marker.symm
       have kept : saved.Valid T.toRd u := ⟨hv, ht.2⟩
-      rw [same,pinned_eq kept,indexed_eq start.agrees.toAgrees (valid.with_ol os s.log).1 kept,eq,marked]
+      rw [same,indexed_eq start.agrees.toAgrees (valid.with_ol os s.log).1 kept,eq,marked]
       simp
     obtain ⟨q,p,rfl,rfl,all⟩ := cut
     by_cases filled : b.objs.take q = b.objs
@@ -484,7 +461,7 @@ theorem audit_sound {D : StoreRd} {a z b Z} {s : FState} {ob lb : ByteArray}
         simp only [loadB_eq, BA.toList_toByteArray]
         exact (load_append hl _ _).trans ext
       have kept := flatPrefix_extend hv (UFlatRetry.kept_main ix.flat hD.reads) valid.1 reach.1 ext
-      rw [hD.reads.main] at good
+      rw [hD.reads.main,marker] at good
       refine ⟨t,ext,reach,view_sound ag.agrees.toAgrees reach.1 loadT ⟨kept, KeyCache.valid_extend ht.2.1 hD.reads ag.agrees.toAgrees ext,cache⟩ good,?_⟩
       · intro _ same
         have le : rs.length ≤ p := by
@@ -501,72 +478,44 @@ theorem audit_sound {D : StoreRd} {a z b Z} {s : FState} {ob lb : ByteArray}
       unfold putAll at hv
       refine ⟨{s with objs := v},?_,valid.with_ol v s.log,?_,?_⟩
       · simp only [FState.extend,hv,List.take_zero,List.mapM_nil]; rfl
-      · exact ⟨marker,.inl ⟨rfl,old⟩⟩
+      · exact ⟨fun h => h,.inl ⟨rfl,old⟩⟩
       · exact fun same => (filled same).elim
 
 #print axioms audit_sound
 inductive Writer where
   | edit (input : InputB)
-  | join (evidence : ByteArray)
+  | note
   | unknown
 
 def agentWriter (c : ACmd) (i : InputB) : Writer :=
   match c with
   | .land .. | .resolve .. => .edit i
-  | _ => if RequiredMerge.publisher c then .join i.wsFacts else .unknown
+  | .claim .. | .release .. => .note
+  | _ => .unknown
 
 def writer : ReqB → Writer
   | .agent c i => agentWriter c i
   | .other (.agent c i) => agentWriter c {
       base := i.base.toByteArray, files := i.files.map fun (p,b) => (p,b.toByteArray),
-      modes := i.modes, wsFacts := i.wsFacts.toByteArray }
+      modes := i.modes }
   | _ => .unknown
 
-def direct : Cmd → ByteArray → Writer
-  | .mergeHeads .., ev => .join ev
-  | _, _ => .unknown
-
-/-- Only this choice depends on the policy for numbered work off main.
-A join can publish the existing conflict-free union, never client files. -/
-def target (a : Root) : Writer → Option Intent
+def target (a : Root) (w : Writer) : Option Intent := do
+  guard a.rest.isEmpty
+  match w with
   | .unknown => none
-  | .edit i => do
-    guard a.rest.isEmpty
-    intent a i
-  | .join ev => do
-    unless a.rest.isEmpty do
-      guard (RequiredMerge.receiptHeads ev = some (a.tip :: a.rest))
-    pure ⟨a.tip,a.image⟩
+  | .edit i => intent a i
+  | .note => pure ⟨a.tip,a.image⟩
 
 structure Proposal where
   before : Root
   request : Intent
-  parents : List Image
-
-def parentsOf (R : Rd) (a : Root) : Option (List Image) :=
-  if a.rest.isEmpty then some [] else (a.tip :: a.rest).mapM (numbered R)
-
-private theorem parents_mem {R a ps} (h : parentsOf R a = some ps)
-    {im} (mem : im ∈ (a.tip :: a.rest).filterMap (numbered R)) (multi : a.rest ≠ []) :
-    im ∈ ps := by
-  unfold parentsOf at h
-  rw [ite_eq_right (by simp [multi])] at h
-  generalize a.tip :: a.rest = ns at h mem
-  induction ns generalizing ps with
-  | nil => simp at mem
-  | cons x xs ih =>
-    simp only [List.mapM_cons,Option.bind_eq_bind,Option.bind_eq_some_iff,Option.pure_def,Option.some.injEq] at h
-    obtain ⟨v,hv,vs,hvs,rfl⟩ := h
-    simp only [List.filterMap_cons,hv,List.mem_cons] at mem
-    exact mem.elim (fun e => e.symm ▸ List.mem_cons_self)
-      (fun m => List.mem_cons_of_mem _ (ih hvs m))
 
 def propose (D : StoreRd) (w : Writer) (ix : Index := {}) : Option Proposal := do
   let a ← indexed ix D.reads
   let q ← target a w
   guard (q.base = a.tip)
-  let parents ← parentsOf D.reads a
-  pure ⟨a,q,parents⟩
+  pure ⟨a,q⟩
 
 /-- Exactly one addressed edit of the complete frontier. -/
 def spine (parents : List ChangeId) (b : Crash.Batch) : Option ChangeId := do
@@ -587,7 +536,7 @@ def prepare (D : StoreRd) (w : Writer) (b : Crash.Batch) (ix : Index := {}) : Op
   let p ← propose D w ix
   let tip ← spine (p.before.tip :: p.before.rest) b
   let z : Root := ⟨tip,p.request.wanted,[]⟩
-  guard (z.image.any fun x => x.1 == ["spec","pinned"])
+  guard (!LandAdmission.protectedTree D.reads || z.image.any fun x => x.1 == ["spec","pinned"])
   let E ← audit D p.before z b ix
   guard (E.main.toList = D.reads.main.toList ++ [tip])
   pure ⟨p,z⟩
@@ -596,86 +545,83 @@ structure Receipt where
   key : Nat × Nat
   before : Root
   wanted : Image
-  parents : List Image
-
-def Proposal.inputs (p : Proposal) := p.before.image :: p.parents
 
 def matchesReceipt (key : Nat × Nat) (p : Proposal) (r : Option Receipt) : Bool :=
   match r with
   | none => false
-  | some x => decide (key = x.key ∧ p.before = x.before ∧ p.request.wanted = x.wanted ∧
-      p.parents = x.parents)
+  | some x => decide (key = x.key ∧ p.before = x.before ∧ p.request.wanted = x.wanted)
 
 def authorize (key : Nat × Nat) (p : Proposal) (r : Option Receipt) : Bool :=
-  (p.inputs.all fun im => decide (source im = source p.request.wanted)) || matchesReceipt key p r
+  decide (source p.before.image = source p.request.wanted) || matchesReceipt key p r
 
 /-- The single commit boundary. The caller supplies the actual replanned
-batch, the live reader and private evidence from outside the writer. -/
+batch, the live reader and private evidence from outside the writer. Main
+needs a statement check once it has `spec/pinned`, and then cannot drop it. -/
 def decision (w : Writer) (state : Except String StoreRd) (b : Crash.Batch)
     (key : Nat × Nat) (receipt : Option Receipt) (ix : Index := {}) : Option Resp :=
   match state with
   | .error _ => some (.fail "refused: unreadable main. Nothing written.\n")
   | .ok D =>
-    if pinned ix D.reads then
-      match prepare D w b ix with
-      | none => some (.fail "refused: proposal does not extend the checked frontier. Refresh and retry. Nothing written.\n")
-      | some c => if authorize key c.toProposal receipt then none else
-          some (.fail "refused: no passing statement check for this exact proposal. Nothing written.\n")
-    else none
+    match prepare D w b ix with
+    | none => some (.fail "refused: proposal does not extend the checked frontier. Refresh and retry. Nothing written.\n")
+    | some c => if !LandAdmission.protectedTree D.reads || authorize key c.toProposal receipt then none else
+        some (.fail "refused: no passing statement check for this exact proposal. Nothing written.\n")
+
+/-- The check a landing on `s` must pass: `check` once main has a policy, else nothing. -/
+def Policed (s : FState) (check : Image → Image → Prop) (x y : Image) : Prop :=
+  LandAdmission.protectedState s = true → check x y
 
 def Trusted (check : Image → Image → Prop) (receipt : Option Receipt) : Prop :=
-  ∀ x, receipt = some x → ∀ im ∈ x.before.image :: x.parents, check (source im) (source x.wanted)
+  ∀ x, receipt = some x → check (source x.before.image) (source x.wanted)
 
 private theorem receipt_sound {key p receipt check} (trusted : Trusted check receipt)
     (refl : ∀ x, check x x) (ok : authorize key p receipt = true) :
-    ∀ im ∈ p.inputs, check (source im) (source p.request.wanted) := by
-  intro im hm
+    check (source p.before.image) (source p.request.wanted) := by
   rcases Bool.or_eq_true_iff.mp ok with eq | hit
-  · rw [of_decide_eq_true ((List.all_eq_true.mp eq) im hm)]
+  · rw [of_decide_eq_true eq]
     exact refl _
   cases receipt with
   | none => contradiction
   | some x =>
-    obtain ⟨_,hb,hw,hp⟩ := of_decide_eq_true hit
-    rw [hw]
-    apply trusted x rfl
-    rw [← hb,← hp]
-    exact hm
+    obtain ⟨_,hb,hw⟩ := of_decide_eq_true hit
+    rw [hw,hb]
+    exact trusted x rfl
 
 def Reopens (o l : Bytes) (s : FState) (a z : Root) (b : Crash.Batch) : Prop :=
   ∀ xs ys, Cut b xs ys →
     ∃ t, FState.load (o ++ frames xs) (l ++ frames ys) = .ok t ∧
-      DocReach t ∧ Justified s.main.toList a z t ∧
+      DocReach t ∧ Justified (LandAdmission.protectedState s) s.main.toList a z t ∧
       (xs = b.objs → ys = b.recs → observed t = some z)
 
 theorem refines {D : StoreRd} {s : FState} {ob lb : ByteArray}
     (hl : FState.loadB ob lb = .ok s) (valid : DocReach s) (hD : D.Agrees s)
-    {w : Writer} (protectedRoot : RequiredMerge.pinned D.reads = true)
+    {w : Writer}
     {b : Crash.Batch} {check : Image → Image → Prop} (refl : ∀ x, check x x)
     {key receipt} (trusted : Trusted check receipt)
     {ix : Index} (admitted : decision w (.ok D) b key receipt ix = none)
     (htab : ix.Valid D.reads s) :
     ∃ a q z, observed s = some a ∧ target a w = some q ∧
       spine (a.tip :: a.rest) b = some z.tip ∧
-      Mochi.Publication.Step check a q z ∧ Reopens ob.toList lb.toList s a z b ∧
-      (∀ im ∈ ((a.tip :: a.rest).filterMap (numbered D.reads)),
-        a.rest ≠ [] → check (source im) (source z.image)) := by
-  simp only [decision,pinned_eq htab,protectedRoot,↓reduceIte] at admitted
+      Mochi.Publication.Step (Policed s check) a q z ∧ Reopens ob.toList lb.toList s a z b ∧
+      a.rest = [] ∧ z.rest = [] := by
+  simp only [decision] at admitted
   cases hp : prepare D w b ix with
   | none => simp [hp] at admitted
   | some c =>
     rw [hp] at admitted
-    have yes : authorize key c.toProposal receipt = true := by simpa using admitted
-    have green := receipt_sound trusted refl yes
+    have green : Policed s check (source c.before.image) (source c.request.wanted) := by
+      intro policed
+      have on := (LandAdmission.protectedTree_eq hD.reads valid.1).trans policed
+      exact receipt_sound trusted refl (by simpa [on] using admitted)
     simp only [prepare,propose, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at hp
-    obtain ⟨p,⟨a,ha,q,hq,_,hb,ps,hps,rfl⟩,tip,ht,_,_,Z,hZ,_,he,rfl⟩ := hp
+    obtain ⟨p,⟨a,ha,q,hq,_,hb,rfl⟩,tip,ht,_,_,Z,hZ,_,he,rfl⟩ := hp
     rw [indexed_eq hD.reads valid.1 htab] at ha
     let z : Root := ⟨tip,q.wanted,[]⟩
     refine ⟨a,q,z,(observe_eq hD.reads).symm.trans ha,hq,ht,
-      ⟨passed hb,rfl,green _ List.mem_cons_self⟩,?_,?_⟩
+      ⟨passed hb,rfl,green⟩,?_,?_⟩
     · intro xs ys cut
-      obtain ⟨t,ext,reach,views,whole⟩ := audit_sound hl valid hD protectedRoot htab ha hZ cut
+      obtain ⟨t,ext,reach,views,whole⟩ := audit_sound hl valid hD htab ha hZ cut
       rw [loadB_eq] at hl
       refine ⟨t,(load_append hl xs ys).trans ext,reach,views,?_⟩
       intro x y
@@ -684,10 +630,10 @@ theorem refines {D : StoreRd} {s : FState} {ob lb : ByteArray}
         rw [(whole x y).main,old,hD.reads.main] at impossible
         simp at impossible
       · exact done
-    · intro im mem multi
-      apply green
-      apply List.mem_cons_of_mem
-      exact parents_mem hps mem multi
+    · refine ⟨?_,rfl⟩
+      cases h : a.rest with
+      | nil => rfl
+      | cons _ _ => simp [target,h,guard] at hq; cases hq
 
 theorem Reopens.successor {o l s a z b} (h : Reopens o l s a z b) :
     ∃ t, FState.load (o ++ frames b.objs) (l ++ frames b.recs) = .ok t ∧

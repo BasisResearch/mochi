@@ -18,6 +18,7 @@
 # This fixture passes when the link lands as a link, its target's files land once, and the
 # fresh checkout has the link back.
 # Usage: tools/fuzz/regress/walk_symlink_dir_lands_twice.sh [MOCHI]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}
@@ -28,8 +29,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 
 mkdir -p src && printf 'x\n' > src/a.txt
 mkdir m && cd m || exit 1
-$M init >/dev/null 2>&1 || fail "init"
-$M snapshot --agent setup "$T/src" >/dev/null 2>&1 || fail "snapshot"
+checked_store "$M" . "$T/src" || exit 2
 $M workspace new w --base head >/dev/null 2>&1 || fail "workspace new"
 mkdir -p ws/w/real && printf 'one\n' > ws/w/real/one.txt
 ln -s real ws/w/mirror

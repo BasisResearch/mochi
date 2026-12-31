@@ -29,14 +29,9 @@ For Lean work, `land` reads the import graph from your Lake packages' file heade
 (nothing to run; `tools/lake_imports.py ws/<you>` writes Lake's own graph instead, and a
 `.mochi/imports` holding `off` turns it off). It adds the modules your edited Lean files
 import to your read set. A module that changed on main since
-your base flags your landing `stale` even if you never opened it
-(`docs/proof-plan-c15b.md`).
-
-Landing is never refused. Read the report: `stale` means something you read changed on main
-since your base, `conflict` means your edit and another agent's overlap. Both are recorded in
-the store and shown in the forge; deal with them with `mochi conflicts` and
-`mochi resolve ID --workspace <you>` (docs/agent-workflow.md). After landing, your workspace's
-base is your landed change.
+your base requires review. A refused proposal stays private. Inspect the
+evidence with `mochi proposal show ID`. Refresh, review and test again.
+A successful submission moves the workspace base to its accepted change.
 
 ## Work that started on git
 

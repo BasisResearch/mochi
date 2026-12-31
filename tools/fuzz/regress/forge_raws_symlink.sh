@@ -32,8 +32,9 @@ ln -s a.txt src/link.txt              # resolves inside the tree
 ln -s nowhere.txt src/dangling.txt    # dangles: `isfile` is false
 ln -s ../../outside.txt src/d/out.txt # leaves the tree: `realpath` escapes it
 mkdir m && cd m || exit 1
-$M init >/dev/null 2>&1 || fail "init"
-$M snapshot --agent setup "$T/src" >/dev/null 2>&1 || fail "snapshot"
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$M" --mochid "$R/spec/.lake/build/bin/mochid" \
+  --store "." --source "$T/src" --env "$T/0.env" >/dev/null || exit 1
+. "$T/0.env"
 $M workspace new w --base head >/dev/null 2>&1 || fail "workspace new"
 $M forge raws > "$T/raws.json" 2>/dev/null || fail "forge raws"
 

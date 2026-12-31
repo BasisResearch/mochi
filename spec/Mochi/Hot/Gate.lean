@@ -9,7 +9,7 @@ import Mochi.Remote.HotPlan
 `prov` (the store's provenance was verified: it is a `Twin` store, board C27-G)
 and the runtime checkers pass (`hotGate`: store order, unique ids);
 otherwise through the history, exactly as `planOn`. `workspace new` and
-`refresh` never reload the store (`headWorkspaceOn`, `refreshActsOn`).
+`refresh` never reload the store.
 
 `planOnG_eq`: on every snapshot that is the load of its bytes (`SnapOK`), the
 plan is `planOn`'s; `Twin` (and no hash collisions) is assumed only when `prov`
@@ -47,7 +47,6 @@ theorem refreshActsOn_hot (hF : NoCollisionF) (hR : NoCollisionR) {o l : Bytes} 
     (htw : Twin ⟨o, l⟩ rd) {st : FState} (h : FState.load o l = .ok st) (inp : Input) (json : Bool) (ws : String) :
     refreshActsOn hotRep inp json ws o l st = refreshActs inp json ws o l st :=
   refreshActsOn_eq h hotRep (fun d => ∃ rd, Twin d rd) ⟨rd, htw⟩
-    (fun o' l' ag it ⟨_, ht⟩ => twin_runsAs hF hR ht ⟨[(.mergeHeads ag it, [])], rfl⟩)
     (fun o' l' st' ⟨_, ht⟩ _ files dir ag n st2 hl2 => by
       obtain ⟨_, ht2⟩ := twin_runsAs hF hR ht
         (landStore_runs o' l' files dir ag "refresh" [] (some n) st'.nextChange)
@@ -62,11 +61,11 @@ def runAOnG (hot : Bool) (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) 
   | .wsNew n none _ =>
     if !validWsName n then failA json s!"invalid workspace name {n}" else
     if !inp.files.isEmpty || !inp.base.isEmpty then failA json s!"workspace {n} already exists" else
-    headWorkspaceOn inp json n o l st
+    headWorkspace inp json n st
   | .wsView n _ =>
     if !validWsName n then failA json s!"invalid workspace name {n}" else
     if !inp.files.isEmpty || !inp.base.isEmpty then failA json s!"workspace {n} already exists" else
-    headViewOn inp json n o l st
+    headView inp json n st
   | .refresh ws _ => refreshActsOn (if hot then hotRep else reportDataOn) inp json ws o l st
   | .land .. => if hot then runAOnH cmd inp o l st else runAOnF cmd inp o l st
   | cmd => runAOnF cmd inp o l st
@@ -77,9 +76,9 @@ theorem runAOnG_eq (hF : NoCollisionF) (hR : NoCollisionR) {o l : Bytes} {st : F
   cases cmd with
   | wsNew n at_ j =>
     cases at_ with
-    | none => simp only [runAOnG, runAOnF, runAOn, headWorkspaceOn_eq h]
+    | none => rfl
     | some i => rfl
-  | wsView n j => simp only [runAOnG, runAOnF, runAOn, headViewOn_eq h]
+  | wsView n j => rfl
   | refresh ws j =>
     cases hot with
     | false => simp only [runAOnG, runAOnF, runAOn, Bool.false_eq_true, ↓reduceIte, refreshActsOn_hist h]

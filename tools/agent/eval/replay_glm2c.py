@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline paired hook replay. No model, live store, credentials or network."""
+"""Offline hook replay. No model, live store, credentials or network."""
 import collections
 import json
 import os
@@ -47,30 +47,26 @@ esac
     env = dict(os.environ, PATH=str(root)+":"+os.environ["PATH"], REPLAY=str(root),
                MOCHI_COORD_BIN=str(binary), MOCHI_CMD="../bin")
 
-    def hook(label, state, command="", result=None, active=True):
+    def hook(label, state, command="", result=None):
         (root / "report").write_text(json.dumps(state))
         ev = dict(cwd=str(ws), tool_input=dict(command=command), tool_response=json.dumps(result))
         start = time.monotonic_ns()
         p = subprocess.run(["python3", str(HOOK), "post", "--plain"], input=json.dumps(ev),
-                           env=dict(env, MOCHI_COORDINATE="1" if active else "0"),
+                           env=env,
                            text=True, check=True, capture_output=True)
         if label:
             TIMES[label].append((time.monotonic_ns()-start)/1e6)
         return p.stdout.strip()
 
     cmd = "../bin/land 2>&1"
-    for i in range(7):
-        for active in (bool(i%2), not bool(i%2)):
-            if not active:
-                assert "resolve" in hook("legacy", OPEN, cmd, LAND, False)
-                continue
-            msg = hook("claim", OPEN, cmd, LAND)
-            assert "held by a2s" in msg and "wait L5" in msg, msg
-            assert "claim L5" in (root / "calls").read_text().splitlines()[-1]
-            assert not hook("unchanged", OPEN)
-            msg = hook("closure", DONE)
-            assert "change 7" in msg and "Preserved" in msg
-            assert not hook("idle", DONE)
+    for _ in range(7):
+        msg = hook("claim", OPEN, cmd, LAND)
+        assert "held by a2s" in msg and "wait L5" in msg, msg
+        assert "claim L5" in (root / "calls").read_text().splitlines()[-1]
+        assert not hook("unchanged", OPEN)
+        msg = hook("closure", DONE)
+        assert "change 7" in msg and "Preserved" in msg
+        assert not hook("idle", DONE)
 
     for state in ("uncertain", "missing"):
         hook(None, OPEN, cmd, LAND)
@@ -83,7 +79,7 @@ esac
         hook(None, mine, cmd, LAND)
         out = hook(None, dict(DONE, reconciliation=[dict(status=status)]),
                    "../bin/resolve F467 F2004 F4006 L3 L5", dict(ok=True, committed=True, change=7))
-        assert status in out and "Recover" in out and "status L5" in out, out
+        assert status in out and "Recover" in out and "conflict inspect L5" in out, out
     assert "../bin/resolve" in hook(None, mine, cmd, LAND)
     assert not hook(None, dict(mine, status="open"))
     assert "renew L5" in hook(None, dict(mine, status="open", expires_at=int(time.time())+20))
@@ -125,7 +121,7 @@ assert.match(edit.output,/Edited.\\nL5 already resolved by change 7/)
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         replay(Path(tmp).resolve())
-    print("Median ms, seven pairs, fake CLI", {k:round(statistics.median(v), 2) for k,v in TIMES.items()})
+    print("Median ms, seven trials, fake CLI", {k:round(statistics.median(v), 2) for k,v in TIMES.items()})
     rows = DATA["steps"]
     retry = [r for r in rows if any(a=="retry" for a,_,_ in r[-1])]
     costly = {"fresh", "read", "diff", "edit", "retry", "diagnose"}

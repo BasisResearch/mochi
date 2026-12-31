@@ -10,15 +10,15 @@ open Mochi.Coord Mochi.Impl Mochi.Impl.Agent
 def statePath := ".mochi/conflict-claims"
 
 def read (path : String) : IO (Option String) := do
-  try return some (← IO.FS.readFile path) catch
+  try return some (← Fs.readFile path) catch
     | .noFileOrDirectory .. => return none
     | e => throw e
 
 def save (path text : String) : IO Unit := do
   let tmp := path ++ s!".tmp.{← IO.Process.getPID}"
-  IO.FS.writeFile tmp text
+  Fs.writeFile tmp text
   unless ← fsyncPath tmp do throw (IO.userError "cannot sync conflict lease")
-  IO.FS.rename tmp path
+  Fs.rename tmp path
   unless ← fsyncPath Cli.mochiDir do throw (IO.userError "cannot sync conflict lease directory")
 
 abbrev Worker := (Unit → Option Reply) → IO (Option Reply)
@@ -63,7 +63,7 @@ def remember (ws : String) (body : String) : IO Unit := do
         let path := tokenFile ws id
         let old ← read path
         if old.bind (fun s => s.trimAscii.toString.toNat?) == Workspaces.numF e "token" && old.isSome then
-          IO.FS.removeFile path
+          Fs.removeFile path
     return
   unless Workspaces.strF e "status" == some "claimed" do return
   let some n := Workspaces.numF e "token" | return
@@ -71,12 +71,12 @@ def remember (ws : String) (body : String) : IO Unit := do
     if validId id then
       let path := tokenFile ws id
       let tmp := path ++ s!".tmp.{← IO.Process.getPID}"
-      IO.FS.writeFile tmp (toString n)
-      IO.FS.rename tmp path
+      Fs.writeFile tmp (toString n)
+      Fs.rename tmp path
 
 def onDisk (q : Request) (intent : String) (inp : Mochi.Remote.InputB)
     (locked : IO Bool := pure true) : IO (Option (List Cli.Action)) := do
-  if ← (inStore Mochi.Crash.dirtyF).pathExists then
+  if ← Fs.pathExists (inStore Mochi.Crash.dirtyF) then
     return some (failure q "store recovery required: run mochi recover").actions
   let ob ← readArr Cli.objFile
   let lb ← readArr Cli.logFile

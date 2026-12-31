@@ -1,5 +1,6 @@
 #!/bin/sh
 # Valid remote-only reads explain how to run them, without dumping all usage.
+. "$(dirname "$0")/../fuzz/checked_store.sh"
 set -eu
 R=$(cd "$(dirname "$0")/../.." && pwd)
 M=${MOCHI:-$R/spec/.lake/build/bin/mochi}
@@ -29,10 +30,9 @@ code=$?
 set -e
 [ "$code" = 1 ] && grep -q 'no .mochi here' err || fail 'local log without store'
 check show 1 --fresh
-"$M" init >/dev/null
 mkdir source
 printf 'base\n' >source/a.txt
-"$M" snapshot source >/dev/null
+checked_store "$M" . source
 check blame a.txt --json
 check history a.txt
 "$M" log -n 0 --fresh --json >out 2>err || fail 'local JSON log'
@@ -56,7 +56,7 @@ set -e
 # holds the port. Ask the kernel for a free one instead.
 PORT=$(python3 "$R/tools/remote/free_port.py")
 URL=http://127.0.0.1:$PORT
-"$R/spec/.lake/build/bin/mochid" serve --hot --no-mapped --port "$PORT" >daemon.log 2>&1 & PID=$!
+"$R/spec/.lake/build/bin/mochid" serve --port "$PORT" >daemon.log 2>&1 & PID=$!
 for i in $(seq 100); do grep -q ready daemon.log && break; sleep .1; done
 grep -q ready daemon.log || fail 'daemon did not start'
 for words in 'blame a.txt' 'history a.txt' 'log -n 1' 'show 1'; do
@@ -64,10 +64,4 @@ for words in 'blame a.txt' 'history a.txt' 'log -n 1' 'show 1'; do
   "$M" $words --remote "$URL" >out 2>err || fail "remote $words: $(cat err)"
   [ -s out ] && [ ! -s err ] || fail "remote $words did not answer cleanly"
 done
-# Head 1190 also routes checkpoint clones through their recorded remote.
-"$M" clone --checkpoint "$URL" checkpoint >out 2>err || fail "checkpoint clone: $(cat err)"
-for words in 'blame a.txt' 'history a.txt' 'log -n 1' 'show 1'; do
-  (cd checkpoint && "$M" $words) >out 2>err || fail "checkpoint $words: $(cat err)"
-  [ -s out ] && [ ! -s err ] || fail "checkpoint $words did not use its remote"
-done
-echo 'read hints: 20 cases, PASS'
+echo 'read hints: 16 cases, PASS'

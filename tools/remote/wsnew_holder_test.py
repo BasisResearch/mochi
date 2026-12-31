@@ -12,6 +12,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 ROOT = Path(__file__).resolve().parents[2]
 M, D = (str(Path(p).resolve()) for p in sys.argv[1:3])
 # MOCHI_AUTOMATION must not arrive from the caller: `mochi-suite-check` sets it for its
@@ -56,32 +59,23 @@ def refused(where, store, name, *opts):
 
 
 @contextlib.contextmanager
-def daemon(store, mode):
+def daemon(store):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    args = ([sys.executable, str(ROOT / "tools/remote/inetd.py"), D, str(store), str(port)]
-            if mode == "socket" else
-            [D, "serve", "--no-children", "--port", str(port),
-             "--mapped" if mode == "mapped" else "--no-mapped"])
-    # Keep the current --mapped spelling; the daemon's opt-in policy also
-    # accepts MOCHID_FOOTPRINT=1. Verify the actual footprint route below.
-    mode_env = dict(ENV, MOCHID_FOOTPRINT="1") if mode == "mapped" else ENV
+    args = [D, "serve", "--port", str(port)]
     with tempfile.TemporaryFile() as log:
-        p = subprocess.Popen(args, cwd=store, env=mode_env, stdout=log, stderr=log,
+        p = subprocess.Popen(args, cwd=store, env=ENV, stdout=log, stderr=log,
                              start_new_session=True)
         try:
             for _ in range(500):
-                assert p.poll() is None, f"{mode} stopped during boot"
+                assert p.poll() is None, "the daemon stopped during boot"
                 log.seek(0)
                 if b"ready" in log.read():
                     break
                 time.sleep(.02)
             else:
-                raise AssertionError(f"{mode} did not become ready")
-            if mode == "mapped":
-                log.seek(0)
-                assert b"footprint metadata" in log.read(), "mapped test used loaded mode"
+                raise AssertionError("the daemon did not become ready")
             yield f"http://127.0.0.1:{port}"
         finally:
             if p.poll() is None:
@@ -98,17 +92,16 @@ def fixture(top):
     store.mkdir(parents=True)
     src.mkdir()
     (src / "a.txt").write_bytes(b"base\n\x00\xff\n")
-    ok(store, "init")
-    ok(store, "snapshot", "--agent", "setup", str(src))
+    ENV.update(genesis(M, D, store, src))
     return store
 
 
-def remote(top, mode):
+def remote(top):
     store = fixture(top)
     clients = [top / f"client-{i}" for i in range(7)]
     for c in clients:
         c.mkdir()
-    with daemon(store, mode) as url:
+    with daemon(store) as url:
         rem = ("--remote", url)
         ok(clients[0], "workspace", "new", "live", "--base", "1", *rem)
         own = clients[0] / "ws/live/a.txt"
@@ -142,7 +135,7 @@ def remote(top, mode):
         assert sum(e.get("event") == "workspace_new" and e.get("workspace") == "race"
                    for e in events) == 1
     # Reservation survives daemon restart; it ends on workspace_rm, not on disconnect.
-    with daemon(store, mode) as url:
+    with daemon(store) as url:
         rem = ("--remote", url)
         refused(clients[5], store, "live", *rem)
         # The target override must reach status, without authorizing edit loss.
@@ -161,31 +154,29 @@ def remote(top, mode):
         r = run(clients[6], "workspace", "new", "unverified", "--base", "1", *rem)
         assert r.returncode == 1 and contents(store) == before
         assert not (clients[6] / "ws/unverified").exists()
-    print(f"PASS workspace name ownership: {mode}", flush=True)
+    print("PASS workspace name ownership: remote", flush=True)
 
 
-def local(top, reader):
+def local(top):
     store = fixture(top)
-    ok(store, "workspace", "new", "live", "--base", "1", reader)
+    ok(store, "workspace", "new", "live", "--base", "1")
     own = store / "ws/held-aside/a.txt"
     (store / "ws/live").rename(store / "ws/held-aside")
     own.write_bytes(b"local holder's unlanded bytes\n")
-    refused(store, store, "live", reader)
-    ok(store, "workspace", "new", "live", "--base", "1", "--adopt", reader)
-    ok(store, "workspace", "rm", "live", reader)
-    ok(store, "workspace", "new", "live", "--base", "1", reader)
+    refused(store, store, "live")
+    ok(store, "workspace", "new", "live", "--base", "1", "--adopt")
+    ok(store, "workspace", "rm", "live")
+    ok(store, "workspace", "new", "live", "--base", "1")
     assert own.read_bytes() == b"local holder's unlanded bytes\n"
-    print(f"PASS workspace name ownership: local {reader}", flush=True)
+    print(f"PASS workspace name ownership: local", flush=True)
 
 
 try:
     with tempfile.TemporaryDirectory(prefix="mochi-wsnew-holder-") as t:
         top = Path(t)
-        for mode in ("socket", "loaded", "mapped"):
-            remote(top / mode, mode)
-        for reader in ("--no-mapped", "--mapped"):
-            local(top / reader, reader)
+        remote(top / "remote")
+        local(top / "local")
 except AssertionError as e:
     print(str(e), file=sys.stderr)
     sys.exit(1)
-print("workspace new holder regression: PASS (3 daemon modes, 2 local readers)")
+print("workspace new holder regression: PASS (daemon and local)")

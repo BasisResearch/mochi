@@ -11,6 +11,10 @@ import socket
 import subprocess
 import time
 from urllib.parse import quote
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis, commit_file
 
 
 def enc_nat(value):
@@ -36,26 +40,23 @@ def main():
     results = []
     with open('/tmp/mochi-footcheck.lock', 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        for mode, flag in [('loaded', '--no-mapped'), ('footprint', '--footprint')]:
+        for mode, pool in [('serial', '1'), ('parallel', '2')]:
             root = out / mode
             store = root / 'store'
-            (store / 'src').mkdir(parents=True)
-            target = store / 'src/pathonly marker.txt'
+            (root / 'src').mkdir(parents=True)
+            target = root / 'src/pathonly marker.txt'
             target.write_text('marker alpha\nmarker beta\nmarker alpha\n')
-            (store / 'src/other.txt').write_text('quoted "marker" \\ slash\nplain\n')
-            for argv in [['init'], ['snapshot', '--agent', 'setup', 'src']]:
-                subprocess.run([str(bins / 'mochi'), *argv], cwd=store, env=env,
-                               capture_output=True, check=True, timeout=120)
+            (root / 'src/other.txt').write_text('quoted "marker" \\ slash\nplain\n')
+            env.update(genesis(bins / 'mochi', bins / 'mochid', store, root / 'src'))
             target.write_text('marker alpha\nmarker changed\nmarker alpha\n')
-            subprocess.run([str(bins / 'mochi'), 'snapshot', '--agent', 'second', 'src'],
-                           cwd=store, env=env, capture_output=True, check=True, timeout=120)
+            commit_file(bins / 'mochi', store, env, target.name, target.read_bytes())
             with socket.socket() as sock:
                 sock.bind(('127.0.0.1', 0))
                 port = sock.getsockname()[1]
             result = dict(mode=mode, rows=[], passed=False)
             with (root / 'daemon.log').open('w') as log:
-                proc = subprocess.Popen([str(bins / 'mochid'), 'serve', '--hot', flag,
-                                         '--plan-pool', '1', '--port', str(port)],
+                proc = subprocess.Popen([str(bins / 'mochid'), 'serve', 
+                                         '--plan-pool', pool, '--port', str(port)],
                                         cwd=store, env=env, stdout=log, stderr=log,
                                         start_new_session=True)
                 try:
@@ -67,7 +68,7 @@ def main():
                         time.sleep(.1)
                     else:
                         raise AssertionError('daemon boot deadline')
-                    assert ('(footprint;' in (root / 'daemon.log').read_text()) == (mode == 'footprint')
+                    assert '(footprint;' in (root / 'daemon.log').read_text()
                     for needle in ['marker', 'pathonly', 'no-such-search-hit']:
                         connection = http.client.HTTPConnection('127.0.0.1', port, timeout=45)
                         connection.request('GET', '/api/forge/search/' + quote(needle, safe=''))
@@ -87,7 +88,7 @@ def main():
                             assert value['paths'] == [] and value['lines'] == []
                         # Wire v3: Req.forge (.search needle). The CLI's current
                         # command parser has no remote `forge search` spelling.
-                        request = bytes([3, 2, 8]) + enc_nat(len(needle))
+                        request = bytes([5, 2, 8]) + enc_nat(len(needle))
                         request += b''.join(enc_nat(ord(char)) for char in needle)
                         connection = http.client.HTTPConnection('127.0.0.1', port, timeout=45)
                         connection.request('POST', '/api/v1/read', body=request,
@@ -97,9 +98,9 @@ def main():
                         connection.close()
                         # Resp.acts [Action.out body], with no trailing actions.
                         assert response.status == 200 and protocol == (
-                            bytes([3, 0, 1, 0]) + enc_nat(len(body)) + body)
-                        if mode == 'footprint':
-                            assert body == (out / 'loaded' / (needle + '.out')).read_bytes()
+                            bytes([5, 0, 1, 0]) + enc_nat(len(body)) + body)
+                        if mode == 'parallel':
+                            assert body == (out / 'serial' / (needle + '.out')).read_bytes()
                         (root / (needle + '.out')).write_bytes(body)
                         result['rows'].append(dict(needle=needle, lines=len(value['lines']),
                                                    paths=len(value['paths']), bytes=len(body)))
@@ -118,7 +119,7 @@ def main():
             results.append(result)
             print(json.dumps(result), flush=True)
     (out / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
-    print('search owner memo: loaded/mapped HTTP/protocol bytes identical; mismatches 0')
+    print('search owner memo: serial/parallel HTTP/protocol bytes identical; mismatches 0')
     return 0
 
 

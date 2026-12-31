@@ -4,6 +4,7 @@
 # equal its base snapshot plus its edits, however they are materialized (clone,
 # hard link, copy), and no workspace's edit reaches another workspace or the cache.
 # Usage: tools/disk_test.sh   (after `lake build mochi`)
+. "$(dirname "$0")/fuzz/checked_store.sh"
 set -eu
 B=$(cd "$(dirname "$0")/../spec" && pwd)/.lake/build/bin; M=$B/mochi
 T=$(mktemp -d); trap 'chmod -R u+w "$T" 2>/dev/null; rm -rf "$T"' EXIT
@@ -26,10 +27,15 @@ mkdir -p "$T/s/src/d" && cd "$T/s"
 head -c 3000000 /dev/urandom | base64 > src/big.txt          # ~4 MB, cloned
 printf 'small\n' > src/d/small.txt                            # under minClone: written
 seq 1 5000 > src/d/mid.txt                                    # ~24 KB, cloned
-$M init >/dev/null; $M snapshot --agent setup src >/dev/null
+mkdir empty
+checked_store "$M" . empty
+"$M" workspace new writer --base head
+cp -R src/. ws/writer/
+served_land . writer
+base=$(cat ws/writer/.mochi/base)
 
 # 1. a workspace is its base snapshot, by clone
-$M workspace new a --base 1 >/dev/null
+$M workspace new a --base "$base" >/dev/null
 same_as_base a
 blob=$MOCHI_CACHE/blobs/$(sha ws/a/big.txt | cut -c1-2)/$(sha ws/a/big.txt)
 [ -f "$blob" ] || fail "no blob for big.txt"
@@ -40,7 +46,7 @@ blob=$MOCHI_CACHE/blobs/$(sha ws/a/big.txt | cut -c1-2)/$(sha ws/a/big.txt)
 
 # 2. many workspaces cost about nothing on a file system that clones
 before=$(df -k . | awk 'NR==2 {print $3}')
-for i in 1 2 3 4 5 6 7 8 9 10; do $M workspace new c$i --base 1 >/dev/null; done
+for i in 1 2 3 4 5 6 7 8 9 10; do $M workspace new c$i --base "$base" >/dev/null; done
 after=$(df -k . | awk 'NR==2 {print $3}')
 used=$(( (after - before) / 1024 ))
 echo "10 workspaces of a 4 MB file: ${used} MB of disk"
@@ -54,7 +60,7 @@ same_as_base c1
 [ "$(sha "$blob")" = "$(basename "$blob")" ] || fail "an edit reached the cache"
 
 # 4. land the edits: a new workspace on the head is the base plus those edits
-$M land a >/dev/null
+served_land . a >/dev/null
 $M workspace new b --base head >/dev/null
 same_as_base b
 cmp -s ws/a/big.txt ws/b/big.txt || fail "b lacks a's edit to big.txt"
@@ -62,13 +68,13 @@ cmp -s ws/a/d/mid.txt ws/b/d/mid.txt || fail "b lacks a's edit to mid.txt"
 
 # 5. a damaged blob is never used: it is checked and replaced
 chmod u+w "$blob"; printf 'x' >> "$blob"
-$M workspace new e --base 1 >/dev/null
+$M workspace new e --base "$base" >/dev/null
 same_as_base e
 [ "$(sha "$blob")" = "$(basename "$blob")" ] || fail "the damaged blob was not replaced"
 
 # 6. the same files with cloning off, and on a file system that cannot clone
-MOCHI_CAS=0 $M workspace new f --base 1 >/dev/null; same_as_base f
-MOCHI_CAS_NOCLONE=1 $M workspace new g --base 1 >/dev/null; same_as_base g
+MOCHI_CAS=0 $M workspace new f --base "$base" >/dev/null; same_as_base f
+MOCHI_CAS_NOCLONE=1 $M workspace new g --base "$base" >/dev/null; same_as_base g
 diff -r -x .mochi ws/e ws/f >/dev/null || fail "cloned and copied workspaces differ"
 diff -r -x .mochi ws/f ws/g >/dev/null || fail "copied and fallback workspaces differ"
 [ "$(stat -f %l ws/g/big.txt 2>/dev/null || stat -c %h ws/g/big.txt)" = 1 ] || fail "a workspace file was hard-linked"
@@ -89,10 +95,10 @@ echo new > ws/c4/new.txt; rm ws/c4/d/mid.txt
 st c4 | grep -q '"added":\["new.txt"\],"removed":\["d/mid.txt"\]' || fail "status misses added/removed: $(st c4)"
 
 # 10. the floor: workspace new refuses before writing anything
-out=$(MOCHI_DISK_FLOOR=1000000G $M workspace new z --base 1 2>&1) && fail "workspace new ignored the floor"
+out=$(MOCHI_DISK_FLOOR=1000000G $M workspace new z --base "$base" 2>&1) && fail "workspace new ignored the floor"
 echo "$out" | grep -q "below the floor" || fail "no clear message: $out"
 [ ! -e ws/z ] || fail "a refused workspace was made"
-MOCHI_DISK_FLOOR=0 $M workspace new z --base 1 >/dev/null || fail "floor 0 should be off"
+MOCHI_DISK_FLOOR=0 $M workspace new z --base "$base" >/dev/null || fail "floor 0 should be off"
 $M status | grep -q "object cache" || fail "status has no cache line"
 
 # 11. gc: removes what is all on main (after the grace), strips build outputs of idle
@@ -112,7 +118,7 @@ $M workspace gc --grace 0 --idle 0 --discard-unlanded >/dev/null
 grep -q '"event":"workspace_rm","workspace":"c3"' .mochi/events.jsonl || fail "gc did not record workspace_rm"
 
 # 12. workspace list: what the event log knows, and what is stale
-$M workspace new keep --base 1 >/dev/null
+$M workspace new keep --base "$base" >/dev/null
 $M workspace list --json | grep -q '"workspace":"keep"' || fail "list misses a workspace"
 $M workspace list --json | grep -q '"workspace":"c3"' && fail "list shows a removed workspace"
 $M workspace list --idle 0 --json | grep -q '"stale":\[.*"keep"' || fail "idle 0 should make every workspace stale"

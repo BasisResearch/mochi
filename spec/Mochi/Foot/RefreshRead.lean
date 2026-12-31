@@ -80,10 +80,8 @@ theorem changed_eq {R : Rd} {st : FState} (hR : R.Agrees st) (I : st.Inv) (n h :
     changed R n h = Agent.changedPaths (st.changeView n) (st.changeView h) := by
   rw [changed, ReplyRd.view_eq hR I, ReplyRd.view_eq hR I, changedPaths_ofView]
 
-/-- Route a refresh before its one-head or merge continuation. All guards
-read only the workspace input and main metadata. -/
 def route (R : Rd) (inp : Input) (json : Bool) (ws : String)
-    (single : ChangeId → ChangeId → List Action) (merge : ChangeId → List Action) : List Action :=
+    (single : ChangeId → ChangeId → List Action) : List Action :=
   let dir := wsDir ws
   if (splitPath dir).contains ".mochi" then failA json "a workspace cannot be inside .mochi" else
   match Base.parse inp.base with
@@ -93,7 +91,7 @@ def route (R : Rd) (inp : Input) (json : Bool) (ws : String)
     if !R.main.contains n then failA json s!"change {n} has not landed" else
     match frontierRd R with
     | [h] => single n h
-    | _ => merge n
+    | _ => failA json "expected one checked root"
 
 /-- The routing prefix is exactly refreshActsOnRK's, for arbitrary kept
 rows, report callback and store bytes. -/
@@ -103,7 +101,7 @@ theorem route_eq {R : Rd} {st : FState} (hR : R.Agrees st) (I : st.Inv)
     (inp : Input) (json : Bool) (ws : String) (o l : Thunk Bytes) :
     route R inp json ws
       (fun n h => refreshOnFIK (itemsC rows) rep inp json ws o l st n h)
-      (fun n => refreshMergeOnRK rows rep inp json ws o l st n) =
+      =
       refreshActsOnRK rows rep inp json ws o l st := by
   have hm : (fun n => R.main.contains n) = st.mainSet.contains := by
     funext n

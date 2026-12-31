@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
 """Brute-force check of the forge API (C8) against the real `mochi`.
 
-Builds random repositories with `mochi` (snapshots on main, concurrent
-`snapshot --on N` branches, `merge`) and checks every `forge` answer against
-an independent model and against `mochi show`:
+Builds random repositories with `mochi` (landings on main, some from workspaces
+main has moved past, on an archive that already holds two concurrent changes and
+their merge) and checks every `forge` answer against an independent model and
+against `mochi show`:
 
 * changes: exactly the changes made, with their dependencies, agent, intent
-  and whether they landed, except `merge heads` changes: each listed change's
-  dependencies are folded through them, and the past each listed change
-  reaches through the folded dependencies is its past in the store minus the
-  merges (`Repo.changes_past_iff`);
-* files / conflicts: the same files and the same conflicted set as
-  `mochi show` (which uses the proved checkout); conflicts lists only files
-  in main's tree, never an inode a snapshot re-created (counted as "dead
-  conflicted inodes", each one the old definition listed);
+  and whether they landed. A refused landing leaves no change, no conflict and
+  no byte in the store;
+* files / conflicts: the same files as `mochi show` (which uses the proved
+  checkout), and never a conflict;
 * blame: the hunks' texts concatenate to the file as `mochi show PATH`
   prints it, adjacent hunks name different changes, and every line is
   attributed to the change that created it. Lines are unique tokens that are
@@ -40,13 +37,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
+from fuzz.checked_genesis import genesis
 
 BIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "spec", ".lake", "build", "bin")
 MOCHI = os.path.join(BIN, "mochi")
+ENV = dict(os.environ, MOCHI_DISK_FLOOR="0", MOCHI_AUTO_UPGRADE="0")
 
 
 def run(cwd, *args, check=True):
-    p = subprocess.run(list(args), cwd=cwd, capture_output=True, text=True)
+    p = subprocess.run(list(args), cwd=cwd, env=ENV, capture_output=True, text=True)
     if check and p.returncode != 0:
         raise RuntimeError(f"{args} failed: {p.stdout} {p.stderr}")
     return p.stdout
@@ -62,138 +62,83 @@ def forge(cwd, *q):
     return out
 
 
-class Model:
-    def __init__(self, cwd, rng):
-        self.cwd, self.rng = cwd, rng
-        self.creator = {}       # token -> change id that created it
-        self.changes = {}       # id -> (deps, agent, intent, landed)
-        self.views = {}         # id -> {path: [tokens]} as that change snapshotted it
-        self.ntok = 0
-        self.seen_conflicted, self.dead_conflicted = set(), set()
-        self.next = 1           # the next change id
-        self.real = {}          # id -> its dependencies in the store (merges too)
-        self.landed_ids = set() # landed ids, merges too
-        self.merges = set()     # `merge heads` changes (no edits): folded out of `changes`
+KEYS = ("a.txt", "b.txt", "d0/c.txt")
 
-    def tok(self, k):
+
+class Model:
+    """The model starts from the archive `main` migrates: change 1 is the source, 2 and 3
+    are concurrent edits of it and 4 is their merge."""
+
+    def __init__(self, cwd, rng, creator):
+        self.cwd, self.rng = cwd, rng
+        self.creator = dict(creator)    # line -> change id that created it
+        self.changes = {1: ([], "fixture", "genesis", True), 2: ([1], "left", "left edit", True),
+                        3: ([1], "right", "right edit", True), 4: ([2, 3], "fixture", "merge", True)}
+        self.ntok = 0
+        self.next = 5           # the next change id
+        self.open = []          # workspaces made before some landing
+        self.refused = 0
+
+    def tok(self):
         self.ntok += 1
         return f"t{self.ntok}"
 
     def head_files(self):
-        """{path: lines or None (conflicted)} from `mochi show`; None if the
-        tree itself is conflicted."""
+        """{path: lines} from `mochi show`."""
         out = {}
-        shown = run(self.cwd, MOCHI, "show")
-        if shown == "CONFLICT in the tree\n":
-            return None
-        for line in shown.splitlines():
-            if line.endswith("  CONFLICT"):
-                out[line[: -len("  CONFLICT")]] = None
-            elif line:
-                out[line] = run(self.cwd, MOCHI, "show", line).split("\n")
+        for line in run(self.cwd, MOCHI, "show").splitlines():
+            assert "CONFLICT" not in line, line
+            out[line] = run(self.cwd, MOCHI, "show", line).split("\n")
         return out
 
-    def mutate(self, base, k):
-        """A new workspace from `base`: inserts of fresh tokens, deletes, new
-        files. A conflicted file is rewritten with fresh tokens."""
-        new, fresh = {}, []
-        for path, lines in base.items():
-            if lines is None:
-                lines = [self.tok(k) for _ in range(self.rng.randint(1, 3))]
-                fresh += lines
-            else:
-                lines = list(lines)
-                for _ in range(self.rng.randint(0, 2)):
-                    if lines and self.rng.random() < 0.4:
-                        del lines[self.rng.randrange(len(lines))]
-                    else:
-                        t = self.tok(k)
-                        fresh.append(t)
-                        lines.insert(self.rng.randint(0, len(lines)), t)
+    def checkout(self):
+        name = f"w{len(os.listdir(os.path.join(self.cwd, 'ws'))) if os.path.isdir(os.path.join(self.cwd, 'ws')) else 0}"
+        run(self.cwd, MOCHI, "workspace", "new", name, "--base", "head")
+        return name
+
+    def mutate(self, ws):
+        """Inserts of fresh tokens, deletes and new files, outside the policy project."""
+        fresh, base = [], {}
+        for path in sorted(p for p in ws.rglob("*") if p.is_file()):
+            rel = str(path.relative_to(ws))
+            if not rel.startswith((".mochi/", "spec/")):
+                base[rel] = path.read_text().split("\n")
+        picked = self.rng.sample(sorted(base), self.rng.randint(0, min(2, len(base))))
+        for rel in picked:
+            lines = base[rel]
+            for _ in range(self.rng.randint(1, 2)):
+                if lines and self.rng.random() < 0.4:
+                    del lines[self.rng.randrange(len(lines))]
+                else:
+                    fresh.append(self.tok())
+                    lines.insert(self.rng.randint(0, len(lines)), fresh[-1])
             if lines:
-                new[path] = lines
-        if not new or self.rng.random() < 0.2:
-            path = f"d{self.rng.randint(0, 2)}/f{self.ntok}.txt"
-            if path not in new:
-                lines = [self.tok(k) for _ in range(self.rng.randint(1, 3))]
-                fresh += lines
-                new[path] = lines
-        return new, fresh
-
-    def snapshot(self, on):
-        if on is None:
-            base = self.head_files()
-            deps = None
-        else:
-            base = {p: list(ls) for p, ls in self.views[on].items()}
-            deps = [on]
-        k = self.next
-        ws, fresh = self.mutate(base, k)
-        d = tempfile.mkdtemp(dir=self.cwd)
-        for p, ls in ws.items():
-            os.makedirs(os.path.join(d, os.path.dirname(p)), exist_ok=True)
-            with open(os.path.join(d, p), "w") as f:
-                f.write("\n".join(ls))
-        args = [MOCHI, "snapshot"] + (["--on", str(on)] if on is not None else []) + \
-            ["--agent", f"agent{k}", "--intent", f"intent{k}", d]
-        out = run(self.cwd, *args)
-        shutil.rmtree(d)
-        assert out.startswith(f"change {k} "), out
-        for t in fresh:
-            self.creator[t] = k
-        if deps is None:
-            deps = self.frontier()   # `mochi snapshot` on main depends on the frontier
-        self.next += 1
-        self.real[k] = deps
-        if on is None:
-            self.landed_ids.add(k)
-        self.changes[k] = (self.fold(deps), f"agent{k}", f"intent{k}", on is None)
-        self.views[k] = ws
-
-    def frontier(self):
-        """main's heads: landed changes no landed change depends on."""
-        used = {d for k in self.landed_ids for d in self.real[k]}
-        return sorted(k for k in self.landed_ids if k not in used)
-
-    def fold(self, deps):
-        """Dependencies with `merge heads` changes folded through, independently
-        of `Forge/Fold.lean`: replace a merge by its dependencies, repeatedly."""
-        out, todo, seen = set(), list(deps), set()
-        while todo:
-            d = todo.pop()
-            if d in seen:
-                continue
-            seen.add(d)
-            if d in self.merges:
-                todo += self.real[d]
+                (ws / rel).write_text("\n".join(lines))
             else:
-                out.add(d)
-        return sorted(out)
+                (ws / rel).unlink()
+        if not fresh or self.rng.random() < 0.2:
+            new = ws / f"d{self.rng.randint(0, 2)}/f{self.ntok}.txt"
+            lines = [self.tok() for _ in range(self.rng.randint(1, 3))]
+            fresh += lines
+            new.parent.mkdir(exist_ok=True)
+            new.write_text("\n".join(lines))
+        return fresh
 
-    def merge_heads(self):
-        k = self.next
-        out = run(self.cwd, MOCHI, "merge-heads", "--agent", f"agent{k}", "--intent", "merge heads")
-        assert out.startswith(f"change {k} "), out
+    def land(self, name):
+        """Land `name`. It becomes the next change on main, or nothing at all."""
+        fresh, k = self.mutate(Path(self.cwd, "ws", name)), self.next
+        before = [Path(self.cwd, ".mochi", f).read_bytes() for f in ("objects", "log")]
+        p = subprocess.run([MOCHI, "land", "--agent", f"agent{k}", "--intent", f"intent{k}", name],
+                           cwd=self.cwd, env=ENV, capture_output=True, text=True)
+        if p.returncode:
+            assert p.returncode == 1 and "private proposal " in p.stderr, (p.stdout, p.stderr)
+            assert before == [Path(self.cwd, ".mochi", f).read_bytes() for f in ("objects", "log")]
+            self.refused += 1
+            return
+        assert p.stdout.startswith(f"change {k} "), p.stdout
+        self.creator.update({t: k for t in fresh})
+        self.changes[k] = ([k - 1], f"agent{k}", f"intent{k}", True)
         self.next += 1
-        self.real[k] = self.frontier()
-        self.landed_ids.add(k)
-        self.merges.add(k)
-
-    def past(self, edges, k):
-        """Every change reachable from k along edges (k -> deps)."""
-        out, todo = set(), list(edges[k])
-        while todo:
-            d = todo.pop()
-            if d not in out:
-                out.add(d)
-                todo += edges.get(d, [])
-        return out
-
-    def merge(self, k):
-        run(self.cwd, MOCHI, "merge", str(k))
-        self.landed_ids.add(k)
-        deps, a, i, _ = self.changes[k]
-        self.changes[k] = (deps, a, i, True)
 
     def dirs_of(self, paths):
         """Every directory of a set of paths: the root and every ancestor."""
@@ -272,16 +217,12 @@ class Model:
         a = forge(self.cwd, "change", str(self.next))
         assert a["info"] is None and a["edits"] == [], a
 
-        # raw / raws: the exact bytes `mochi show PATH` prints, and null for a
-        # conflicted file.
+        # raw / raws: the exact bytes `mochi show PATH` prints.
         rs = {"/".join(r["path"]): r["raw"] for r in forge(self.cwd, "raws")["raws"]}
         assert set(rs) == set(live), (sorted(rs), sorted(live))
         for p, ls in head.items():
             one = forge(self.cwd, "raw", p)
             assert one["path"] == p and one["raw"] == rs[p], (p, one, rs[p])
-            if ls is None:
-                assert rs[p] is None, (p, rs[p])
-                continue
             want = "\n".join(ls).encode()
             assert bytes(rs[p]) == want, (p, rs[p], want)
         assert forge(self.cwd, "raw", "no/such/file") == {"noFile": "no/such/file"}
@@ -315,39 +256,14 @@ class Model:
         cs = forge(self.cwd, "changes")["changes"]
         got = {c["id"]: (sorted(c["deps"]), c["agent"], c["intent"], c["landed"]) for c in cs}
         assert got == self.changes, (got, self.changes)
-        # Folding keeps the past (`Repo.changes_past_iff`): between the changes
-        # listed, the folded dependencies reach exactly what the store's reach.
-        folded = {c["id"]: c["deps"] for c in cs}
-        for k in folded:
-            assert self.past(folded, k) == self.past(self.real, k) - self.merges, (k, folded, self.real)
-        self.merges_seen = len(self.merges)
         head = self.head_files()
         files = forge(self.cwd, "files")["files"]
-        if head is None:
-            # The tree is conflicted: no file has a path.
-            assert files is None
-            for c in forge(self.cwd, "conflicts")["conflicts"]:
-                assert c["path"] is None
-            return -1
-        assert {"/".join(f["path"]): f["clean"] for f in files} == {p: ls is not None for p, ls in head.items()}
-        conf = forge(self.cwd, "conflicts")["conflicts"]
-        # Exactly the conflicted files of main: the files `mochi show` marks,
-        # each with its live path. An inode that was conflicted and is no
-        # longer in the tree (a snapshot re-creates a conflicted file under a
-        # new inode) is not listed (`Repo.mem_conflicts`).
-        live = {f["inode"]: "/".join(f["path"]) for f in files}
-        assert all(c["path"] is not None and live.get(c["inode"]) == "/".join(c["path"]) for c in conf), conf
-        assert sorted("/".join(c["path"]) for c in conf) == sorted(p for p, ls in head.items() if ls is None)
-        listed = {c["inode"] for c in conf}
-        self.seen_conflicted |= listed
-        self.dead_conflicted |= {f for f in self.seen_conflicted if f not in live}
+        assert {"/".join(f["path"]): f["clean"] for f in files} == dict.fromkeys(head, True)
+        assert forge(self.cwd, "conflicts")["conflicts"] == []
         blames = {}
         for p, ls in head.items():
             b = forge(self.cwd, "blame", p)
             blames[p] = b
-            if ls is None:
-                assert b["hunks"] is None, b
-                continue
             hs = b["hunks"]
             texts = [ln["text"] for h in hs for ln in h["lines"]]
             assert texts == ls, (p, texts, ls)
@@ -355,47 +271,45 @@ class Model:
                 assert h1["change"] != h2["change"], hs
             for h in hs:
                 assert h["lines"], hs
-                assert h["agent"] == f"agent{h['change']}" and h["intent"] == f"intent{h['change']}"
+                assert (h["agent"], h["intent"]) == self.changes[h["change"]][1:3], h
                 for ln in h["lines"]:
                     assert self.creator[ln["text"]] == h["change"], (p, ln, h["change"])
         self.check_views(head, files, blames)
-        return len([c for c in conf if c["path"] is not None])
 
 
 def main():
     rounds = int(sys.argv[1]) if len(sys.argv) > 1 else 30
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
-    steps = conflicts = trees = dead = merges = 0
-    for r in range(rounds):
-        rng = random.Random(seed * 1000 + r)
-        cwd = tempfile.mkdtemp()
-        try:
-            run(cwd, MOCHI, "init")
-            m = Model(cwd, rng)
-            for _ in range(rng.randint(3, 10)):
-                pending = [k for k, c in m.changes.items() if not c[3]]
-                landed = [k for k, c in m.changes.items() if c[3]]
-                x = rng.random()
-                if pending and x < 0.3:
-                    m.merge(rng.choice(pending))
-                elif x < 0.4 and len(m.frontier()) > 1:
-                    m.merge_heads()
-                elif landed and x < 0.65:
-                    m.snapshot(rng.choice(landed))
+    steps = refused = 0
+    with tempfile.TemporaryDirectory(prefix="forge-check-") as tmp:
+        source, store = Path(tmp, "source"), Path(tmp, "store")
+        (source / "d0").mkdir(parents=True)
+        for name in KEYS:
+            (source / name).write_text(f"{name} one\n{name} two")
+        ENV.update(genesis(MOCHI, MOCHI + "d", store, source, stale=(
+            {KEYS[0]: b"a.txt one\nleft"}, {KEYS[1]: b"right\nb.txt two"}, KEYS[0])))
+        creator = {"left": 2, "right": 3}
+        for name in run(store, MOCHI, "show").splitlines():
+            for line in run(store, MOCHI, "show", name).split("\n"):
+                creator.setdefault(line, 1)
+        for r in range(rounds):
+            rng = random.Random(seed * 1000 + r)
+            cwd = os.path.join(tmp, f"round{r}")
+            shutil.copytree(store, cwd)
+            m = Model(cwd, rng, creator)
+            m.check()
+            for _ in range(rng.randint(3, 6)):
+                if rng.random() < 0.5:
+                    m.open.append(m.checkout())     # lands later, when main may have moved
+                if m.open and rng.random() < 0.5:
+                    m.land(m.open.pop(0))
                 else:
-                    m.snapshot(None)
-                n = m.check()
+                    m.land(m.checkout())
+                m.check()
                 steps += 1
-                if n < 0:
-                    trees += 1
-                    break
-                conflicts += n
-            dead += len(m.dead_conflicted)
-            merges += len(m.merges)
-        finally:
+            refused += m.refused
             shutil.rmtree(cwd)
-    print(f"forge_check: {rounds} repositories, {steps} states, {conflicts} conflicted-file "
-          f"observations, {dead} dead conflicted inodes not listed, {merges} merge-heads changes folded, {trees} conflicted trees, 0 mismatches "
+    print(f"forge_check: {rounds} repositories, {steps} landings, {refused} refused, 0 mismatches "
           f"(changes, files, conflicts, blame, tree, history, histories, change, search, raw)")
 
 

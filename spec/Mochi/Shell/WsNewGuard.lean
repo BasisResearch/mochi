@@ -1,3 +1,4 @@
+import Mochi.Shell.Retry
 import Mochi.Impl.Agent.WsNewGuard
 
 /-! Trusted audit-file I/O, shared by local commands and both daemon readers.
@@ -58,7 +59,7 @@ def check (adopt : Bool) (cmd : ACmd) : IO (Option (List Mochi.Impl.Cli.Action))
   match cmd with
   | .wsNew .. =>
     let rows ← try
-      let log ← try IO.FS.readFile eventsFile catch
+      let log ← try Fs.readFile eventsFile catch
         | .noFileOrDirectory .. => pure ""
         | e => throw e
       current log

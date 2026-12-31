@@ -16,6 +16,7 @@
 # following the link.
 #
 # Usage: tools/fuzz/regress/refresh_writes_through_symlink.sh [MOCHI]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}
@@ -26,8 +27,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 
 mkdir -p src && printf 'A\n' > src/a.txt && printf 'B\n' > src/b.txt
 mkdir m && cd m || exit 1
-$M init >/dev/null 2>&1 || fail init
-$M snapshot --agent setup "$T/src" >/dev/null 2>&1 || fail snapshot
+checked_store "$M" . "$T/src" || exit 2
 
 $M workspace new p --base head >/dev/null 2>&1 || fail "ws p"
 ln -s a.txt ws/p/link

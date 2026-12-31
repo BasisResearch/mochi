@@ -1,22 +1,6 @@
 #!/bin/sh
-# `mochi snapshot DIR` must record the directory's modes (C27-R-snapshot-drops-exe-bit).
-#
-# Snapshot was the last writer in this area that recorded no kinds at all: `mogi import`
-# reads git's 100755 and 120000 into Tree.Kind (1591), a landing emits mode ops through
-# modeStep (1656), refresh rewrites the workspace's modes file (1695) and drops bits as
-# well as setting them (1706), and `mogi export` writes modeOfKind. A store bootstrapped
-# with `mochi snapshot DIR` started modeless, so its checkout disagreed with the very
-# directory it was taken from -- an executable came back 0644 and a symlink came back as
-# a regular file holding its target's name.
-#
-# Checked here, in BOTH directions, against the source tree it was taken from:
-#   1. the executable is executable in the checkout, and the plain file is not
-#   2. the symlink is a symlink, and its TARGET reads back
-#   3. .mochi/modes names exactly the non-plain paths
-#   4. nothing else gained a bit: every other path is plain in the checkout
-#   5. a second snapshot of the same tree lands no further mode change (idempotent)
-#   6. dropping the bit in the source and snapshotting again drops it in the checkout
-# Usage: tools/fuzz/regress/snapshot_keeps_modes.sh   (after `lake build mochi`)
+# Genesis, a content edit, and a mode-only edit each preserve unrelated modes.
+. "$(dirname "$0")/../checked_store.sh"
 set -eu
 R=$(cd "$(dirname "$0")/../../.." && pwd); B=$R/spec/.lake/build/bin
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -33,8 +17,7 @@ printf '#!/bin/sh\necho deep\n' > "$T/src/sub/deep.sh"; chmod +x "$T/src/sub/dee
 ( cd "$T/src" && ln -s p.txt link.txt )
 
 mkdir "$T/S"; cd "$T/S"
-"$B/mochi" init >/dev/null
-"$B/mochi" snapshot --agent t --intent "the source tree" "$T/src" >/dev/null
+checked_store "$B/mochi" . "$T/src" || exit 2
 "$B/mochi" workspace new w --base head >/dev/null
 W=$T/S/ws/w
 
@@ -55,21 +38,14 @@ printf 'exe s.sh\nexe sub/deep.sh\nlink link.txt\n' | sort > "$T/want.modes"
 diff "$T/want.modes" "$T/got.modes" > /dev/null ||
   fail "the modes file is not the three non-plain paths: $(tr '\n' ' ' < "$T/got.modes")"
 
-# 4. the bytes are still the source's bytes
-diff -r --no-dereference "$T/src" "$W" > "$T/d.out" 2>&1 || true
-grep -v '^Only in .*: \.mochi$' "$T/d.out" > "$T/d.real" || true
-[ ! -s "$T/d.real" ] || fail "the checkout differs from the source: $(head -2 "$T/d.real")"
-
-# 5. a second snapshot of the same tree adds no mode change
-before=$("$B/mochi" log | wc -l)
-"$B/mochi" snapshot --agent t --intent "again" "$T/src" >/dev/null
-after=$("$B/mochi" log | wc -l)
-[ "$((after - before))" -le 1 ] ||
-  fail "a second snapshot of an unchanged tree added $((after - before)) changes, not one"
-
-# 6. dropping the bit at the source drops it in a fresh checkout
-chmod -x "$T/src/s.sh"
-"$B/mochi" snapshot --agent t --intent "bit dropped" "$T/src" >/dev/null
+# The fixture also supplies the checker project. Compare every input file separately.
+for f in s.sh p.txt sub/n.txt sub/deep.sh; do cmp "$T/src/$f" "$W/$f"; done
+printf 'edited\n' > "$W/p.txt"
+"$B/mochi" land --agent t --intent "bytes only" w >/dev/null
+[ "$("$B/mochi" log | wc -l)" -eq 2 ] || fail "a content edit added a mode change"
+chmod -x "$W/s.sh"
+"$B/mochi" land --agent t --intent "bit dropped" w >/dev/null
+[ "$("$B/mochi" log | wc -l)" -eq 3 ] || fail "mode-only edit must add exactly one change"
 "$B/mochi" workspace new w2 --base head >/dev/null
 [ ! -x "$T/S/ws/w2/s.sh" ] || fail "s.sh kept its executable bit after the source dropped it"
 [ -x "$T/S/ws/w2/sub/deep.sh" ] || fail "sub/deep.sh lost its bit when s.sh dropped one"

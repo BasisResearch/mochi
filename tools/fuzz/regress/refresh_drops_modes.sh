@@ -20,6 +20,7 @@
 # strips every mode on main.
 #
 # Usage: tools/fuzz/regress/refresh_drops_modes.sh   (after `lake build mochi mochid`)
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=$B/mochi; D=$B/mochid
@@ -35,7 +36,7 @@ mkdir -p S/src A
 printf '#!/bin/sh\necho hi\n' > S/src/script.sh
 printf 'plain\n' > S/src/other.txt
 printf 'target\n' > S/src/target.txt
-(cd S && $M init >/dev/null && $M snapshot --agent setup src >/dev/null) || fail "seed"
+checked_store "$M" "S" "S/src" || fail "seed"
 echo tok > token; export MOCHI_TOKEN=tok
 (cd S && exec "$D" serve --port $P --token-file ../token) > s.log 2>&1 & Q=$!
 i=0; while [ $i -lt 300 ]; do curl -s -o /dev/null "$U/api" 2>/dev/null && break; i=$((i+1)); sleep 0.05; done

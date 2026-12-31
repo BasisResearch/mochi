@@ -50,12 +50,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     for name in ('mochi', 'mochid', 'seed', 'out'):
         ap.add_argument(name, type=Path)
-    ap.add_argument('--mode', choices=['footprint', 'loaded'], default='footprint')
     ap.add_argument('--copy-caches', action='store_true', help='copy stamped footprint tables from seed; boot verifies them')
     a = ap.parse_args()
     seed, out = a.seed.resolve(), a.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    report = dict(mode=a.mode, seed=str(seed), fixture_before=store_hashes(seed), requests=[])
+    report = dict(seed=str(seed), fixture_before=store_hashes(seed), requests=[])
     save = lambda: (out / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
     save()
     with open('/tmp/mochi-footcheck.lock', 'a') as lock:
@@ -78,8 +77,7 @@ def main():
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
         url = f'http://127.0.0.1:{port}'
-        serve = [str(bins / 'mochid'), 'serve', '--hot', '--plan-pool', '1', '--port', str(port),
-                 '--footprint' if a.mode == 'footprint' else '--no-mapped']
+        serve = [str(bins / 'mochid'), 'serve', '--plan-pool', '1', '--port', str(port)]
         report['serve_args'] = serve[1:]
         report['copied_caches'] = a.copy_caches
         stop = threading.Event(); peak = [0]
@@ -130,8 +128,7 @@ def main():
                         assert row['store_after'] == before, name + ': view appended to main'
                         assert (client / 'ws' / name / '.mochi/base').read_text().startswith('view '), 'missing view marker'
                     print(name, round(row['seconds'], 3), 's; files', len(files), '; store unchanged', before == row['store_after'], flush=True)
-                if a.mode == 'footprint':
-                    assert (out / 'daemon.log').read_text().count('foot: agent:workspace-view answered by wsFootAttempt') >= 2, 'view did not use prefix route'
+                assert (out / 'daemon.log').read_text().count('foot: agent:workspace-view answered by wsFootAttempt') >= 2, 'view did not use prefix route'
                 report['files_compared'] = len(baseline)
                 report['checks'] = len(baseline)*3 + 4
                 report['mismatches'] = 0

@@ -8,15 +8,19 @@ import argparse
 import hashlib
 import http.client
 import json
+import os
 import re
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from fuzz.checked_genesis import genesis
 BIN = ROOT / 'spec/.lake/build/bin'
 
 
@@ -139,8 +143,8 @@ def main():
         if seed is None:
             seed = root / 'seed'
             seed.mkdir()
-            subprocess.run([str(BIN / 'mochi'), 'init'], cwd=seed, check=True,
-                           stdout=subprocess.DEVNULL)
+            (root / 'source').mkdir()
+            os.environ.update(genesis(BIN / 'mochi', BIN / 'mochid', seed, root / 'source'))
         if options.baseline:
             assert options.seed, '--baseline requires --seed'
             request = bytes.fromhex((ROOT / 'tools/diag/concurrency-bench/request.hex').read_text())

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression for a loaded refresh overtaken by a publishing land.
+"""Regression for a mapped refresh overtaken by a publishing land.
 
 Run with --mochi CLIENT --mochid SERVER (or MOCHI and MOCHID). Uses only a
 private loopback daemon and a temporary store under this workspace. The
@@ -18,10 +18,13 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / "spec/.lake/build/bin"
-ATTEMPT = re.compile(r"hot-refresh attempt=(\d+) gen=(\d+)")
+ATTEMPT = re.compile(r"mapped-refresh attempt=(\d+) gen=(\d+)")
 EDIT = "local edit survives both attempts\n"
 
 
@@ -64,7 +67,7 @@ class Fixture:
                         HOME=str(root), TMPDIR=str(root), CURL_HOME=str(root),
                         XDG_CONFIG_HOME=str(root), MOCHI_TOKEN=os.urandom(16).hex(),
                         MOCHI_TYPED_RESOLVE="0", MOCHI_DISK_FLOOR="0",
-                        MOCHI_AUTO_UPGRADE="0", MOCHI_NO_MIRROR="1", MOCHI_RESOLVE_RETRY="0",
+                        MOCHI_AUTO_UPGRADE="0", MOCHI_NO_MIRROR="1",
                         LEAN_NUM_THREADS="2")
         (root / "token").write_text(self.env["MOCHI_TOKEN"])
         # The CLI's checked-merge GET uses curl directly without MOCHI_TOKEN.
@@ -78,9 +81,8 @@ class Fixture:
         (seed / "edit.txt").write_text("untouched\n")
         # Give the observer time to stop even a fast child after the marker.
         (seed / "rows.txt").write_text("".join(f"line {i}\n" for i in range(2048)))
-        for args in (["init"], ["snapshot", "--agent", "seed", str(seed)]):
-            subprocess.run([client, *args], cwd=self.store, env=self.env, check=True,
-                           capture_output=True, timeout=10)
+        self.env['ELAN_HOME'] = os.environ.get('ELAN_HOME', str(Path.home() / '.elan'))
+        self.env.update(genesis(client, server, self.store, seed))
 
     def disk(self):
         return tuple((self.store / ".mochi" / k).read_bytes() for k in ("objects", "log"))
@@ -103,7 +105,7 @@ class Fixture:
         self.logfile = self.root / (label + ".log")
         with self.logfile.open("wb") as log:
             self.proc = subprocess.Popen(
-                [self.server, "serve", "--hot", "--no-mapped", "--port", str(port),
+                [self.server, "serve", "--port", str(port),
                  "--private", "--token-file", self.root / "token",
                  "--plan-pool", "2", "--land-hard-ms", str(limit)],
                 cwd=self.store, env=self.env, stdout=log, stderr=subprocess.STDOUT,
@@ -113,8 +115,8 @@ class Fixture:
                 check(self.proc.poll() is None, "daemon exited during boot")
                 return next((line for line in self.log().splitlines()
                              if f"ready on 127.0.0.1:{port}" in line), None)
-            line = wait_for(ready, 8, "loaded daemon")
-            check(all(s in line for s in ("PRIVATE", "hot paths on", "in children", "pool 2")), line)
+            line = wait_for(ready, 8, "mapped daemon")
+            check(all(s in line for s in ("PRIVATE", "footprint", "commit serial", "pool 2")), line)
             yield
             check(self.proc.poll() is None, "daemon died")
         except BaseException:
@@ -254,7 +256,7 @@ def refused(f, reason):
             retry = f.stop_attempt(pending, 2, old)
             if expire:
                 retry_start = time.monotonic()
-                budgets = [int(x) for x in re.findall(r"hot-refresh .*?budget_ms=(\d+)", f.log())]
+                budgets = [int(x) for x in re.findall(r"mapped-refresh .*?budget_ms=(\d+)", f.log())]
                 check(len(budgets) == 2 and 0 < budgets[1] <= budgets[0] - 3200, budgets)
             else:
                 publish("second")
@@ -288,7 +290,7 @@ def refused(f, reason):
             return re.findall(r"request id=(\d+) kind=agent:refresh ", f.log())
         wait_for(lambda: len(completions()) >= 2, 2, "fresh request completion")
         ids = completions()
-        markers = re.findall(r"hot-refresh attempt=(\d+) .*?request_id=(\d+)", f.log())
+        markers = re.findall(r"mapped-refresh attempt=(\d+) .*?request_id=(\d+)", f.log())
         check(len(set(ids)) == len(ids) == 2 and
               markers == [("1", ids[0]), ("2", ids[0]), ("1", ids[1])], (ids, markers))
     print(f"ok: refused:{reason}, original workspace preserved, new request advanced without write")
@@ -329,7 +331,7 @@ def compare_generation(f, old):
                 f.finish(land)
                 committed = f.disk()
                 f.resume(first, pending)
-                marker = "retry kind=agent:refresh" if old else "hot-refresh attempt=2"
+                marker = "retry kind=agent:refresh" if old else "mapped-refresh attempt=2"
                 wait_for(lambda: marker in f.log()[pos:], 4, "replacement marker")
                 retry = hold(skip | {first, pub}, "replacement")
                 start = time.monotonic()

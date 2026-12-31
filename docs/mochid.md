@@ -159,7 +159,7 @@ A signal can interrupt a system call before it does anything (`EINTR`). This hap
 launchd job: `open` of `.mochi/lock` failed. Every system call the store shell makes on
 `.mochi` is made again when interrupted:
 - the lock (`lockFile`, in C, because Lean's `Handle.tryLock` crashes on `EINTR`);
-- reads, renames, removals and existence checks (`retryIntr`);
+- reads, renames, removals and existence checks (`Mochi.Shell.Fs`);
 - writes and appends (`writePath`, which continues a partial write, so the log never
   gets a byte twice);
 - `fsync` and `truncate`.
@@ -340,71 +340,57 @@ as before.
 ## Evidence
 
 - `tools/remote_test.sh` (macOS and the box) runs the C13 workflow twice. One run is local: store and workspaces in one directory. The other is remote: `--remote` against `mochid` serving a twin store. The 18 commands cover new/rm, stale, conflicted, resolve, refusals and obligations. Both runs must give identical output and exit codes, identical workspaces, byte-identical `objects` and `log`, and the same event log apart from timestamps. The script also checks that clone and pull are byte-identical to the server, that a diverged pull is refused without changes, that the forge answers over HTTP, and that malformed requests and an unreachable remote are refused.
-- `tools/remote/crash_test.sh` makes 150 edits and retries each landing until its reply arrives, while `mochid` processes are SIGKILLed at random points. Every acknowledged landing is on the server afterwards, the store loads, and the log holds exactly one change per edit. Some retries are answered with the original change, after a kill between the durable append and the reply.
 - `tools/remote/retry_test.sh` re-sends a landing with the workspace's marker restored. It covers a retry straight away, a stale landing, a conflicted one retried after another landing, a `resolve` retried after main moved, and a retry through `mochid`. In every case the store files are byte-identical, the output and exit code are identical, and the base moves to the original change. A later landing of the same content from a new base is a new change. A kill keeps the page cache, so this tests ordering; power loss is covered by the proof.
 - **Live.** The canonical store `/srv/mochi` was seeded from the import of GitHub's `main`. Change 6, a sync of git `main` 9a1a50f, was landed through `https://mochi.kirancodes.me` in 25 s. A public clone's head checkout equals `git archive main` exactly.
 
 ## Deployment (`tools/site/mochid/`, `install.sh`)
 
-- `mochid.socket` (`Accept=yes`, inetd style) starts one `mochid@.service` process per connection. The process runs as user `mochi` in `/srv/mochi`, with `ProtectSystem=strict` and write access to the store only. The store lock serialises processes (`lockStore`), which is the protocol's one-process model.
 - `mochi-mirror@NAME.path` (was `mochi-mirror.path`) watches a project's `.mochi/log` and runs `mochi-after-land NAME` after each landing, which rebuilds that project's forge pages from a snapshot of its store. The GitHub mirror is `mochi-github-sync@NAME.timer`, hourly (see "Projects"). It exports from a snapshot too: before, `mogi export` waited for the store lock, and since the `mochid` daemon holds that lock for its whole life, the mirror hung. The old `mochi-forge.timer`, which re-imported GitHub's `main`, is disabled.
-- `deploy-from-mochi.sh` clones the canonical store read-only and checks out a
-  **numbered** revision. With a sole main head it selects that revision, refusing
-  a known red statement verdict. With several heads it selects the newest landed
-  numbered revision with a completed schema-2 green box verdict. A green verdict
-  over several heads cannot certify its largest parent's snapshot. Without an
-  eligible revision deployment refuses and names the heads; publish a checked
-  merge or wait for a numbered green verdict. Checkout never publishes a merge,
-  and the client build stamp is the selected revision rather than a synthetic or
-  partial-main ID. The script logs its selection, preserves Lake's failure exit
-  status and checks the built client's stamp before changing installed binaries.
-  The installed client reads the clone's log with `--mapped`, then checks out
-  the numbered revision with `--no-mapped`: cold mapped checkouts in older
-  installed clients can stall on a fresh clone (K8g).
-  The default verdict file is `/var/www/mochi/statements/mochi.json`, overridable
-  with `MOCHI_DEPLOY_STATEMENTS_FILE`. To pin an exact revision, run
-  `MOCHI_DEPLOY_REVISION=N sh /root/deploy-from-mochi.sh`; the same sole-head or
-  green-numbered eligibility check still applies. An ineligible pin refuses
-  before checkout rather than silently selecting another revision.
-  Install both `deploy-from-mochi.sh` and its
-  matching `head-view.py` in the same directory (including `/root`); an absent or
-  old helper refuses before cloning. No deployment grants a merge receipt.
+- `deploy-from-mochi.sh` requires the current single numbered root and a
+  passing statement comparison with an earlier ancestor in this history.
+  An explicit revision must equal that root. A sibling, incomplete evidence,
+  a self-comparison or a later red verdict blocks deployment. Install the
+  matching `head-view.py` and `checked_history.py` with the deploy script.
+  Verify the numbered checkout, suite result and binary stamp before installation.
 - `deploy.sh` (run on the MBP) runs `deploy-from-mochi.sh` on the box, then builds and
   publishes the macOS client and upgrades the MBP's `mochi`.
 - `sync-from-git.sh [REV]` lands a git revision's tree through `mochid`. It is a stopgap until agents land in Mochi directly.
 
-## Pinned statements of `spec/` (Kiran's rule, C27)
+## Checked publication and pinned statements
 
-No existing theorem statement of `spec/Mochi`, and no definition of `spec/Mochi/Spec`, changes,
-weakens or is deleted unless `spec/pinned` approves it (`approve NAME`, with the lead's agreement,
-in the landing that makes the change). A remote `mochi land` takes its gate's policy and facts from
-the client, so the server checks for itself, after each landing:
-`mochi-statements@mochi.path` runs `mochi-statement-check` as `mochi`. It reads
-main's frontier and checks out **each numbered head** with `--base N` through
-the daemon, then removes the workspace's base marker to make it read only.
-It never requests `--base head --view`, copies a live store or builds a merged
-view. Each numbered snapshot builds every `Mochi` module in
-`/var/lib/mochi/statements/build` (kept between runs; the toolchain is a copy in
-`/opt/mochi-lean`). The checker extracts `.olean` statement nodes with
-`leanfacts tree-nodes` and compares against the **last green whole-main** nodes
-with `leanfacts tree-check`, using that numbered snapshot's `spec/pinned`.
-Separate head greens do not attest a joined tree: with several heads the
-saved whole-main baseline stays unchanged. Only a successful check of a still
-sole numbered head advances it. The auto-merge worker performs the separate
-joined-tree gate. A fork without a verified baseline fails closed.
-Sources are copied by checksum, including same-size edits made in the same second.
-The verdicts are at
-`https://mochi.kirancodes.me/statements/mochi.json` (the last 300): `statements_changed` and
-`spec_defs_changed` must be empty; `meaning_changed` lists theorems whose statement is the same but
-mention a definition whose body changed (a refinement proved equal shows there); `theorems_added`.
-Each completed record's `at` and `checked_at` name the exact numbered source,
-`heads` is `[N]`, `context` hashes its dependency closure, and `from` names the
-saved baseline. `numbered_only: true` means the check did not attest a still
-sole main head; such rows cannot become a recovered whole-main baseline.
-Main moving during a numbered check does not invalidate that immutable result
-or cause an unbounded retry. The next path activation checks the new frontier.
-While a check runs, a non-green `checking` row prevents an older green from
-certifying that head. An unreadable head records `at: null`, never an invented ID.
+The writer accepts a single successor of the checked root. A submission on
+another base remains a private proposal. Refresh explicitly, review the
+files and rerun tests before resubmitting. Checkout and refresh never join
+history. A claim or release writes one note on its checked predecessor.
+
+Protocol 5 removes client policy and fact inputs. Provision the daemon and
+local writers with the migration's sealed seed and its matching checker.
+A missing binding refuses writes. Run the checker on an isolated worker.
+The checker evaluates submitted build code. The Python adapter alone does
+not isolate it.
+
+A project whose main has no `spec/pinned` has no statement policy. Its
+migration records that in the binding, and its landings take the same path
+without a statement check. Once main has the file the check applies, and a
+landing that removes it is refused. Migrate the store again after adding the
+file, with that revision as the baseline. Until then a landing that changes
+`spec/` is refused, because the seed has nothing to compare with.
+
+For a change to the protected sources the worker must check the proposed
+source image against the checked parent before publication. The writer
+revalidates the evidence at commit. Unchanged sources use the equality
+case of the same admission rule. Source text checks apply locally and
+remotely to the submitted files. No workspace setting can disable them.
+
+The statement service independently verifies the numbered root for reuse
+and release. Migration initializes its private `green.json` and matching
+nodes and declaration files. `tools/checked_history.py` requires one
+landed root and checks ancestry and closure identity. A sibling baseline,
+incomplete history, corrupt reference or missing approval blocks advancement.
+The worker checks the numbered checkout marker and compares the LeanFacts
+nodes with the reference under the checkout's pinned policy. Changes to
+pinned statements or meanings need Kiran's approval. Never reset the
+reference to clear a red check.
 
 The whole invocation has a 30-minute wall-clock deadline, including checkouts,
 builds, comparisons and recovery. `MOCHI_STATEMENTS_TIMEOUT_SEC` can shorten it
@@ -420,79 +406,15 @@ rebaseline it. An atomic `green.json` in the statements directory names and hash
 one immutable nodes/declarations pair. Thus a repeat of a red head stays red;
 a later head must restore the last green statements or supply pinned approvals.
 
-On upgrade, the checker ignores old `last.nodes`/`last.at`: old versions advanced
-them even on a red check. It follows connected green verdicts in the existing
-history, rejecting descendants of red or automatic toolchain rebaselines, and
-rebuilds the last green reference. The incident recovery anchor is1781, independently
-established clean by the direct1781-to1787 audit. This handles the actual truncated
-300-record box history without trusting its false post1783 greens. An operator
-can select a separately established anchor with `MOCHI_STATEMENTS_LEGACY_GREEN_AT`. Recovery additionally verifies that the
-historical main had a single head at that numbered reference. Missing or ambiguous legacy provenance (including truncated history without
-the explicit recovery anchor) fails closed with an error for review, rather
-than blessing current main. Legacy files and verdicts remain available.
+## Validated snapshots
 
-`python3 tools/site/mochid/statement_baseline_test.py` retains P5’s five baseline
-cases; `statement_check_test.py` covers actual-head provenance and legacy recovery.
-The mandatory fuzz gate runs both, plus `statement_check_integration.py` with
-the built CLI, daemon, Lean and LeanFacts on a tiny private repository: separate
-verdicts for two concurrent heads, a checked join, repeated statement violation,
-restoration and approval. Unit cases also bound a hanging checkout and verify
-its child is killed and its saved baseline unchanged.
-
-On the box a cold build takes about 4 minutes, a check after a landing about 30 s, in a 24 GB
-cgroup. Before landing, `tools/spec_statements.sh MAIN_SPEC YOUR_SPEC` runs the same check.
-
-`mochi-auto-merge.timer` runs a separate oneshot one minute after its previous
-attempt finishes. With several current heads, it selects a previously green
-numbered common ancestor from the box's schema-2 history. It checks out and
-builds each numbered head and compares its real LeanFacts nodes with that
-baseline. Completed independent verdicts are recorded separately in
-`/var/www/mochi/statements/mochi-heads.json`; a whole-main merged-view verdict
-cannot certify an individual parent. A latest red/unfinished numbered verdict,
-missing trusted common ancestor, conflict or failed build prevents publication.
-The auto worker never changes the main checker's durable last-green baseline.
-Legacy successes never qualify. If no numbered green is available, the worker
-can establish one by checking the common ancestor against the existing
-checker's saved green nodes, first verifying both node/declaration hashes in
-`/var/lib/mochi/statements/green.json`. That comparison must preserve every
-statement and meaning of the saved green, including declarations that would
-be missing from an older ancestor. Missing/corrupt green data or a failed
-comparison refuses; there is no self-comparison or automatic rebaseline.
-The worker retains a hashed copy of a green numbered anchor it actually
-observed or checked, so trimming the public history does not erase that
-reference. A later live red verdict still takes precedence.
-
-Only after every parent is green does the worker run `tools/checked_refresh.py`.
-The driver independently checks the actual joined tree against the baseline
-and **every** parent, requires empty statement/Spec/approved/meaning deltas,
-and runs `sh tools/fuzz/regress/run_all.sh` in that joined checkout. It rereads
-the box verdict files before publishing. `--expected-heads` restricts the
-operation to the observed frontier; the server validates that same frontier
-again with the genuine version-2 receipt at commit. A landing during the
-checks or tests refuses the join; the next timer tick starts a fresh attempt.
-There is no skip-gate or force option. A regression failure writes no merge.
-
-Install with `SRC=/srv/mochid-src sh tools/site/mochid/install-auto-merge.sh`
-from that source checkout after `install-statements.sh` has succeeded. Future
-statement-check installs also update the worker and helpers. The service runs
-as `mochi` in `fleet.slice`, nice 10, with a 24 GB cap and a 30-minute service
-deadline. Failure kills only this worker group and never restarts mochid.
-It uses the existing project token through the environment, never logs it,
-and removes its temporary checkouts. Reports and the last joined receipt stay
-in `/var/lib/mochi/checked-merge`; inspect `journalctl -u mochi-auto-merge`
-and `systemctl status mochi-auto-merge.timer`. Concurrent attempts are locked
-out, and each failed publisher is attempted only once per tick.
-
-## Validated snapshots (opt in)
-
-`workspace new --base head` is the newest landed state, whether or not it passes anything.
-`--base green` takes the revision number in the box's `green.json`, which covers the statement
-check only. `tools/validated_snapshot.py` answers a third question: which is the newest landed
-change on which **my** required checks passed? It is a separate command, and nothing else calls it.
+`workspace new --base head` reads the checked publication root. For a
+workspace with additional build or test requirements, pass the statement
+history to both steps. Keep the evidence outside the checkout.
 
 ```sh
-python3 tools/validated_snapshot.py check N   --policy P.json --evidence DIR [--remote URL]
-python3 tools/validated_snapshot.py select WS --policy P.json --evidence DIR [--remote URL]
+python3 tools/validated_snapshot.py check N   --policy P.json --evidence DIR --box-history FILE [--remote URL]
+python3 tools/validated_snapshot.py select WS --policy P.json --evidence DIR --box-history FILE [--remote URL]
 ```
 
 `check` runs the policy's checks in a fresh checkout of change `N` and writes `DIR/N.json`.
@@ -504,21 +426,17 @@ every workspace.
 {"format": 1,
  "checks": [{"name": "build", "argv": ["lake", "build"], "timeout_sec": 1800}],
  "env": {"PATH": "/opt/mochi-lean/bin:/usr/bin:/bin"},
- "tools": ["/opt/mochi-lean/bin/lean"],
- "box_green": false}
+ "tools": ["/opt/mochi-lean/bin/lean"]}
 ```
 
-Only `format` and `checks` are required. `PATH` defaults to `/usr/bin:/bin`. `box_green` also
-requires a completed green row for exactly `N` in `--box-history FILE` (the statement verdicts
-above), judged by `checked_merge.numbered_green`, so a later red row wins. Its `context` must
-match `N`'s dependency closure in this store.
-
-Evidence is accepted only if all of these hold:
+Each selected revision needs a completed green verdict in the supplied
+history. Its predecessor and dependency closure must belong to the same
+history. A later refusal invalidates an earlier green.
 
 - **State.** The files `select` has just checked out hash to the recorded digest (path, kind,
   executable bit, bytes), and the landed history up to `N` is the recorded one.
 - **Integrated.** `N`'s snapshot contains every change landed up to `N`. The later branch of a fork
-  does not, so it is refused until a merge joins the branches.
+  cannot serve as a reference.
 - **Policy.** The policy, the executables it runs from outside the checkout, its `tools` and the
   checker itself hash to the recorded digest.
 - **Complete.** Exactly the required checks are recorded, in order, each with exit 0 and no timeout.
@@ -550,20 +468,11 @@ peak RSS was the same, 123 MB. Single rounds varied by seconds under that load.
 
 ## The long-running daemon (`mochid serve`)
 
-Status: **deployed** (`mochid.service` on the box). `tools/site/mochid/switch-daemon.sh` made the switch.
+Status: **deployed** (`mochid.service` on the box).
 
-`mochid serve` uses the loaded parent by default. Mapped mode remains opt-in
-with `--footprint` or `MOCHID_FOOTPRINT=1`; `--no-mapped` overrides either.
-The lower mapped parent memory is measured, but its request latency is currently
-5–11 times the loaded reference on Cove. The default will stay loaded until a
-matched request-table comparison puts mapped within about1.2 times loaded.
-The service command needs no change to preserve the loaded path at head.
-
-Mapped boot performs WAL recovery, rebuilds its auxiliary tables under
-`.mochi/footprint`, then maps them before listening. No manual prebuild is
-required. Its ready line contains `(footprint;`. `--hot` is independent.
-The measurements and remaining compatibility-child costs are recorded in
-`coord/C27-S4-P0-default.md`; its default-on deployment instructions are historical.
+`mochid serve` has one reader. Boot performs WAL recovery, rebuilds its auxiliary
+tables under `.mochi/footprint`, then maps them before listening. No manual prebuild
+is required. An option it does not know stops it with exit 2.
 
 **The tables are stamped, and a boot keeps them** (C31-G7). Beside the tables,
 `prepareFootprint` writes `.mochi/footprint/stamp`: the two store files' lengths
@@ -629,7 +538,7 @@ footprint directory was deleted.
 | request head | 64 KiB, within 10 s | same |
 | request body | 64 KiB | 512 MiB, at least 1 MiB/s after 30 s |
 | time | `503` at 30 s; the daemon stops at 120 s | a plan past `landHardMs` (600 s) is refused alone, as for memory below |
-| memory | bounded by concurrency and response size | a landing is planned in a forked child limited to the daemon's size plus 8 GiB (`--land-mem-mb`); past it, or past the time cap, that landing alone is refused and the daemon keeps serving (C27-D-overcap). With `--plan-in-process`, the daemon stops instead, as before |
+| memory | bounded by concurrency and response size | a landing is planned in a forked child limited to the daemon's size plus 8 GiB (`--plan-child-mb`); past it, or past the time cap, that landing alone is refused and the daemon keeps serving (C27-D-overcap). With `--plan-in-process`, the daemon stops instead, as before |
 | response | a clone streams the store bytes, so no extra copy | |
 
 - **Why "the daemon stops".** Lean cannot interrupt a pure computation, so a per-request cap on time or memory can only be enforced by stopping the process (fail-stop). That is safe because of T10.
@@ -638,7 +547,7 @@ footprint directory was deleted.
   - A reply lost to the stop is answered by a retry (`land_twice`).
   - Reads are answered from indexes built once per landing, so a read costs about the size of its answer, and the 120 s stop exists only as a backstop.
 - **An over-cap landing fails alone (C27-D-overcap).** The plan is computed in a forked child under its own address-space limit (Linux `RLIMIT_AS`: the daemon's size plus `landMemBytes`) and the time cap; the child sends the encoded plan back over a pipe, and the daemon steps its proved machine with it (`waitStep_const`, `decodePlan_encodePlan`; the fork wrapper is in docs/TCB.md). A child past a cap is killed: the client gets the cap refusal with "(the server kept running)", nothing is written, and the next request is served. `--plan-in-process` keeps the fail-stop above. Checked by `tools/remote/limits_test.sh`; on a scratch daemon on the box, the resolve that stopped production twice on 2026-12-11 (`resolve F433476 F430390`, 12.2 GB in the child) was refused in 4 s and the daemon went on serving.
-  - **Cost, measured** (box, a copy of the production store of 2026-12-12, production's flags `--hot --land-mem-mb 40000 --land-hard-ms 1800000`, a one-line landing, 10 landings each way in two alternating rounds): planned in a child 44.7 to 51.8 s (mean 47.4 s), in-process 30.7 to 37.1 s (mean 33.2 s), so about 14 s more a landing. Peak resident memory of the daemon and its child together 3.76 GB, against 2.1 GB in-process (the daemon 1.78 GB before; the child's figure counts pages it shares with the daemon). The likely cause: Lean's reference counts write to every object the child reads, so each page of the snapshot the plan touches is copied in the child. Not yet tried: making the snapshot persistent before the fork so its objects take no reference-count writes.
+  - **Cost, measured** (box, a copy of the production store of 2026-12-12, production's flags `--hot --plan-child-mb 40000 --land-hard-ms 1800000`, a one-line landing, 10 landings each way in two alternating rounds): planned in a child 44.7 to 51.8 s (mean 47.4 s), in-process 30.7 to 37.1 s (mean 33.2 s), so about 14 s more a landing. Peak resident memory of the daemon and its child together 3.76 GB, against 2.1 GB in-process (the daemon 1.78 GB before; the child's figure counts pages it shares with the daemon). The likely cause: Lean's reference counts write to every object the child reads, so each page of the snapshot the plan touches is copied in the child. Not yet tried: making the snapshot persistent before the fork so its objects take no reference-count writes.
 - **Planning still grows with history (board D12, D13).** Landings, `conflicts` and `resolve` replay the whole store through the engine, on the store expanded with every op's past (about 2.7 GB on Mochi's own 220-record store). `conflicts` used to expand it once more for its conflicted files and twice per flagged landing, and `resolve` expanded it again for its reply: `conflicts` peaked at 9.6 GB on the box and stopped the daemon. `Agent.itemsWith` expands it once (`items_eq_itemsF`; the reply's store is passed to `resolveExtra`). Locally, `conflicts` on main went from 92 s and 5.6 GB to 23 s and 3.4 GB, and `resolve F417` from 4.9 GB to 3.6 GB, with byte-identical output. Bounding planning by the change and its read set rather than the history is the open D13 work.
 - **C27-R step 1: reads without the store** (landspeed). `Forge.LogF.serveR`, used by the daemon's `forgeOn`, answers the change list from the compact objects (`changesF`: the merge edges and the sets of merge ids and of `main` built once, no change expanded), a path's history from it (`historyF`), and files, a directory, a file's bytes and every file's bytes from a source with no store (`srcH`); the other queries go to `Fast.serveSt` as before. `changesF_eq`, `historyF_eq`, `answer_srcH`, `serveR_eq` (it prints what `serveSt` prints) and `planOn_forge` reproved. On the Cove import (box, scratch daemon): changes 16.4 s / +750 MB to 0.75 s / +143 MB; files 2.0 s / +319 MB to 1.4 s / +7 MB; a directory, a raw file and a file's history 0.1 to 0.5 s and under 15 MB. Still slow: conflicts (4 s), blame (5 s), clone and workspace new (board C27-R).
 - **C27-R step 2: workspace new without a per-file tree check** (landspeed). `checkoutActs` computed the tree's conflicts (`treeConflicts`, quadratic in the tree's ops) once per file; `Agent.checkoutActsF` computes them once, and `@[csimp] checkoutActs_eq` (by `rfl`) makes compiled code use it. Cove: `workspace new --remote` 209 s to 8.3 s (the one-shot local command 222 s to 73 s, 60 s of it the store load), the same 1,271 files byte for byte. The reply still holds every file's bytes as a list (+1.5 GB on the daemon).
@@ -696,16 +605,12 @@ reply bytes on private copies of a production store.
 
 - `tools/remote/daemon_crash_test.sh`: SIGKILL the daemon every 0.2–1.5 s during landings, which retry until answered, and restart it. Checked: (a) every acknowledged change is present and no landing is made twice; (b) at quiet points, the daemon's forge `bundle` and `search` answers are byte-identical to `mochi forge bundle`/`mochi search` replaying a copy of the files from scratch, which checks the cache against a full replay; (c) killed at a quiet point, the restarted daemon answers exactly as before.
 - `DAEMON=1 tools/remote_test.sh`: the 18-command local-vs-remote differential against the daemon. Stores, events, workspaces and output are identical.
-- `tools/foot_table_conflict_test.sh`: a landing from a base carrying an open conflict the landing does not touch, over the mapped daemon (`serve --footprint --hot`) whose land requests go through `planTableLandU`. Checked: the landing is accepted, the conflict stays open on the same inode, a fresh checkout writes every side byte for byte as before, and a landing that does overwrite the conflicted path is still refused naming it. `tools/remote/snapshot_u_mapped_test.py` covers the same route more widely (both modes, the retry, the resolve) but takes `--bin` and a fresh `--out`, so it is run by hand; this one takes no arguments and skips when the binaries are absent, so it runs with the other suites.
+- `tools/foot_table_conflict_test.sh`: a landing from a base carrying an open conflict the landing does not touch, over the daemon whose land requests go through `planTableLandU`. Checked: the landing is accepted, the conflict stays open on the same inode, a fresh checkout writes every side byte for byte as before, and a landing that does overwrite the conflicted path is still refused naming it. `tools/remote/snapshot_u_mapped_test.py` covers the same route more widely (both modes, the retry, the resolve) but takes `--bin` and a fresh `--out`, so it is run by hand; this one takes no arguments and skips when the binaries are absent, so it runs with the other suites.
 - `tools/remote/limits_test.sh` checks:
   - the token (401 without or with a wrong one);
   - size caps from the head (413), chunked bodies (411) and a slow head (400);
   - 60 parallel reads with one read slot: the excess gets `503` while a landing is admitted and lands;
   - the landing time cap: a plan that ended late is refused; a plan still running stops the daemon. Nothing is written in either case, and the restarted daemon lands it.
-
-### Switching the box (done)
-
-Run `tools/site/mochid/switch-daemon.sh`. It installs `mochid.service` and the token for the daemon, disables `mochid.socket` and starts the daemon; Caddy is unchanged. To undo: `systemctl disable --now mochid.service; systemctl enable --now mochid.socket`. `mochid` with no arguments is still the one-shot process.
 
 Landing performance (the 3ba20be sync timing out) belongs to `land-perf`, not this plan. The daemon removes the per-request reload, but not the engine's own cost.
 

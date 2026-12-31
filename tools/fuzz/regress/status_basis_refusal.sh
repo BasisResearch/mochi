@@ -23,6 +23,7 @@
 #   default cap -> status answers normally
 #   cap 0       -> status is refused, promptly, with 409 and advice naming the remedy
 # Usage: tools/fuzz/regress/status_basis_refusal.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 R=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -39,19 +40,19 @@ mkdir -p "$T/S" "$T/src" "$T/C" || exit 2
 i=0
 while [ $i -lt 200 ]; do i=$((i+1)); printf 'f%s l1\nf%s l2\nf%s l3\n' $i $i $i > "$T/src/f$i.txt"; done
 cd "$T/S" || exit 2
-$M init >/dev/null 2>&1 || { echo "setup: init failed"; exit 2; }
-$M snapshot --agent a --intent "the store" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot failed"; exit 2; }
+checked_store "$M" . "$T/src" || exit 2
+"$M" workspace new writer --base head >/dev/null || exit 2
 n=0
 while [ $n -lt 3 ]; do
-  n=$((n+1)); printf 'f1 l1\nedit %s\nf1 l3\n' $n > "$T/src/f1.txt"
-  $M snapshot --agent a --intent "edit $n" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot $n failed"; exit 2; }
+  n=$((n+1)); printf 'f1 l1\nedit %s\nf1 l3\n' $n > ws/writer/f1.txt
+  "$M" land --agent a --intent "edit $n" writer >/dev/null || exit 2
 done
 
 serve() { # serve [--status-basis-mb N ...]
   PORT=$(python3 "$R/tools/remote/free_port.py" 2>/dev/null) || { echo "setup: no free port"; exit 2; }
   URL=http://127.0.0.1:$PORT
   cd "$T/S" || exit 2; rm -f .mochi/lock; : > "$T/daemon.log"
-  ("$D" serve --port "$PORT" --footprint --token-file "$T/token" "$@") > "$T/daemon.log" 2>&1 & DPID=$!
+  ("$D" serve --port "$PORT" --token-file "$T/token" "$@") > "$T/daemon.log" 2>&1 & DPID=$!
   i=0
   while [ $i -lt 1200 ]; do grep -q "ready on" "$T/daemon.log" 2>/dev/null && break; i=$((i+1)); sleep 0.1; done
   grep -q "ready on" "$T/daemon.log" 2>/dev/null || { echo "setup: daemon did not come up"; tail -3 "$T/daemon.log"; exit 2; }

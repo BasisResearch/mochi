@@ -34,6 +34,9 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 BUILT = re.compile(r'cli paths: built gen=(\d+) files=(\d+) ms=(\d+)')
 
 
@@ -80,20 +83,18 @@ def main():
         return out
 
     try:
-        subprocess.run([M, 'init'], cwd=store, env=env, check=True, capture_output=True)
         src = work / 'src'
         (src / 'sub').mkdir(parents=True)
         for i in range(30):
             (src / f'f{i:02d}.txt').write_text(f'line {i}\n')
         (src / 'readme.txt').write_text('the base readme\n')
         (src / 'sub' / 'deep.txt').write_text('deep file\n')
-        subprocess.run([M, 'snapshot', '--agent', 'memo', '--intent', 'the base', str(src)],
-                       cwd=store, env=env, check=True, capture_output=True)
+        env.update(genesis(M, D, store, src))
 
         port = free_port()
         url = f'http://127.0.0.1:{port}'
         log = logpath.open('w')
-        daemon = subprocess.Popen([D, 'serve', '--hot', '--footprint', '--port', str(port)],
+        daemon = subprocess.Popen([D, 'serve', '--port', str(port)],
                                   cwd=store, env=env, stdout=log, stderr=log,
                                   start_new_session=True)
         try:

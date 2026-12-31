@@ -139,7 +139,7 @@ check() {
   done
   for u in mochid mochid-project@cove mochid-project@kensa caddy ssh llama-server e2iso-egress mochi-dos \
            mochi-statements@mochi.path mochi-mirror@{mochi,cove,kensa}.path mochi-site.timer \
-           mochi-auto-merge.timer mochi-github-sync@{mochi,cove}.timer; do
+           mochi-github-sync@{mochi,cove}.timer; do
     s=$(systemctl is-active $u || true); [ "$s" = active ] || { echo "NOT ACTIVE $u: $s"; bad=1; }
   done
   # failures count only in runs; "start" since apply shows they still run (they start on the next landing)

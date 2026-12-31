@@ -67,12 +67,10 @@ def resolveReplay (store ws intentFile out : String) : IO UInt32 := do
   unless st.frontier == [n] do throw (IO.userError s!"unexpected frontier {st.frontier}")
   let files ← walkFilesB ws []
   let pending ← readOptional s!"{ws}/.mochi/reads"
-  let facts ← readOptional s!"{ws}/.mochi/facts"
   let inp : InputB := {
     files := files
     base := b
     reads := pending
-    wsFacts := facts
     imports := (HeaderGraph.render (HeaderGraph.headerGraphB files)).toByteArray
     now := 1729 }
   let intent := (← IO.FS.readFile intentFile).trimAscii.toString

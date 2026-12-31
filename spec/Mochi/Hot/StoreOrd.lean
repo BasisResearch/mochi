@@ -144,13 +144,6 @@ theorem built_storeOrd {cs : Cli.State} (h : Built cs) : cs.store.repo.StoreOrd 
     obtain ⟨c', hc', hid⟩ := (built_inv hb).1.mainIn d (hc d hd)
     exact hid ▸ List.mem_map_of_mem hc'
   | merge _ hl ih => exact storeOrd_of_store (land_store hl) ih
-  | @mergeHeads st st' ag it _ hb hm ih =>
-    obtain ⟨-, -, s1, -, hs, hl, -, -⟩ := doMergeHeads_eq hm
-    have he : st'.store.repo.store = st.store.repo.store ++ [(mhObj st ag it).change] := by
-      rw [land_store hl, submit_store hs]
-    refine storeOrd_append he (fun d hd => ?_) ih
-    obtain ⟨c', hc', hid⟩ := (built_inv hb).1.mainIn d (frontier_sub st d hd)
-    exact hid ▸ List.mem_map_of_mem hc'
   | @chmods st st' ag it ops _ hb hm ih =>
     -- a mode change's one dep is main's newest change (C27-R-modes-land)
     obtain ⟨-, -, s1, -, hs, hl, -, -⟩ := doChmods_eq hm

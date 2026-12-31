@@ -1,5 +1,6 @@
 #!/bin/sh
 # Diff is against the numbered workspace base, with the conflict-report hunks.
+. "$(dirname "$0")/../fuzz/checked_store.sh"
 set -eu
 R=$(cd "$(dirname "$0")/../.." && pwd)
 M=${MOCHI:-$R/spec/.lake/build/bin/mochi}
@@ -9,7 +10,7 @@ PID=
 trap 'if [ -n "$PID" ]; then kill "$PID" 2>/dev/null || :; wait "$PID" 2>/dev/null || :; fi; rm -rf "$T"' EXIT
 unset MOCHI_REMOTE MOCHI_TOKEN MOCHI_AUTO_UPGRADE MOCHID_FOOTPRINT
 fail() { echo "FAIL: $*"; exit 1; }
-for mode in local loaded mapped socket; do
+for mode in local served; do
   D=$T/$mode
   mkdir -p "$D/store" "$D/source" "$D/client"
   cd "$D/store"
@@ -18,22 +19,16 @@ for mode in local loaded mapped socket; do
   printf 'keep\n' >../source/keep.txt
   printf 'old\000bytes\n' >../source/bin.dat
   : >../source/empty-gone
-  "$M" init >/dev/null
-  "$M" snapshot ../source >/dev/null
-  printf 'server-only\n' >../source/a.txt
-  printf 'main-only\n' >../source/main-only.txt
-  "$M" snapshot ../source >/dev/null
+  checked_store "$M" . ../source || exit 2
+  "$M" workspace new writer --base head >/dev/null
+  printf 'server-only\n' >ws/writer/a.txt
+  printf 'main-only\n' >ws/writer/main-only.txt
+  "$M" land writer >/dev/null
   URL=
   if [ "$mode" != local ]; then
     PORT=$("$PYTHON" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
     URL=http://127.0.0.1:$PORT
-    if [ "$mode" = socket ]; then
-      "$PYTHON" "$R/tools/remote/inetd.py" "$R/spec/.lake/build/bin/mochid" "$D/store" "$PORT" >../daemon.log 2>&1 & PID=$!
-    else
-      set -- --hot --no-mapped
-      [ "$mode" != mapped ] || set -- --footprint
-      "$R/spec/.lake/build/bin/mochid" serve "$@" --plan-pool 1 --port "$PORT" >../daemon.log 2>&1 & PID=$!
-    fi
+    "$R/spec/.lake/build/bin/mochid" serve --plan-pool 1 --port "$PORT" >../daemon.log 2>&1 & PID=$!
     for i in $(seq 100); do grep -q ready ../daemon.log && break; sleep .1; done
     grep -q ready ../daemon.log || fail "daemon $mode did not start"
     cd "$D/client"
@@ -100,8 +95,7 @@ for mode in local loaded mapped socket; do
   set -e
   [ "$code" = 1 ] && [ ! -s "$D/out" ] || fail 'unreachable remote did not refuse cleanly'
   ! grep -q 'error: error:' "$D/err" || fail 'duplicated error prefix'
-  # The numbered base can itself be conflicted. Compare its checkout side,
-  # exactly as workspace status does, without polluting strict status caches.
+  # A rejected overlap leaves the workspace on its numbered base.
   cli workspace new alice --base 2 >/dev/null
   cli workspace new bob --base 2 >/dev/null
   printf 'alice side\n' >ws/alice/a.txt
@@ -111,16 +105,14 @@ for mode in local loaded mapped socket; do
   cli land --intent bob bob >"$D/land" 2>"$D/err"
   code=$?
   set -e
-  [ "$code" = 3 ] || fail "expected conflicting land: $(cat "$D/err")"
-  cli refresh bob >/dev/null
-  cli diff bob --json >"$D/json"
-  "$PYTHON" -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["base"]==int(sys.argv[2]) and p["clean"] and p["files"]==[]' "$D/json" "$(cat ws/bob/.mochi/base)"
-  cli diff bob >"$D/clean"
-  [ ! -s "$D/clean" ] || fail 'clean workspace printed differences'
-  printf 'picked bob\n' >ws/bob/a.txt
+  [ "$code" = 1 ] && grep -q '^private proposal P-' "$D/err" || fail "expected private refusal: $(cat "$D/err")"
   state bob >"$D/before-conflicted"
   cli diff bob >"$D/diff"
-  grep -q '^-alice side$' "$D/diff" && grep -q '^+picked bob$' "$D/diff" || fail 'conflicted baseline diff lost side'
+  grep -q '^-server-only$' "$D/diff" && grep -q '^+bob side$' "$D/diff" || fail 'diff after stale refusal lost side'
+  cli diff bob --json >"$D/json"
+  "$PYTHON" -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["base"]==2 and not p["clean"] and [x["path"] for x in p["files"]]==["a.txt"]' "$D/json"
+  cli diff alice >"$D/clean"
+  [ ! -s "$D/clean" ] || fail 'clean workspace printed differences'
   state bob >"$D/after-conflicted"
   cmp "$D/before-conflicted" "$D/after-conflicted" || fail 'conflicted diff changed the store or workspace'
   set +e

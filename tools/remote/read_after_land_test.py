@@ -14,6 +14,10 @@ import socket
 import subprocess
 import tempfile
 import time
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
 
 
 def wait_for(test, description, timeout=30):
@@ -66,8 +70,7 @@ def main():
         finally:
             connection.close()
 
-    cli(['init'], store)
-    cli(['snapshot', '--agent', 'setup', str(source)], store)
+    env.update(genesis(mochi, mochid, store, source))
     with socket.socket() as reserve:
         reserve.bind(('127.0.0.1', 0))
         port = reserve.getsockname()[1]
@@ -79,7 +82,7 @@ def main():
     reader = None
     try:
         with logpath.open('wb') as log:
-            daemon = subprocess.Popen([str(mochid), 'serve', '--hot', '--no-mapped',
+            daemon = subprocess.Popen([str(mochid), 'serve',
                                        '--plan-pool', '1', '--port', str(port)],
                                       cwd=store, env=env, stdout=log, stderr=log)
         wait_for(lambda: 'ready on' in logpath.read_text(), 'daemon ready')

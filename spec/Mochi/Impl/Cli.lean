@@ -110,51 +110,28 @@ inductive Cmd where
   | show (at_ : Option ChangeId) (path : Option String)
   | merge (c : ChangeId)
   | recover
-  /-- Land a change with no content of its own on every head of `main`
-  (`deps` = the frontier), so later work has one change to build on. -/
-  | mergeHeads (agent intent : String)
   /-- Land a change whose only edits are MODE changes (C27-R-modes-land): each entry is an
   inode, the place the author saw it at and the kind it should have. A store mutation has to be
-  a command, because that is the alphabet crash recovery replays (`RunsAs`), and a mode change
-  is no more a snapshot than `mergeHeads` is. Not reachable from `parse`: `mogi import` and a
-  landing with modes build it directly. -/
+  a command, because that is the alphabet crash recovery replays (`RunsAs`). Built internally. -/
   | chmods (agent intent : String)
       (ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind))
 
 /-- A path argument, split at `/` (empty components dropped). -/
 def splitPath (p : String) : List String := (p.splitOn "/").filter (· != "")
 
-/-- `mochi init | snapshot [--on N] [--agent A] [--intent I] [--read PATH]... DIR | log |
-show [--at N] [PATH] | merge N | recover`. -/
+/-- Public store commands. Writes require checked publication. -/
 def parse : List String → Option Cmd
   | ["init"] => some .init
-  | "snapshot" :: rest =>
-    let rec go (on : Option ChangeId) (ag it : String) (rd : List (List String)) : List String → Option Cmd
-      | "--on" :: n :: r => n.toNat?.bind fun k => go (some k) ag it rd r
-      | "--agent" :: a :: r => go on a it rd r
-      | "--intent" :: i :: r => go on ag i rd r
-      | "--read" :: q :: r => go on ag it (rd ++ [splitPath q]) r
-      | [dir] => some (.snapshot dir on ag it rd)
-      | _ => none
-    go none "human" "" [] rest
   | ["log"] => some .log
   | ["show"] => some (.show none none)
   | ["show", "--at", n] => n.toNat?.map fun k => .show (some k) none
   | ["show", "--at", n, p] => n.toNat?.map fun k => .show (some k) (some p)
   | ["show", p] => some (.show none (some p))
-  | ["merge", n] => n.toNat?.map .merge
   | ["recover"] => some .recover
-  | "merge-heads" :: rest =>
-    let rec goM (ag it : String) : List String → Option Cmd
-      | "--agent" :: a :: r => goM a it r
-      | "--intent" :: i :: r => goM ag i r
-      | [] => some (.mergeHeads ag it)
-      | _ => none
-    goM "human" "merge heads" rest
   | _ => none
 
 def usage : String :=
-  "usage: mochi init | snapshot [--on N] [--agent A] [--intent I] [--read PATH]... DIR | log | show [--at N] [PATH] | merge N | merge-heads [--agent A] [--intent I] | recover\n"
+  "usage: mochi init | log | show [--at N] [PATH] | recover\n"
 
 /-- What the shell must do. -/
 inductive Action where
@@ -239,23 +216,6 @@ theorem doSnapshotFolded_nil (st : State) (W : Workspace) (on : Option ChangeId)
   unfold doSnapshotFolded doSnapshot
   simp only [snapshotM_nil]
 
-/-- What a merge of `main`'s frontier lands. Its only edits settle the files whose sides
-are the same bytes (`settleB`). -/
-def State.mergeObj (st : State) (info : Meta) : ChangeObj :=
-  let b := settleB st.headView (st.frontier.map st.changeView) st.nextId
-  ⟨⟨st.nextChange, st.frontier, b.edits, [], info⟩, b.texts⟩
-
-/-- `merge-heads`: submit and land `mergeObj`, whose dependencies are `main`'s frontier. -/
-def doMergeHeads (st : State) (agent intent : String) : Except String (State × List Action) := do
-  let cid := st.nextChange
-  let o := st.mergeObj ⟨agent, intent⟩
-  let some (h, objs) := ObjStore.putObj objHash changeObjC o st.objs | throw "hash collision"
-  let some s := st.store.submit o.change | throw "duplicate change id"
-  let some s := s.land cid | throw "cannot land"
-  let recs : List (Record Hash) := [.submit h, .land cid]
-  pure (⟨objs, st.log ++ recs, s, o.texts ++ st.texts⟩, [.append objFile (frame (changeObjC.enc o)),
-    .append logFile (writeRecords Codec.bytes recs), say s!"change {cid} landed\n"])
-
 /-- **A change whose only edits are mode changes** (C27-R-modes-land), the reference's own:
 submitted and landed at once on `main`'s NEWEST change -- the landing whose modes they are --
 and never on the frontier, which made a landing's `+x` a join of every head that no check had
@@ -332,9 +292,6 @@ def run (cmd : Cmd) (objBytes logBytes : Bytes) (files : List (List String × By
       | .merge c => match st.store.land c with
         | some _ => [.append logFile (writeRecords Codec.bytes [.land c]), say s!"change {c} landed\n"]
         | none => [.err s!"cannot land change {c}\n"]
-      | .mergeHeads ag it => match doMergeHeads st ag it with
-        | .ok (_, acts) => acts
-        | .error e => [.err (e ++ "\n")]
       | .chmods ag it ops => match doChmods st ops ag it with
         | .ok (_, acts) => acts
         | .error e => [.err (e ++ "\n")]

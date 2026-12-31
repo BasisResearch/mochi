@@ -26,6 +26,7 @@ fail() { echo "FAIL: $1"; exit 1; }
 setup() { # setup CASE LAKE_BEHAVIOUR
   C=$T/$1; mkdir -p "$C/src/spec/.lake/build/bin" "$C/bin" "$C/fake"
   mkdir -p "$C/src/tools/site/mochid" "$C/src/.mochi"
+  cp "$D/../../checked_history.py" "$C/src/tools/"
   cp "$D/mochi-statement-check" "$C/src/tools/site/mochid/"
   echo 1537 > "$C/src/.mochi/base"
   printf 'STALE\n' > "$C/src/spec/.lake/build/bin/leanfacts"
@@ -64,6 +65,7 @@ run() { # run CASE  -> exit code in $rc, output in $C/out
 # 1. Lake rebuilds and then says the target is current: the FRESH binary installs.
 setup fresh 0
 run fresh
+cmp "$D/../../checked_history.py" "$T/fresh/bin/checked_history.py" || fail "history module missing or stale"
 [ -x "$T/fresh/bin/leanfacts" ] || fail "fresh: nothing was installed: $(tail -3 "$T/fresh/out")"
 grep -q FRESH "$T/fresh/bin/leanfacts" || fail "fresh: installed binary is not the one the build wrote"
 if grep -q STALE "$T/fresh/bin/leanfacts"; then fail "fresh: the stale binary was installed"; fi

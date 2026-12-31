@@ -182,22 +182,23 @@ theorem plan_eq (tab cache prov rows now req S T)
     (ht : ∀ st, T.st = .ok st → TabIFor st tab) :
     plan tab cache prov rows now req S = EverydayPlan.plan tab cache prov rows now req S := by
   rw [plan_apply_stock]
-  cases hr : S.rd with
-  | error e => cases req <;> simp only [plan_stock,hr]
-  | ok D =>
-    cases req with
-    | other q => simp only [plan_stock,hr]
-    | agent cmd inp =>
-      cases cmd <;> try simp only [plan_stock,hr]
-      case resolve ids ws it rd j =>
-        have hd := h.2.2.2.1
-        cases hs : T.st with
-        | error e => rw [hr,hs] at hd; exact hd.elim
-        | ok st =>
-          rw [hr,hs] at hd
-          simp only [plan_stock,EverydayPlan.plan,hr,EverydayPlan.readStore_eq tab (h.2.2.2.2 st hs)
-            (I st hs) hd cache (hc D hr),← rrPlan_apply_stock,
-            rrPlan_eq tab (h.2.2.2.2 st hs) (I st hs) hd.reads (ht st hs) cache (hc D hr)]
+  unfold plan_stock
+  split
+  · next D ids ws it rd j inp hr =>
+    have hd := h.2.2.2.1
+    cases hs : T.st with
+    | error e => rw [hr,hs] at hd; exact hd.elim
+    | ok st =>
+      rw [hr,hs] at hd
+      conv =>
+        rhs
+        unfold EverydayPlan.plan
+        rw [hr]
+        dsimp only
+      simp only [EverydayPlan.readStore_eq tab (h.2.2.2.2 st hs)
+        (I st hs) hd cache (hc D hr),← rrPlan_apply_stock,
+        rrPlan_eq tab (h.2.2.2.2 st hs) (I st hs) hd.reads (ht st hs) cache (hc D hr)]
+  · rfl
 
 theorem plan_sound (tab cache prov rows now req S T)
     (h : RdMachine.RelF2 S T) (I : InvSnap T)

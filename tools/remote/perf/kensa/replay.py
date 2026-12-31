@@ -85,7 +85,6 @@ def case(a,scenario):
     if a.race:
         assert mode!='new'
     e=env(folder)
-    e.update(MOCHID_FOOTPRINT="0" if a.loaded else "1")
     if a.phase: e["MOCHID_"+a.phase]="1"
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
@@ -94,8 +93,7 @@ def case(a,scenario):
     log=folder/"server.log"
     t=time.monotonic
     start=t()
-    cmd=[a.daemon,"serve","--hot","--no-mapped" if a.loaded else "--footprint",
-         "--plan-pool","2","--land-hard-ms",str(a.cap*1000),"--land-mem-mb",str(a.mb),
+    cmd=[a.daemon,"serve","--plan-pool","2","--land-hard-ms",str(a.cap*1000),"--plan-child-mb",str(a.mb),
          "--status-basis-mb","1024","--port",str(port)]
     overlap=False
     active=threading.Event()
@@ -160,11 +158,10 @@ def case(a,scenario):
                     marker = "kind=agent:land rows=" if mode=="land" else "refresh planner="
                     due = t() + 60
                     while not job.done() and t() < due and marker not in log.read_text(errors="replace"):
-                        if a.loaded and t()-start-boot/1000 > a.warm+5: break
                         time.sleep(.04)
                     active.set()
                     time.sleep(a.lag)
-                    if not job.done() and (a.loaded or marker in log.read_text(errors="replace")):
+                    if not job.done() and marker in log.read_text(errors="replace"):
                         call("peer",["workspace","new","peer","--base","head"])
                         m=replies["main"] if job.done() else None
                         overlap=m is None or replies["peer"]["start_ms"] < m["start_ms"]+m["ms"]
@@ -198,7 +195,7 @@ def case(a,scenario):
         actual={s["kind"] for s in stages if int(s.get("concurrent","0"))>1}
         overlap=overlap and want<=actual
     meta=store/".mochi"
-    result=dict(case=scenario,boot=boot,overlap=overlap,cap=a.cap,child_mb=a.mb,loaded=a.loaded,guard=(folder/"guard").exists(),calls=replies,
+    result=dict(case=scenario,boot=boot,overlap=overlap,cap=a.cap,child_mb=a.mb,guard=(folder/"guard").exists(),calls=replies,
                 stages=stages,before_retry=before_retry,race=a.race,peak_parent=max((r for _,r,c in samples),default=0),
                 peak_children=max((c for _,r,c in samples),default=0),
                 peak_sum=max((r+c for _,r,c in samples),default=0),
@@ -220,7 +217,7 @@ def main():
     for name in ['fixtures','client','daemon','out']:
         p.add_argument(name,type=lambda x:Path(x).resolve())
     p.add_argument('cases',nargs='+')
-    for name in ['loaded','race','keep','sample','repeat']: p.add_argument('--'+name,action="store_true")
+    for name in ['race','keep','sample','repeat']: p.add_argument('--'+name,action="store_true")
     p.add_argument('--cap',type=int,default=30)
     p.add_argument('--warm',type=float,default=1)
     p.add_argument('--lag',type=float,default=.4)

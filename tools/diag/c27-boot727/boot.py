@@ -61,7 +61,7 @@ def main():
         env.pop(key, None)
     with log_path.open('wb') as log:
         start = time.monotonic()
-        daemon = subprocess.Popen([str(binary), 'serve', '--hot', '--port', str(port),
+        daemon = subprocess.Popen([str(binary), 'serve', '--port', str(port),
                                    '--plan-pool', '8'], cwd=store, env=env,
                                   stdout=log, stderr=subprocess.STDOUT)
         try:

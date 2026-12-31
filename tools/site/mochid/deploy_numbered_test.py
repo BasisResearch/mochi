@@ -4,6 +4,7 @@
 No network, service or real /srv or /root is used. Exercise numbered selection,
 the installed-helper contract, build failure and the final binary's identity.
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -41,8 +42,10 @@ if a[0]=='clone':
     for name in ['objects','log']:(p/'.mochi'/name).write_bytes(b'unchanged fixture')
     (r/'cloned').touch()
 elif a[0]=='log':
-    deps=[2] if case=='red' else [1]
-    print(json.dumps({'changes':[dict(id=1,deps=[],landed=True),dict(id=2,deps=[1],landed=True),dict(id=3,deps=deps,landed=True)]}))
+    changes=[dict(id=1,deps=[],landed=True),dict(id=2,deps=[1],landed=True)]
+    if case=='fork':
+        changes.append(dict(id=3,deps=[1],landed=True))
+    print(json.dumps({'changes': changes}))
 elif a[:2]==['workspace','new']:
     n=a[a.index('--base')+1]
     assert n.isdecimal() and '--view' not in a, 'a deploy attempted a merge'
@@ -65,7 +68,7 @@ else:raise SystemExit('unexpected mochi command '+str(a))
 
 def main():
     with tempfile.TemporaryDirectory(prefix='deploy-numbered-entry-') as temp:
-        cases=['good', 'failed', 'wrong-build', 'old-helper', 'red', 'pinned', 'uncertified-pin',
+        cases=['good', 'failed', 'wrong-build', 'old-helper', 'fork', 'red', 'pinned', 'uncertified-pin',
                'no-suite', 'failed-suite', 'forced-without-suite']
         for case in cases:
             root = Path(temp) / case
@@ -88,15 +91,14 @@ def main():
             old = root / 'srv/mochid-src/spec/Mochi/Remote'
             old.mkdir(parents=True)
             (old / 'Wire.lean').write_text('def version : UInt8 := 4\n')
-            verdict = dict(schema=2, at=3 if case == 'red' else 2,
-                           heads=[3] if case == 'red' else [2], checked_at=3 if case == 'red' else 2,
-                           ok=case != 'red', context='a' * 64)
+            (root / 'srv/mochid/bin/checked_history.py').write_bytes((D.parents[1] / 'checked_history.py').read_bytes())
+            verdict = dict(schema=2, at=2, heads=[2], checked_at=2, exit=0, ok=case != 'red',
+                           context=hashlib.sha256(b'[1, 2]').hexdigest(), meaning_exact=True,
+                           statements_changed=[], approved_changed=[], spec_defs_changed=[], meaning_changed=[],
+                           **{'from': 1})
             history = root / 'verdicts.json'
             history.write_text(json.dumps([verdict]))
             # The regression-suite verdict for the revision the selector will choose (2).
-            # The suite runs only inside the auto-merge's join, and a single head skips
-            # the join, which is how 2050 reached production on 2026-12-23 with only the
-            # statement check behind it -- so a deploy now needs a passing suite verdict.
             suite = root / 'suite.json'
             if case == 'no-suite':
                 suite.write_text(json.dumps([]))
@@ -119,7 +121,7 @@ def main():
                 env['MOCHI_DEPLOY_REVISION']='2' if case=='pinned' else '3'
             proc = subprocess.run(['sh', str(tools / 'deploy-from-mochi.sh')], cwd=root,
                                   env=env, capture_output=True, text=True, timeout=30)
-            good = case in ('good', 'pinned', 'forced-without-suite')
+            good = case in ('good', 'pinned')
             assert (proc.returncode == 0) == good, (case, proc.stdout, proc.stderr)
             assert (root / 'installed').exists() == good, (case, proc.stdout, proc.stderr)
             if case == 'old-helper':
@@ -134,7 +136,7 @@ def main():
                 assert 'FAILING suite verdict' in proc.stderr and \
                        'wsrm_discards_unlanded.sh' in proc.stderr, (case, proc.stderr)
             if case == 'forced-without-suite':
-                assert 'FORCED' in proc.stderr, (case, proc.stderr)
+                assert 'has no suite verdict' in proc.stderr, (case, proc.stderr)
             print(case + ': PASS')
         # computed, not a literal: the count said 7 while 10 cases ran, so adding a
         # case left the summary quietly wrong

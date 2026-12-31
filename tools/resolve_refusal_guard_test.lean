@@ -3,8 +3,7 @@ import Mochi.Impl.Agent.FramesBridge
 
 /-! Permanent regression for A
 and an unchanged replay control for the separately approved B work. No filesystem/store action is executed: only the current
-planners and pure Disk/Batch model run. The seed uses valid core snapshots and
-merge commands. All refusal/retry requests have a real, nonempty ID list. -/
+planners and pure Disk/Batch model run. The seed uses valid archived core snapshots. All refusal/retry requests have a real, nonempty ID list. -/
 namespace ResolveRefusalGuardTest
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
 open Mochi.Forge.Json
@@ -23,7 +22,7 @@ def seed : Disk :=
     (files "a1" "b0") (some 1) "x" "edit" [["b"]]
 
 def ready : Disk :=
-  seed.performAll (Fast.run (.mergeHeads "fixture" "join") seed.objs seed.log [])
+  step seed (files "a1" "b1") none "fixture" "archived tip" []
 
 def input : Input :=
   { files := files "a1" "b1", base := (Base.change 4).render.toUTF8.toList,
@@ -149,22 +148,4 @@ def main : IO Unit := do
   IO.println s!"resolve refusal regression: {← count.get} checks passed, mismatches 0 (A fixed; B replay semantics unchanged; no planned IO executed)"
 end ResolveRefusalGuardTest
 
-def main (args : List String) : IO Unit := do
-  ResolveRefusalGuardTest.main
-  if let [root] := args then
-    let d := ResolveRefusalGuardTest.ready
-    let (batch, _) := Mochi.Remote.ResolveSides.make
-      (.land "worker" none "resolve L3" [] true) ResolveRefusalGuardTest.input d.objs d.log
-    let some b := batch | throw (IO.userError "missing native regression batch")
-    let d := ResolveRefusalGuardTest.applyBatch d b
-    let root : System.FilePath := root
-    IO.FS.createDirAll (root / ".mochi")
-    IO.FS.createDirAll (root / "ws/worker/.mochi")
-    IO.FS.writeBinFile (root / ".mochi/objects") d.objs.toByteArray
-    IO.FS.writeBinFile (root / ".mochi/log") d.log.toByteArray
-    IO.FS.writeFile (root / ".mochi/events.jsonl") ""
-    IO.FS.writeBinFile (root / "ws/worker/.mochi/base") ResolveRefusalGuardTest.input.base.toByteArray
-    IO.FS.writeBinFile (root / "ws/worker/.mochi/reads") ResolveRefusalGuardTest.input.reads.toByteArray
-    IO.FS.writeFile (root / "ws/worker/a") "a1\n"
-    IO.FS.writeFile (root / "ws/worker/b") "b1\n"
-
+def main : IO Unit := ResolveRefusalGuardTest.main

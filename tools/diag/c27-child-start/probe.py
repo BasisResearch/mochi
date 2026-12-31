@@ -71,7 +71,7 @@ def main():
     peak = {"parent_rss_kib": 0, "child_rss_kib": 0}
     with journal.open("wb") as log:
         started = time.clock_gettime(time.CLOCK_BOOTTIME)
-        daemon = subprocess.Popen([str(binary), "serve", "--hot", "--port", str(port),
+        daemon = subprocess.Popen([str(binary), "serve", "--port", str(port),
                                    "--plan-pool", "8", "--land-hard-ms", str(args.hard_ms)],
                                   cwd=store, stdout=log, stderr=log, start_new_session=True)
         (out / "daemon.pid").write_text(str(daemon.pid) + "\n")

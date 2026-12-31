@@ -19,6 +19,7 @@
 # This fixture passes when the landing goes through and the dangling link checks out as a
 # symlink on the same target.
 # Usage: tools/fuzz/regress/walk_dangling_symlink_aborts.sh [MOCHI]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}
@@ -29,8 +30,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 
 mkdir -p src && printf 'x\n' > src/a.txt
 mkdir m && cd m || exit 1
-$M init >/dev/null 2>&1 || fail "init"
-$M snapshot --agent setup "$T/src" >/dev/null 2>&1 || fail "snapshot"
+checked_store "$M" . "$T/src" || exit 2
 $M workspace new w --base head >/dev/null 2>&1 || fail "workspace new"
 ln -s nowhere.txt ws/w/dangling
 

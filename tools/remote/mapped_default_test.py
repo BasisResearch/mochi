@@ -8,6 +8,10 @@ import socket
 import subprocess
 import tempfile
 import time
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
 
 
 def main():
@@ -16,18 +20,10 @@ def main():
     env = dict(os.environ, MOCHI_TYPED_RESOLVE='0', MOCHI_DISK_FLOOR='1G')
     for key in ('MOCHI_REMOTE', 'MOCHI_TOKEN', 'MOCHI_LEANFACTS', 'MOCHID_FOOTPRINT'):
         env.pop(key, None)
-    cases = [
-        ('default', None, [], False),
-        ('environment-on', '1', [], True),
-        ('environment-off', '0', [], False),
-        ('legacy-flag', None, ['--footprint'], True),
-        ('flag-over-environment', '0', ['--footprint'], True),
-        ('escape', None, ['--no-mapped'], False),
-        ('escape-over-environment', '1', ['--no-mapped'], False),
-        ('escape-first', '1', ['--no-mapped', '--footprint'], False),
-        ('escape-last', '1', ['--footprint', '--no-mapped'], False),
-        ('other-environment', 'other', [], False),
-    ]
+    for flag in ('--hot', '--footprint', '--no-mapped', '--unknown'):
+        refused = subprocess.run([str(mochid), 'serve', flag], env=env, capture_output=True, timeout=30)
+        assert refused.returncode == 2 and flag.encode() in refused.stderr, (flag, refused)
+    cases = [('default', None, [])]
     results = []
     with tempfile.TemporaryDirectory(prefix='mochid-default-') as temporary:
         root = Path(temporary)
@@ -40,10 +36,8 @@ def main():
             return subprocess.run([str(mochi), *words], cwd=cwd, env=run_env,
                                   capture_output=True, timeout=60)
 
-        for words in (['init'], ['snapshot', '--agent', 'setup', str(source)]):
-            result = cli(seed, words)
-            assert result.returncode == 0, result.stderr
-        for name, value, flags, mapped in cases:
+        env.update(genesis(mochi, mochid, seed, source))
+        for name, value, flags in cases:
             case = root / name
             case.mkdir()
             store, local, client = [case / n for n in ('store', 'local', 'client')]
@@ -60,7 +54,7 @@ def main():
             logpath = case / 'daemon.log'
             with logpath.open('wb') as log:
                 daemon = subprocess.Popen(
-                    [str(mochid), 'serve', '--hot', '--plan-pool', '1',
+                    [str(mochid), 'serve', '--plan-pool', '1',
                      '--port', str(port), *flags], cwd=store, env=run_env,
                     stdout=log, stderr=subprocess.STDOUT)
                 try:
@@ -72,10 +66,10 @@ def main():
                         time.sleep(.05)
                     else:
                         raise AssertionError('daemon not ready: ' + ready)
-                    assert ('(footprint;' in ready) == mapped, (name, ready)
+                    assert '(footprint;' in ready, (name, ready)
                     tables = store / '.mochi/footprint'
                     for table in ('index', 'kc', 'kb', 'wi', 'wc', 'text-index'):
-                        assert (tables / table).exists() == mapped, (name, table)
+                        assert (tables / table).exists(), (name, table)
                     checks = 0
                     for words in (['workspace', 'new', 'w', '--base', 'head'],
                                   ['workspace', 'status', 'w'],
@@ -94,7 +88,7 @@ def main():
                         assert (local / '.mochi' / table).read_bytes() == (store / '.mochi' / table).read_bytes(), (name, table)
                         checks += 1
                     assert (local / 'ws/w/README').read_bytes() == (client / 'ws/w/README').read_bytes()
-                    results.append(dict(case=name, mapped=mapped, checks=checks + 1, mismatches=0))
+                    results.append(dict(case=name, mapped=True, checks=checks + 1, mismatches=0))
                 finally:
                     daemon.terminate()
                     try:

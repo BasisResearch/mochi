@@ -36,6 +36,9 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 
 def sha(path):
     with path.open('rb') as f:
@@ -83,21 +86,17 @@ def main():
     store.mkdir()
     client.mkdir()
     try:
-        subprocess.run([args.mochi, 'init'], cwd=store, env=env, check=True,
-                       capture_output=True)
         src = work / 'src'
         src.mkdir()
         for i in range(args.files):
             (src / f'f{i:04d}.txt').write_text(f'line one of {i}\nline two of {i}\n')
-        subprocess.run([args.mochi, 'snapshot', '--agent', 'gate', '--intent',
-                        'the fixture', str(src)], cwd=store, env=env, check=True,
-                       capture_output=True)
+        env.update(genesis(args.mochi, args.mochid, store, src))
         before = {n: sha(store / '.mochi' / n) for n in ('objects', 'log')}
 
         port = free_port()
         url = f'http://127.0.0.1:{port}'
         log = (work / 'daemon.log').open('w')
-        daemon = subprocess.Popen([args.mochid, 'serve', '--hot', '--port', str(port),
+        daemon = subprocess.Popen([args.mochid, 'serve', '--port', str(port),
                                    '--plan-pool', '1'],
                                   cwd=store, env=env, stdout=log, stderr=log,
                                   start_new_session=True)

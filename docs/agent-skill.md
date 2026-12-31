@@ -56,24 +56,18 @@ Two traps that cost agents calls, fixed in the client:
 Neither touches `spec/Mochi` or a proof. `tools/remote_test.sh` checks that a remote
 workspace records its URL and otherwise equals the local one.
 
-## The conflict flow (corrected)
+## Refusals and coordinated sessions
 
-After a conflicted landing, the agent's workspace is based on its own landing. A `resolve`
-from there conflicts again (exit 5, and it prints `flags: clean`). The previous skill said
-to edit and resolve there. The flow that works is: `mochi refresh NAME` (the workspace moves
-onto `main`, conflicted files are written as one side, and each side is in
-`.mochi/conflicts/PATH.CHANGE`), write what both meant, run the tests, and then
-`mochi resolve F<n> L<c> --workspace NAME`. `hooks_test.sh` runs this flow.
+A refused edit has no change number. Inspect the private proposal with
+`mochi proposal show ID`. Keep the original workspace. Refresh, review the
+updated files and rerun the tests before submitting again. If refresh
+reports a conflict, use a fresh workspace on head and reconcile the two
+versions there. The hook can suggest a command. It never resubmits.
 
-## Coordinated agent sessions
-
-With current clients the post-tool hook checks the conflicted landing's ID and
-asks the agent to claim it. Set `MOCHI_COORDINATE=1` for automatic claims on
-direct `mochi land ... --json` or `../bin/land` calls returning a matching
-workspace. The worker must run inside its workspace, stay there to resolve, and
-use a remembered remote or local store. Keep multi-command shells and explicit
-remote overrides manual. Set `MOCHI_COORDINATE=0` for legacy prompts. Older
-clients without a status command keep the old flow by default.
+For open items inherited from earlier history the hook watches ownership.
+A direct land invocation with a matching workspace and remembered remote
+can trigger a claim. For a compound shell command or an explicit remote
+override, check ownership explicitly before editing.
 
 The hook tracks one landing seed per working workspace in
 `.mochi/agent-watch.json`. It stores IDs, status, owner and a near-expiry
@@ -87,12 +81,8 @@ cannot be interrupted. A waiting agent can use `mochi conflict wait L5
 the claim must renew and release it explicitly. No hook refreshes files,
 resolves a conflict, deletes work or infers success from silence.
 
-New OpenCode arm C runs automatically enable coordination when the selected
-client advertises `mochi conflict claim`. Pass `--no-coordinate` to
-`prepare_run.py` for the baseline or `--coordinate` to require support.
-Older clients and existing run manifests keep the legacy flow. The isolated
-harness needs a matching runtools copy. Preparation copies the plugin and hooks
-into the run's bin directory. The role's `bin/agent` calls `runtools.py agent`,
+The harness copies the plugin and hooks into the run directory.
+The role's `bin/agent` calls `runtools.py agent`,
 which wraps OpenCode with `bin/agent-tools/opencode/coordinate.py`.
 The wrapper preserves the config and adds a local plugin URL.
 

@@ -259,8 +259,8 @@ def ofFailure (o : Opts) (j : J) (msg : String) : Step :=
   | [] =>
     if paths.isEmpty then { note := "refused; follow the error message", extra := error } else
     let sided := (arrF j "sides").filterMap (strF · "path")
-    { next := [landCmd ws]
-      note := "your edits conflict with main: land them, then resolve"
+    { next := [s!"mochi workspace new {ws}-fix --base head --json"]
+      note := s!"reconcile your edits from {ws} in {ws}-fix, then run the tests and land there"
       rows := (arrF j "sides").map (diffRow "side") ++
         (paths.filter (!sided.contains ·)).map (pathRow "conflict")
       extra := error }

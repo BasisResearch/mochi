@@ -33,7 +33,9 @@ URL=http://127.0.0.1:$PORT
 
 mkdir S C src
 printf 'def a():\n    return 1\n' > src/f.py
-(cd S && $M init >/dev/null && $M snapshot --agent setup ../src >/dev/null)
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$M" --mochid "$B/mochid" \
+  --store "S" --source "src" --env "$T/genesis.env" >/dev/null || exit 1
+. "$T/genesis.env"
 
 start() {
   (cd S && exec "$B/mochid" serve --port $PORT) >> daemon.log 2>&1 & DPID=$!

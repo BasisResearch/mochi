@@ -2,13 +2,13 @@
 # Check tools/agent/ on real `mochi` output (docs/agent-skill.md): mochi_hook.py's
 # four modes (session, pre, post, stop), the OpenCode plugin (under node, if
 # present), and install.py (idempotent, touches only what it names, uninstall
-# restores). Usage: tools/agent/hooks_test.sh (after `lake build mochi`).
+# restores). Usage: tools/agent/hooks_test.sh (after `lake build mochi mochid`).
+. "$(dirname "$0")/../fuzz/checked_store.sh"
 set -e
 A=$(cd "$(dirname "$0")" && pwd); H=$A/mochi_hook.py
 BIN=$(cd "$A/../../spec" && pwd)/.lake/build/bin; M=$BIN/mochi
-MOCHI_COORDINATE=0; export MOCHI_COORDINATE   # legacy instruction checks
 PATH=$BIN:$PATH; export PATH            # the hooks run `mochi` as the agent would
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
+T=$(mktemp -d); TMP_ROOT=$T; trap 'rm -rf "$TMP_ROOT"' EXIT; cd "$T"
 fail() { echo "FAIL: $1"; exit 1; }
 has() { printf '%s\n' "$1" | grep -q -- "$2" || fail "expected '$2' in: $1"; }
 # the hook's text for mode $1 and event JSON $2 (additionalContext, reason, or stderr of a refusal)
@@ -16,7 +16,10 @@ hook() { printf '%s' "$2" | python3 "$H" "$1" --plain 2>&1 || true; }
 ev() { python3 -c "import json,sys; print(json.dumps({'tool_name':'Bash','cwd':sys.argv[1],'tool_input':{'command':sys.argv[2]},'tool_response':{'stdout':sys.argv[3],'stderr':''}}))" "$@"; }
 
 mkdir src; printf 'a\nb\nc\n' > src/f.txt; printf 'x\n' > src/g.txt
-$M init >/dev/null; $M snapshot src >/dev/null
+mkdir "$T/store"
+checked_store "$M" "$T/store" "$T/src"
+T=$T/store
+cd "$T"
 for w in a b c; do $M workspace new $w --base 1 >/dev/null; done
 
 # session: the skill's block, filled in, only in a workspace
@@ -41,26 +44,30 @@ mkdir -p plain/.git; [ -z "$(hook pre "$(ev "$T/plain" "git status" "")")" ] || 
 [ -z "$(hook pre "$(ev "$T" "cd plain && git status" "")")" ] || true
 
 # post: a clean landing adds nothing
-printf 'a1\nb\nc\n' > ws/a/f.txt; o=$($M land a || true)
+printf 'a1\nb\nc\n' > ws/a/f.txt
+o=$($M land --agent a --intent first a)
 [ -z "$(hook post "$(ev "$T/ws/a" "mochi land a" "$o")")" ] || fail "context after a clean landing"
-# stale, not conflicted: the next command, ids filled in (plain and --json reports)
-echo f.txt > ws/b/.mochi/reads; echo y > ws/b/g.txt; o=$($M land b || true); has "$o" "flags: stale"
-out=$(hook post "$(ev "$T/ws/b" "cd ../.. && mochi land --intent 'g' b" "$o")")
-has "$out" "mochi refresh b"; has "$out" "mochi resolve L3 --workspace b"
-[ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] || fail "post adds one line, not the hunks again"
-o=$($M refresh b --json); out=$(hook post "$(ev "$T/ws/b" "mochi refresh b --json" "$o")"); has "$out" "resolve L3 --workspace b"
-echo f.txt > ws/b/.mochi/reads; o=$($M resolve L3 --workspace b)
-[ -z "$(hook post "$(ev "$T/ws/b" "mochi resolve L3 --workspace b" "$o")")" ] || fail "context after a resolved flag"
-# conflicted: the resolve command with the F id looked up
-printf 'a2\nb\nc\n' > ws/c/f.txt; o=$($M land c --json || true)
-out=$(hook post "$(ev "$T/ws/c" "mochi land c --json" "$o")"); has "$out" "mochi resolve F1 L6 --workspace c"; has "$o" "\"change\":6"
-[ -z "$(hook post "$(ev "$T/ws/c" "ls" "$o")")" ] || fail "context after ls"
-
-# resolve the conflict the documented way, from inside the workspace
-has "$out" "mochi refresh c"
-o=$(cd ws/c && $M refresh c); out=$(hook post "$(ev "$T/ws/c" "mochi refresh c" "$o")"); has "$out" "mochi resolve F1 L6 --workspace c"
-(cd ws/c && ls .mochi/conflicts/f.txt.* >/dev/null && printf 'a12\nb\nc\n' > f.txt && $M resolve F1 L6 --workspace c >/dev/null) || fail "refresh, then resolve from inside the workspace"
-$M conflicts >/dev/null || fail "conflict still open"
+# Both a disjoint stale edit and a conflicting one stay private.
+echo y > ws/b/g.txt
+printf 'a2\nb\nc\n' > ws/c/f.txt
+for w in b c; do
+  cp .mochi/objects objects.before
+  cp .mochi/log log.before
+  if o=$($M land --agent "$w" --intent stale "$w" 2>&1); then fail "accepted stale edit"; fi
+  cmp .mochi/objects objects.before
+  cmp .mochi/log log.before
+  id=$(printf '%s\n' "$o" | awk '/^private proposal P-/{print $3}')
+  [ -n "$id" ] || fail "$o"
+  out=$(hook post "$(ev "$T/ws/$w" "mochi land $w" "$o")")
+  has "$out" "mochi proposal show $id"
+  [ -z "$(hook post "$(ev "$T/ws/$w" "ls" "$o")")" ] || fail "context after ls"
+  case "$w" in b) f=g.txt ;; c) f=f.txt ;; esac
+  $M proposal file "$id" "$f" | cmp - "ws/$w/$f"
+done
+STALE=$o
+$M refresh b >/dev/null
+grep -qx y ws/b/g.txt && grep -qx a1 ws/b/f.txt || fail "refresh lost edits"
+$M land --agent b --intent reviewed b >/dev/null
 
 # stop: blocks once when the workspace has edits not landed, never twice, never when clean
 $M workspace new d --base head >/dev/null
@@ -74,10 +81,10 @@ $M land d >/dev/null
 
 # the client: run from inside a workspace, it uses the store, not the workspace's .mochi
 (cd ws/d && echo more > h.txt && $M land d >/dev/null) || fail "land from inside the workspace"
-has "$(cd ws/d && $M conflicts)" "L3 flagged"   # main's items, not the workspace's empty .mochi
+(cd ws/d && $M conflicts >/dev/null) || fail "a proposal became a public conflict"
 [ ! -e ws/d/.mochi/lock ] || fail "lock taken in the workspace"
 
-# Check conflict notices against a real private store and a legacy control.
+# Check conflict notices for migrated open groups.
 python3 "$A/eval/conflict_hooks.py"
 
 # the OpenCode plugin, with a fake client
@@ -95,10 +102,10 @@ const sys = { system: [] }; await p["experimental.chat.system.transform"]({}, sy
 if (!sys.system.join().includes("mochi refresh a")) throw new Error("no session context")
 const out = { output: process.env.STALE }
 await p["tool.execute.after"]({ tool: "bash", args: { command: "mochi land b" } }, out)
-if (!out.output.includes("mochi resolve L")) throw new Error("no next command: " + out.output)
+if (!out.output.includes("mochi proposal show P-")) throw new Error("no next command: " + out.output)
 console.log("opencode plugin: ok")
 EOF
-  o=$(printf 'change 9 landed\nflags: stale\n'); STALE="$o" node oc.mjs || fail "opencode plugin"
+  STALE="$STALE" node oc.mjs || fail "opencode plugin"
 fi
 
 # install.py: idempotent, only its files, uninstall restores

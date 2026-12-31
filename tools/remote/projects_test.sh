@@ -101,11 +101,13 @@ fi
 mkdir srcm srcc
 printf 'mochi\n' > srcm/a.txt; printf 'cove\n' > srcc/b.txt
 mkdir SM SC
-(cd SM && $M init >/dev/null && $M snapshot --agent setup ../srcm >/dev/null)
-(cd SC && $M init >/dev/null && $M snapshot --agent setup ../srcc >/dev/null)
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$M" --mochid "$D" \
+  --store "SM" --source "srcm" --env "$T/M.env" >/dev/null || exit 1
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$M" --mochid "$D" \
+  --store "SC" --source "srcc" --env "$T/C.env" >/dev/null || exit 1
 echo tok-mochi > tm; echo tok-cove > tc
-(cd SM && exec $D serve --port $PM --token-file ../tm) > dm.log 2>&1 & PIDS="$PIDS $!"
-(cd SC && exec $D serve --port $PC --token-file ../tc) > dc.log 2>&1 & PIDS="$PIDS $!"
+(. "$T/M.env" && cd SM && exec $D serve --port $PM --token-file ../tm) > dm.log 2>&1 & PIDS="$PIDS $!"
+(. "$T/C.env" && cd SC && exec $D serve --port $PC --token-file ../tc) > dc.log 2>&1 & PIDS="$PIDS $!"
 waitfor dm.log ready; waitfor dc.log ready
 router
 export HOME=$T/home; mkdir -p $HOME/.config/mochi/tokens; unset MOCHI_TOKEN
@@ -140,10 +142,11 @@ for f in log objects; do
   cmp -s SM/.mochi/$f KM/.mochi/$f || fail "the mochi clone's $f is not mochi's"
 done
 [ "$(cat KC/.mochi/remote)" = "$URL/cove" ] || fail "the clone's remote"
-(cd KC && $M pull) >/dev/null || fail "pull from the cove URL"
+(cd KC && $M workspace new fromcove --base head) >/dev/null || fail "checkout of cove clone"
+[ "$(cat KC/ws/fromcove/.mochi/base)" = 2 ] || fail "clone checked out the wrong project"
 fc=$(curl -sf $URL/cove/api/forge/changes | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["changes"]))')
 fm=$(curl -sf $URL/api/forge/changes | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["changes"]))')
 [ "$fc" = 2 ] && [ "$fm" = 4 ] || fail "forge answers: cove $fc changes (want 2), mochi $fm (want 4)"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data-binary x $URL/nope/api/v1)" != 200 ] || fail "an unknown project answered"
-echo "two projects: workspaces, landings, tokens, clones, pulls and forges stay per project: ok"
+echo "two projects: workspaces, landings, tokens, clones, checkouts and forges stay per project: ok"
 echo PASS

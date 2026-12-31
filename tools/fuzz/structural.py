@@ -3,8 +3,10 @@
 All writes and daemon activity use private temporary repositories only.
 """
 from pathlib import Path
-import argparse, subprocess, tempfile, os, json, socket, time, urllib.request, hashlib
-p=argparse.ArgumentParser();p.add_argument('--bin',type=Path,default=Path(__file__).resolve().parents[2]/'spec/.lake/build/bin');p.add_argument('--out',type=Path);p.add_argument('--arms',nargs='+',default=['local','mapped','remote']);opts=p.parse_args()
+import argparse, subprocess, sys, tempfile, os, json, socket, time, urllib.request, hashlib
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+p=argparse.ArgumentParser();p.add_argument('--bin',type=Path,default=Path(__file__).resolve().parents[2]/'spec/.lake/build/bin');p.add_argument('--out',type=Path);p.add_argument('--arms',nargs='+',default=['local','remote']);opts=p.parse_args()
 m=opts.bin.resolve()/'mochi';d=opts.bin.resolve()/'mochid';rows=[]
 env={k:v for k,v in os.environ.items() if not k.startswith(('MOCHI_','MOCHID_'))};env.update(MOCHI_AUTO_UPGRADE='0',MOCHI_CAS='0',MOCHI_DISK_FLOOR='1G',LEAN_NUM_THREADS='6')
 def observe(q):
@@ -30,19 +32,19 @@ for arm in opts.arms:
   with tempfile.TemporaryDirectory(prefix='mochi-structural-') as tmp:
    t=Path(tmp);repo=t/'repo';repo.mkdir();src=t/'src';src.mkdir();outside=t/'outside';outside.mkdir();put(outside/'untouched','outside sentinel\n')
    basepath='structure' if direction=='file-dir' else 'structure/child';put(src/basepath,'base bytes\n');put(src/'own.txt','own base\n');put(src/'other.txt','old main\n')
-   flags=['--no-mapped'] if arm=='local' else ['--mapped'] if arm=='mapped' else [];remote=arm=='remote';client=t/'client' if remote else repo;client.mkdir(exist_ok=True);daemon=None;log=None;transcript=[]
+   remote=arm=='remote';client=t/'client' if remote else repo;client.mkdir(exist_ok=True);daemon=None;log=None;transcript=[]
    def run(words,check=True):
-    is_setup=words[0] in ['init','snapshot'];args=[] if is_setup else ['--json',*flags]+(['--remote',url] if remote else [])
-    cp=subprocess.run([str(m),*words,*args],cwd=repo if is_setup else client,env=env,capture_output=True,text=True,timeout=120)
+    args=['--json']+(['--remote',url] if remote else [])
+    cp=subprocess.run([str(m),*words,*args],cwd=client,env=env,capture_output=True,text=True,timeout=120)
     transcript.append(dict(args=words,exit=cp.returncode,stdout=cp.stdout,stderr=cp.stderr))
     if check:assert cp.returncode==0,(arm,direction,transcript[-1])
     return cp
    try:
-    run(['init']);run(['snapshot','--agent','setup',str(src)])
+    env.update(genesis(m,d,repo,src))
     if remote:
      with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
      url='http://127.0.0.1:'+str(port);token=t/'token';token.write_text('private-structural-fixture\n');env['MOCHI_TOKEN']='private-structural-fixture'
-     log=(t/'daemon.log').open('w');daemon=subprocess.Popen([str(d),'serve','--hot','--port',str(port),'--token-file',str(token)],cwd=repo,env=env,stdout=log,stderr=subprocess.STDOUT)
+     log=(t/'daemon.log').open('w');daemon=subprocess.Popen([str(d),'serve','--port',str(port),'--token-file',str(token)],cwd=repo,env=env,stdout=log,stderr=subprocess.STDOUT)
      deadline=time.monotonic()+30
      while True:
       assert daemon.poll() is None,'private daemon exited'

@@ -51,7 +51,7 @@ def boot(label, binary, store, replies=True):
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0))
         port = s.getsockname()[1]
-    command = [str(binary), 'serve', '--footprint', '--hot', '--plan-pool', '1',
+    command = [str(binary), 'serve', '--plan-pool', '1',
                '--port', str(port)]
     t0 = time.monotonic()
     with log.open('wb') as stream:

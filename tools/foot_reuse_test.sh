@@ -14,6 +14,7 @@
 # and the third is also compared with a boot of the same store whose footprint
 # directory was deleted, i.e. a rebuild from nothing.
 # Usage: tools/foot_reuse_test.sh   (after `lake build mochi mochid`)
+. "$(dirname "$0")/fuzz/checked_store.sh"
 set -eu
 R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi; D=$B/mochid
 T=$(mktemp -d); PID=
@@ -26,11 +27,14 @@ PORT=$(python3 "$R/tools/remote/free_port.py")
 
 # a store with a handful of changes over a few files
 mkdir -p "$T/S" "$T/src/a" "$T/src/b"
-for i in 1 2 3 4 5 6; do
-  printf 'line %s\n' "$i" > "$T/src/a/f$i.txt"
-  printf 'other %s\n' "$i" > "$T/src/b/g$i.txt"
-  (cd "$T/S" && [ -d .mochi ] || $M init > /dev/null)
-  (cd "$T/S" && $M snapshot --agent "a$i" --intent "change $i" ../src > /dev/null)
+printf 'line 1\n' > "$T/src/a/f1.txt"
+printf 'other 1\n' > "$T/src/b/g1.txt"
+checked_store "$M" "$T/S" "$T/src"
+(cd "$T/S" && "$M" workspace new writer --base head >/dev/null)
+for i in 2 3 4 5 6; do
+  printf 'line %s\n' "$i" > "$T/S/ws/writer/a/f$i.txt"
+  printf 'other %s\n' "$i" > "$T/S/ws/writer/b/g$i.txt"
+  (cd "$T/S" && "$M" land --agent "a$i" --intent "change $i" writer > /dev/null)
 done
 
 serve() {                      # serve LABEL: boot the mapped daemon, wait for ready
@@ -38,7 +42,7 @@ serve() {                      # serve LABEL: boot the mapped daemon, wait for r
   rm -f "$T/$1.log"
   # `exec`, so `$!` is the daemon itself: killing a shell around it would leave
   # the daemon holding the store and the next boot waiting for the lock.
-  (cd "$T/S" && exec $D serve --port $PORT --footprint --plan-pool 2 --read-soft-ms 1000 > "$T/$1.log" 2>&1) &
+  (cd "$T/S" && exec $D serve --port $PORT --plan-pool 2 --read-soft-ms 1000 > "$T/$1.log" 2>&1) &
   PID=$!
   i=0
   while [ $i -lt 900 ]; do grep -q "ready on" "$T/$1.log" 2>/dev/null && break; sleep 0.1; i=$((i+1)); done
@@ -128,9 +132,9 @@ echo "kept: the stamp matched and every read is byte for byte the rebuilt one's"
 
 # ---- 3. with landings in between: the delta ----
 for i in 7 8; do
-  printf 'line %s\n' "$i" > "$T/src/a/f$i.txt"
-  printf 'appended %s\n' "$i" >> "$T/src/b/g1.txt"
-  (cd "$T/S" && $M snapshot --agent "a$i" --intent "change $i" ../src > /dev/null)
+  printf 'line %s\n' "$i" > "$T/S/ws/writer/a/f$i.txt"
+  printf 'appended %s\n' "$i" >> "$T/S/ws/writer/b/g1.txt"
+  (cd "$T/S" && "$M" land --agent "a$i" --intent "change $i" writer > /dev/null)
 done
 serve third
 grep -q "kept the stamped base" "$T/third.log" ||

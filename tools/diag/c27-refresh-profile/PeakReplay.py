@@ -22,7 +22,7 @@ binary=a.binary.resolve();cli=a.cli.resolve()
 phase=['boot'];phase_peaks={};started=time.monotonic()
 summary={'binary':str(binary),'sha256':hashlib.sha256(binary.read_bytes()).hexdigest(),'head':804,'base':804,'reads':0,'url':url,'warm_flags':bool(a.warm_flags)}
 with (out/'daemon.log').open('wb') as log:
- d=subprocess.Popen([str(binary),'serve','--port',str(port),'--hot','--plan-pool','1','--land-hard-ms','1800000'],cwd=store,env=env,stdout=log,stderr=subprocess.STDOUT)
+ d=subprocess.Popen([str(binary),'serve','--port',str(port),'--plan-pool','1','--land-hard-ms','1800000'],cwd=store,env=env,stdout=log,stderr=subprocess.STDOUT)
  stop=threading.Event();peak={'parent_rss_kb':0,'child_rss_kb':0,'parent_private_kb':0,'child_private_kb':0}
  samples=(out/'memory.jsonl').open('w')
  def sample():

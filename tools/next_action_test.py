@@ -10,6 +10,8 @@ Usage: tools/next_action_test.py [--mochi BIN]
 """
 import argparse, json, os, shlex, subprocess as sp, tempfile
 from pathlib import Path
+import sys
+from fuzz.checked_genesis import genesis
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV = {k: v for k, v in os.environ.items() if not k.startswith("MOCHI_")}
@@ -17,15 +19,14 @@ ENV.update(MOCHI_AUTO_UPGRADE="0", MOCHI_DISK_FLOOR="0")
 
 
 class Store:
-    def __init__(self, exe, root, files):
+    def __init__(self, exe, root, files, stale=None):
         self.exe, self.root = exe, Path(root)
         (self.root / "store").mkdir(); (self.root / "empty").mkdir()
         self.cwd = self.root / "store"
         (self.root / "seed").mkdir()
         for name, text in files.items():
             (self.root / "seed" / name).write_text(text)
-        for args in (["init"], ["snapshot", "--agent", "setup", str(self.root / "seed")]):
-            sp.run([exe, *args], cwd=self.cwd, env=ENV, check=True, capture_output=True)
+        ENV.update(genesis(exe, Path(exe).with_name('mochid'), self.cwd, self.root / "seed", stale=stale))
 
     def raw(self, *args):
         return sp.run([self.exe, *args], cwd=self.cwd, env=ENV, capture_output=True, timeout=60)
@@ -62,56 +63,62 @@ class Store:
 
 
 def stale(s):
+    """The archived stale landing a migration can carry over: claim it, follow `next`."""
     a, b = s.ws("a"), s.ws("b")
-    (a / "f").write_text("one\nTWO\nthree\n")
-    (b / "g").write_text("mine\n"); (b / ".mochi/reads").write_text("f\n")
-    assert s.next(s.raw("land", "a", "--json"))["next"] == []
-    r = s.raw("land", "b", "--json")
-    assert r.returncode == 3, r.stdout
-    out = s.next(r)
-    assert out["ids"] == [f"L{json.loads(r.stdout)['change']}"], out
-    kinds = {w["kind"] for w in out["witnesses"]}
-    assert "stale" in kinds and any("f" in w.get("paths", []) for w in out["witnesses"]), out
-    # the same landing from the list, by another workspace
     listed = s.next(s.raw("conflicts", "--json"), "--workspace", "b")
-    assert listed["ids"] == out["ids"] and listed["next"][-1] == out["next"][-1], listed
-    for c in out["next"]:
-        r = s.run(c)
-        assert r.returncode == 0, (c, r.stdout, r.stderr)
-    s.closed()
-
-
-def conflict(s):
-    a, b = s.ws("a"), s.ws("b")
-    for name in ("f", "g"):
-        (a / name).write_text("a\n"); (b / name).write_text("b\n")
-    assert s.raw("land", "a", "--json").returncode == 0
-    r = s.raw("land", "b", "--json")
-    assert r.returncode == 3, r.stdout
-    out = s.next(r)
-    assert {w["path"] for w in out["witnesses"] if w["kind"] == "side"} == {"f", "g"}, out
-    # the list alone names the whole group
-    listed = s.next(s.raw("conflicts", "--json"), "--workspace", "b", "--limit", "1")
-    assert len(listed["ids"]) == 3 and listed["omitted_witnesses"] > 0, listed
-    claim, refresh = out["next"]
+    assert listed["ids"] == ["L3"], listed
+    kinds = {w["kind"] for w in listed["witnesses"]}
+    assert "stale" in kinds and any("f" in w.get("paths", []) for w in listed["witnesses"]), listed
+    claim, refresh, resolve = listed["next"]
     claimed = s.run(claim)
     assert claimed.returncode == 0, claimed.stdout
     after = s.next(claimed)
-    assert sorted(after["ids"]) == sorted(listed["ids"]), (after, listed)
-    assert after["next"][0] == refresh, after
+    assert after["ids"] == listed["ids"] and after["next"] == [refresh, resolve], after
     # another worker is told to wait
-    s.ws("c")
-    other = s.raw("conflict", "claim", after["ids"][0], "--workspace", "c", "--json")
-    assert other.returncode == 6 and " wait " in s.next(other, "--workspace", "c")["next"][0]
+    other = s.raw("conflict", "claim", "L3", "--workspace", "a", "--json")
+    assert other.returncode == 6 and " wait " in s.next(other, "--workspace", "a")["next"][0]
     r = s.run(refresh)
     assert r.returncode == 0, r.stdout
-    assert s.next(r)["next"], r.stdout
-    for name in ("f", "g"):
-        (b / name).write_text("a\nb\n")
-    r = s.run(after["next"][1])
+    (b / "g").write_text("reviewed\n")
+    r = s.run(resolve)
     assert r.returncode == 0, (r.stdout, r.stderr)
     assert s.next(r)["next"] == []
     s.closed()
+    assert s.raw("show", "g").stdout == b"reviewed\n"
+
+
+def conflict(s):
+    """Overlapping edits: the second one stays private, and `next` must lead out of it."""
+    a, b = s.ws("a"), s.ws("b")
+    for name in ("f", "g"):
+        (a / name).write_text("a\n"); (b / name).write_text("b\n")
+    r = s.raw("land", "a", "--json")
+    assert r.returncode == 0 and s.next(r)["next"] == [], r.stdout
+    r = s.raw("land", "b", "--json")
+    assert r.returncode == 1 and b"private proposal " in r.stderr, r
+    r = s.raw("refresh", "b", "--json")
+    assert r.returncode == 3, r.stdout
+    out = s.next(r)
+    assert {w["path"] for w in out["witnesses"] if w["kind"] == "side"} == {"f", "g"}, out
+    short = s.next(r, "--limit", "1")
+    assert short["omitted_witnesses"] > 0, short
+    for name in ("f", "g"):
+        assert (b / name).read_bytes() == b"b\n", "refusal changed the edit"
+        assert s.raw("show", name).stdout == b"a\n"
+    s.closed()
+    assert out["next"], out
+    for c in out["next"]:
+        r = s.run(c)
+        assert r.returncode == 0, ("next printed a command that is refused", c, r.stdout, r.stderr)
+    # The advice leads out: a fresh workspace on head, where the reviewed edit lands.
+    fix = b.parent / "b-fix"
+    for name in ("f", "g"):
+        assert (fix / name).read_bytes() == b"a\n" and (b / name).read_bytes() == b"b\n"
+        (fix / name).write_text("a\nb\n")
+    out = s.next(s.raw("workspace", "status", "b-fix", "--json"))
+    assert out["next"] == ["mochi land b-fix --json"], out
+    r = s.run(out["next"][0])
+    assert r.returncode == 0, r
     for name in ("f", "g"):
         assert s.raw("show", name).stdout == b"a\nb\n"
 
@@ -144,9 +151,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mochi", default=str(ROOT / "spec/.lake/build/bin/mochi"))
     exe = os.path.abspath(ap.parse_args().mochi)
-    for case in (stale, conflict, other):
+    for case in (stale, other, conflict):
         with tempfile.TemporaryDirectory() as tmp:
-            case(Store(exe, tmp, {"f": "one\ntwo\nthree\n", "g": "g\n"}))
+            carried = ({"f": b"one\nTWO\nthree\n"}, {"g": b"mine\n"}, "f") if case is stale else None
+            case(Store(exe, tmp, {"f": "one\ntwo\nthree\n", "g": "g\n"}, carried))
         print("ok", case.__name__)
 
 

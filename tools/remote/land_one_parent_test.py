@@ -3,6 +3,9 @@
 import argparse, json, os, signal, socket, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -15,17 +18,6 @@ def project(src):
     (spec/'lakefile.lean').write_text('import Lake\nopen Lake DSL\npackage fixture\nlean_lib Mochi\n')
     (spec/'lean-toolchain').write_bytes((ROOT/'spec/lean-toolchain').read_bytes())
     (spec/'lake-manifest.json').write_text((ROOT/'spec/lake-manifest.json').read_text().replace('"mochi"', '"fixture"'))
-
-
-def migrate(store, src, env):
-    stage = store.parent/'stage'
-    checker = ROOT/'tools/publication_check.py'
-    subprocess.run([sys.executable, '-B', ROOT/'tools/migrate_publication.py', store, stage,
-                    '--baseline', src/'spec', '--baseline-change', '1', '--checker', checker],
-                   env=env, check=True)
-    env.update(MOCHI_CHECKER_ROOT=str(ROOT), MOCHI_PUBLICATION_SEED=str(stage/'seed'),
-               MOCHI_PUBLICATION_CHECKER=str(checker))
-    return stage/'active'
 
 
 def twice(name, run, bad, ws, changes, where=()):
@@ -53,8 +45,7 @@ def main():
     env = {k: v for k, v in os.environ.items() if k not in ('MOCHI_REMOTE', 'MOCHI_TOKEN')}
     env.update(MOCHI_DISK_FLOOR='0')
     bad = []
-    for flags in (['--footprint'], ['--no-mapped']):
-        served(a, env, bad, flags)
+    served(a, env, bad)
     local(a, env, bad)
     if bad:
         for b in bad:
@@ -84,9 +75,7 @@ def local(a, env, bad):
         def changes():
             return {c['id']: c['deps'] for c in json.loads(run('log', '--json'))['changes']}
 
-        run('init')
-        run('snapshot', '--agent', 'seed', str(src))
-        store = migrate(store, src, env)
+        env.update(genesis(a.mochi, a.mochid, store, src))
         run('workspace', 'new', 'local', '--base', '1')
         ws = store / 'ws/local'
         (ws / 'a.txt').chmod(0o755)
@@ -94,7 +83,7 @@ def local(a, env, bad):
         twice('local', run, bad, ws, changes)
 
 
-def served(a, env, bad, flags):
+def served(a, env, bad):
     with tempfile.TemporaryDirectory(prefix='land-one-parent-') as tmp:
         root = Path(tmp)
         env = dict(env, MOCHI_PROPOSALS=str(root / 'private'))
@@ -114,15 +103,13 @@ def served(a, env, bad, flags):
                 sys.exit(2)
             return r
 
-        run('init', cwd=store)
-        run('snapshot', '--agent', 'seed', str(src), cwd=store)
-        store = migrate(store, src, env)
+        env.update(genesis(a.mochi, a.mochid, store, src))
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0))
             port = s.getsockname()[1]
         url = f'http://127.0.0.1:{port}'
         log = (root / 'log').open('w')
-        daemon = subprocess.Popen([a.mochid, 'serve', '--hot', *flags, '--port', str(port)],
+        daemon = subprocess.Popen([a.mochid, 'serve', '--port', str(port)],
                                   cwd=store, env=env, stdout=log, stderr=log, start_new_session=True)
         try:
             for _ in range(600):

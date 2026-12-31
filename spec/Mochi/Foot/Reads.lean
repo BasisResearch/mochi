@@ -1,7 +1,8 @@
 import Mochi.Foot.Iface
 import Mochi.Remote.PullB
 import Mochi.Impl.Fast.FunctionalFlat
-import Mochi.Foot.MergedReader
+import Mochi.Foot.After
+import Mochi.Foot.ReplyRead
 
 /-!
 # C27-S4-P7: streamed reads and workspaces
@@ -148,10 +149,8 @@ theorem readView_agrees_main {R : Rd} {st : FState} (hR : R.Agrees st)
   funext f
   exact readLines_agrees hR (st.changeView i) rfl rfl f
 
-/-- **The head's own view, from the reader** (C27-R-view-mapped-merged): what a `--view` on a
-main with several heads checks out. A merge change has no edits and its deps are the
-frontier, so the snapshot it lands is the join of the heads -- which is the head the reader
-already answers, with no merge to compute and no store to load. -/
+/-- **The head's own view, from the reader** (C27-R-view-mapped-merged): what a `--view` of the
+head checks out, with no store to load. -/
 def readHeadView (R : Rd) : ReadView :=
   ⟨(R.head treePath).treeOps.toList, fun f => readLines R (R.head (fileKey f))⟩
 
@@ -394,49 +393,6 @@ theorem readGate_eq {R : Rd} {st : FState} (hR : R.Agrees st) : readGate R = hot
 
 theorem readFrontier_eq {R : Rd} {st : FState} (hR : R.Agrees st) : readFrontier R = st.frontier := by
   simp only [readFrontier, FState.frontier, readDeps, hR.obj, hR.main]
-
-/-- The reference synthetic merge, served one key at a time. -/
-def readMergedCheckout (now : Nat) (json : Bool) (n : String) (R : Rd) : List Action :=
-  let ds := readFrontier R
-  let D := (MergedReader.reader R ds n).toRd
-  checkoutVMark now json n (readSides D) (readView D R.nextChange) (wsDir n) (viewMarker ds)
-
-theorem readMergedCheckout_eq {R : Rd} {st : FState} {ob lb : ByteArray}
-    (hl : FState.loadB ob lb = .ok st) (I : st.Inv) (hR : R.Agrees st)
-    (inp : Input) (json : Bool) (n : String)
-    (hf : ∀ f, st.frontier ≠ [f])
-    (hh : R.hasObj (MergedReader.hash R (readFrontier R) n) = false) :
-    readMergedCheckout inp.now json n R = headView inp json n ob.toList lb.toList st := by
-  obtain ⟨t,hbatch,ht,hD⟩ := MergedReader.merge_facts hl I hR (readFrontier R) n
-    (readFrontier_eq hR) hh
-  have hm : R.nextChange ∈ t.main.toList := by
-    rw [← hD.toAgrees.main]
-    change R.nextChange ∈ (R.main.push R.nextChange).toList
-    simp
-  have hs : readSides (MergedReader.reader R (readFrontier R) n).toRd = sides t :=
-    funext (readSides_agrees hD.toAgrees)
-  have hv := readView_agrees_main hD.toAgrees R.nextChange hm
-  have hb : mergeBatch n ob.toList lb.toList = MergedReader.acts R (readFrontier R) n := by
-    unfold mergeBatch
-    rw [run_mergeHeads_on (by rw [← loadB_eq]; exact hl)]
-    exact hbatch
-  have ha : snapAppends (MergedReader.acts R (readFrontier R) n) = true := by
-    simp [MergedReader.acts, snapAppends, say, objFile, logFile]
-  have hc : checkoutVMark inp.now json n
-      (readSides (MergedReader.reader R (readFrontier R) n).toRd)
-      (readView (MergedReader.reader R (readFrontier R) n).toRd R.nextChange)
-      (wsDir n) (viewMarker (readFrontier R)) =
-        checkoutMark inp.now json n t (t.changeView st.nextChange) (wsDir n) (viewMarker st.frontier) := by
-    rw [hs,hv,checkoutVMark_eq,hR.nextChange,readFrontier_eq hR]
-  unfold readMergedCheckout
-  rw [hc]
-  unfold headView
-  cases he : st.frontier with
-  | nil => simp only [hb,ha,Bool.not_true,Bool.false_eq_true,↓reduceIte,ht,he]
-  | cons f fs =>
-    cases fs with
-    | nil => exact (hf f he).elim
-    | cons g gs => simp only [hb,ha,Bool.not_true,Bool.false_eq_true,↓reduceIte,ht,he]
 
 def readMainHas (R : Rd) (i : ChangeId) : Bool := R.main.contains i
 
@@ -748,11 +704,11 @@ def restActions (hot : Bool) (rows : Option (List (ChangeId × List Flag))) (cmd
   | .wsNew n none j =>
     if !validWsName n then failA j s!"invalid workspace name {n}" else
     if !inp.files.isEmpty || !inp.base.isEmpty then failA j s!"workspace {n} already exists" else
-    headWorkspaceOnK inp j n o l st
+    headWorkspace inp j n st
   | .wsView n j =>
     if !validWsName n then failA j s!"invalid workspace name {n}" else
     if !inp.files.isEmpty || !inp.base.isEmpty then failA j s!"workspace {n} already exists" else
-    headViewOnK inp j n o l st
+    headView inp j n st
   | .conflicts j =>
     match rows with
     | some rs => if hot then conflictsActsI (itemsC rs) j st else conflictsActs j st
@@ -960,8 +916,7 @@ def planReadF (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now 
   | .agent (.status ws j) inp => actionsPlan (statusB R j ws inp)
   | _ => reloadPlan prov rows now req S
 
-/-- Workspaces stream each file. A read-only multi-head view represents the
-synthetic merge through reader closures, without constructing its snapshot map. -/
+/-- Workspaces stream each file. -/
 def planWsF (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : Nat)
     (R : Rd) (req : ReqB) (S : SnapB) : Plan :=
   match req with
@@ -973,12 +928,10 @@ def planWsF (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : 
           if !validWsName n then failA j s!"invalid workspace name {n}" else
           if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
           checkoutVMark now j n (readSides R) (readView R f) (wsDir n) (viewMarker [f]))
-      | _ =>
-          if R.hasObj (MergedReader.hash R (readFrontier R) n) then reloadPlan prov rows now req S
-          else actionsPlan (
-            if !validWsName n then failA j s!"invalid workspace name {n}" else
-            if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
-            readMergedCheckout now j n R)
+      | _ => actionsPlan (
+          if !validWsName n then failA j s!"invalid workspace name {n}" else
+          if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
+          failA j "expected one checked root")
   | .agent (.wsNew n (some i) j) inp => actionsPlan (
       if !validWsName n then failA j s!"invalid workspace name {n}" else
       if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
@@ -990,7 +943,10 @@ def planWsF (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now : 
           if !validWsName n then failA j s!"invalid workspace name {n}" else
           if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
           checkoutV now j n (readSides R) (readView R f) (wsDir n) (.change f))
-      | _ => reloadPlan prov rows now req S
+      | _ => actionsPlan (
+          if !validWsName n then failA j s!"invalid workspace name {n}" else
+          if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
+          failA j "expected one checked root")
   | _ => reloadPlan prov rows now req S
 
 /-- Pull, forge and search retain their permitted byte-based interface. -/
@@ -1039,50 +995,12 @@ theorem ws_part : PartSound2 isWs needWs planWsF := by
       rw [daemon_rest prov rows now _ inp o l st (.inr hon0)]
       rfl
     case wsView n j =>
-      have multi (hns : ∀ f, st.frontier ≠ [f])
-          (hh : R.hasObj (MergedReader.hash R (readFrontier R) n) = false) :
-          actionsPlan (if !validWsName n then failA j s!"invalid workspace name {n}" else
-            if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
-            readMergedCheckout now j n R) = daemonPlan prov rows now (.agent (.wsView n j) inp) ⟨o,l,.ok st⟩ := by
-        rw [daemon_rest prov rows now _ inp o l st (.inr hon0)]
-        have he := readMergedCheckout_eq hl hi hR {inp.toInput with now := now} j n hns hh
-        simp only [restActions]
-        congr 1
-        split
-        · rfl
-        · split
-          · rfl
-          · exact he.trans ((headViewOnK_eq _ _ _ _ _ _).trans
-              (headViewOn_eq (by rw [← loadB_eq]; exact hl) _ _ _)).symm
+      rw [daemon_rest prov rows now _ inp o l st (.inr hon0)]
       cases hf : st.frontier with
-      | nil =>
-        cases hh : R.hasObj (MergedReader.hash R (readFrontier R) n) with
-        | false =>
-          have hh' := hh
-          simp only [readFrontier_eq hR, hf] at hh'
-          simpa only [planWsF, readFrontier_eq hR, hf, hh', Bool.false_eq_true, ↓reduceIte]
-            using multi (fun f h => by rw [hf] at h; cases h) hh
-        | true =>
-          simp only [planWsF, readFrontier_eq hR, hf, readFrontier_eq hR] at hh ⊢
-          rw [hh, if_pos rfl]
-          exact reloadPlan_eq hl prov rows now _ F
+      | nil => simp only [planWsF, readFrontier_eq hR, restActions, headView, hf]
       | cons f fs =>
-        cases fs with
-        | nil =>
-          rw [daemon_rest prov rows now _ inp o l st (.inr hon0)]
-          simp only [planWsF, readFrontier_eq hR, hf, hs, hv, checkoutVMark_eq,
-            restActions, runAOnRest, runAOn, ACmd.json, headViewOnK, headViewOn, hf]
-        | cons g gs =>
-          cases hh : R.hasObj (MergedReader.hash R (readFrontier R) n) with
-          | false =>
-            have hh' := hh
-            simp only [readFrontier_eq hR, hf] at hh'
-            simpa only [planWsF, readFrontier_eq hR, hf, hh', Bool.false_eq_true, ↓reduceIte]
-              using multi (fun f h => by rw [hf] at h; cases h) hh
-          | true =>
-            simp only [planWsF, readFrontier_eq hR, hf, readFrontier_eq hR] at hh ⊢
-            rw [hh, if_pos rfl]
-            exact reloadPlan_eq hl prov rows now _ F
+        cases fs <;> simp only [planWsF, readFrontier_eq hR, hf, hs, hv,
+          restActions, headView, checkoutVMark_eq]
     case wsNew n b j =>
       cases b with
       | some i =>
@@ -1090,19 +1008,12 @@ theorem ws_part : PartSound2 isWs needWs planWsF := by
         simp only [planWsF, readMainHas_eq hR hi, hs, hv, checkoutV_eq,
           restActions, runAOnRest, runAOn, ACmd.json]
       | none =>
+        rw [daemon_rest prov rows now _ inp o l st (.inr hon0)]
         cases hf : st.frontier with
-        | nil =>
-          simp only [planWsF, readFrontier_eq hR, hf]
-          exact reloadPlan_eq hl prov rows now _ F
+        | nil => simp only [planWsF, readFrontier_eq hR, restActions, headWorkspace, hf]
         | cons f fs =>
-          cases fs with
-          | nil =>
-            rw [daemon_rest prov rows now _ inp o l st (.inr hon0)]
-            simp only [planWsF, readFrontier_eq hR, hf, hs, hv, checkoutV_eq,
-              restActions, headWorkspaceOnK, headCheckoutOf]
-          | cons g gs =>
-            simp only [planWsF, readFrontier_eq hR, hf]
-            exact reloadPlan_eq hl prov rows now _ F
+          cases fs <;> simp only [planWsF, readFrontier_eq hR, hf, hs, hv,
+            restActions, headWorkspace, headCheckoutOf, checkoutV_eq]
 
 theorem other_part : PartSound2 isOther needOther planOtherF := by
   intro prov rows now R st F o l req _hon hl _hi _hR _hF

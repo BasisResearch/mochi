@@ -24,6 +24,7 @@
 # Found by tools/fuzz/mochifuzz.py --projects (the arm for a second project on the same
 # box), seed 130004, on head 1521.
 # Usage: tools/fuzz/regress/cross_project_land.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}; D=${2:-$B/mochid}
@@ -39,10 +40,11 @@ mkdir -p S1/src S2/src A
 printf 'one\n' > S1/src/a.txt
 printf 'one-b\n' > S1/src/b.txt
 printf 'PROJECT-TWO-ONLY\n' > S2/src/p2only.txt
-(cd S1 && $M init >/dev/null && $M snapshot --agent setup src >/dev/null) || fail "seed 1"
-(cd S2 && $M init >/dev/null && $M snapshot --agent setup src >/dev/null) || fail "seed 2"
+checked_store "$M" "S1" "S1/src" || fail "seed 1"
+S1_ENV=$fixture_root/env
+checked_store "$M" "S2" "S2/src" || fail "seed 2"
 echo tok > token; export MOCHI_TOKEN=tok
-(cd S1 && exec "$D" serve --port $P1 --token-file ../token) > s1.log 2>&1 & Q1=$!
+(. "$S1_ENV" && cd S1 && exec "$D" serve --port $P1 --token-file ../token) > s1.log 2>&1 & Q1=$!
 (cd S2 && exec "$D" serve --port $P2 --token-file ../token) > s2.log 2>&1 & Q2=$!
 i=0; while [ $i -lt 300 ]; do
   curl -s -o /dev/null "$U1/api" 2>/dev/null && curl -s -o /dev/null "$U2/api" 2>/dev/null && break

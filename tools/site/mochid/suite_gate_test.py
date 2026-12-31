@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
 """The deploy's regression-suite gate, and mochi-suite-check's verdict reading.
 
-Why this exists: the suite ran only inside the auto-merge's JOIN, and a single head skips
-the join ("no join needed"). On 2026-12-23 revision 2050 reached production with only the
-statement check behind it, and 2058/2059 had to be gated by running run_all.sh on the box
-by hand. These cases pin the two halves of the fix: a per-head verdict is published, and a
-deploy refuses a revision that has no passing one.
+Each checked root needs a passing regression verdict for deployment.
 """
 import importlib.util
 import json
@@ -85,12 +81,6 @@ def main():
         env_passing = verdicts(tmp, [row(2063, True)])
         env_failing = verdicts(tmp, [row(2063, False, failed=['wsrm_discards_unlanded.sh', 'auto_lane.sh'])])
         env_absent = verdicts(tmp, [row(2062, True)])
-
-        def gate(path, force=False):
-            argv = ['head-view.py', 'mochi', 'ws', '--suite', str(path)]
-            if force:
-                argv.append('--force')
-            return argv
 
         # suite_verdicts is the whole gate; exercise the decision directly rather than
         # standing up a clone, which deploy_numbered_test.py already covers.
@@ -294,11 +284,11 @@ def main():
         check('and yields CPU and IO to everything else',
               'CPUWeight=1' in unit and 'IOWeight=1' in unit, True)
         check('and is killed before the live daemon', 'OOMScoreAdjust=900' in unit, True)
-        check('the deploy refuses without a verdict unless forced',
-              '--force' in (D / 'deploy-from-mochi.sh').read_text(), True)
+        check('the deploy has no suite bypass',
+              '--force' not in (D / 'deploy-from-mochi.sh').read_text(), True)
         check('the deploy helper version moved with the gate',
-              'selector 3' in (D / 'deploy-from-mochi.sh').read_text()
-              and hv.VERSION == 'mochi deploy numbered selector 3', True)
+              'selector 4' in (D / 'deploy-from-mochi.sh').read_text()
+              and hv.VERSION == 'mochi deploy numbered selector 4', True)
     return 1 if FAILED else 0
 
 

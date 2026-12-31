@@ -107,7 +107,7 @@ def one(mode, i):
     url = f'http://127.0.0.1:{port}'
     flags = ['--footprint'] if mode == 'mapped' else ['--no-mapped']
     log = (run / 'daemon.log').open('wb')
-    d = subprocess.Popen([str(mochid), 'serve', '--port', str(port), '--hot',
+    d = subprocess.Popen([str(mochid), 'serve', '--port', str(port), 
                           '--plan-pool', '1', '--land-hard-ms', '1800000']
                          + flags + a.extra.split(),
                          cwd=store, env=env, stdout=log, stderr=subprocess.STDOUT)

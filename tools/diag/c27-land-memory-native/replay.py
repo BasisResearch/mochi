@@ -163,7 +163,7 @@ def main():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
-    command = [str(binary), 'serve', '--no-mapped' if args.loaded else '--footprint', '--hot', '--port', str(port),
+    command = [str(binary), 'serve', '--no-mapped' if args.loaded else '--port', str(port),
                '--token-file', str(out / 'token'), '--plan-pool', str(args.pool),
                '--land-hard-ms', '1800000', '--land-mem-mb', str(args.mem_mb)]
     if args.in_process:

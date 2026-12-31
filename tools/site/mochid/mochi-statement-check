@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check each numbered frontier head against the LAST GREEN whole-main snapshot.
+# Audit the sole head against its authenticated green ancestor.
 # A red check, build failure or incomparable toolchain never becomes a baseline.
 # The Python half keeps the nodes pair behind one atomic, hashed green receipt.
 set -eu
@@ -31,6 +31,8 @@ import time
 import uuid
 
 bin_dir, name, port, www, work, cache, lf, lean, threads, store = sys.argv[1:]
+sys.path.insert(0, bin_dir)
+from checked_history import comparison, certify_meaning, clean
 w = Path(work).resolve()
 w.mkdir(parents=True, exist_ok=True)
 public = Path(www) / 'statements' / 'mochi.json'
@@ -85,44 +87,6 @@ def atomic(path, value):
     os.replace(tmp, path)
 
 
-# Exits that mean the CHECK did not finish, as against a verdict on the statements:
-# 5 is the checker's own exception path and 124 is its wall-clock deadline. Neither says
-# anything about the statements, so neither settles a head (C31-R-statements-deadline).
-UNFINISHED_EXITS = (5, 124)
-
-
-def schedule_rerun(delay='2min'):
-    """Ask systemd to run this check again shortly.
-
-    A deadline used to end the run with nothing scheduled, and `mochi-statements@.path`
-    fires on the LOG -- that is, on a landing -- so heads the run never reached had no
-    verdict until something else landed: three hours on 2026-12-23 after the 12:01
-    deadline. A transient timer restarts the unit without this run having to stay alive,
-    and without self-conflicting, because this process is on its way out.
-    """
-    unit = 'mochi-statements@%s.service' % name
-    # Only ask systemd when running UNDER systemd: INVOCATION_ID is what it sets for its
-    # own services. A check run by hand has no unit to restart, and calling systemd-run
-    # anyway can block on dbus -- which is what made two statement_check_test cases time
-    # out at 30 s once this path existed.
-    if not env.get('INVOCATION_ID'):
-        print('mochi-statement-check: the deadline was hit with heads still unchecked; not '
-              'under systemd, so no rerun was scheduled -- run `systemctl start %s`' % unit,
-              flush=True)
-        return
-    try:
-        subprocess.run(['systemd-run', '--quiet', '--on-active=' + delay,
-                        '--unit=mochi-statements-rerun-%s' % name,
-                        'systemctl', 'start', '--no-block', unit],
-                       check=True, capture_output=True, text=True, timeout=20)
-        print('mochi-statement-check: scheduled a rerun of %s in %s; the deadline was hit '
-              'with heads still unchecked' % (unit, delay), flush=True)
-    except Exception as error:
-        print('mochi-statement-check: could NOT schedule a rerun (%s); the unchecked heads '
-              'have no verdict until something lands -- run `systemctl start %s`'
-              % (error, unit), file=sys.stderr, flush=True)
-
-
 def history():
     if not public.exists():
         return []
@@ -134,10 +98,9 @@ def history():
 
 def publish(v, head, base, started, checked_at=None):
     v = dict(v)
-    for k in ('meaning_changed', 'theorems_added'):
-        if isinstance(v.get(k), list):
-            v[k + '_count'] = len(v[k])
-            v[k] = v[k][:50]
+    if isinstance(v.get('theorems_added'), list):
+        v['theorems_added_count'] = len(v['theorems_added'])
+        v['theorems_added'] = v['theorems_added'][:50]
     head = head or dict(at=None, heads=None, context=None)
     v.update(at=head['at'], heads=head['heads'], context=head['context'],
              checked_at=checked_at, **{'from': base},
@@ -252,132 +215,11 @@ def log_changes():
     return while_restarting(lambda: remote(['log']), 'mochi log failed')
 
 
-def certify_meaning(build, meaning, causes):
-    """POLICY-A by cause: does a proved equality justify each meaning change?
-
-    Kiran's decision of 2026-12-23 is that a changed definition is acceptable
-    when the tree keeps the baseline under `NAME_stock` and proves the new one
-    equal to it, using standard axioms alone. Her decision of 2026-12-28,
-    "certify by cause", settles how that reaches `meaning_changed`, which names
-    THEOREMS: a theorem has no `_stock` twin, so asking `leanfacts certify`
-    about one could never succeed and every meaning change was refused however
-    well justified. What carries the equality is the DEFINITION whose change
-    moved the theorem, and `tree-check` now reports those per theorem as
-    `meaning_causes`.
-
-    So each definition is certified once, by the same `leanfacts certify` as
-    before -- the shape and axiom check still run against the real environment
-    -- and a theorem is justified exactly when EVERY changed definition in its
-    closure is. A theorem with no recorded cause is refused: nothing was shown
-    about why its meaning moved, and silence is not a certificate.
-    """
-    wanted = sorted({d for t in meaning for d in causes.get(t) or ()})
-    unattributed = [t for t in meaning if not (causes.get(t) or ())]
-    no_cause = [dict(name=t, causes=[],
-                     reason='tree-check attributed no changed definition to it, so there is '
-                            'nothing to prove an equality about; POLICY-A refuses it')
-                for t in unattributed]
-    if not wanted:
-        return dict(certified=[], uncertified=no_cause,
-                    definitions_certified=[], definitions_uncertified=[])
-    p = run([lf, 'certify', str(build), *wanted], stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, text=True, env=lean_env(build))
-    try:
-        report = json.loads(p.stdout)
-    except ValueError:
-        # No answer is not a certificate: every cause stays uncertified, with the reason.
-        why = 'leanfacts certify did not answer (exit %d): %s' % (
-            p.returncode, (p.stderr or '').strip()[-200:])
-        return dict(certified=[],
-                    uncertified=no_cause + [dict(name=t, causes=list(causes.get(t) or ()),
-                                                 reason=why)
-                                            for t in meaning if t not in unattributed],
-                    definitions_certified=[],
-                    definitions_uncertified=[dict(name=d, reason=why) for d in wanted])
-    rows = {r.get('name'): r for r in report.get('certified') or [] if isinstance(r, dict)}
-    bad = {u.get('name'): u.get('reason') for u in report.get('uncertified') or []
-           if isinstance(u, dict)}
-    certified, uncertified = [], list(no_cause)
-    for t in meaning:
-        cs = list(causes.get(t) or ())
-        if not cs:
-            continue
-        missing = [d for d in cs if d not in rows]
-        if missing:
-            uncertified.append(dict(
-                name=t, causes=cs,
-                reason='these changed definitions in its closure have no proved equality to '
-                       'stock: ' + '; '.join('%s (%s)' % (d, bad.get(d, 'not certified'))
-                                             for d in missing)))
-        else:
-            # POLICY-A point 4: the record names the declaration AND what justifies it,
-            # which for a theorem is the equality behind every one of its causes.
-            certified.append(dict(name=t, causes=cs,
-                                  theorem=', '.join(rows[d].get('theorem') or '' for d in cs),
-                                  via=[rows[d] for d in cs]))
-    return dict(certified=certified, uncertified=uncertified,
-                definitions_certified=sorted(rows),
-                definitions_uncertified=sorted(set(wanted) - set(rows)))
-
-
-def settled_contexts():
-    """Head number -> the context for which a SUCCESSFUL verdict is already published.
-
-    The per-run `done` map was seeded empty, so every run re-verified every head even
-    when the history already held a verdict for that exact revision. At 5-9 minutes a
-    head that is what exhausted the deadline on 2026-12-23 at 12:01: 2028, 2031 and 2032
-    were re-checked, 2033 to 2035 were never reached, and they had no verdict for three
-    hours. A head's number fixes its content and `context` fixes its dependency closure,
-    so a completed verdict for the same context cannot say anything new.
-
-    Narrowed to SUCCESSFUL verdicts on purpose. A red or incomparable head is re-checked:
-    that was the whole cost (the heads re-verified were already ok), a red head is where
-    fresh information is actually wanted, and its verdict can legitimately change when the
-    baseline or the checker moves -- neither of which is part of `context`. `checking` is
-    still in progress and UNFINISHED_EXITS never reached a verdict, so both reopen a head.
-    """
-    settled = {}
-    for row in history():
-        if not isinstance(row, dict):
-            continue
-        n, context = row.get('checked_at'), row.get('context')
-        if type(n) is not int or not isinstance(context, str):
-            continue
-        if row.get('ok') is True and row.get('exit') == 0 and not row.get('checking'):
-            settled[n] = context
-        else:
-            settled.pop(n, None)
-    return settled
-
-
-def main_head(limit=None, numbered=None):
-    changes = log_changes()['changes']
-    graph = {c['id']: c['deps'] for c in changes}
-    main = [c['id'] for c in changes if c['landed'] and
-            (limit is None or c['id'] <= limit)]
-    if numbered is not None:
-        if numbered not in main:
-            raise RuntimeError('numbered check is not a landed change')
-        seen, todo = set(), [numbered]
-        while todo:
-            n = todo.pop()
-            if n not in seen:
-                if n not in graph:
-                    raise RuntimeError('numbered check has a missing dependency')
-                seen.add(n)
-                todo.extend(graph[n])
-        return dict(at=numbered, heads=[numbered],
-                    context=hashlib.sha256(json.dumps(sorted(seen)).encode()).hexdigest())
-    covered = set()
-    todo = [d for i in main for d in graph[i]]
-    while todo:
-        i = todo.pop()
-        if i not in covered:
-            covered.add(i)
-            todo.extend(graph.get(i, []))
-    heads = sorted(set(main) - covered)
-    return dict(at=max(main, default=0), heads=heads,
-                context=hashlib.sha256(json.dumps(main).encode()).hexdigest())
+def main_head(green):
+    head, digest = comparison(log_changes()['changes'], green['at'])
+    if green['heads'] != [green['at']] or digest != green['context']:
+        raise RuntimeError('statement baseline belongs to a different history')
+    return head
 
 
 def checkout(root, numbered):
@@ -399,28 +241,12 @@ def checkout(root, numbered):
 
 
 def lean_env(build):
-    """The toolchain this revision pins, resolved the way its host actually holds it.
-
-    The box kept its toolchains as directories under /opt/mochi-lean with no elan, so
-    this built a PATH of `<lean>/<toolchain>/bin:/usr/bin:/bin` and nothing else. On vibux
-    there is no /opt/mochi-lean and /usr/bin holds one file, so that PATH has no `lake`
-    at all and every build here would fail within seconds -- which is exactly what
-    `mochi-suite-check` did on the box for a week before 2126, with nothing saying why.
-    Same three cases as that fix, and the third is the one that matters: a pin whose
-    toolchain is neither installed under `lean` nor reachable as a `lake` on the inherited
-    PATH REFUSES, rather than building with some other toolchain and calling the verdict
-    this revision's.
-    """
+    """Only the installed toolchain named by the checkout can extract facts."""
     tc = (build / 'lean-toolchain').read_text().strip().replace('/', '--').replace(':', '---')
-    inherited = env.get('PATH', '/usr/bin:/bin')
     binpath = Path(lean) / tc / 'bin'
-    if binpath.is_dir():
-        path = f'{binpath}:/usr/bin:/bin'
-    elif shutil.which('lake', path=inherited):
-        path = inherited
-    else:
-        raise RuntimeError(f'no Lean toolchain for {tc} under {lean} and no lake on PATH; '
-                           f'this revision cannot be built (expected {binpath})')
+    if not (binpath / 'lake').is_file():
+        raise RuntimeError(f'missing pinned toolchain {binpath}')
+    path = f'{binpath}:/usr/bin:/bin'
     return dict(env, PATH=path, HOME=str(w), LEAN_NUM_THREADS=threads, MOCHI_CACHE=cache)
 
 last_build = {}     # `at`: the numbered change whose tree w/build holds, built
@@ -502,9 +328,7 @@ def lean_digest(src):
     any of them must NOT be treated as an unchanged tree. `.lake` is excluded -- it is
     build output, not input.
 
-    The digest is a claim about INPUTS. The empty delta follows from them being
-    identical, not from asking `tree-check` again: handed a copy of the baseline's own
-    nodes file it could only answer clean, so it would verify nothing. See the call site.
+    Only extraction is cached. Every revision runs tree-check.
     """
     h = hashlib.sha256()
     for p in sorted(q for q in src.rglob('*.lean') if '.lake' not in q.parts):
@@ -518,24 +342,23 @@ def lean_digest(src):
         h.update(hashlib.sha256(q.read_bytes()).digest() if q.is_file() else b'\0' * 32)
     return h.hexdigest()
 
-def save_green(head, out, tree_sha=None):
+def save_green(head, out, tree_sha):
     # Never replace either half of the current pair. Only green.json commits it.
     stem = 'green-' + str(head['at']) + '-' + uuid.uuid4().hex
     new = w / (stem + '.nodes')
-    old = json.loads(receipt.read_text()) if receipt.exists() else None
+    old = json.loads(receipt.read_text())
     os.replace(out, new)
     decls = Path(str(new) + '.decls')
     os.replace(Path(str(out) + '.decls'), decls)
     g = dict(head, schema=2, nodes=new.name, nodes_sha256=digest(new),
-             **({} if tree_sha is None else dict(lean_sha256=tree_sha)),
+             lean_sha256=tree_sha,
              decls_sha256=digest(decls))
     atomic(receipt, g)
     compact(public_green, dict(at=head['at'], heads=head['heads'], context=head['context'],
                                checked=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                                schema=2))
-    if old:
-        for suffix in ('', '.decls'):
-            (w / (old['nodes'] + suffix)).unlink(missing_ok=True)
+    for suffix in ('', '.decls'):
+        (w / (old['nodes'] + suffix)).unlink(missing_ok=True)
     return g
 
 
@@ -548,45 +371,7 @@ def baseline():
                 digest(Path(str(p) + '.decls')) != g['decls_sha256']):
             raise RuntimeError('last green nodes/receipt do not agree; refusing to rebaseline')
         return g
-    rows = history()
-    if not rows or all(v.get('schema') == 2 and v.get('from') is None and
-                       v.get('ok') is not True for v in rows):
-        if (w / 'last.nodes').exists() or (w / 'last.at').exists():
-            raise RuntimeError('legacy baseline has no verdict history; refusing to rebaseline')
-        return None
-    # Old versions advanced last.nodes on rc=3/4. Follow only a connected green
-    # prefix; never accept their later self-comparisons or toolchain rebaselines.
-    # Incident recovery: lead/P5 independently established1781 as clean
-    # (1781->1787 direct full audit). The public history is already truncated
-    # and its first row a self-comparison; last.nodes is poisoned. Rebuild this
-    # explicit anchor, never infer trust from the false later greens. The
-    # override is an operator's baseline decision, not an automatic rebaseline.
-    anchor = int(env.get('MOCHI_STATEMENTS_LEGACY_GREEN_AT', '1781'))
-    anchors = [i for i, v in enumerate(rows) if v.get('at') == anchor and
-               v.get('ok') is True and v.get('exit') == 0 and not v.get('rebaselined') and not v.get('numbered_only')]
-    if anchors:
-        green, start = anchor, anchors[-1] + 1
-    else:
-        if len(rows) == 300 and not rows[0].get('baseline'):
-            raise RuntimeError('legacy history is truncated and lacks the approved1781 recovery anchor')
-        green, start = None, 0
-    for index, v in enumerate(rows[start:], start):
-        if (v.get('ok') is True and v.get('exit') == 0 and not v.get('rebaselined') and not v.get('numbered_only') and
-                v.get('from') != v.get('at') and
-                ((green is None and index == 0) or
-                 (green is not None and v.get('from') == green))):
-            green = v['at']
-    if green is None:
-        raise RuntimeError('no recoverable last green verdict; refusing to rebaseline')
-    past = main_head(limit=green)
-    if past['at'] != green or past['heads'] != [green]:
-        raise RuntimeError('legacy green is not a whole-main numbered snapshot; cannot recover safely')
-    with tempfile.TemporaryDirectory(prefix='mochi-statements-') as tmp:
-        src = checkout(Path(tmp), numbered=green)
-        out = nodes(src, 'recovered')
-        tree_sha = lean_digest(src)
-    # Preserve the legacy provenance explicitly; future baselines require a still-sole snapshot.
-    return save_green(dict(past, recovered_from='legacy-connected-green-verdicts'), out, tree_sha)
+    raise RuntimeError('missing migrated statement receipt')
 
 
 started = time.monotonic()
@@ -598,274 +383,112 @@ try:
     if not 0 < seconds <= 1800:
         raise ValueError('MOCHI_STATEMENTS_TIMEOUT_SEC must be positive and at most 1800')
     signal.setitimer(signal.ITIMER_REAL, seconds)
-    if receipt.exists():
-        green = baseline()
-    # `mochi-statements@NAME.path` fires on the log, and systemd does not queue a
-    # second firing while the service is active: landings that arrive DURING a run
-    # were simply never checked, and the unit went inactive with them unexamined
-    # (1976/1977 landed while the 1975 run was working and were missed). So when a
-    # round ends, look at the log again and go round once more if it moved -- the
-    # same shape `mochi-after-land` uses for the same reason. It converges when
-    # landings stop, and the wall-clock deadline above bounds it either way.
-    # C31-R-statements-loop: what this run has already recorded, head number -> the
-    # revision it was recorded at (`context`, the hash of that head's dependency
-    # closure). With main forked and a landing arriving under every round -- a head
-    # takes about five minutes -- the loop below re-checked all of them each time round
-    # and never stopped: on the box 2012 at 03:41, 2015 at 03:47, 2016 at 03:50, then
-    # 2012 again at 03:55, at up to 3.8 GB a check, competing with the landings it
-    # exists to verify.
-    # Seeded from the published history, not empty: a head with a successful verdict for
-    # this same context is already answered (C31-R-statements-deadline).
-    done = settled_contexts()
-    all_ok = True
-    rounds = 0
-    # C31-R-statements-trigger-race, above: what the log looked like when this run began,
-    # and how long we are willing to wait for the daemon's view to catch up with it.
-    # Every head this run has ATTEMPTED, passed or failed. `done` holds only the ones
-    # that produced a verdict to reuse, so a head whose check FAILED is not in it and
-    # looks fresh on every later look -- which, once the settle below started looking
-    # again, re-checked and re-published the same failing head every few seconds.
-    attempted = set()
-    start_log = seen_log = log_state()
-    started_wall = time.time()
+    green = baseline()
+    current_ok = True
+    attempted = None
+    seen_log = log_state()
     settle_window = int(env.get('MOCHI_STATEMENTS_SETTLE_WINDOW_S', '120') or '120')
     settles = int(env.get('MOCHI_STATEMENTS_SETTLE_TRIES', '4') or '4')
     settle_wait = int(env.get('MOCHI_STATEMENTS_SETTLE_WAIT_S', '5') or '5')
     while True:
-        rounds += 1
-        head = main_head()
-        if green is None:
-            green = baseline()
-        frontier = head
-        if not frontier['heads']:
-            raise RuntimeError('main has no numbered head')
-        if green is None and len(frontier['heads']) != 1:
-            raise RuntimeError('forked main needs an existing verified baseline; refusing self-baselines')
-        checked_this_round = list(frontier['heads'])
-        for number in frontier['heads']:
-            # A head number fixes its content, so checking it twice in ONE run can never
-            # say anything new. This matters now that the settle below sends the loop
-            # round again: `continue` re-enters here with the same frontier, and without
-            # this the same head was re-checked and re-published every few seconds.
-            if number in attempted:
-                continue
-            attempted.add(number)
-            head = dict(at=number, heads=[number], context=None)
-            head = main_head(numbered=number)
-            # Its number fixes its content and `context` fixes its closure, so a verdict
-            # already recorded in this run IS the verdict: re-checking cannot say
-            # anything new and costs another five minutes.
-            # Reuse is confined to a FORKED frontier. Only a SOLE head advances whole-main
-            # green, and green cannot advance without the build the check does, so a head
-            # that went green while main was forked and is then the only one left must be
-            # checked again -- otherwise green sticks and every later delta is measured
-            # from a baseline further and further back (C31-R-statements-across-runs).
-            # Skip a settled head only when checking it could not advance green anyway:
-            # a FORKED frontier never advances whole-main green, and a head green is
-            # already on has nothing left to move. A head that went green while main was
-            # forked and is then the only one left is NOT skipped -- green cannot advance
-            # without the build the check does, and skipping there sticks green and makes
-            # every later delta measure from a baseline further back
-            # (C31-R-statements-across-runs).
-            green_here = bool(green) and green.get('at') == number
-            if (len(frontier['heads']) > 1 or green_here) and done.get(number) == head['context']:
-                # Say so: a silent skip leaves the journal unable to show why a head was
-                # not checked.
-                print('mochi-statement-check: not re-checking %d: a verdict for this exact '
-                      'revision (context %s) is already published, and checking it could '
-                      'not advance green (%s)'
-                      % (number, str(head['context'])[:12],
-                         'green is already here' if green_here else 'the frontier is forked'),
-                      flush=True)
-                continue
+        head = None
+        head = main_head(green)
+        number = head['at']
+        base = green['at']
+        if number != base and number != attempted:
+            attempted = number
             started = time.monotonic()
-            base = green['at'] if green else None
             publish(dict(ok=False, exit=None, checking=True), head, base, started)
-            try:
-                with tempfile.TemporaryDirectory(prefix='mochi-statements-') as tmp:
-                    src = checkout(Path(tmp), numbered=number)
-                    # C31-R-statements-unchanged-lean: a head whose Lean tree is
-                    # byte-identical to the baseline's has, by construction, the
-                    # baseline's `tree-nodes` output, so the delta is the empty one and
-                    # there is nothing for `tree-check` to find. Six of the eight
-                    # landings 2061-2068 changed no `.lean` at all -- board items, docs,
-                    # these box scripts -- and each paid 70-92 s to re-elaborate 266
-                    # modules and re-derive the same bytes, on a box where the statement
-                    # check, the build-cache fill and the forge rebuild all fire on every
-                    # landing and agents queue behind the lot.
-                    #
-                    # `tree-check` is NOT run here, and that is deliberate rather than a
-                    # corner cut: it would be handed a copy of the baseline's own nodes
-                    # file and could only answer clean, so it would verify nothing while
-                    # reading a `build/pinned` that this run never wrote. The claim the
-                    # skip rests on is about INPUTS -- `lean_digest` covers every `.lean`
-                    # plus `pinned`, `lean-toolchain` and `lake-manifest.json` -- and the
-                    # verdict follows from them being identical, not from asking again.
-                    #
-                    # Only ever taken against a baseline that recorded its own digest, so
-                    # a green from before this change builds exactly as it did.
-                    tree_sha = lean_digest(src)
-                    if green and green.get('lean_sha256') == tree_sha:
-                        print('mochi-statement-check: numbered %d has the same Lean tree as '
-                              'green %s (%s); reusing its nodes, not elaborating them'
-                              % (number, green['at'], tree_sha[:12]), flush=True)
-                        out = w / 'unchanged.nodes'
-                        shutil.copyfile(w / green['nodes'], out)
-                        shutil.copyfile(Path(str(w / green['nodes']) + '.decls'),
-                                        Path(str(out) + '.decls'))
-                        verdict = dict(ok=True, unchanged_lean=True, meaning_exact=True,
-                                       statements_changed=[], spec_defs_changed=[],
-                                       approved_changed=[], meaning_changed=[])
-                        rc = 0
-                    elif green:
-                        out = nodes(src, 'new')
-                        with (w / 'check.err').open('w') as err:
-                            p = run([lf, 'tree-check', str(w / green['nodes']), str(out),
-                                     str(w / 'build/pinned')], stdout=subprocess.PIPE, stderr=err,
-                                    text=True, env=lean_env(w / 'build'))
-                        try:
-                            verdict = json.loads(p.stdout)
-                        except ValueError:
-                            verdict = dict(ok=False, error='tree-check could not compare; see check.err')
-                        rc = p.returncode
-                        if rc == 4:
-                            verdict['incomparable'] = (w / 'check.err').read_text()[-500:]
-                    else:
-                        out = nodes(src, 'new')
-                        verdict, rc = dict(ok=True, baseline=True), 0
-                    # POLICY-A: a meaning change may be justified by a proved equality to
-                    # the stock definition. Asked ONLY when nothing else is wrong -- a changed
-                    # statement, a changed spec definition or a changed approved name stays RED
-                    # whatever the certificates say, which is policy points 1 and 2. The result
-                    # is recorded either way (point 4), so nothing is accepted silently.
-                    meaning = verdict.get('meaning_changed') or []
-                    if (rc == 0 and meaning and verdict.get('meaning_exact') is True
-                            and not verdict.get('statements_changed')
-                            and not verdict.get('spec_defs_changed')
-                            and not verdict.get('approved_changed')):
-                        causes = verdict.get('meaning_causes')
-                        causes = causes if isinstance(causes, dict) else {}
-                        report = certify_meaning(w / 'build', meaning, causes)
-                        verdict['meaning_certified'] = report.get('certified') or []
-                        if report.get('uncertified'):
-                            verdict['meaning_uncertified'] = report['uncertified']
-                        # The definitions are the unit the equality is proved about, so
-                        # name them in the journal: "725 theorems certified" says much
-                        # less than "the one definition behind them was".
-                        verdict['meaning_definitions_certified'] = \
-                            report.get('definitions_certified') or []
-                        if report.get('definitions_uncertified'):
-                            verdict['meaning_definitions_uncertified'] = \
-                                report['definitions_uncertified']
-                        print('mochi-statement-check: POLICY-A by cause: %d of %d meaning '
-                              'change(s) certified, from %d of %d changed definition(s) with a '
-                              'proved equality to stock%s'
-                              % (len(verdict['meaning_certified']), len(meaning),
-                                 len(report.get('definitions_certified') or []),
-                                 len(report.get('definitions_certified') or [])
-                                 + len(report.get('definitions_uncertified') or []),
-                                 '' if not report.get('uncertified') else
-                                 '; NOT certified: ' + ', '.join(
-                                     str(u.get('name')) for u in report['uncertified'][:8])),
-                              flush=True)
-                    verdict['ok'] = rc == 0 and verdict.get('ok') is True
-                    verdict['exit'] = rc if rc or verdict['ok'] else 4
-                    # `main_head()` here only confirms main has not moved. On a loaded box
-                    # that `mochi log` can fail or time out, and raising turned a GREEN head
-                    # into a failed service run with nothing in the journal to say why
-                    # (C27-R-retry-trap's sibling: at=1954 published ok exit 0, then ok=False
-                    # exit=5 'mochi log failed (exit 1)'). An unconfirmed head is not a red
-                    # head: it is simply not known to be whole, which is what numbered_only
-                    # already means, and green does not advance on it.
-                    whole = len(frontier['heads']) == 1
-                    if whole:
-                        try:
-                            whole = main_head() == frontier
-                        except Exception as confirm_error:
-                            whole = False
-                            verdict_note = str(confirm_error)
-                            print('mochi-statement-check: could not confirm main is unmoved at',
-                                  number, '(' + verdict_note + '); not advancing green',
-                                  flush=True)
-                    verdict['numbered_only'] = not whole
-                    if green is None and not whole:
-                        verdict.update(ok=False, baseline=False, exit=6, stale=True,
-                                       error='main moved during bootstrap; refusing a self-baseline')
-                    # Separate head greens do not attest the joined tree. Only a
-                    # checked, still-sole numbered snapshot advances whole-main green.
-                    if verdict['ok'] and whole:
-                        green = save_green(head, out, tree_sha)
-                    publish(verdict, head, base, started, number)
-                    if last_build.pop('done', None):
-                        last_build['at'] = number
-                    done[number] = head['context']
-                    all_ok = all_ok and verdict['ok']
-                    print('mochi-statement-check: numbered', number, 'from', base,
-                          'ok' if verdict['ok'] else 'RED', 'exit', verdict['exit'], flush=True)
-            except CheckTimedOut:
-                raise
-            except Exception as error:
-                publish(dict(ok=False, exit=5, error=str(error)), head, base, started)
-                # Record a head that THREW too, or the round-end test below never sees it
-                # recorded and goes round for ever. The two failing cases in
-                # statement_check_test.py (a failed build, a wrong view) caught exactly
-                # that when this assignment was missing.
-                done[number] = head['context'] if isinstance(head, dict) else None
-                all_ok = False
-                print('mochi-statement-check: numbered', number, 'from', base,
-                      'FAILED exit 5:', str(error), file=sys.stderr, flush=True)
-        # round over: if the log moved while we were working, the landings that
-        # arrived are unchecked, so go round again rather than going inactive.
-        if green is None:
-            break            # bootstrap: a moving main is refused, never self-baselined
-        try:
-            moved = main_head()
-        except Exception as reread:
-            print('mochi-statement-check: could not re-read the log after round %d (%s); '
-                  'stopping rather than reddening a checked head -- the next firing of the '
-                  'path unit catches anything that arrived' % (rounds, reread), flush=True)
-            break
-        # Compare the SET of heads, and go round again only for one this run has not
-        # recorded. Comparing `at` as well -- as this did -- reruns on ANY landing,
-        # including one already covered, which is what looped for ever.
-        fresh = [n for n in moved['heads'] if n not in done and n not in attempted]
-        if not fresh:
-            # C31-R-statements-trigger-race: the run TRIGGERED BY a landing can read a
-            # frontier that does not yet contain it, and the path unit will not fire again
-            # for a change it has already seen. On 2026-12-23 the log moved at 02:36:31,
-            # the unit fired at 02:36:34, and the run printed only 'not re-checking 2064'
-            # and finished -- both of its log reads got the daemon's older view, because a
-            # run that checks nothing makes only two of them and is over in a second. 2066
-            # then had no verdict until the service was started by hand at 03:33.
-            #
-            # So an empty re-read is not proof there is nothing to do. Two things reopen it:
-            #   * the log FILE moved since the frontier was read -- free to detect, and
-            #     conclusive; or
-            #   * the file was already moving when this run began, i.e. we plausibly raced
-            #     the very landing that triggered us. Then wait a little and look again,
-            #     a bounded number of times.
-            now = log_state()
-            if now is not None and now != seen_log:
-                seen_log = now
-                print('mochi-statement-check: the store log moved during round %d; '
-                      'reading the frontier again' % rounds, flush=True)
+            with tempfile.TemporaryDirectory(prefix='mochi-statements-') as tmp:
+                src = checkout(Path(tmp), numbered=number)
+                tree_sha = lean_digest(src)
+                unchanged = green.get('lean_sha256') == tree_sha
+                if unchanged:
+                    print('mochi-statement-check: numbered %d has the same Lean tree as '
+                          'green %s (%s); reusing its nodes, not elaborating them'
+                          % (number, green['at'], tree_sha[:12]), flush=True)
+                    out = w / 'unchanged.nodes'
+                    shutil.copyfile(w / green['nodes'], out)
+                    shutil.copyfile(Path(str(w / green['nodes']) + '.decls'),
+                                    Path(str(out) + '.decls'))
+                else:
+                    out = nodes(src, 'new')
+                with (w / 'check.err').open('w') as err:
+                    p = run([lf, 'tree-check', str(w / green['nodes']), str(out),
+                             str(src / 'pinned')], stdout=subprocess.PIPE, stderr=err,
+                            text=True, env=lean_env(src))
+                try:
+                    verdict = json.loads(p.stdout)
+                except ValueError:
+                    verdict = dict(ok=False, error='tree-check could not compare; see check.err')
+                rc = p.returncode
+                if rc == 4:
+                    verdict['incomparable'] = (w / 'check.err').read_text()[-500:]
+                verdict['unchanged_lean'] = unchanged
+                # POLICY-A: a meaning change may be justified by a proved equality to
+                # the stock definition. Asked ONLY when nothing else is wrong -- a changed
+                # statement, a changed spec definition or a changed approved name stays RED
+                # whatever the certificates say, which is policy points 1 and 2. The result
+                # is recorded either way (point 4), so nothing is accepted silently.
+                meaning = verdict.get('meaning_changed') or []
+                if (rc == 0 and meaning and verdict.get('meaning_exact') is True
+                        and not verdict.get('statements_changed')
+                        and not verdict.get('spec_defs_changed')
+                        and not verdict.get('approved_changed')):
+                    causes = verdict.get('meaning_causes')
+                    causes = causes if isinstance(causes, dict) else {}
+                    report = certify_meaning(w / 'build', meaning, causes, run, lf, lean_env(w / 'build'))
+                    verdict['meaning_certified'] = report.get('certified') or []
+                    if report.get('uncertified'):
+                        verdict['meaning_uncertified'] = report['uncertified']
+                    # The definitions are the unit the equality is proved about, so
+                    # name them in the journal: "725 theorems certified" says much
+                    # less than "the one definition behind them was".
+                    verdict['meaning_definitions_certified'] = \
+                        report.get('definitions_certified') or []
+                    if report.get('definitions_uncertified'):
+                        verdict['meaning_definitions_uncertified'] = \
+                            report['definitions_uncertified']
+                    print('mochi-statement-check: POLICY-A by cause: %d of %d meaning '
+                          'change(s) certified, from %d of %d changed definition(s) with a '
+                          'proved equality to stock%s'
+                          % (len(verdict['meaning_certified']), len(meaning),
+                             len(report.get('definitions_certified') or []),
+                             len(report.get('definitions_certified') or [])
+                             + len(report.get('definitions_uncertified') or []),
+                             '' if not report.get('uncertified') else
+                             '; NOT certified: ' + ', '.join(
+                                 str(u.get('name')) for u in report['uncertified'][:8])),
+                          flush=True)
+                verdict['ok'] = rc == 0 and clean(verdict)
+                verdict['exit'] = rc if rc or verdict['ok'] else 4
+                # A moving root leaves no reusable verdict and cannot replace green.
+                if main_head(green) != head or baseline() != green:
+                    verdict.update(ok=False, stale=True, exit=6, error='root moved during check')
+                elif verdict['ok']:
+                    green = save_green(head, out, tree_sha)
+                publish(verdict, head, base, started, number)
+                if last_build.pop('done', None):
+                    last_build['at'] = number
+                if not verdict.get('stale'):
+                    current_ok = verdict['ok']
+                else:
+                    attempted = None
                 continue
-            raced = (now is not None and start_log is not None
-                     and now[1] >= start_log[1] - settle_window * 1_000_000_000)
-            if settles > 0 and raced:
-                settles -= 1
-                print('mochi-statement-check: the frontier has nothing new, but this run '
-                      'began %.1fs after the log last moved, so it may have raced the '
-                      'landing that triggered it; waiting %ss and looking again (%d left)'
-                      % ((started_wall - now[1] / 1e9), settle_wait, settles), flush=True)
-                time.sleep(settle_wait)
-                continue
-            break
-        print('mochi-statement-check: main gained %s during round %d (checked %s); '
-              'checking the new head(s)' % (fresh, rounds, checked_this_round), flush=True)
+        # The log trigger can precede daemon publication.
+        now = log_state()
+        if now is not None and now != seen_log:
+            seen_log = now
+            continue
+        if (settles > 0 and now is not None and
+                now[1] >= time.time_ns() - settle_window * 1_000_000_000):
+            settles -= 1
+            time.sleep(settle_wait)
+            continue
+        break
     signal.setitimer(signal.ITIMER_REAL, 0)     # the deadline is for the verdicts
     publish_sorries()
-    sys.exit(0 if all_ok else 1)
+    sys.exit(0 if current_ok else 1)
 except Exception as error:
     signal.setitimer(signal.ITIMER_REAL, 0)
     timed_out = isinstance(error, CheckTimedOut)
@@ -875,10 +498,6 @@ except Exception as error:
                  error=str(error), head_unknown=head is None), head,
             green['at'] if green else None, started)
     print('mochi-statement-check: ' + str(error), file=sys.stderr)
-    if timed_out:
-        # Heads this run never reached still have no verdict, and nothing else will fire
-        # the unit until a landing does. Ask for another run instead of going quiet.
-        schedule_rerun()
     sys.exit(1)
 finally:
     signal.setitimer(signal.ITIMER_REAL, 0)

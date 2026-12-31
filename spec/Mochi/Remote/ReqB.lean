@@ -25,11 +25,8 @@ structure InputB where
   files : List (List String × ByteArray) := []
   base : ByteArray := .empty
   reads : ByteArray := .empty
-  pinned : ByteArray := .empty
   /-- The walk's file modes (C27-R-modes-land); `none` when it did not report them. -/
   modes : Option (List (List String × Tree.Kind)) := none
-  facts : ByteArray := .empty
-  wsFacts : ByteArray := .empty
   mark : String := ""
   imports : ByteArray := .empty
   now : Nat := 0
@@ -37,7 +34,7 @@ structure InputB where
 /-- The `Input` an `InputB` stands for. -/
 def InputB.toInput (i : InputB) : Input :=
   { files := i.files.map fun f => (f.1, bl f.2), base := bl i.base, reads := bl i.reads,
-    pinned := bl i.pinned, modes := i.modes, facts := bl i.facts, wsFacts := bl i.wsFacts,
+    modes := i.modes,
     mark := i.mark,
     imports := bl i.imports, now := i.now }
 
@@ -57,7 +54,7 @@ def files (acc : ByteArray) (fs : List (List String × ByteArray)) : ByteArray :
 /-- A bound on the request's size, so the appends below fill one buffer in place. -/
 def capacity (i : InputB) : Nat :=
   64 + i.mark.length * 4 + i.files.foldl (fun n f => n + 16 + f.2.size + f.1.foldl (fun m c => m + 8 + c.length * 4) 0) 0 +
-    i.base.size + i.reads.size + i.pinned.size + i.facts.size + i.wsFacts.size + i.imports.size
+    i.base.size + i.reads.size + i.imports.size
 
 end B
 
@@ -68,10 +65,7 @@ def encodeAgentB (cmd : ACmd) (i : InputB) : ByteArray :=
   let acc := B.files acc i.files
   let acc := B.bytes acc i.base
   let acc := B.bytes acc i.reads
-  let acc := B.bytes acc i.pinned
   let acc := acc ++ ((Codec.option (Codec.list C.modeEntry)).enc i.modes).toByteArray
-  let acc := B.bytes acc i.facts
-  let acc := B.bytes acc i.wsFacts
   let acc := acc ++ (Codec.string.enc i.mark).toByteArray
   let acc := B.bytes acc i.imports
   acc ++ (Codec.nat.enc i.now).toByteArray

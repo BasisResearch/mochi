@@ -444,8 +444,7 @@ other request is `EverydayIndexed.plan` itself. -/
   | _ => EverydayIndexed.plan tab cache prov rows now req S
 
 /-- **The arm above is the route.** For a refresh, every planner between
-`EverydayIndexed.plan` and `planRefreshFramed` delegates: `CheckoutMerge.route`
-declines the command, and each of the others keeps its own work for a land or a
+`EverydayIndexed.plan` and `planRefreshFramed` delegates. The others handle a land or a
 resolve. The one thing they do is `LandTextCache`'s text prefetch, which the arm
 above keeps. (`plan_sound` does not use this; it is here so the shape of the arm
 is checked and not merely asserted.) -/
@@ -455,23 +454,7 @@ theorem everyday_refresh_route (tab : Option TabI) (cache : KeyCache) (prov : Bo
     EverydayIndexed.plan tab cache prov rows now (.agent (.refresh ws j) inp) S =
       RdMachine.planRefreshFramed cache prov rows now (.agent (.refresh ws j) inp)
         (LandTextCache.snapshot tab S) := by
-  cases hr : S.rd with
-  | error e =>
-    simp only [EverydayIndexed.plan, EverydayPlan.plan, CheckoutMerge.plan,
-      ResolveEveryday.plan, CheckoutNumbered.nativePlan, CheckoutNumbered.plan,
-      LandTextCache.plan, LandTreeMemo.plan, ReplyTabPlan.plan, MappedWritePlan.plan,
-      UFlatRetry.plan, PatchFlatLand.plan, RdMachine.planBoundedReads,
-      RdMachine.planResolveSharedAdmission, RdMachine.planResolveIndexed,
-      RdMachine.planTableLandKeysU, RdMachine.planTableLandU, LandTextCache.snapshot, hr,
-      Except.map, isLand, Bool.false_eq_true, ite_false]
-  | ok D =>
-    simp only [EverydayIndexed.plan, EverydayPlan.plan, CheckoutMerge.plan,
-      ResolveEveryday.plan, CheckoutNumbered.nativePlan, CheckoutNumbered.plan,
-      LandTextCache.plan, LandTreeMemo.plan, ReplyTabPlan.plan, MappedWritePlan.plan,
-      UFlatRetry.plan, PatchFlatLand.plan, RdMachine.planBoundedReads,
-      RdMachine.planResolveSharedAdmission, RdMachine.planResolveIndexed,
-      RdMachine.planTableLandKeysU, RdMachine.planTableLandU, LandTextCache.snapshot, hr,
-      Except.map, CheckoutMerge.route, isLand, Bool.false_eq_true, ite_false]
+  exact RefreshFlat.everyday_refresh_route tab cache prov rows now ws j inp S
 
 theorem plan_sound (tab cache prov rows now req S T)
     (h : RdMachine.RelF2 S T) (I : InvSnap T)

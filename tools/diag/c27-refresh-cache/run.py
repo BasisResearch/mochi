@@ -58,7 +58,7 @@ def manifest(root):
                 os.readlink(p) if p.is_symlink() else sha(p)]
     return result
 
-def one(binary,client,seed,run,mode,behind,env,edit,cap=None):
+def one(binary,client,seed,run,behind,env,edit,cap=None):
     store,clients=run/'store',run/'clients'
     copy_store(seed,store)
     clients.mkdir()
@@ -66,9 +66,9 @@ def one(binary,client,seed,run,mode,behind,env,edit,cap=None):
         sock.bind(('127.0.0.1',0)); port=sock.getsockname()[1]
     url=f'http://127.0.0.1:{port}'
     with (run/'daemon.log').open('wb') as log:
-        d=subprocess.Popen([str(binary),'serve','--port',str(port),'--hot','--plan-pool','1',
-            '--land-hard-ms','1800000','--footprint' if mode=='mapped' else '--no-mapped'] +
-            (['--land-mem-mb',str(cap)] if cap is not None else []),
+        d=subprocess.Popen([str(binary),'serve','--port',str(port),'--plan-pool','1',
+            '--land-hard-ms','1800000'] +
+            (['--plan-child-mb',str(cap)] if cap is not None else []),
             cwd=store,env=env,stdout=log,stderr=subprocess.STDOUT)
         stop=threading.Event()
         peak={'parent_kib':0,'worker_kib':0}
@@ -112,7 +112,7 @@ def one(binary,client,seed,run,mode,behind,env,edit,cap=None):
             (run/'reply.json').write_bytes(r.stdout)
             (run/'stderr.txt').write_bytes(r.stderr)
             used_foot='foot: agent:refresh planned by planSharedLand' in (run/'daemon.log').read_text(errors='replace')
-            if mode=='mapped' and not used_foot:raise RuntimeError('mapped refresh did not exercise planFoot')
+            if not used_foot:raise RuntimeError('mapped refresh did not exercise planFoot')
             reply=json.loads(r.stdout)
             marker=(ws/'.mochi/base').read_text().strip()
             if int(marker)!=reply.get('base'):raise RuntimeError('base marker differs from reply')
@@ -123,10 +123,19 @@ def one(binary,client,seed,run,mode,behind,env,edit,cap=None):
             (run/'metadata.json').write_text(json.dumps(metadata,sort_keys=True)+'\n')
             files=manifest(ws)
             (run/'manifest.json').write_text(json.dumps(files,sort_keys=True)+'\n')
+            # The edit touches a file main left alone, so the refreshed tree must be a fresh
+            # checkout of the head with that edit: contents, modes and links.
+            invoke([client,'workspace','new','want','--base','head','--remote',url],clients,env)
+            want=clients/'ws/want'
+            if edit:
+                with (want/'README.md').open('ab') as f:f.write(b'\n<!-- c27 refresh cache fixture -->\n')
+            if files!=manifest(want):raise RuntimeError('refresh differs from a fresh checkout with the same edit')
+            for n in ('base','modes'):
+                if (ws/'.mochi'/n).read_bytes()!=(want/'.mochi'/n).read_bytes():raise RuntimeError(f'refresh left a different {n}')
             if store_before!={n:sha(store/'.mochi'/n) for n in ('objects','log')}:
                 raise RuntimeError('refresh changed object/log bytes')
-            row={'wall_s':wall_ns/1e9,'foot_refresh':used_foot,'mode':mode,'base':base,'behind':behind,'edit':edit,
-                 'land_mem_mib':cap,'compact_snapshots':env.get('MOCHID_REFRESH_SNAPSHOTS','default-on'),'binary_sha256':sha(binary),'reply_sha256':sha(run/'reply.json'),'stderr_sha256':sha(run/'stderr.txt'),
+            row={'wall_s':wall_ns/1e9,'foot_refresh':used_foot,'base':base,'behind':behind,'edit':edit,
+                 'plan_child_mib':cap,'compact_snapshots':env.get('MOCHID_REFRESH_SNAPSHOTS','default-on'),'binary_sha256':sha(binary),'reply_sha256':sha(run/'reply.json'),'stderr_sha256':sha(run/'stderr.txt'),
                  'manifest_sha256':sha(run/'manifest.json'),'metadata_sha256':sha(run/'metadata.json'),'files':len(files),**peak,'worker_observed':peak['worker_kib']>0}
             if not row['worker_observed']:row['worker_kib']=None
             (run/'result.json').write_text(json.dumps(row,indent=2)+'\n')
@@ -151,15 +160,14 @@ def main():
     p.add_argument('--edit',action='store_true')
     p.add_argument('--first',choices=['before','after'],default='before')
     p.add_argument('--compare-snapshots',action='store_true',help='same binary A/B: disable compact snapshots before, enable after')
-    p.add_argument('--land-mem-mb',type=int,help='explicit private-copy diagnostic cap; omitted uses default')
-    p.add_argument('--mode',choices=['mapped','loaded'],default='mapped')
+    p.add_argument('--plan-child-mb',type=int,help='explicit private-copy diagnostic cap; omitted uses default')
     a=p.parse_args()
-    if a.pairs<1 or a.behind<0 or (a.land_mem_mb is not None and a.land_mem_mb<=0):p.error('pairs must be positive and behind nonnegative')
+    if a.pairs<1 or a.behind<0 or (a.plan_child_mb is not None and a.plan_child_mb<=0):p.error('pairs must be positive and behind nonnegative')
     for n in ('before','after','client','seed','out'):setattr(a,n,getattr(a,n).resolve())
     if a.out.exists():raise RuntimeError('output directory must be new')
     a.out.mkdir(parents=True)
     env=dict(os.environ,LEAN_NUM_THREADS='6',MOCHI_LEAN_THREADS='6',MOCHI_AUTO_UPGRADE='0',
-             MOCHI_RESOLVE_RETRY='0',MOCHI_DISK_FLOOR='1G')
+             MOCHI_DISK_FLOOR='1G')
     for k in ('MOCHI_REMOTE','MOCHI_TOKEN','MOCHID_FOOTPRINT','MOCHI_FOOTPRINT','MOCHI_MAPPED',
               'MOCHID_REFRESH_PHASES','MOCHID_PLAN_PHASES','MOCHID_REFRESH_FLAT','MOCHID_REFRESH_SNAPSHOTS','MOCHID_REFRESH_MEM'):
         env.pop(k,None)
@@ -178,7 +186,7 @@ def main():
             trial_env=dict(env)
             if a.compare_snapshots:trial_env['MOCHID_REFRESH_SNAPSHOTS']='0' if label=='before' else '1'
             pair[label]=one(getattr(a,label),a.client,seed,a.out/f'{i}-{label}',
-                            a.mode,a.behind,trial_env,a.edit,a.land_mem_mb)
+                            a.behind,trial_env,a.edit,a.plan_child_mb)
         for n in ('reply_sha256','stderr_sha256','manifest_sha256','metadata_sha256'):
             if pair['before'][n]!=pair['after'][n]:raise RuntimeError(f'pair {i}: {n} mismatch')
         results.append(pair)

@@ -43,7 +43,7 @@ theorem extend_prefix (p : Prefix) (F : Remote.RdMachine.FOps)
 /-- Same writes, stamp, ordering and failure behavior as FlatBoot.write. -/
 def write (ob : Prefix) (lb : ByteArray) (R : Rd) (r : SavedRows) : IO Bool := do
   try
-    IO.FS.createDirAll FootRead.dir
+    Fs.createDirAll FootRead.dir
     let data := flatSavedDataB.enc r ByteArray.empty
     unless ← Mochi.Disk.replaceTable FootRead.flatTabFile data do return false
     let stamp : Mochi.Disk.HeadTreeStamp :=
@@ -92,14 +92,14 @@ theorem covers_eq (st : Mochi.Disk.HeadTreeStamp) (ob lb : ByteArray) (changes :
 
 def readUsing (check : Mochi.Disk.HeadTreeStamp → ByteArray → ByteArray → Nat → Bool) (ob lb : ByteArray) (main : Array Nat) : IO (Option SavedRows × String) := do
   try
-    let raw ← IO.FS.readBinFile FootRead.flatTabStampFile
+    let raw ← Fs.readBinFile FootRead.flatTabStampFile
     let (frames,endPos) := Mochi.Impl.Fast.readFramesB raw 0
     unless endPos == raw.size do return (none,"torn stamp")
     let [one] := frames | return (none,"invalid stamp frame")
     let some st := Mochi.Disk.headTreeStampB.decode one | return (none,"invalid stamp")
     unless check st ob lb main.size do
       return (none,"store prefix changed")
-    let data ← IO.FS.readBinFile FootRead.flatTabFile
+    let data ← Fs.readBinFile FootRead.flatTabFile
     unless (FootRead.tabHash data).toNat == st.dataH do return (none,"payload hash mismatch")
     let some (c,rows) := flatSavedDataB.decode data | return (none,"invalid payload")
     unless st.base > 0 && main[st.base-1]? == some c do

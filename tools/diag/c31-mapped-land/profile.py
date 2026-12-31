@@ -36,7 +36,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     env = {k: v for k, v in os.environ.items() if not k.startswith(('MOCHI_', 'MOCHID_'))}
     env.update(LEAN_NUM_THREADS='6', MOCHI_LEAN_THREADS='6', MOCHI_AUTO_UPGRADE='0',
-               MOCHI_NO_MIRROR='1', MOCHI_RESOLVE_RETRY='0', MOCHI_DISK_FLOOR='1G')
+               MOCHI_NO_MIRROR='1', MOCHI_DISK_FLOOR='1G')
     seed = {n: bench.sha(args.fixture / '.mochi' / n) for n in ['objects', 'log']}
     phases = ['memoHeads', 'LandTreeMemo_head', 'LandTextCache_fillRows',
               'WriteReadCache_graphA', 'WriteReadCache_fields', 'P4TabRead_on',

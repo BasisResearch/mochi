@@ -2,6 +2,7 @@
 # C3 over modes counterexample. Main changes only other.txt; the workspace's own
 # chmod -x and link-to-plain edits must survive a successful refresh.
 # Permanent regression for the mode-loss counterexample landed in 1752.
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}
@@ -15,8 +16,7 @@ printf 'untouched target\n' > src/target.txt
 printf 'target.txt' > src/alias
 printf 'old\n' > src/other.txt
 cd repo || exit 2
-"$M" init >/dev/null 2>&1 || fail init
-"$M" snapshot --agent setup ../src >/dev/null 2>&1 || fail snapshot
+checked_store "$M" . ../src || exit 2
 "$M" workspace new seed --base head >/dev/null 2>&1 || fail 'seed workspace'
 chmod +x ws/seed/run.sh
 rm ws/seed/alias

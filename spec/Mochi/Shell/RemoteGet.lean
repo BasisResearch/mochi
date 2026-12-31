@@ -22,7 +22,7 @@ def remoteToken (url : String) : IO (Option String) := do
   let files := (match Mochi.Remote.Projects.projectOfUrl url with
     | some n => [s!"{home}/.config/mochi/tokens/{n}"] | none => []) ++ [home ++ "/.config/mochi/token"]
   for f in files do
-    if ← pathExistsR f then return some (← retryIntr (IO.FS.readFile f))
+    if ← Fs.pathExists f then return some (← Fs.readFile f)
   return none
 
 /-- Start a `curl` GET of `url`, with the remote's token (`remoteToken`) when there is one:

@@ -91,14 +91,3 @@ the new admission policy on699. `guard_replay.py --normal-only` runs only the
 ordinary landing on a prepared private copy. Use production's `--hot` mode
 (the script supplies it), and do not count an existing resource-cap refusal
 as a successful tree-guard refusal.
-
-## Small HTTP regression in both modes
-
-```
-env LEAN_NUM_THREADS=6 nice python3 tools/diag/c27-tree-dup/guard_small_test.py /absolute/path/to/NEW-OUTPUT
-```
-
-Sixteen commands cover daemon and legacy one-shot transports: both land and
-resolve refuse15 duplicate paths with identical store/WAL/event/workspace
-hashes, then a normal fresh-head resolve passes. This uses only private tiny
-stores and loopback servers and must print `mismatches 0`.

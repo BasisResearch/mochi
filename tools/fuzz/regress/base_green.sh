@@ -21,6 +21,7 @@
 #   green malformed      -> refused, no workspace made
 #   no --remote          -> refused, and says green is the server's to publish
 # Usage: tools/fuzz/regress/base_green.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 R=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -37,10 +38,10 @@ echo tok > "$T/token"
 mkdir -p "$T/S" "$T/src" "$T/C" || exit 2
 printf 'one\n' > "$T/src/a.txt"
 cd "$T/S" || exit 2
-$M init >/dev/null 2>&1 || { echo "setup: init failed"; exit 2; }
-$M snapshot --agent a --intent "the store" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot failed"; exit 2; }
-printf 'two\n' > "$T/src/a.txt"
-$M snapshot --agent a --intent "second" "$T/src" >/dev/null 2>&1 || { echo "setup: second snapshot failed"; exit 2; }
+checked_store "$M" . "$T/src" || exit 2
+"$M" workspace new writer --base head || exit 2
+printf 'two\n' >ws/writer/a.txt
+"$M" land writer || exit 2
 GREEN=1   # deliberately NOT head, so a wrong resolution is visible
 HEAD=$($M log -n 1 2>/dev/null | awk '{print $1}')
 [ "$HEAD" != "$GREEN" ] || { echo "setup: green and head coincide, so this proves nothing"; exit 2; }

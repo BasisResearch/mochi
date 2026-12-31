@@ -1,6 +1,5 @@
 import Mochi.Foot.CheckoutNumbered
 import Mochi.Foot.ConflictsMemo
-import Mochi.Foot.CheckoutMerge
 import Mochi.Foot.EverydayPlan
 import Mochi.Foot.EverydayIndexed
 import Mochi.Foot.PrepareResolve
@@ -103,13 +102,12 @@ def main (_ : List String) : IO UInt32 := do
     let cache := makeKeys R.obj R.storeOrder.toList
     if st.frontier.length != 1 then
       for json in [false,true] do
-        let actual := CheckoutMerge.multi cache 7 R "merge-probe" json
-        let expected := Mochi.Impl.Agent.headWorkspaceOn ({now := 7} : Mochi.Impl.Agent.Input)
-          json "merge-probe" [] [] st
+        let actual := Mochi.Impl.Agent.headWorkspace {now := 7} json "root-probe" st
+        let expected := Mochi.Impl.Agent.failA json "expected one checked root"
         checks := checks+1
         if !eqB (respForB 3 (.acts actual)) (respForB 3 (.acts expected)) then
           mismatches := mismatches+1
-          IO.eprintln s!"multihead mismatch {label}/{json}"
+          IO.eprintln s!"non-singleton checkout did not refuse {label}/{json}"
     -- Arbitrary readers retain first scan occurrence, even when IDs and keys differ.
     for keys in [#[1,2,3],#[3,2,1],#[3,3,2,1,999],#[]] do
       let Q := {R with storeOrder := keys, obj := fun k =>
@@ -140,14 +138,6 @@ def main (_ : List String) : IO UInt32 := do
               if !sameActs a b then
                 mismatches := mismatches+1
                 IO.eprintln s!"resolve prepared mismatch {label}/{ids}/{json}"
-      if st.frontier.length != 1 then
-        for json in [false,true] do
-          checks := checks+1
-          let a := CheckoutMergeTab.multi tab cache 7 R "merge-probe" json
-          let b := CheckoutMerge.multi cache 7 R "merge-probe" json
-          if !eqB (respForB 3 (.acts a)) (respForB 3 (.acts b)) then
-            mismatches := mismatches+1
-            IO.eprintln s!"merge flat mismatch {label}/{json}"
     for fo in [none,some [],some [(1,["first"]),(1,["second"]),(2,[])]] do
       for key in [[],["f"],["f","1"],["f","01"],["f","2"],["f","999"],["f","bad"],["g","1"],["f","1","extra"]] do
         let src := ReplyRd.src R []

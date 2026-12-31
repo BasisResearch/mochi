@@ -118,12 +118,32 @@ inductive Op where
   | restore (f : File)
   | recover (f : File)
 
+/-- The mode of a protected file that stays in place: the workspace's own if the
+workspace changed it, else main's. -/
+def settle (base main : Mode) (f : File) : Mode :=
+  if f.mode == base then main else f.mode
+
+theorem settle_edited {base main : Mode} {f : File} (h : f.mode ≠ base) :
+    settle base main f = f.mode := by
+  simp [settle, h]
+
+theorem settle_unedited {base main : Mode} {f : File} (h : f.mode = base) :
+    settle base main f = main := by
+  simp [settle, h]
+
+theorem settle_cases (base main : Mode) (f : File) :
+    settle base main f = f.mode ∨ (f.mode = base ∧ settle base main f = main) := by
+  unfold settle
+  split
+  · next h => exact .inr ⟨by simpa using h, rfl⟩
+  · exact .inl rfl
+
 /-- A blocked path includes a directory, an obstructing ancestor, or a post-file
 whose bytes cannot be represented as the requested symlink target. -/
-def plan (keep : Option File) (main : Mode) (post : Option File) (blocked : Bool) : Op :=
+def plan (keep : Option File) (base main : Mode) (post : Option File) (blocked : Bool) : Op :=
   match keep with
   | some f => if blocked then .recover f else
-      match post with | some _ => .setMode f.mode | none => .restore f
+      match post with | some _ => .setMode (settle base main f) | none => .restore f
   | none => if blocked then .skip else
       match post with | some _ => .setMode main | none => .skip
 
@@ -140,8 +160,8 @@ def execute (op : Op) (post : Option File) : Result :=
   | .restore f => ⟨some f, none⟩
   | .recover f => ⟨post, some f⟩
 
-theorem plan_some_irrelevant (keep : Option File) (main : Mode) (a b : File) (blocked : Bool) :
-    plan keep main (some a) blocked = plan keep main (some b) blocked := by
+theorem plan_some_irrelevant (keep : Option File) (base main : Mode) (a b : File) (blocked : Bool) :
+    plan keep base main (some a) blocked = plan keep base main (some b) blocked := by
   cases keep <;> cases blocked <;> rfl
 
 /-- Approved C3 mode clause. The original refreshed file keeps the observed mode,
@@ -149,12 +169,22 @@ or a recovery copy keeps the COMPLETE observed version. -/
 def Keeps (f : File) (r : Result) : Prop :=
   (∃ g, r.original = some g ∧ g.mode = f.mode) ∨ r.recovery = some f
 
-theorem plan_keeps (f : File) (main : Mode) (post : Option File) (blocked : Bool) :
-    Keeps f (execute (plan (some f) main post blocked) post) := by
-  cases blocked <;> cases post <;> simp [plan, execute, Keeps]
+/-- An unedited mode may instead follow main. -/
+def FollowsMain (base main : Mode) (f : File) (r : Result) : Prop :=
+  f.mode = base ∧ ∃ g, r.original = some g ∧ g.mode = main
 
-theorem untouched_main (main : Mode) (post : File) :
-    execute (plan none main (some post) false) (some post) =
+theorem plan_keeps (f : File) (base main : Mode) (post : Option File) (blocked : Bool) :
+    Keeps f (execute (plan (some f) base main post blocked) post) ∨
+      FollowsMain base main f (execute (plan (some f) base main post blocked) post) := by
+  cases blocked <;> cases post <;> simp [plan, execute, Keeps, FollowsMain]
+  exact settle_cases base main f
+
+theorem plan_keeps_edited (f : File) (base main : Mode) (post : Option File) (blocked : Bool)
+    (h : f.mode ≠ base) : Keeps f (execute (plan (some f) base main post blocked) post) := by
+  cases blocked <;> cases post <;> simp [plan, execute, Keeps, settle_edited h]
+
+theorem untouched_main (base main : Mode) (post : File) :
+    execute (plan none base main (some post) false) (some post) =
       ⟨some {post with mode := main}, none⟩ := rfl
 
 theorem mode_application_preserves_bytes (m : Mode) (post : File) :
@@ -162,31 +192,34 @@ theorem mode_application_preserves_bytes (m : Mode) (post : File) :
 
 /-- The full composed client model: capture BEFORE the ordinary byte refresh,
 then apply this policy to its result. All byte-planner outcomes are quantified,
-including removal and structural replacement, rather than assumed away. -/
+including removal and structural replacement, rather than assumed away. `next`
+gives a path main no longer has its `base` mode, since main changed no mode there. -/
 def finish (files : List (String × ByteArray)) (base now next : List (String × Mode))
     (dirty : List String) (post : String → Option File) (blocked : String → Bool)
     (p : String) : Result :=
-  execute (plan ((capture files base now dirty).lookup p) (modeAt next p) (post p) (blocked p)) (post p)
+  execute (plan ((capture files base now dirty).lookup p) (modeAt base p) (modeAt next p) (post p) (blocked p)) (post p)
 
-/-- C3 OVER MODES, approved by Kiran, 2026-12-16, with exactly its proposed
-statement. The historical theorem name is retained. Only observed input and
-the edit classification are premises; preservation is the conclusion. -/
+/-- C3 over modes for every protected path. The statement approved 2026-12-16
+kept the observed mode of a byte edit even when only main had changed it, so
+the next landing reverted main. Now such a mode may follow main. -/
 theorem proposed_C3 (files : List (String × ByteArray)) (base now next : List (String × Mode))
     (dirty : List String) (post : String → Option File) (blocked : String → Bool)
     (p : String) (b : ByteArray) (hp : files.lookup p = some b)
     (ht : touched base now dirty p = true) :
-    Keeps ⟨b, modeAt now p⟩ (finish files base now next dirty post blocked p) := by
+    Keeps ⟨b, modeAt now p⟩ (finish files base now next dirty post blocked p) ∨
+      FollowsMain (modeAt base p) (modeAt next p) ⟨b, modeAt now p⟩
+        (finish files base now next dirty post blocked p) := by
   unfold finish
   rw [capture_lookup, ht]
   simp only [↓reduceIte, hp, Option.map_some]
-  exact plan_keeps _ _ _ _
+  exact plan_keeps _ _ _ _ _
 
 /-- The controller used by the shell: indexed capture and first-wins lookups. -/
 def finishFast (files : List (String × ByteArray)) (base now next : List (String × Mode))
     (dirty : List String) (post : String → Option File) (blocked : String → Bool)
     (p : String) : Result :=
   execute (plan ((firstMap (captureFast files base now dirty))[p]?)
-    ((firstMap next)[p]?.getD .plain) (post p) (blocked p)) (post p)
+    ((firstMap base)[p]?.getD .plain) ((firstMap next)[p]?.getD .plain) (post p) (blocked p)) (post p)
 
 theorem finishFast_eq (files : List (String × ByteArray)) (base now next : List (String × Mode))
     (dirty : List String) (post : String → Option File) (blocked : String → Bool) (p : String) :
@@ -201,16 +234,36 @@ theorem proposed_C3_mode_edit (files : List (String × ByteArray)) (base now nex
     (hm : modeAt now p ≠ modeAt base p) :
     Keeps ⟨b, modeAt now p⟩ (finishFast files base now next dirty post blocked p) := by
   rw [finishFast_eq]
-  exact proposed_C3 _ _ _ _ _ _ _ _ _ hp (mode_edit_touched _ _ _ _ hm)
+  unfold finish
+  rw [capture_lookup, mode_edit_touched _ _ _ _ hm]
+  simp only [↓reduceIte, hp, Option.map_some]
+  exact plan_keeps_edited _ _ _ _ _ hm
 
-/-- Byte-touched paths also retain their observed modes, even when that mode
+/-- A byte-touched path keeps its observed mode, or follows main if that mode
 was not itself edited. -/
 theorem proposed_C3_byte_edit (files : List (String × ByteArray)) (base now next : List (String × Mode))
     (dirty : List String) (post : String → Option File) (blocked : String → Bool)
     (p : String) (b : ByteArray) (hp : files.lookup p = some b) (hd : p ∈ dirty) :
-    Keeps ⟨b, modeAt now p⟩ (finishFast files base now next dirty post blocked p) := by
+    Keeps ⟨b, modeAt now p⟩ (finishFast files base now next dirty post blocked p) ∨
+      FollowsMain (modeAt base p) (modeAt next p) ⟨b, modeAt now p⟩
+        (finishFast files base now next dirty post blocked p) := by
   rw [finishFast_eq]
   exact proposed_C3 _ _ _ _ _ _ _ _ _ hp (byte_edit_touched _ _ _ _ hd)
+
+/-- Main's mode or file type reaches a file with only byte edits, so its next
+landing has no mode edit to report. -/
+theorem byte_edit_follows_main (files : List (String × ByteArray)) (base now next : List (String × Mode))
+    (dirty : List String) (post : String → Option File) (blocked : String → Bool)
+    (p : String) (b : ByteArray) (g : File) (hp : files.lookup p = some b) (hd : p ∈ dirty)
+    (hm : modeAt now p = modeAt base p)
+    (hg : post p = some g) (hb : blocked p = false) :
+    (finishFast files base now next dirty post blocked p).original =
+      some { g with mode := modeAt next p } := by
+  rw [finishFast_eq]
+  unfold finish
+  rw [capture_lookup, byte_edit_touched _ _ _ _ hd]
+  simp only [↓reduceIte, hp, Option.map_some, hg, hb, plan, execute, Bool.false_eq_true]
+  rw [settle_unedited hm]
 
 /-- The 1752 counterexample, against the executable controller, for either old
 nonplain mode. A successful unrelated byte refresh cannot restore that mode. -/
@@ -234,5 +287,6 @@ theorem dirtyPaths_value (ws : String) (n : ChangeId) (chg add rem conf : List (
 #print axioms proposed_C3
 #print axioms proposed_C3_mode_edit
 #print axioms proposed_C3_byte_edit
+#print axioms byte_edit_follows_main
 #print axioms finishFast_eq
 end Mochi.Impl.Agent.RefreshModePolicy

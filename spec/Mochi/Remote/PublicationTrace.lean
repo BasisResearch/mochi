@@ -56,7 +56,6 @@ theorem shell_refinement {α : Type} {fs : FS} {hist lo ll}
     (obj : Crash.Proof.Durable fs Crash.objF ob.toList)
     (log : Crash.Proof.Durable fs Crash.logF lb.toList)
     (hl : FState.loadB ob lb = .ok s) (valid : DocReach s) (hD : D.Agrees s)
-    (protectedRoot : RequiredMerge.pinned D.reads = true)
     {check : Image → Image → Prop} (refl : ∀ x, check x x)
     {receipt} (trusted : Trusted check receipt)
     (w : Writer) (b : Batch) (key : Nat × Nat)
@@ -67,15 +66,15 @@ theorem shell_refinement {α : Type} {fs : FS} {hist lo ll}
       ShellRun performs (.begin lo ll b) fs
         ((.begin b :: (if ack = true then [.ack] else [])) ++ [.recovered os rs]) cfg →
       ∃ a q z t, observed s = some a ∧ target a w = some q ∧
-        Mochi.Publication.Step check a q z ∧
-        FState.load (frames os) (frames rs) = .ok t ∧ DocReach t ∧ Published check s a z t ∧
+        Mochi.Publication.Step (Policed s check) a q z ∧
+        FState.load (frames os) (frames rs) = .ok t ∧ DocReach t ∧ Published (Policed s check) s a z t ∧
         (ack = true → observed t = some z)) := by
   rcases dispatch_spec w (.ok D) b key receipt deny send ix with reject | ⟨pass,eq⟩
   · exact .inl reject
   refine .inr ⟨eq,?_⟩
   intro performs ack os rs cfg sound run
   exact decision_recovery (b := b) (ack := ack) (post := []) start
-    (.recv (v := b) rfl (run.exec sound)) obj log hl valid hD protectedRoot refl trusted pass htab
+    (.recv (v := b) rfl (run.exec sound)) obj log hl valid hD refl trusted pass htab
 
 #print axioms shell_refinement
 #print axioms packed_receive

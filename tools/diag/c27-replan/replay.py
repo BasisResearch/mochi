@@ -11,7 +11,7 @@ for n in ('objects','log'):
 shutil.copy2(o.seed/'.mochi-flags',o.out/'.mochi-flags')
 (o.out/'token').write_text('private-replan-probe\n')
 with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
-args=[str(o.binary),'serve','--port',str(port),'--hot','--token-file',str(o.out/'token'),'--plan-pool','2','--land-hard-ms','1800000']
+args=[str(o.binary),'serve','--port',str(port),'--token-file',str(o.out/'token'),'--plan-pool','2','--land-hard-ms','1800000']
 if o.discard:args+=['--no-replan-reuse']
 seed_hashes={n:hashlib.file_digest((o.seed/'.mochi'/n).open('rb'),'sha256').hexdigest() for n in ('objects','log')}
 r={'seed_sha256':seed_hashes,'args':args,'binary_sha256':hashlib.sha256(o.binary.read_bytes()).hexdigest(),'requests':{},'peaks':{},'private_peaks':{}}

@@ -2,13 +2,14 @@
 # Exercise the real listener without needing a running systemd user instance.
 # Hold a duplicate like the service manager, queue more requests than slots,
 # then pass exactly that descriptor to a fresh daemon.
+. "$(dirname "$0")/../checked_store.sh"
 set -eu
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 mkdir store src
 echo hi >src/hello
-(cd store && "$1" init >/dev/null && "$1" snapshot --agent seed ../src >/dev/null)
+checked_store "$1" store src
 python3 - "$2" <<'PY'
 import os, socket, subprocess, sys
 from contextlib import ExitStack

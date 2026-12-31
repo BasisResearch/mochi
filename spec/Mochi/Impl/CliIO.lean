@@ -156,17 +156,6 @@ theorem load_merge {d : Disk} {st : State} {c : ChangeId} {s' : EStore} (hl : d.
   apply load_extend_log hl'
   simp [replay, hc, bind, Except.bind, pure, Except.pure]
 
-theorem load_mergeHeads {d : Disk} {st st' : State} {ag it : String} {acts : List Action}
-    (hl : d.load = .ok st) (h : doMergeHeads st ag it = .ok (st', acts)) : (d.performAll acts).load = .ok st' := by
-  obtain ⟨hh, objs, s1, hput, hs1, hl2, hst, rfl⟩ := BuiltMain.doMergeHeads_eq h
-  have hl' : load d.objs d.log = .ok st := hl
-  simp only [Disk.load, performAll_snap]
-  refine load_extend hl' hput ?_
-  rw [hst]
-  have hg := ObjStore.getObj_putObj objHash changeObjC hput
-  simp only [BuiltMain.mhObj] at hs1 hg
-  simp [replay, hg, hs1, hl2, bind, Except.bind, pure, Except.pure, BuiltMain.mhObj]
-
 /-- The same for a mode change (C27-R-modes-land). -/
 theorem load_chmods {d : Disk} {st st' : State}
     {ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)} {ag it : String}
@@ -279,11 +268,6 @@ theorem reach_built {d : Disk} (h : Reach d) : ∃ st, d.load = .ok st ∧ Built
         simp only [run, hl', hc]
         exact err _
       | some s' => exact ⟨_, load_merge hl hc, .merge hb hc⟩
-    | mergeHeads ag it =>
-      simp only [run, hl']
-      split
-      · next st' acts hm => exact ⟨st', load_mergeHeads hl hm, .mergeHeads hb hm⟩
-      · exact err _
     | chmods ag it ops =>
       simp only [run, hl']
       split

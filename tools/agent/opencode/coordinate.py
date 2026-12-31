@@ -4,14 +4,12 @@ import json, os, pathlib, sys
 
 
 def enable(env, mochi):
-    if env.get("MOCHI_COORDINATE") == "0":
-        return env
     plugin = pathlib.Path(__file__).resolve().with_name("mochi.js")
     config = json.loads(env.get("OPENCODE_CONFIG_CONTENT") or "{}")
     plugins = config.setdefault("plugin", [])
     if plugin.as_uri() not in plugins:
         plugins.append(plugin.as_uri())
-    return dict(env, OPENCODE_CONFIG_CONTENT=json.dumps(config), MOCHI_COORDINATE="1",
+    return dict(env, OPENCODE_CONFIG_CONTENT=json.dumps(config),
                 MOCHI_CMD="../bin", MOCHI_COORD_BIN=mochi,
                 MOCHI_HOOK=str(plugin.parent.parent / "mochi_hook.py"))
 

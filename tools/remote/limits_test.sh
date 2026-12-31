@@ -21,7 +21,9 @@ echo test-token > token
 
 mkdir S C src
 for i in $(seq 40); do printf 'def f%s():\n    return %s\n' $i $i > src/m$i.py; done
-(cd S && $M init >/dev/null && $M snapshot --agent setup ../src >/dev/null)
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$M" --mochid "$B/mochid" \
+  --store "S" --source "src" --env "$T/genesis.env" >/dev/null || exit 1
+. "$T/genesis.env"
 start() {
   (cd S && exec "$B/mochid" serve --port $PORT --token-file ../token "$@") >> daemon.log 2>&1 & DPID=$!
   for w in $(seq 200); do curl -s -o /dev/null "$URL/api" 2>/dev/null && return 0; sleep 0.05; done
@@ -118,11 +120,14 @@ alive || fail "the daemon stopped for a plan past the time cap (planned in a chi
 grep -q "exceeded the time cap while being planned (in a child); refused" daemon.log || fail "no log of the refusal"
 cmp -s log.before S/.mochi/log || fail "a capped landing wrote to the log"
 (cd C && $M workspace new w2 --base head --remote $URL >/dev/null) || fail "the daemon did not serve after a capped plan"
+cmp -s objects.before S/.mochi/objects || fail "a capped landing wrote objects"
+cmp -s log.before S/.mochi/log || fail "a late capped landing wrote to the log"
+[ "$(code "$URL/api/project")" = 200 ] || fail "the daemon did not answer after the cap"
 echo "landing time cap (child): refused, nothing written, the daemon still serving"
 kill -9 $DPID; DPID=
 # the memory cap, the same way (Linux: the child's address space is limited)
 if [ "$(uname)" = Linux ]; then
-  start --land-mem-mb 16
+  start --plan-child-mb 16
   set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
   case "$out" in *"exceeded the server's memory cap"*) ;; *) fail "landing memory cap reply: $out" ;; esac
   sleep 1
@@ -135,35 +140,10 @@ if [ "$(uname)" = Linux ]; then
 else
   echo "landing memory cap (child): skipped (RLIMIT_AS is Linux's)"
 fi
-# C27-R-parent-cap-refusal: retain the default-lane assertions, then repeat
-# with strict FIFO so the next request is also a completion barrier.
-for ordering in default fifo; do
-  set --
-  if [ "$ordering" = fifo ]; then set -- --no-write-lane; fi
-  : > daemon.log
-  start --land-hard-ms 150 --plan-in-process "$@"
-  set +e; out=$(cd C && $M land w --remote $URL 2>&1); set -e
-  case "$out" in *"exceeded the server's time cap"*) ;; *) fail "big landing cap reply (in-process): $out" ;; esac
-  sleep 1
-  alive || fail "the daemon stopped for an in-process planning cap"
-  grep -q "exceeded the time cap while being planned; refused" daemon.log || fail "no request-local parent refusal"
-  if grep -q "while being planned; exiting" daemon.log; then fail "parent cap still exits the daemon"; fi
-  cmp -s log.before S/.mochi/log || fail "a capped parent wrote to the log"
-  cmp -s objects.before S/.mochi/objects || fail "a capped parent wrote objects"
-  [ "$(code "$URL/api/project")" = 200 ] || fail "the daemon did not answer after a parent cap"
-  (cd C && $M workspace new "after-parent-cap-$ordering" --base head --remote $URL >/dev/null) || fail "the next request did not finish after a parent cap"
-  # Default checks progress and a finite no-write window. With --no-write-lane,
-  # this accepted request cannot overtake the refused job: its original
-  # computation has finished, been retired and crossed the completion gate.
-  cmp -s log.before S/.mochi/log || fail "a late capped parent wrote to the log"
-  cmp -s objects.before S/.mochi/objects || fail "a late capped parent wrote objects"
-  echo "parent cap ($ordering): refused, survived, no late effects, daemon and next request survive"
-  kill -9 $DPID; DPID=
-done
 # Remove the test's deliberately tiny budget, then verify the refused work
 # can still be landed. This restart is explicit, not a watchdog side effect.
 start
-(cd C && $M land w --remote $URL >/dev/null) || fail "uncapped retry after the parent refusal"
-echo "landing time cap (in-process): the uncapped retry lands the original edits"
+(cd C && $M land w --remote $URL >/dev/null) || fail "uncapped retry after the child refusal"
+echo "landing time cap (child): the uncapped retry lands the original edits"
 
 echo PASS

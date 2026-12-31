@@ -68,7 +68,7 @@ def daemon(binary, store, log, mapped=True):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    args = [str(binary), "serve", "--hot", "--plan-in-process", "--port", str(port),
+    args = [str(binary), "serve", "--plan-in-process", "--port", str(port),
             "--footprint" if mapped else "--no-mapped"]
     start = time.monotonic()
     with log.open("wb") as stream:

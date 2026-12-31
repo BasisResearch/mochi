@@ -1,3 +1,4 @@
+import Mochi.Shell.Retry
 import Mochi.Impl.Agent.ProjectGuard
 
 /-! The shell half of C27-R-cross-project-land: read what the workspace recorded, and
@@ -12,7 +13,7 @@ before that, which is why the URL is the fallback. -/
 def projectFile : String := "project"
 
 /-- `claim` and `release` name a workspace but are not in `ACmd.dir?`, and they write
-(they land a merge-heads note), so they are guarded too. -/
+(they land a note), so they are guarded too. -/
 def wsDirOf : ACmd → Option String
   | .claim _ ws _ => some (wsDir ws)
   | .release _ ws _ => some (wsDir ws)
@@ -21,8 +22,8 @@ def wsDirOf : ACmd → Option String
 def readMark (dir : String) : IO Mochi.Impl.Agent.ProjectGuard.Mark := do
   let rd (n : String) : IO (Option String) := do
     let f : System.FilePath := (dir : System.FilePath) / mochiDir / n
-    if ← f.pathExists then
-      let s := (← IO.FS.readFile f).trimAscii.toString
+    if ← Fs.pathExists f then
+      let s := (← Fs.readFile f).trimAscii.toString
       if !s.isEmpty then return some s
       else return none
     else return none

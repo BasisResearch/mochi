@@ -227,3 +227,869 @@ approve-meaning Mochi.Foot.TreeQueryLand.acts.match_1 9840f3f1b83481a9
 approve-meaning Mochi.Foot.TreeQueryLand.acts 698e3f3c091dc7bf
 approve-meaning Mochi.Foot.LocalLand.inner 1ac22219c4c429c9
 approve-meaning Mochi.Foot.Duo.nativePlan 95b89abb0aa10e22
+
+# The rip-out of the old paths (against change 2279). Kiran 2026-12-31: "i approve yes", to "Do you
+# approve items 1 to 7 in the final list of statement changes, so the rip-out can land at the
+# cutover?". Earlier, 2026-12-30: "I approve all three things yes." for the no-policy rule,
+# proposed_C3 and the freeze; route_multi has its own line above. The groups are the list's.
+# Covered: `proposed_C3` (5)
+# approved again, lines above: proposed_C3
+approve Mochi.Impl.Agent.RefreshModePolicy.plan_keeps
+approve Mochi.Impl.Agent.RefreshModePolicy.plan_some_irrelevant
+approve Mochi.Impl.Agent.RefreshModePolicy.proposed_C3_byte_edit
+approve Mochi.Impl.Agent.RefreshModePolicy.untouched_main
+# Covered: no-policy rule, changed (2)
+approve Mochi.Remote.Publication.justified_publish
+approve Mochi.Remote.Publication.view_sound
+# Changed: commit rule (6)
+approve Mochi.Remote.Publication.Admission.installed_commit
+approve Mochi.Remote.Publication.audit_sound
+approve Mochi.Remote.Publication.decision_recovery
+approve Mochi.Remote.Publication.refines
+approve Mochi.Remote.Publication.shell_refinement
+approve _private.Mochi.Remote.Publication.0.Mochi.Remote.Publication.receipt_sound
+# Changed: notes (4)
+# approved again, lines above: noteWith_store
+approve Mochi.Impl.Agent.claim_store
+approve Mochi.Impl.Agent.queue_store
+approve Mochi.Impl.Agent.release_store
+# Changed: stronger outcome (3)
+approve Mochi.Impl.Agent.refreshActs_store
+approve Mochi.Impl.Agent.refresh_store
+approve Mochi.Impl.Agent.wsNew_store
+# Changed: single cases (3)
+approve Mochi.Foot.EverydayPlan.plan_eq
+approve Mochi.Foot.RefreshRd.route_eq
+approve Mochi.Impl.Agent.refreshActsOn_eq
+# Changed: unused arguments dropped (10)
+approve Mochi.Impl.Agent.exitSet_headView
+approve Mochi.Impl.Agent.exitSet_headWorkspace
+approve Mochi.Impl.Agent.headView_no_append
+approve Mochi.Impl.Agent.headView_outcome
+approve Mochi.Impl.Agent.headView_replyOnly_or_ok
+approve Mochi.Impl.Agent.headView_single
+approve Mochi.Impl.Agent.headWorkspace_outcome
+approve Mochi.Impl.Agent.headWorkspace_replyOnly_or_ok
+approve Mochi.Remote.WsNewB.headWorkspace_one
+approve Mochi.Remote.WsNewB.runAOnF_wsNew
+# Changed: request fields dropped (64)
+approve Mochi.Foot.PreviewRd.oldReply_files
+approve Mochi.Foot.PreviewRd.replyDirect_files
+approve Mochi.Foot.PreviewRd.replyFresh_files
+approve Mochi.Foot.PreviewRd.replyInput_eq
+approve Mochi.Foot.RefreshFlat.route_tryPlan
+approve Mochi.Foot.RefreshRd.daemon_refresh_post
+approve Mochi.Foot.RefreshRd.daemon_refresh_single
+approve Mochi.Foot.RefreshRd.readPlan_eq
+approve Mochi.Foot.RefreshRd.routeAll_sound
+approve Mochi.Foot.RefreshRd.route_single
+approve Mochi.Foot.RefreshRd.singleAny_sound
+approve Mochi.Foot.RefreshRd.single_sound
+approve Mochi.Foot.RefreshRetreat.route_tryPlan
+approve Mochi.Foot.ReplyObstruction.reply0_last
+approve Mochi.Foot.ReplyObstruction.reply1_last
+approve Mochi.Foot.ResolveRd.acts_sound
+approve Mochi.Foot.ResolveRd.daemon_resolve_fresh
+approve Mochi.Foot.TreeQueryLand.native_work
+approve Mochi.Foot.daemon_rest
+approve Mochi.Foot.localActs_agentPlan
+approve Mochi.Foot.localActs_perm
+approve Mochi.Foot.statusB_eq
+approve Mochi.Impl.Agent.ModeBasis.landedModes_metadata
+approve Mochi.Impl.Agent.WorkspaceCheckout.reserved_checkout_counterexample
+approve Mochi.Impl.Agent.buildReadsB_eq
+approve Mochi.Impl.Agent.landCheckedOnB_eq
+approve Mochi.Impl.Agent.landCheckedOnHKB_eq
+approve Mochi.Impl.Agent.landReplyOfO_files
+approve Mochi.Impl.Agent.landReplyOf_files
+approve Mochi.Impl.Agent.landWithOn_files
+approve Mochi.Impl.Agent.refreshActsCheckoutB_eq
+approve Mochi.Impl.Agent.refreshOnCheckoutB_eq
+approve Mochi.Impl.Agent.refreshSidesCheckoutB_eq
+approve Mochi.Impl.Agent.refresh_ignores_workspace_modes
+approve Mochi.Impl.Agent.retryActsB_eq
+approve Mochi.Impl.Agent.retryActsHWB_eq
+approve Mochi.Impl.Agent.retryFieldsWB_eq
+approve Mochi.Impl.Agent.retryLandKPB_eq
+approve Mochi.Impl.Agent.retryResolveKPB_eq
+approve Mochi.Impl.Agent.runLandHKB_eq
+approve Mochi.Impl.Agent.runResolveHKB_eq
+approve Mochi.Impl.Agent.staleViaB_eq
+approve Mochi.Impl.Agent.withFieldsB_eq
+approve Mochi.Remote.InputB.meta_files
+approve Mochi.Remote.ReplanDelta.baseLand_eq
+approve Mochi.Remote.ReplanDelta.baseResolve_eq
+approve Mochi.Remote.ReplanMemo.baseLand_eq
+approve Mochi.Remote.ReplanMemo.baseResolve_eq
+approve Mochi.Remote.ReplanPrepared.baseLandU_eq
+approve Mochi.Remote.ReplanPrepared.baseLand_eq
+approve Mochi.Remote.ReplanPrepared.baseResolve_eq
+approve Mochi.Remote.agentLandB_BH
+approve Mochi.Remote.agentLandB_BRR
+approve Mochi.Remote.agentResolveB_eq
+approve Mochi.Remote.client_performs
+approve Mochi.Remote.fixPlanLandB_eq
+approve Mochi.Remote.fixPlanResolveB_eq
+approve Mochi.Remote.planOn_retry
+approve Mochi.Remote.remote_effect
+approve Mochi.Remote.remote_eq_local
+approve Mochi.Remote.remote_land_twice
+approve Mochi.Remote.toInput_eq
+approve _private.Mochi.Impl.Agent.WorkspaceCheckout.0.Mochi.Impl.Agent.WorkspaceCheckout.reserved_actions
+approve _private.Mochi.Impl.Agent.WorkspaceCheckout.0.Mochi.Impl.Agent.WorkspaceCheckout.reserved_ok
+# Deleted: merging heads (128)
+# approved again, lines above: merge_do merge_report merge_rows routeAll_multi route_multi refreshMergeOn_eq doMergeHeads_eq rdoMH
+approve MergedViewCheck.oracleReader_eq
+approve Mochi.Facts.Join.residual_empty_iff
+approve Mochi.Foot.CheckoutMerge.multi_eq
+approve Mochi.Foot.CheckoutMerge.plan_eq
+approve Mochi.Foot.CheckoutMerge.plan_sound
+approve Mochi.Foot.CheckoutMerge.route_eq
+approve Mochi.Foot.CheckoutMergePacked.chunk_eq
+approve Mochi.Foot.CheckoutMergePacked.current_ws
+approve Mochi.Foot.CheckoutMergePacked.decode_eq
+approve Mochi.Foot.CheckoutMergePacked.encode_eq
+approve Mochi.Foot.CheckoutMergePacked.guarded_ws
+approve Mochi.Foot.CheckoutMergePacked.msg_eq
+approve Mochi.Foot.CheckoutMergePacked.multi_eq
+approve Mochi.Foot.CheckoutMergePacked.pack_eq
+approve Mochi.Foot.CheckoutMergePacked.packet_eq
+approve Mochi.Foot.CheckoutMergePacked.side_eq
+approve Mochi.Foot.CheckoutMergeTab.mergeObject_eq
+approve Mochi.Foot.CheckoutMergeTab.multi_eq
+approve Mochi.Foot.CheckoutMergeTab.route_eq
+approve Mochi.Foot.LandAdmission.admission_eq
+approve Mochi.Foot.LandAdmission.check_eq
+approve Mochi.Foot.MergedCached.ws_eq
+approve Mochi.Foot.MergedCached.ws_sound
+approve Mochi.Foot.MergedReader.Counterexample.a_canon
+approve Mochi.Foot.MergedReader.Counterexample.a_ops
+approve Mochi.Foot.MergedReader.Counterexample.b_canon
+approve Mochi.Foot.MergedReader.Counterexample.b_ops
+approve Mochi.Foot.MergedReader.Counterexample.different
+approve Mochi.Foot.MergedReader.Counterexample.same_ids
+approve Mochi.Foot.MergedReader.Counterexample.wf
+approve Mochi.Foot.MergedReader.after_fresh
+approve Mochi.Foot.MergedReader.applyOwnShared_eq
+approve Mochi.Foot.MergedReader.apply_present
+approve Mochi.Foot.MergedReader.canon_ordered_unique
+approve Mochi.Foot.MergedReader.joinShared_eq
+approve Mochi.Foot.MergedReader.landShared_eq
+approve Mochi.Foot.MergedReader.landedShared_eq
+approve Mochi.Foot.MergedReader.mergeShared_eq
+approve Mochi.Foot.MergedReader.merge_facts
+approve Mochi.Foot.MergedReader.readerShared_eq
+approve Mochi.Foot.MergedReader.reader_eq_shared
+approve Mochi.Foot.MergedReader.reader_sim
+approve Mochi.Foot.MergedWire.bytes_agrees
+approve Mochi.Foot.MergedWire.bytes_render
+approve Mochi.Foot.MergedWire.fileItems_agrees
+approve Mochi.Foot.MergedWire.fileTexts_agrees
+approve Mochi.Foot.MergedWire.items_agrees
+approve Mochi.Foot.MergedWire.reply_eq
+approve Mochi.Foot.MergedWire.snap_main
+approve Mochi.Foot.MergedWire.ws_sound
+approve Mochi.Foot.PreviewRd.frontier_mem
+approve Mochi.Foot.PreviewRd.mergeBlocked_false
+approve Mochi.Foot.PreviewRd.mergeChange_writes
+approve Mochi.Foot.PreviewRd.merge_exists
+approve Mochi.Foot.PreviewRd.merge_ready
+approve Mochi.Foot.PreviewRd.report_some_hot
+approve Mochi.Foot.PreviewRd.stale_no_reads
+approve Mochi.Foot.RefreshRd.daemon_refresh_multi_clean
+approve Mochi.Foot.RefreshRd.multiAny_sound
+approve Mochi.Foot.RefreshRd.multi_sound
+approve Mochi.Foot.ReplyRd.mergeOn_eq
+approve Mochi.Foot.ReplyRd.mergeOn_ids
+approve Mochi.Foot.ReplyRd.oneHead_ids
+approve Mochi.Foot.ReplyRd.shown_eq
+approve Mochi.Foot.ReplyRd.writes_of_ids
+approve Mochi.Foot.RequiredMerge.admitted_eq_old
+approve Mochi.Foot.RequiredMerge.admitted_refusal
+approve Mochi.Foot.RequiredMerge.cached_frontier
+approve Mochi.Foot.RequiredMerge.guard_checked
+approve Mochi.Foot.RequiredMerge.guard_eq_old
+approve Mochi.Foot.RequiredMerge.guard_not_required
+approve Mochi.Foot.RequiredMerge.guard_unchecked
+approve Mochi.Foot.RequiredMerge.marker_map
+approve Mochi.Foot.RequiredMerge.pinnedAt_known
+approve Mochi.Foot.RequiredMerge.pinnedAt_map
+approve Mochi.Foot.RequiredMerge.pinned_eq
+approve Mochi.Foot.RequiredMerge.queryRefusal_eq
+approve Mochi.Foot.RequiredMerge.readRefusal_eq
+approve Mochi.Foot.RequiredMerge.requestGuard_eq_old
+approve Mochi.Foot.RequiredMerge.requiredAt_eq
+approve Mochi.Foot.RequiredMerge.required_eq
+approve Mochi.Foot.readMergedCheckout_eq
+approve Mochi.Impl.Agent.exitOf_append_checkoutActs
+approve Mochi.Impl.Agent.exitSet_mergeThen
+approve Mochi.Impl.Agent.headViewOnK_eq
+approve Mochi.Impl.Agent.headViewOn_eq
+approve Mochi.Impl.Agent.headWorkspaceOnK_eq
+approve Mochi.Impl.Agent.headWorkspaceOn_eq
+approve Mochi.Impl.Agent.headWorkspaceT_eq
+approve Mochi.Impl.Agent.headWorkspace_view
+approve Mochi.Impl.Agent.linear_head_merge
+approve Mochi.Impl.Agent.mergeThen_prints
+approve Mochi.Impl.Agent.performAll_mergeThen
+approve Mochi.Impl.Agent.ref_mergeHeads
+approve Mochi.Impl.Agent.refreshActsOnRK_eq
+approve Mochi.Impl.Agent.refreshMergeOnHK_eq
+approve Mochi.Impl.Agent.refreshMergeOnH_eq
+approve Mochi.Impl.Agent.refreshMergeOnRK_eq
+approve Mochi.Impl.Agent.refreshMergeOnRK_eq_lazy
+approve Mochi.Impl.Agent.run_mergeHeads_on
+approve Mochi.Impl.Agent.tabOK_mergeHeads
+approve Mochi.Impl.Agent.tabOK_of_run
+approve Mochi.Impl.Agent.wsNew_heads_actions
+approve Mochi.Impl.Agent.wsNew_heads_writes
+approve Mochi.Impl.BuiltMain.doMergeHeads_run
+approve Mochi.Impl.BuiltMain.good_mergeHeads
+approve Mochi.Impl.Cli.load_mergeHeads
+approve Mochi.Impl.Fast.doMH_ok
+approve Mochi.Impl.Fast.doMergeHeads_shape
+approve Mochi.Impl.Fast.fdoMH
+approve Mochi.Impl.Fast.fdoMH_col
+approve Mochi.Impl.Fast.fgood_mergeHeads
+approve Mochi.Impl.Fast.merge_core
+approve Mochi.Impl.Fast.mhStep
+approve Mochi.Impl.Fast.mh_ok
+approve Mochi.Impl.Fast.rdoMH_col
+approve Mochi.Remote.CheckedMerge.guard_eq_old
+approve Mochi.Remote.CheckedMerge.guard_matching
+approve Mochi.Remote.CheckedMerge.guard_moved
+approve Mochi.Remote.CheckedMerge.guard_unchecked
+# Deleted: narrower text check (23)
+approve Mochi.Remote.TextGate.basisGet_eq
+approve Mochi.Remote.TextGate.eq_of_bne_false
+approve Mochi.Remote.TextGate.findSome?_of_sublist
+approve Mochi.Remote.TextGate.findingCmdB_eq
+approve Mochi.Remote.TextGate.findingCmd_all
+approve Mochi.Remote.TextGate.findingForB_eq
+approve Mochi.Remote.TextGate.findingFor_all
+approve Mochi.Remote.TextGate.findingFor_noBasis
+approve Mochi.Remote.TextGate.findingFor_sound
+approve Mochi.Remote.TextGate.findingFor_written_complete
+approve Mochi.Remote.TextGate.parseSetting_empty
+approve Mochi.Remote.TextGate.refusalForB_eq
+approve Mochi.Remote.TextGate.refusalForB_no_effect
+approve Mochi.Remote.TextGate.refusalFor_no_effect
+approve Mochi.Remote.TextGate.refusalSetB_eq
+approve Mochi.Remote.TextGate.refusalSetB_no_effect
+approve Mochi.Remote.TextGate.refusalSet_default
+approve Mochi.Remote.TextGate.refusalSet_no_effect
+approve Mochi.Remote.TextGate.scopedFiles_all
+approve Mochi.Remote.TextGate.scopedFiles_noBasis
+approve Mochi.Remote.TextGate.scopedFiles_sublist
+approve Mochi.Remote.TextGate.writtenOnlyB_eq
+approve Mochi.Remote.TextGate.writtenOnly_sublist
+# Deleted: commit rule (5)
+approve Mochi.Remote.Publication.Admission.unmigrated
+approve Mochi.Remote.Publication.localPlan_batch
+approve Mochi.Remote.Publication.pinned_eq
+approve Mochi.Remote.Publication.refreshBase_iff
+approve _private.Mochi.Remote.Publication.0.Mochi.Remote.Publication.parents_mem
+# Item 7: 1,381 theorems keep their statements and use one of these definitions. Each fingerprint
+# approves this move only; `deleted` approves the deletion only.
+approve-meaning Mochi.Disk.replaceTable 77df5c37dfd0deeb
+approve-meaning Mochi.Foot.CheckoutMerge.multi deleted
+approve-meaning Mochi.Foot.CheckoutMerge.plan deleted
+approve-meaning Mochi.Foot.CheckoutMerge.plan._sparseCasesOn_3 deleted
+approve-meaning Mochi.Foot.CheckoutMerge.plan._sparseCasesOn_4 deleted
+approve-meaning Mochi.Foot.CheckoutMerge.plan.match_1 deleted
+approve-meaning Mochi.Foot.CheckoutMerge.plan.match_3 deleted
+approve-meaning Mochi.Foot.CheckoutMerge.route deleted
+approve-meaning Mochi.Foot.CheckoutMerge.route._sparseCasesOn_1 deleted
+approve-meaning Mochi.Foot.CheckoutMerge.route._sparseCasesOn_2 deleted
+approve-meaning Mochi.Foot.CheckoutMerge.route.match_1 deleted
+approve-meaning Mochi.Foot.CheckoutMergeTab.mergeObject deleted
+approve-meaning Mochi.Foot.CheckoutMergeTab.multi deleted
+approve-meaning Mochi.Foot.CheckoutMergeTab.route deleted
+approve-meaning Mochi.Foot.CheckoutMergeTab.route._sparseCasesOn_1 deleted
+approve-meaning Mochi.Foot.CheckoutMergeTab.route._sparseCasesOn_2 deleted
+approve-meaning Mochi.Foot.CheckoutMergeTab.route.match_1 deleted
+approve-meaning Mochi.Foot.Duo.tryLand 5c9fd88f508d58cb
+approve-meaning Mochi.Foot.EverydayIndexed.tryResolve f853fc5ec6ef14b9
+approve-meaning Mochi.Foot.EverydayPlan.plan f0767e77e61856eb
+approve-meaning Mochi.Foot.EverydayPlan.plan._sparseCasesOn_2 6dc1048f3209b778
+approve-meaning Mochi.Foot.EverydayPlan.plan._sparseCasesOn_3 deleted
+approve-meaning Mochi.Foot.EverydayPlan.plan.match_1 b9991328b965dc63
+approve-meaning Mochi.Foot.EverydayPlan.tryResolve d7ca5f127ddcb438
+approve-meaning Mochi.Foot.LandAdmission.paths 6aeeb3895c8c6d49
+approve-meaning Mochi.Foot.LandAdmission.paths.match_1 deleted
+approve-meaning Mochi.Foot.LocalQueryRefresh.flatPlan 360099bb7f168e0b
+approve-meaning Mochi.Foot.LocalQueryRefresh.singlePlan a81b5f7b9dd1f0ee
+approve-meaning Mochi.Foot.LocalQueryResolve.resolve b51362b778cb9b04
+approve-meaning Mochi.Foot.LocalRRSelected.tryResolve 81cdec213be37849
+approve-meaning Mochi.Foot.LocalRefreshViews.readResult fe1655698164a5a6
+approve-meaning Mochi.Foot.LocalRefreshViews.readResultMemo d7f91e37e1135cd5
+approve-meaning Mochi.Foot.LocalResolveKeys.tryResolve a422f113dfba6ac2
+approve-meaning Mochi.Foot.LocalResolveReply.replyIndexed 2712e1983bd8b9fe
+approve-meaning Mochi.Foot.LocalResolveReply.replyIndexed._sparseCasesOn_1 deleted
+approve-meaning Mochi.Foot.LocalResolveReply.replyIndexed._sparseCasesOn_2 deleted
+approve-meaning Mochi.Foot.LocalResolveReply.replyIndexed.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Foot.LocalResolveReply.replyIndexed.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Foot.LocalResolveReply.replyIndexed.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Foot.LocalResolveReply.replyIndexed.match_15 deleted
+approve-meaning Mochi.Foot.LocalResolveReply.replyIndexed.match_17 deleted
+approve-meaning Mochi.Foot.LocalResolveReply.replyIndexed.match_19 deleted
+approve-meaning Mochi.Foot.LocalResolveReply.replyIndexed.match_5 25a481a718580dd5
+approve-meaning Mochi.Foot.LocalResolveReply.replyIndexed.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Foot.LocalResolveReply.replyIndexed.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Foot.MappedLand.packedPlanWith 472257e720ab7958
+approve-meaning Mochi.Foot.MappedWritePlan.tryLand e0d50f4e44098098
+approve-meaning Mochi.Foot.MergedReader.hash deleted
+approve-meaning Mochi.Foot.MergedReader.obj deleted
+approve-meaning Mochi.Foot.MergedReader.reader deleted
+approve-meaning Mochi.Foot.NativeLand.tryLand f3a756767cce819
+approve-meaning Mochi.Foot.NativeLand.tryLandKeys 8418cdd2fd427507
+approve-meaning Mochi.Foot.NativeLand.tryLandTabKeys 16419673159fbb93
+approve-meaning Mochi.Foot.NativeThin.replyIndexed 95ffc0060170d241
+approve-meaning Mochi.Foot.NativeThin.replyIndexed._sparseCasesOn_1 deleted
+approve-meaning Mochi.Foot.NativeThin.replyIndexed._sparseCasesOn_2 deleted
+approve-meaning Mochi.Foot.NativeThin.replyIndexed.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Foot.NativeThin.replyIndexed.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Foot.NativeThin.replyIndexed.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Foot.NativeThin.replyIndexed.match_15 deleted
+approve-meaning Mochi.Foot.NativeThin.replyIndexed.match_17 deleted
+approve-meaning Mochi.Foot.NativeThin.replyIndexed.match_19 deleted
+approve-meaning Mochi.Foot.NativeThin.replyIndexed.match_5 25a481a718580dd5
+approve-meaning Mochi.Foot.NativeThin.replyIndexed.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Foot.NativeThin.replyIndexed.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Foot.NativeThin.tryLand 818d90f17641c07e
+approve-meaning Mochi.Foot.PatchFlatLand.tryLand 36cb114104c3d65f
+approve-meaning Mochi.Foot.PreviewRd.mergeBlocked deleted
+approve-meaning Mochi.Foot.PreviewRd.mergeObj deleted
+approve-meaning Mochi.Foot.PreviewRd.replyInput 5eb6d2a781c26130
+approve-meaning Mochi.Foot.QueueBytes.plan a5ca19459e24da3
+approve-meaning Mochi.Foot.RefreshByteViews.readResult a0236c6f5624609b
+approve-meaning Mochi.Foot.RefreshByteViews.routeAll e08fdd915b0e490d
+approve-meaning Mochi.Foot.RefreshByteViews.tryPlan b1f5b499b21fdbdb
+approve-meaning Mochi.Foot.RefreshFlat.tryPlanTab 4a834199007416e6
+approve-meaning Mochi.Foot.RefreshFrontier.route 421f0a35b3223818
+approve-meaning Mochi.Foot.RefreshFrontier.tryPlan 4629cbf95efd64da
+approve-meaning Mochi.Foot.RefreshRd.readResult 662e962a91ae7b68
+approve-meaning Mochi.Foot.RefreshRd.readResultM a028c39a4794bb37
+approve-meaning Mochi.Foot.RefreshRd.routeAll 134a1fb8c42f44cb
+approve-meaning Mochi.Foot.RefreshRd.stateResult a31865f3bb762666
+approve-meaning Mochi.Foot.RefreshRd.stateResultM 37b0f5d068ed6574
+approve-meaning Mochi.Foot.RefreshRd.tryPlan 3088c87fd0ef5db4
+approve-meaning Mochi.Foot.RefreshRd.tryRefresh caea3a90dc3a7bd0
+approve-meaning Mochi.Foot.RefreshRetreat.tryPlanTab 9a3f051749064f93
+approve-meaning Mochi.Foot.ReplyRd.mergeOn deleted
+approve-meaning Mochi.Foot.ReplyRd.oneHead deleted
+approve-meaning Mochi.Foot.ReplyRd.oneHead.match_1 deleted
+approve-meaning Mochi.Foot.ReplyRd.shown deleted
+approve-meaning Mochi.Foot.ReplyRd.shown.match_1 deleted
+approve-meaning Mochi.Foot.ReplyTabPlan.replyIndexedWith 87e196de88abe863
+approve-meaning Mochi.Foot.ReplyTabPlan.replyIndexedWith._sparseCasesOn_1 deleted
+approve-meaning Mochi.Foot.ReplyTabPlan.replyIndexedWith._sparseCasesOn_2 deleted
+approve-meaning Mochi.Foot.ReplyTabPlan.replyIndexedWith.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Foot.ReplyTabPlan.replyIndexedWith.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Foot.ReplyTabPlan.replyIndexedWith.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Foot.ReplyTabPlan.replyIndexedWith.match_15 deleted
+approve-meaning Mochi.Foot.ReplyTabPlan.replyIndexedWith.match_17 deleted
+approve-meaning Mochi.Foot.ReplyTabPlan.replyIndexedWith.match_19 deleted
+approve-meaning Mochi.Foot.ReplyTabPlan.replyIndexedWith.match_5 25a481a718580dd5
+approve-meaning Mochi.Foot.ReplyTabPlan.replyIndexedWith.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Foot.ReplyTabPlan.replyIndexedWith.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Foot.ReplyTabPlan.tryLand 3589c58ddcbb892f
+approve-meaning Mochi.Foot.RequiredMerge.boolField deleted
+approve-meaning Mochi.Foot.RequiredMerge.boolField._sparseCasesOn_1 deleted
+approve-meaning Mochi.Foot.RequiredMerge.boolField._sparseCasesOn_2 deleted
+approve-meaning Mochi.Foot.RequiredMerge.boolField.match_1 deleted
+approve-meaning Mochi.Foot.RequiredMerge.checkedAt deleted
+approve-meaning Mochi.Foot.RequiredMerge.checkedAt.match_1 deleted
+approve-meaning Mochi.Foot.RequiredMerge.checkedAt.match_3 deleted
+approve-meaning Mochi.Foot.RequiredMerge.clean deleted
+approve-meaning Mochi.Foot.RequiredMerge.emptyField deleted
+approve-meaning Mochi.Foot.RequiredMerge.emptyField._sparseCasesOn_1 deleted
+approve-meaning Mochi.Foot.RequiredMerge.emptyField._sparseCasesOn_2 deleted
+approve-meaning Mochi.Foot.RequiredMerge.emptyField.match_1 deleted
+approve-meaning Mochi.Foot.RequiredMerge.field deleted
+approve-meaning Mochi.Foot.RequiredMerge.legacyHead._sparseCasesOn_2 deleted
+approve-meaning Mochi.Foot.RequiredMerge.marker deleted
+approve-meaning Mochi.Foot.RequiredMerge.marker.match_1 deleted
+approve-meaning Mochi.Foot.RequiredMerge.nums deleted
+approve-meaning Mochi.Foot.RequiredMerge.nums._sparseCasesOn_1 deleted
+approve-meaning Mochi.Foot.RequiredMerge.nums.match_1 deleted
+approve-meaning Mochi.Foot.RequiredMerge.nums.match_4 deleted
+approve-meaning Mochi.Foot.RequiredMerge.pinnedAt deleted
+approve-meaning Mochi.Foot.RequiredMerge.pinnedState deleted
+approve-meaning Mochi.Foot.RequiredMerge.receiptHeads deleted
+approve-meaning Mochi.Foot.RequiredMerge.receiptHeads.match_1 deleted
+approve-meaning Mochi.Foot.RequiredMerge.receiptHeads.match_3 deleted
+approve-meaning Mochi.Foot.ResolveEveryday.tryResolve 115186ea43828713
+approve-meaning Mochi.Foot.ResolveItems.tryQuick 9d2aa64c7cd30fd
+approve-meaning Mochi.Foot.ResolveRd.tryResolve cc36c9b6f87ad4cd
+approve-meaning Mochi.Foot.ResolveReply.reply 851a86648674adc3
+approve-meaning Mochi.Foot.ResolveReply.reply._sparseCasesOn_1 deleted
+approve-meaning Mochi.Foot.ResolveReply.reply._sparseCasesOn_2 deleted
+approve-meaning Mochi.Foot.ResolveReply.reply.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Foot.ResolveReply.reply.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Foot.ResolveReply.reply.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Foot.ResolveReply.reply.match_15 deleted
+approve-meaning Mochi.Foot.ResolveReply.reply.match_17 deleted
+approve-meaning Mochi.Foot.ResolveReply.reply.match_19 deleted
+approve-meaning Mochi.Foot.ResolveReply.reply.match_5 25a481a718580dd5
+approve-meaning Mochi.Foot.ResolveReply.reply.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Foot.ResolveReply.reply.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Foot.TreeQueryLand.nativePlan ffcbe97ec5dcf0f6
+approve-meaning Mochi.Foot.UFlatRetry.tryLand 84de49132f7add51
+approve-meaning Mochi.Foot.UntouchedRd.tryLand 7ad42c74f77f7823
+approve-meaning Mochi.Foot.agentLandF 3eb7ea69b73cad9
+approve-meaning Mochi.Foot.agentLandFU fc274add958bea22
+approve-meaning Mochi.Foot.planLandXKF cf95a44f8fa84dc
+approve-meaning Mochi.Foot.planLandXKFU 4a3217e036c426a7
+approve-meaning Mochi.Foot.planReadF e90db7824386f43d
+approve-meaning Mochi.Foot.planWsF ef881ed282e637a7
+approve-meaning Mochi.Foot.readMergedCheckout deleted
+approve-meaning Mochi.Foot.replyF d851033af7b5842f
+approve-meaning Mochi.Foot.replyF._sparseCasesOn_1 deleted
+approve-meaning Mochi.Foot.replyF._sparseCasesOn_2 deleted
+approve-meaning Mochi.Foot.replyF.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Foot.replyF.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Foot.replyF.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Foot.replyF.match_15 deleted
+approve-meaning Mochi.Foot.replyF.match_17 deleted
+approve-meaning Mochi.Foot.replyF.match_19 deleted
+approve-meaning Mochi.Foot.replyF.match_5 25a481a718580dd5
+approve-meaning Mochi.Foot.replyF.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Foot.replyF.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Foot.replyKeys 9aab5563b26a4ae6
+approve-meaning Mochi.Foot.replyKeys._sparseCasesOn_1 deleted
+approve-meaning Mochi.Foot.replyKeys._sparseCasesOn_2 deleted
+approve-meaning Mochi.Foot.replyKeys.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Foot.replyKeys.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Foot.replyKeys.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Foot.replyKeys.match_15 deleted
+approve-meaning Mochi.Foot.replyKeys.match_17 deleted
+approve-meaning Mochi.Foot.replyKeys.match_19 deleted
+approve-meaning Mochi.Foot.replyKeys.match_5 25a481a718580dd5
+approve-meaning Mochi.Foot.replyKeys.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Foot.replyKeys.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Git.importMem._sparseCasesOn_5 645f96ee92fc2149
+approve-meaning Mochi.Git.importMemL._sparseCasesOn_5 645f96ee92fc2149
+approve-meaning Mochi.Impl.Agent.DeclWitnessLazy.replyWith 3b5414c4f2c19d73
+approve-meaning Mochi.Impl.Agent.DeclWitnessLazy.replyWith._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.DeclWitnessLazy.replyWith._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.DeclWitnessLazy.replyWith.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Impl.Agent.DeclWitnessLazy.replyWith.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Impl.Agent.DeclWitnessLazy.replyWith.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Impl.Agent.DeclWitnessLazy.replyWith.match_15 deleted
+approve-meaning Mochi.Impl.Agent.DeclWitnessLazy.replyWith.match_17 deleted
+approve-meaning Mochi.Impl.Agent.DeclWitnessLazy.replyWith.match_19 deleted
+approve-meaning Mochi.Impl.Agent.DeclWitnessLazy.replyWith.match_5 25a481a718580dd5
+approve-meaning Mochi.Impl.Agent.DeclWitnessLazy.replyWith.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Impl.Agent.DeclWitnessLazy.replyWith.match_9 6e91562f90f044d4
+approve-meaning Mochi.Impl.Agent.Input.facts deleted
+approve-meaning Mochi.Impl.Agent.Input.imports c3c4ccb736242024
+approve-meaning Mochi.Impl.Agent.Input.mark 1d221d5a5118ba76
+approve-meaning Mochi.Impl.Agent.Input.mk 636b5aeeb9330a29
+approve-meaning Mochi.Impl.Agent.Input.modes 6150494327bd3624
+approve-meaning Mochi.Impl.Agent.Input.now 31091d7f5606ec79
+approve-meaning Mochi.Impl.Agent.Input.pinned deleted
+approve-meaning Mochi.Impl.Agent.Input.wsFacts deleted
+approve-meaning Mochi.Impl.Agent.RefreshModePolicy.finish a0407df91699087e
+approve-meaning Mochi.Impl.Agent.RefreshModePolicy.finishFast 6be92da81a1f060
+approve-meaning Mochi.Impl.Agent.RefreshModePolicy.plan 76cf9e6ec4ae0f71
+approve-meaning Mochi.Impl.Agent.ReplanReply.reply 68190a05f859fcaa
+approve-meaning Mochi.Impl.Agent.ReplanReply.replyWith 1354e1ef789b55ef
+approve-meaning Mochi.Impl.Agent.ReplanReply.replyWith._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.ReplanReply.replyWith._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.ReplanReply.replyWith.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Impl.Agent.ReplanReply.replyWith.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Impl.Agent.ReplanReply.replyWith.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Impl.Agent.ReplanReply.replyWith.match_15 deleted
+approve-meaning Mochi.Impl.Agent.ReplanReply.replyWith.match_17 deleted
+approve-meaning Mochi.Impl.Agent.ReplanReply.replyWith.match_19 deleted
+approve-meaning Mochi.Impl.Agent.ReplanReply.replyWith.match_5 25a481a718580dd5
+approve-meaning Mochi.Impl.Agent.ReplanReply.replyWith.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Impl.Agent.ReplanReply.replyWith.match_9 611db9c120601191
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.reply 6ed085fa153d12fe
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.replyWith 2b2264684b229d41
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.replyWith._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.replyWith._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.replyWith.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.replyWith.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.replyWith.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.replyWith.match_15 deleted
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.replyWith.match_17 deleted
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.replyWith.match_19 deleted
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.replyWith.match_5 25a481a718580dd5
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.replyWith.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Impl.Agent.ReplanReplyFast.replyWith.match_9 6e91562f90f044d4
+approve-meaning Mochi.Impl.Agent.ReplyShapeWith.ready 443a255e000dafc1
+approve-meaning Mochi.Impl.Agent.ReplyShapeWith.ready._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.ReplyShapeWith.ready._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.ReplyShapeWith.ready.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Impl.Agent.ReplyShapeWith.ready.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Impl.Agent.ReplyShapeWith.ready.match_13 deleted
+approve-meaning Mochi.Impl.Agent.ReplyShapeWith.ready.match_15 deleted
+approve-meaning Mochi.Impl.Agent.ReplyShapeWith.ready.match_17 deleted
+approve-meaning Mochi.Impl.Agent.ReplyShapeWith.ready.match_5 25a481a718580dd5
+approve-meaning Mochi.Impl.Agent.ReplyShapeWith.ready.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Impl.Agent.ReplyShapeWith.ready.match_9 6e91562f90f044d4
+approve-meaning Mochi.Impl.Agent.ReplyStoreScan.ready 45a355e6eba84c04
+approve-meaning Mochi.Impl.Agent.ReplyStoreScan.ready._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.ReplyStoreScan.ready._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.ReplyStoreScan.ready.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Impl.Agent.ReplyStoreScan.ready.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Impl.Agent.ReplyStoreScan.ready.match_13 deleted
+approve-meaning Mochi.Impl.Agent.ReplyStoreScan.ready.match_15 deleted
+approve-meaning Mochi.Impl.Agent.ReplyStoreScan.ready.match_17 deleted
+approve-meaning Mochi.Impl.Agent.ReplyStoreScan.ready.match_5 25a481a718580dd5
+approve-meaning Mochi.Impl.Agent.ReplyStoreScan.ready.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Impl.Agent.ReplyStoreScan.ready.match_9 6e91562f90f044d4
+approve-meaning Mochi.Impl.Agent.ResolveOwn.reply c5eb27a37d2da867
+approve-meaning Mochi.Impl.Agent.ResolveOwn.reply._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.ResolveOwn.reply._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.ResolveOwn.reply.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Impl.Agent.ResolveOwn.reply.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Impl.Agent.ResolveOwn.reply.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Impl.Agent.ResolveOwn.reply.match_15 deleted
+approve-meaning Mochi.Impl.Agent.ResolveOwn.reply.match_17 deleted
+approve-meaning Mochi.Impl.Agent.ResolveOwn.reply.match_19 deleted
+approve-meaning Mochi.Impl.Agent.ResolveOwn.reply.match_5 25a481a718580dd5
+approve-meaning Mochi.Impl.Agent.ResolveOwn.reply.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Impl.Agent.ResolveOwn.reply.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Impl.Agent.editedModes.match_1 51bb808e12185c7c
+approve-meaning Mochi.Impl.Agent.headView f7840f664e3c024d
+approve-meaning Mochi.Impl.Agent.headViewOn deleted
+approve-meaning Mochi.Impl.Agent.headViewOnK deleted
+approve-meaning Mochi.Impl.Agent.headWorkspace 7bc0aaf8d5f6dcf1
+approve-meaning Mochi.Impl.Agent.headWorkspaceOn deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceOn._sparseCasesOn_5 deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceOn._sparseCasesOn_6 deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceOn.match_1 deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceOn.match_3 deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceOn.match_5 deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceOnK deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceOnK._sparseCasesOn_3 deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceOnK._sparseCasesOn_4 deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceOnK.match_1 deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceOnK.match_3 deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceT deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceT._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceT._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.headWorkspaceT.match_1 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOf 364c4b9b531d1b27
+approve-meaning Mochi.Impl.Agent.landReplyOf._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOf.match_1 32878b6854b28ef7
+approve-meaning Mochi.Impl.Agent.landReplyOf.match_10 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOf.match_12 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOf.match_14 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOf.match_16 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOf.match_4 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOf.match_6 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOf.match_8 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfH aaf1504bc0086cb0
+approve-meaning Mochi.Impl.Agent.landReplyOfH._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfH._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfH.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Impl.Agent.landReplyOfH.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Impl.Agent.landReplyOfH.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Impl.Agent.landReplyOfH.match_15 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfH.match_17 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfH.match_19 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfH.match_5 25a481a718580dd5
+approve-meaning Mochi.Impl.Agent.landReplyOfH.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Impl.Agent.landReplyOfH.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Impl.Agent.landReplyOfO e7883ec7621079d1
+approve-meaning Mochi.Impl.Agent.landReplyOfO._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfO._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfO.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Impl.Agent.landReplyOfO.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Impl.Agent.landReplyOfO.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Impl.Agent.landReplyOfO.match_15 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfO.match_17 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfO.match_19 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfO.match_5 25a481a718580dd5
+approve-meaning Mochi.Impl.Agent.landReplyOfO.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Impl.Agent.landReplyOfO.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Impl.Agent.landReplyOfOE 92d4d55c52934a82
+approve-meaning Mochi.Impl.Agent.landReplyOfOE._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOE._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOE.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Impl.Agent.landReplyOfOE.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Impl.Agent.landReplyOfOE.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Impl.Agent.landReplyOfOE.match_15 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOE.match_17 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOE.match_19 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOE.match_5 25a481a718580dd5
+approve-meaning Mochi.Impl.Agent.landReplyOfOE.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Impl.Agent.landReplyOfOE.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Impl.Agent.landReplyOfOV de1746ba5824f0e9
+approve-meaning Mochi.Impl.Agent.landReplyOfOV._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOV._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOV.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Impl.Agent.landReplyOfOV.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Impl.Agent.landReplyOfOV.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Impl.Agent.landReplyOfOV.match_15 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOV.match_17 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOV.match_19 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOV.match_5 25a481a718580dd5
+approve-meaning Mochi.Impl.Agent.landReplyOfOV.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Impl.Agent.landReplyOfOV.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Impl.Agent.landReplyOfOVI af21568ef4a4aa55
+approve-meaning Mochi.Impl.Agent.landReplyOfOVI._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOVI._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOVI.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Impl.Agent.landReplyOfOVI.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Impl.Agent.landReplyOfOVI.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Impl.Agent.landReplyOfOVI.match_15 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOVI.match_17 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOVI.match_19 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfOVI.match_5 25a481a718580dd5
+approve-meaning Mochi.Impl.Agent.landReplyOfOVI.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Impl.Agent.landReplyOfOVI.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Impl.Agent.landReplyOfT 1cca6282f07e58dd
+approve-meaning Mochi.Impl.Agent.landReplyOfT._sparseCasesOn_1 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfT._sparseCasesOn_2 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfT.match_1 3a4df8a0a490881e
+approve-meaning Mochi.Impl.Agent.landReplyOfT.match_11 b6d331f24b15ed86
+approve-meaning Mochi.Impl.Agent.landReplyOfT.match_13 bcedbbdc09645a02
+approve-meaning Mochi.Impl.Agent.landReplyOfT.match_15 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfT.match_17 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfT.match_19 deleted
+approve-meaning Mochi.Impl.Agent.landReplyOfT.match_5 25a481a718580dd5
+approve-meaning Mochi.Impl.Agent.landReplyOfT.match_7 b47f3d11f5356e4c
+approve-meaning Mochi.Impl.Agent.landReplyOfT.match_9 c5259f7c1d6223a0
+approve-meaning Mochi.Impl.Agent.mergeBatch deleted
+approve-meaning Mochi.Impl.Agent.mergeHeadsOn deleted
+approve-meaning Mochi.Impl.Agent.mergeHeadsOn.match_1 deleted
+approve-meaning Mochi.Impl.Agent.mergeThen deleted
+approve-meaning Mochi.Impl.Agent.mergedState deleted
+approve-meaning Mochi.Impl.Agent.noteWith cb45c1540f530537
+approve-meaning Mochi.Impl.Agent.refreshActs de085a87fe9b1c9f
+approve-meaning Mochi.Impl.Agent.refreshActsCheckoutB aae75018e99327f1
+approve-meaning Mochi.Impl.Agent.refreshActsOn 5f962fd695db9ab1
+approve-meaning Mochi.Impl.Agent.refreshActsOn.match_1 11371ed1fb2dac7a
+approve-meaning Mochi.Impl.Agent.refreshActsOnH 25c6679d39f3bb0e
+approve-meaning Mochi.Impl.Agent.refreshActsOnHK 9720f8eb40aa6522
+approve-meaning Mochi.Impl.Agent.refreshActsOnI 6f34223effc0a69e
+approve-meaning Mochi.Impl.Agent.refreshActsOnIK 564bf0b08411b298
+approve-meaning Mochi.Impl.Agent.refreshActsOnRK 38853ec1ac4c5e3d
+approve-meaning Mochi.Impl.Agent.refreshActsOnRKOpen b5ab6ee3a34c103a
+approve-meaning Mochi.Impl.Agent.refreshActsOnT f2ef55e60d977c33
+approve-meaning Mochi.Impl.Agent.refreshMergeOn deleted
+approve-meaning Mochi.Impl.Agent.refreshMergeOnH deleted
+approve-meaning Mochi.Impl.Agent.refreshMergeOnH.match_1 deleted
+approve-meaning Mochi.Impl.Agent.refreshMergeOnH.match_3 deleted
+approve-meaning Mochi.Impl.Agent.refreshMergeOnHK deleted
+approve-meaning Mochi.Impl.Agent.refreshMergeOnHK.match_1 deleted
+approve-meaning Mochi.Impl.Agent.refreshMergeOnHK.match_3 deleted
+approve-meaning Mochi.Impl.Agent.refreshMergeOnRK deleted
+approve-meaning Mochi.Impl.Agent.refreshMergeOnRK.match_1 deleted
+approve-meaning Mochi.Impl.Agent.refreshMergeOnRK.match_3 deleted
+approve-meaning Mochi.Impl.Agent.refreshOn e61984a9e8d7a0bd
+approve-meaning Mochi.Impl.Agent.refreshOnCheckoutB 674128393b396655
+approve-meaning Mochi.Impl.Agent.refreshOnF 8a53c5cfe017cef5
+approve-meaning Mochi.Impl.Agent.refreshOnFH 2c63317ebe1b263b
+approve-meaning Mochi.Impl.Agent.refreshOnFHK af4017ef9103a3eb
+approve-meaning Mochi.Impl.Agent.refreshOnFHKM 93ae8e284a677484
+approve-meaning Mochi.Impl.Agent.refreshOnFHKReads 955b348e3826dd78
+approve-meaning Mochi.Impl.Agent.refreshOnFHKShared 31c1a7e0be6bd0d3
+approve-meaning Mochi.Impl.Agent.refreshOnFHKV 4ffeba659df09071
+approve-meaning Mochi.Impl.Agent.refreshOnFHM 86afcde4f4966b14
+approve-meaning Mochi.Impl.Agent.refreshOnFI 4f3feda7d95dd831
+approve-meaning Mochi.Impl.Agent.refreshOnFIK e30320ac33d0c592
+approve-meaning Mochi.Impl.Agent.refreshOnFIKArrays 5441bf0def21792
+approve-meaning Mochi.Impl.Agent.refreshOnFIKM 734c7788876d743c
+approve-meaning Mochi.Impl.Agent.refreshOnFIKReads 331b9101cf7dfb14
+approve-meaning Mochi.Impl.Agent.refreshOnFIKRows 40c552b00267219c
+approve-meaning Mochi.Impl.Agent.refreshOnFIKShared d600fbdb386da251
+approve-meaning Mochi.Impl.Agent.refreshOnFIKV 1af97914a4f36df
+approve-meaning Mochi.Impl.Agent.refreshOnFIM b5fc6a977b814fe1
+approve-meaning Mochi.Impl.Agent.refreshOnFM 241d0c92b24e94b6
+approve-meaning Mochi.Impl.Agent.refreshOnFT 765baffccf0c92a4
+approve-meaning Mochi.Impl.Agent.refreshOnFTM 955b684dd129121a
+approve-meaning Mochi.Impl.Agent.refreshOnM 8bd35cc3b55a1b63
+approve-meaning Mochi.Impl.Agent.refreshTarget 8d8786c4531721ae
+approve-meaning Mochi.Impl.Agent.refreshTarget._sparseCasesOn_1 3b04359875361fdf
+approve-meaning Mochi.Impl.Agent.refreshTarget._sparseCasesOn_4 deleted
+approve-meaning Mochi.Impl.Agent.refreshTarget._sparseCasesOn_5 deleted
+approve-meaning Mochi.Impl.Agent.refreshTarget.match_1 cdcaaed6248c428e
+approve-meaning Mochi.Impl.Agent.refreshTarget.match_4 deleted
+approve-meaning Mochi.Impl.Agent.reportAfter e605d11f923fcbc7
+approve-meaning Mochi.Impl.Agent.retryLandKPB 5e9eca33d407c252
+approve-meaning Mochi.Impl.Agent.retryResolveKPB 9713f2fb66fe69
+approve-meaning Mochi.Impl.Agent.runAOn bcd0d6a284a9472a
+approve-meaning Mochi.Impl.Agent.runAOnG 33d2567834682e62
+approve-meaning Mochi.Impl.Agent.runAOnGH 3350b9e7b8d38bd7
+approve-meaning Mochi.Impl.Agent.runAOnGHK 24f0c2b5cb0185e3
+approve-meaning Mochi.Impl.Agent.runAOnT 85f4690914bf226a
+approve-meaning Mochi.Impl.Agent.withBuildReads b556c7becbcd4d99
+approve-meaning Mochi.Impl.Agent.withFields 6eeb938979ec8d58
+approve-meaning Mochi.Impl.Cli.Built b402fa2a22cd0307
+approve-meaning Mochi.Impl.Cli.Built.mergeHeads deleted
+approve-meaning Mochi.Impl.Cli.Cmd 8b892ca2fd0f9d
+approve-meaning Mochi.Impl.Cli.Cmd.casesOn 5795825c56271b42
+approve-meaning Mochi.Impl.Cli.Cmd.ctorIdx 40fc52869ad987f0
+approve-meaning Mochi.Impl.Cli.Cmd.mergeHeads deleted
+approve-meaning Mochi.Impl.Cli.Cmd.rec 61f75e052064ebdb
+approve-meaning Mochi.Impl.Cli.State.mergeObj deleted
+approve-meaning Mochi.Impl.Cli.doMergeHeads deleted
+approve-meaning Mochi.Impl.Cli.run 11021c578063a57
+approve-meaning Mochi.Impl.Cli.run._sparseCasesOn_3 ef934703e2dd45f3
+approve-meaning Mochi.Impl.Cli.run._sparseCasesOn_8 7606a160a6a3be4c
+approve-meaning Mochi.Impl.Cli.run.match_3 3bb5c563b4326cab
+approve-meaning Mochi.Impl.Fast.FState.doMergeHeads deleted
+approve-meaning Mochi.Impl.Fast.FState.mergeObj deleted
+approve-meaning Mochi.Impl.Fast.bodyC 7f4cea98c1ab05a7
+approve-meaning Mochi.Impl.Fast.bodyC._sparseCasesOn_5 bdabf80475730e86
+approve-meaning Mochi.Impl.Fast.bodyC.match_5 e693bbc91d715dfd
+approve-meaning Mochi.Impl.Fast.needsFull d9af10f1ef64fdb8
+approve-meaning Mochi.Impl.Fast.needsFull._sparseCasesOn_1 f3ae148383c76e64
+approve-meaning Mochi.Impl.Fast.needsFull.match_1 9e1e718848c0525
+approve-meaning Mochi.Impl.Fast.run 75b91010b01af332
+approve-meaning Mochi.Impl.Fast.run._sparseCasesOn_3 ddd5e3f06be79f63
+approve-meaning Mochi.Impl.Fast.run._sparseCasesOn_8 7606a160a6a3be4c
+approve-meaning Mochi.Impl.Fast.run.match_3 1b61ab60cccd86e
+approve-meaning Mochi.Impl.Fast.runC 57a725444d04ba0c
+approve-meaning Mochi.Impl.Fast.runC._sparseCasesOn_10 7606a160a6a3be4c
+approve-meaning Mochi.Impl.Fast.runC._sparseCasesOn_5 bdabf80475730e86
+approve-meaning Mochi.Impl.Fast.runC.match_5 a7a941b2fd6260c1
+approve-meaning Mochi.Impl.Fast.runCA b2327707aaa65fb1
+approve-meaning Mochi.Impl.Fast.runCA._sparseCasesOn_10 7606a160a6a3be4c
+approve-meaning Mochi.Impl.Fast.runCA._sparseCasesOn_5 bdabf80475730e86
+approve-meaning Mochi.Impl.Fast.runCA.match_5 42af0a97a3e4e460
+approve-meaning Mochi.Impl.Fast.runCB 9090fd0cfc3325f4
+approve-meaning Mochi.Impl.Fast.runCB._sparseCasesOn_10 7606a160a6a3be4c
+approve-meaning Mochi.Impl.Fast.runCB._sparseCasesOn_5 bdabf80475730e86
+approve-meaning Mochi.Impl.Fast.runCB.match_5 28c232dc6af5146f
+approve-meaning Mochi.Remote.B.capacity e2333f3b0422c1aa
+approve-meaning Mochi.Remote.C.input e45e62d239d0689e
+approve-meaning Mochi.Remote.C.input._proof_1 c884fd9dce149f8c
+approve-meaning Mochi.Remote.InputB.facts deleted
+approve-meaning Mochi.Remote.InputB.imports 8f25859a7c5e80fb
+approve-meaning Mochi.Remote.InputB.mark b4c468b53d8879a2
+approve-meaning Mochi.Remote.InputB.meta 9bfca049c16c5228
+approve-meaning Mochi.Remote.InputB.mk 506ac0628676999b
+approve-meaning Mochi.Remote.InputB.modes 84c90406fdb8dec4
+approve-meaning Mochi.Remote.InputB.now a2d543dac900bcd7
+approve-meaning Mochi.Remote.InputB.pinned deleted
+approve-meaning Mochi.Remote.InputB.toInput 9874b3f8665782f5
+approve-meaning Mochi.Remote.InputB.wsFacts deleted
+approve-meaning Mochi.Remote.LandPacket.base c7695f06c77a1ef1
+approve-meaning Mochi.Remote.LandPacket.land 736ff288fdd66598
+approve-meaning Mochi.Remote.Publication.Admission 5795205cebc1f209
+approve-meaning Mochi.Remote.Publication.Admission.apply deleted
+approve-meaning Mochi.Remote.Publication.Admission.casesOn b9234c9fa74b063e
+approve-meaning Mochi.Remote.Publication.Admission.checked.match_1 deleted
+approve-meaning Mochi.Remote.Publication.Admission.commit acc2ee81df809fcc
+approve-meaning Mochi.Remote.Publication.Admission.commit.match_1 deleted
+approve-meaning Mochi.Remote.Publication.Admission.original deleted
+approve-meaning Mochi.Remote.Publication.Admission.rec 6ed44c8755e681d4
+approve-meaning Mochi.Remote.Publication.Justified 2c8c9697da6f1e4d
+approve-meaning Mochi.Remote.Publication.Proposal.inputs deleted
+approve-meaning Mochi.Remote.Publication.Proposal.mk 901a5df87957d522
+approve-meaning Mochi.Remote.Publication.Proposal.parents deleted
+approve-meaning Mochi.Remote.Publication.Receipt.mk 7ac690c2b082fe2d
+approve-meaning Mochi.Remote.Publication.Receipt.parents deleted
+approve-meaning Mochi.Remote.Publication.Reopens c2ec414f4e8db6e7
+approve-meaning Mochi.Remote.Publication.Writer 7204f08c4266c171
+approve-meaning Mochi.Remote.Publication.Writer.casesOn e42747ab54852e37
+approve-meaning Mochi.Remote.Publication.Writer.join deleted
+approve-meaning Mochi.Remote.Publication.Writer.rec 5be3d4edf55c201
+approve-meaning Mochi.Remote.Publication.acceptsView baaba18f0dcf81e3
+approve-meaning Mochi.Remote.Publication.audit e1ba9016ed406104
+approve-meaning Mochi.Remote.Publication.authorize 8846058ce11661bc
+approve-meaning Mochi.Remote.Publication.decision dfd670cdca5bb905
+approve-meaning Mochi.Remote.Publication.instDecidableEqAdmission.decEq 123fec6fe5fbb1d7
+approve-meaning Mochi.Remote.Publication.instDecidableEqAdmission.decEq._proof_1 4d3cb0e83dbc78f4
+approve-meaning Mochi.Remote.Publication.instDecidableEqAdmission.decEq._proof_2 6f864411ec0b119d
+approve-meaning Mochi.Remote.Publication.instDecidableEqAdmission.decEq._proof_3 9d87feef54b01d0a
+approve-meaning Mochi.Remote.Publication.instDecidableEqAdmission.decEq._proof_4 1ce08fb468161dd4
+approve-meaning Mochi.Remote.Publication.instDecidableEqAdmission.decEq._proof_5 673b08dd497c1bf9
+approve-meaning Mochi.Remote.Publication.instDecidableEqAdmission.decEq._proof_6 deleted
+approve-meaning Mochi.Remote.Publication.instDecidableEqAdmission.decEq._proof_7 deleted
+approve-meaning Mochi.Remote.Publication.instDecidableEqAdmission.decEq._proof_8 deleted
+approve-meaning Mochi.Remote.Publication.instDecidableEqAdmission.decEq._proof_9 deleted
+approve-meaning Mochi.Remote.Publication.instDecidableEqAdmission.decEq.match_1 243b04f29a645136
+approve-meaning Mochi.Remote.Publication.intent 42c8bbfa22ac5743
+approve-meaning Mochi.Remote.Publication.matchesReceipt 4746340277eb8f93
+approve-meaning Mochi.Remote.Publication.parentsOf deleted
+approve-meaning Mochi.Remote.Publication.pinned deleted
+approve-meaning Mochi.Remote.Publication.prepare 5452776857d69734
+approve-meaning Mochi.Remote.Publication.propose 8386bc77819edd36
+approve-meaning Mochi.Remote.Publication.refreshBase._sparseCasesOn_1 deleted
+approve-meaning Mochi.Remote.Publication.refreshBase._sparseCasesOn_2 deleted
+approve-meaning Mochi.Remote.Publication.refreshBase.match_1 deleted
+approve-meaning Mochi.Remote.Publication.renderIndex.match_1 3926439d68e1bee8
+approve-meaning Mochi.Remote.Publication.target 431bcac4e1f988fb
+approve-meaning Mochi.Remote.Publication.target.match_1 345d3152322c25b9
+approve-meaning Mochi.Remote.RdMachine.planWsKey f323f36bd4363060
+approve-meaning Mochi.Remote.RdMachine.planWsLazy 43be91b36a298a82
+approve-meaning Mochi.Remote.RemoveInput.make 376afc6bde1ce3dd
+approve-meaning Mochi.Remote.ReplanDelta.baseLand 64c7a2a1b7e7e0ea
+approve-meaning Mochi.Remote.ReplanDelta.baseResolve bbbc00668ccc5171
+approve-meaning Mochi.Remote.ReplanDelta.land 380309543b293585
+approve-meaning Mochi.Remote.ReplanDelta.resolve a854a8c3ef9728e
+approve-meaning Mochi.Remote.ReplanMemo.baseLand 7f26cc10aa3fdb0
+approve-meaning Mochi.Remote.ReplanMemo.baseResolve 9764c5b69f6e6a75
+approve-meaning Mochi.Remote.ReplanMemo.land 9ccaedc34c526c8e
+approve-meaning Mochi.Remote.ReplanMemo.resolve 8a2ec26c2b6d6c5
+approve-meaning Mochi.Remote.ReplanPrepared.baseLand 1f5be615a7a85d95
+approve-meaning Mochi.Remote.ReplanPrepared.baseLandU f37ba96b3e9d1ec6
+approve-meaning Mochi.Remote.ReplanPrepared.baseResolve 3d0052699dca8009
+approve-meaning Mochi.Remote.ReplanPrepared.land d7868dda3e5e786f
+approve-meaning Mochi.Remote.ReplanPrepared.landU 8db62552b8b6f840
+approve-meaning Mochi.Remote.ReplanPrepared.resolve 7c76f338d7c79164
+approve-meaning Mochi.Remote.StatusInput.make 8fe895d2cef5bb5d
+approve-meaning Mochi.Remote.agentLandB c0c83e30814e4a4c
+approve-meaning Mochi.Remote.agentLandG 3512a9dec563d05d
+approve-meaning Mochi.Remote.agentLandGT e2fb11bdac552962
+approve-meaning Mochi.Remote.agentLandGTU c4f76d2f0d9a17ac
+approve-meaning Mochi.Remote.agentLandGU 66dd99c75f7bdd94
+approve-meaning Mochi.Remote.agentLandT e6ad03963db5387b
+approve-meaning Mochi.Remote.agentOnBRR b3f1c349786a5a3d
+approve-meaning Mochi.Remote.agentOnGH 3bd0b3be0c5ca56f
+approve-meaning Mochi.Remote.agentPlan 80aaf99243d88841
+approve-meaning Mochi.Remote.agentResolveB cc2ccddcc36ae74d
+approve-meaning Mochi.Remote.agentResolveC 46e0da238238df02
+approve-meaning Mochi.Remote.encodeAgentB 85bd9b9745db53ff
+approve-meaning Mochi.Remote.inputM d08e2b6d8031ec24
+approve-meaning Mochi.Remote.inputM._proof_1 677a1b8e5ac36248
+approve-meaning Mochi.Remote.planLandXKB 9604a1d83df2f193
+approve-meaning Mochi.Remote.planLandXKG e36d11886f51d92d
+approve-meaning Mochi.Remote.planLandXKGT 473b93fb808fbe82
+approve-meaning Mochi.Remote.planLandXKGTU 550186f6d26d67b6
+approve-meaning Mochi.Remote.planLandXKGU 1aa37fdde144172c
+approve-meaning Mochi.Remote.planLandXKT a06536bce6387181
+approve-meaning Mochi.Remote.planOn 9444ea4cdc1976f3
+approve-meaning Mochi.Remote.planOnBH b60bc9404e729e93
+approve-meaning Mochi.Remote.planOnBHT 47a2a4e8ebf89197
+approve-meaning Mochi.Remote.planOnBI 1b9bbf7a84ebb567
+approve-meaning Mochi.Remote.planOnBR bf8d1bc872a082ca
+approve-meaning Mochi.Remote.planOnBRR 8703ae3c4ce8898f
+approve-meaning Mochi.Remote.planOnBRRT 406b11a6893ff5c
+approve-meaning Mochi.Remote.planOnG 6a7030b3bc3fc97e
+approve-meaning Mochi.Remote.planOnGH d3e3155fa01b9824
+approve-meaning Mochi.Remote.planOnGI 8085ef3e163d1d2f
+approve-meaning Mochi.Remote.planOnGT 7d29778e5cf910f6
+approve-meaning Mochi.Remote.planOnH 36fbc29dcf7a5750
+approve-meaning Mochi.Remote.planOnX 682f068964b399aa
+approve-meaning Mochi.Remote.planOnXH 8456c91456a9a10d
+approve-meaning Mochi.Remote.planOnXK d24d40960edc5629
+approve-meaning Mochi.Remote.planOnXKP e60e99382be07903
+approve-meaning Mochi.Remote.planOnXKPT f0a1e1dfdac8b021
+approve-meaning Mochi.Remote.planR 8de77e5f604e5db8
+approve-meaning Mochi.Remote.planRefreshCheckoutB 2d8bd42383c68d6f
+approve-meaning Mochi.Remote.planResolveXKB bd17f99f1e8bbbb9
+approve-meaning Mochi.Remote.planResolveXKBT fbd04864951c5256
+approve-meaning Mochi.Remote.planResolveXKCT 30ef2715e0a728c6
+approve-meaning Mochi.Remote.version a751b6056ac858bf
+approve-meaning Mochi.Shell.FlatBoot.read a0ab27b17f332e6f
+approve-meaning Mochi.Shell.FlatBoot.write 6c8bab08779c49a0
+approve-meaning Mochi.Shell.FlatBootStamp.readUsing 2962b37da78528a9
+approve-meaning Mochi.Shell.FlatBootStamp.write 9de5936745ad1394
+approve-meaning Mochi.Shell.FlatPublishStamp.write 3e586924ded02b08
+approve-meaning Mochi.Shell.FootRead.build c390b0dc85666bb1
+approve-meaning Mochi.Shell.FootRead.buildMeta 3ac87fad143e5341
+approve-meaning Mochi.Shell.FootRead.flatRows fe6b834bd1480df
+approve-meaning Mochi.Shell.FootRead.landFlatRows 2f06aa329de1fa68
+approve-meaning Mochi.Shell.FootRead.reuse 484b204326bdcb7
+approve-meaning Mochi.Shell.pathExistsR deleted
+approve-meaning Mochi.Shell.retryIntr deleted
+approve-meaning sys cd9e691bdfedca95

@@ -107,16 +107,6 @@ theorem performAll_noOut (j : Bool) : ∀ (d : Disk) (acts : List Action), d.per
       cases a <;> simp only [List.filter_cons, Bool.false_eq_true, ↓reduceIte, e] <;> exact ih _
   · rfl
 
-/-- **`mergeThen` performs the merge only when it kept it**: either the store gets the merge
-batch (the step succeeded) or it is untouched (C27-R-refresh-refusal-writes). -/
-theorem performAll_mergeThen (j : Bool) (d : Disk) (a1 r : List Action)
-    (hr : r.all neutralB = true) :
-    d.performAll (mergeThen j a1 r) = d.performAll a1 ∨ d.performAll (mergeThen j a1 r) = d := by
-  unfold mergeThen
-  split
-  · exact .inl (by rw [performAll_append, performAll_noOut, performAll_all _ hr])
-  · exact .inr (performAll_all _ hr)
-
 theorem reportLines_all (src : Repo.Src) (S : List (Change R)) (r : Report) :
     (reportLines src S r).all neutralB = true := by
   simp [reportLines, List.all_map, Function.comp_def]
@@ -488,36 +478,28 @@ theorem other_neutral (cmd : ACmd) (hc : (∃ n j, cmd = .wsRm n j) ∨ ∃ j, c
         split <;> rfl
     · exact conflictsActs_all _ _
 
-/-- **`workspace new` is nothing, or `mochi merge-heads`.** -/
 theorem wsNew_store (n : String) (b : Option ChangeId) (j : Bool) (inp : Input) (o l : Bytes) :
-    ∃ ag it, let d : Disk := ⟨o, l⟩
-      d.performAll (runA (.wsNew n b j) inp o l) = d ∨
-      d.performAll (runA (.wsNew n b j) inp o l) = d.performAll (Fast.run (.mergeHeads ag it) o l []) := by
+    let d : Disk := ⟨o, l⟩
+    d.performAll (runA (.wsNew n b j) inp o l) = d := by
   have q : ∀ (acts : List Action), acts.all neutralB = true → (⟨o, l⟩ : Disk).performAll acts = ⟨o, l⟩ :=
     fun acts h => performAll_all _ h
   unfold runA runAOn
   split
-  · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
+  · exact q _ (failA_all _ _)
   · next st _ =>
     dsimp only
     split
-    · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
+    · exact q _ (failA_all _ _)
     split
-    · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
+    · exact q _ (failA_all _ _)
     split
     · split
-      · exact ⟨"", "", .inl (q _ (checkoutActs_all _ _ _ _ _ _ _))⟩
-      · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
+      · exact q _ (checkoutActs_all _ _ _ _ _ _ _)
+      · exact q _ (failA_all _ _)
     · unfold headWorkspace
       split
-      · exact ⟨"", "", .inl (q _ (checkoutActs_all _ _ _ _ _ _ _))⟩
-      · refine ⟨n, "merge heads", ?_⟩
-        dsimp only
-        split
-        · exact .inl (performAll_all _ (failA_all _ _))
-        split
-        · exact .inl (performAll_all _ (failA_all _ _))
-        · exact (performAll_mergeThen _ _ _ _ (checkoutActs_all _ _ _ _ _ _ _)).symm
+      · exact q _ (checkoutActs_all _ _ _ _ _ _ _)
+      · exact q _ (failA_all _ _)
 
 /-! ### `refresh` -/
 
@@ -1320,8 +1302,7 @@ theorem refresh_keeps_edits (inp : Input) (j : Bool) (ws : String) (o l : Bytes)
                         try (intros; subst_vars; first | rfl | (split <;> rfl)))
 
 /-- The same for the command, when `main` has one head: `refreshActs` either refuses, which
-prints, or runs `refreshOn`. (With several heads it runs the same `refreshOn` on the state
-after its merge change, so the same lemma applies there to that state's base view.) -/
+prints, or runs `refreshOn`. -/
 theorem refresh_removes_only_base (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
     (st : FState) (n h : ChangeId) (hb : Base.parse inp.base = some (.change n))
     (hone : st.frontier = [h]) (s : String)
@@ -1343,11 +1324,7 @@ theorem refresh_removes_only_base (inp : Input) (json : Bool) (ws : String) (o l
 
 /-! ## A refused refresh does nothing at all
 
-C27-R-refresh-refusal-writes: with several heads on `main`, `refreshActs` had the
-`merge-heads` batch in its reply before `refreshOn` had decided, so a refusal moved `main`
-and printed the batch's own "change N landed" while saying the workspace was unchanged.
-`refresh_open` was true of `refreshOn` and false of the command; these say it of the
-command, which is where the bug was. -/
+C27-R-refresh-refusal-writes: these say it of the whole command, not only of `refreshOn`. -/
 
 /-- A list whose last `exit` is `k` still has it after anything is put in front. -/
 theorem foldl_exit_init {k : Nat} : ∀ (ys : List Action) (init : Option Nat),
@@ -1412,21 +1389,7 @@ theorem refreshOn_prints_of_refusal (inp : Input) (j : Bool) (ws : String) (o l 
       · intro _; exact failA_prints _ _
       · intro hx; exact absurd (exitOf_append_exit2 _ _ _) hx
 
-/-- **A refusal carries no merge batch.** Stated with the batch and the inner reply as
-variables, so the command's own proof never has to unfold either. -/
-theorem mergeThen_prints {j : Bool} {a1 r : List Action}
-    (hr : exitOf r ≠ some exitOk → r.all printB = true)
-    (hx : exitOf (mergeThen j a1 r) ≠ some exitOk) :
-    (mergeThen j a1 r).all printB = true := by
-  unfold mergeThen at hx ⊢
-  split at hx
-  · next he => exact absurd (exitOf_append_right _ _ _ (by simpa using he)) hx
-  · next he => rw [if_neg he]; exact hr hx
-
-set_option maxHeartbeats 1000000 in
-/-- **A refused `mochi refresh` only prints**, the command and not the inner function: with
-several heads the merge batch is in the reply only when the refresh it was for succeeded
-(`mergeThen`), so a refusal carries neither its appends nor its "change N landed". -/
+/-- Refusal can only print a diagnostic. -/
 theorem refresh_refusal_prints (inp : Input) (j : Bool) (ws : String) (o l : Bytes)
     (st : FState) (hx : exitOf (refreshActs inp j ws o l st) ≠ some exitOk) :
     (refreshActs inp j ws o l st).all printB = true := by
@@ -1442,12 +1405,7 @@ theorem refresh_refusal_prints (inp : Input) (j : Bool) (ws : String) (o l : Byt
     · intro _; exact failA_prints _ _
     · split
       · intro hx; exact refreshOn_prints_of_refusal _ _ _ _ _ _ _ _ hx
-      · split
-        · intro _; exact failA_prints _ _
-        · split
-          · intro _; exact failA_prints _ _
-          · exact fun hx => mergeThen_prints
-              (fun hx' => refreshOn_prints_of_refusal _ _ _ _ _ _ _ _ hx') hx
+      · intro _; exact failA_prints _ _
 
 set_option maxHeartbeats 1000000 in
 private theorem prints_of_failure {j acts} (h : FailOrOk j acts)
@@ -1455,12 +1413,7 @@ private theorem prints_of_failure {j acts} (h : FailOrOk j acts)
   obtain ⟨msg, rfl⟩ := Or.resolve_right h hx
   exact failA_prints j msg
 
-/-- **A refused `mochi workspace new` only prints**, the command and not the inner function.
-`workspace new --base head` has `refresh`'s shape -- with several heads it lands a merge change
-and then checks out -- and had its bug too: the bad-batch and the two reload-error paths
-returned the merge batch, so the refusal kept the merge and printed its "change N landed".
-Those three are internal-error paths, which is why no fixture reaches them; this is the
-statement that covers them (C27-R-refresh-refusal-writes, the third site). -/
+/-- **A refused `mochi workspace new` only prints**, the command and not the inner function. -/
 theorem wsNew_refusal_prints (n : String) (b : Option ChangeId) (j : Bool) (inp : Input)
     (o l : Bytes) (st : FState)
     (hx : exitOf (runAOn (.wsNew n b j) inp o l st) ≠ some exitOk) :
@@ -1517,42 +1470,32 @@ theorem refresh_open_cmd (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (s
   refresh_refusal_prints inp j ws o l st (by rw [hx]; simp [exitOpen, exitOk])
 
 theorem refreshActs_store (inp : Input) (j : Bool) (ws : String) (o l : Bytes) (st : FState) :
-    ∃ ag it, let d : Disk := ⟨o, l⟩
-      d.performAll (refreshActs inp j ws o l st) = d ∨
-      d.performAll (refreshActs inp j ws o l st) = d.performAll (Fast.run (.mergeHeads ag it) o l []) := by
+    let d : Disk := ⟨o, l⟩
+    d.performAll (refreshActs inp j ws o l st) = d := by
   have q : ∀ (acts : List Action), acts.all neutralB = true → (⟨o, l⟩ : Disk).performAll acts = ⟨o, l⟩ :=
     fun acts h => performAll_all _ h
   unfold refreshActs
   dsimp only
   by_cases hm : (splitPath (wsDir ws)).contains ".mochi" = true
-  · rw [if_pos hm]; exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
+  · rw [if_pos hm]; exact q _ (failA_all _ _)
   rw [if_neg hm]
   split
-  · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
-  · exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
+  · exact q _ (failA_all _ _)
+  · exact q _ (failA_all _ _)
   · rename_i n _
     by_cases hn : (!st.mainSet.contains n) = true
-    · rw [if_pos hn]; exact ⟨"", "", .inl (q _ (failA_all _ _))⟩
+    · rw [if_pos hn]; exact q _ (failA_all _ _)
     rw [if_neg hn]
     split
-    · exact ⟨"", "", .inl (q _ (refreshOn_all _ _ _ _ _ _ _ _))⟩
-    · refine ⟨wsId ws, "merge heads", ?_⟩
-      split
-      · exact .inl (performAll_all _ (failA_all _ _))
-      split
-      · exact .inl (performAll_all _ (failA_all _ _))
-      · exact (performAll_mergeThen _ _ _ _ (refreshOn_all _ _ _ _ _ _ _ _)).symm
+    · exact q _ (refreshOn_all _ _ _ _ _ _ _ _)
+    · exact q _ (failA_all _ _)
 
-/-- **`refresh` writes the store at most once: nothing, or `mochi
-merge-heads`** (when `main` has several heads, as `workspace new --base
-head`). The landing it computes runs on a copy in memory. -/
 theorem refresh_store (ws : String) (j : Bool) (inp : Input) (o l : Bytes) :
-    ∃ ag it, let d : Disk := ⟨o, l⟩
-      d.performAll (runA (.refresh ws j) inp o l) = d ∨
-      d.performAll (runA (.refresh ws j) inp o l) = d.performAll (Fast.run (.mergeHeads ag it) o l []) := by
+    let d : Disk := ⟨o, l⟩
+    d.performAll (runA (.refresh ws j) inp o l) = d := by
   unfold runA runAOn
   split
-  · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
+  · exact performAll_all _ (failA_all _ _)
   · exact refreshActs_store _ _ _ _ _ _
 
 /-! ### The obligation queue -/
@@ -1566,14 +1509,11 @@ theorem obligationsActs_all (j : Bool) (st : FState) : (obligationsActs j st).al
     · simp
     · simp [List.all_map, Function.comp_def]
 
-/-- A claim or release is `mochi merge-heads` on the store files, or nothing: it keeps the
-merge only when the obligation really changed hands. Before C27-R-refresh-refusal-writes this
-was an equality -- the merge was committed even by the internal-error paths, which say the
-command failed. -/
+/-- A successful note changes metadata only. -/
 theorem noteWith_store (inp : Input) (j : Bool) (o l : Bytes) (a kind ob : String) (want : Option String) :
     (⟨o, l⟩ : Disk).performAll (noteWith inp j o l a kind ob want) = ⟨o, l⟩ ∨
       (⟨o, l⟩ : Disk).performAll (noteWith inp j o l a kind ob want) =
-        (⟨o, l⟩ : Disk).performAll (Fast.run (.mergeHeads a (if kind = "claim" then claimIntent ob else releaseIntent ob)) o l []) := by
+        (⟨o, l⟩ : Disk).performAll (Fast.run (.chmods a (if kind = "claim" then claimIntent ob else releaseIntent ob) []) o l []) := by
   unfold noteWith
   dsimp only
   generalize (if kind = "claim" then claimIntent ob else releaseIntent ob) = I
@@ -1588,7 +1528,7 @@ theorem noteWith_store (inp : Input) (j : Bool) (o l : Bytes) (a kind ob : Strin
 theorem claim_store (inp : Input) (j : Bool) (o l : Bytes) (st : FState) (ob a : String) :
     ∃ ag it, (⟨o, l⟩ : Disk).performAll (claimActs inp j o l st ob a) = ⟨o, l⟩ ∨
       (⟨o, l⟩ : Disk).performAll (claimActs inp j o l st ob a) =
-        (⟨o, l⟩ : Disk).performAll (Fast.run (.mergeHeads ag it) o l []) := by
+        (⟨o, l⟩ : Disk).performAll (Fast.run (.chmods ag it []) o l []) := by
   unfold claimActs
   split
   · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
@@ -1600,7 +1540,7 @@ theorem claim_store (inp : Input) (j : Bool) (o l : Bytes) (st : FState) (ob a :
 theorem release_store (inp : Input) (j : Bool) (o l : Bytes) (st : FState) (ob a : String) :
     ∃ ag it, (⟨o, l⟩ : Disk).performAll (releaseActs inp j o l st ob a) = ⟨o, l⟩ ∨
       (⟨o, l⟩ : Disk).performAll (releaseActs inp j o l st ob a) =
-        (⟨o, l⟩ : Disk).performAll (Fast.run (.mergeHeads ag it) o l []) := by
+        (⟨o, l⟩ : Disk).performAll (Fast.run (.chmods ag it []) o l []) := by
   unfold releaseActs
   split
   · split
@@ -1609,12 +1549,10 @@ theorem release_store (inp : Input) (j : Bool) (o l : Bytes) (st : FState) (ob a
   · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
   · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
 
-/-- On the store files, `obligations` is nothing and `claim`/`release` are
-nothing or one `mochi merge-heads`. -/
 theorem queue_store (cmd : ACmd) (hc : (∃ j, cmd = .obligations j) ∨ (∃ ob ws j, cmd = .claim ob ws j) ∨
       ∃ ob ws j, cmd = .release ob ws j) (inp : Input) (o l : Bytes) :
     ∃ ag it, (⟨o, l⟩ : Disk).performAll (runA cmd inp o l) = ⟨o, l⟩ ∨
-      (⟨o, l⟩ : Disk).performAll (runA cmd inp o l) = (⟨o, l⟩ : Disk).performAll (Fast.run (.mergeHeads ag it) o l []) := by
+      (⟨o, l⟩ : Disk).performAll (runA cmd inp o l) = (⟨o, l⟩ : Disk).performAll (Fast.run (.chmods ag it []) o l []) := by
   unfold runA runAOn
   split
   · exact ⟨"", "", .inl (performAll_all _ (failA_all _ _))⟩
@@ -1633,8 +1571,6 @@ theorem queue_twin (hF : NoCollisionF) (hR : NoCollisionR) {fd rd : Disk} (h : T
   · exact ⟨rd, by rw [h0]; exact h⟩
   · exact ⟨_, by rw [h1]; exact Twin.cmd _ [] h (hF _ _ _) (hR _ _ _)⟩
 
-/-- **A read-only view never changes the store.** No `mergeHeads`, no append: the
-disk it leaves is the disk it started from (C31-G7-head-view). -/
 theorem wsView_store (n : String) (j : Bool) (inp : Input) (o l : Bytes) :
     (⟨o, l⟩ : Disk).performAll (runA (.wsView n j) inp o l) = ⟨o, l⟩ := by
   have q : ∀ (acts : List Action), acts.all neutralB = true →
@@ -1651,12 +1587,7 @@ theorem wsView_store (n : String) (j : Bool) (inp : Input) (o l : Bytes) :
     · unfold headView
       split
       · exact q _ (checkoutMark_all ..)
-      · dsimp only
-        split
-        · exact q _ (failA_all _ _)
-        · split
-          · exact q _ (failA_all _ _)
-          · exact q _ (checkoutMark_all ..)
+      · exact q _ (failA_all _ _)
 
 /-- **Every agent command is a sequence of `mochi` commands on the store files.** -/
 theorem agent_runs (cmd : ACmd) (inp : Input) (o l : Bytes) : RunsAs ⟨o, l⟩ (runA cmd inp o l) := by
@@ -1664,34 +1595,28 @@ theorem agent_runs (cmd : ACmd) (inp : Input) (o l : Bytes) : RunsAs ⟨o, l⟩ 
   | land ws ag it r j => exact land_runs _ (.inl ⟨ws, ag, it, r, j, rfl⟩) inp o l
   | resolve ids ws it r j => exact land_runs _ (.inr ⟨ids, ws, it, r, j, rfl⟩) inp o l
   | wsNew n b j =>
-    obtain ⟨ag, it, hs⟩ := wsNew_store n b j inp o l
-    rcases hs with h0 | h1
-    · exact ⟨[], h0⟩
-    · exact ⟨[(.mergeHeads ag it, [])], h1⟩
+    exact ⟨[], wsNew_store n b j inp o l⟩
   | wsView n j => exact ⟨[], wsView_store n j inp o l⟩
   | wsRm n j => exact ⟨[], performAll_neutral _ _ (other_neutral _ (.inl ⟨n, j, rfl⟩) inp _ _)⟩
   | refresh ws j =>
-    obtain ⟨ag, it, hs⟩ := refresh_store ws j inp o l
-    rcases hs with h0 | h1
-    · exact ⟨[], h0⟩
-    · exact ⟨[(.mergeHeads ag it, [])], h1⟩
+    exact ⟨[], refresh_store ws j inp o l⟩
   | conflicts j => exact ⟨[], performAll_neutral _ _ (other_neutral _ (.inr ⟨j, rfl⟩) inp _ _)⟩
   | status ws j => exact ⟨[], performAll_neutral _ _ (status_neutral ws j inp _ _)⟩
   | obligations j =>
     obtain ⟨ag, it, hs⟩ := queue_store _ (.inl ⟨j, rfl⟩) inp o l
     rcases hs with h0 | h1
     · exact ⟨[], h0⟩
-    · exact ⟨[(.mergeHeads ag it, [])], h1⟩
+    · exact ⟨[(.chmods ag it [], [])], h1⟩
   | claim ob ws j =>
     obtain ⟨ag, it, hs⟩ := queue_store _ (.inr (.inl ⟨ob, ws, j, rfl⟩)) inp o l
     rcases hs with h0 | h1
     · exact ⟨[], h0⟩
-    · exact ⟨[(.mergeHeads ag it, [])], h1⟩
+    · exact ⟨[(.chmods ag it [], [])], h1⟩
   | release ob ws j =>
     obtain ⟨ag, it, hs⟩ := queue_store _ (.inr (.inr ⟨ob, ws, j, rfl⟩)) inp o l
     rcases hs with h0 | h1
     · exact ⟨[], h0⟩
-    · exact ⟨[(.mergeHeads ag it, [])], h1⟩
+    · exact ⟨[(.chmods ag it [], [])], h1⟩
 
 /-- **Every agent command keeps a repository one built by `mochi` commands.** -/
 theorem agent_twin (hF : NoCollisionF) (hR : NoCollisionR) {fd rd : Disk} (h : Twin fd rd)

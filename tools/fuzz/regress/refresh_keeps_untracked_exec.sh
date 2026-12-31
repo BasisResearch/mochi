@@ -17,6 +17,7 @@
 # every deploy was wedged. The guard that now restores the bit in run_all.sh is a BAND-AID for
 # that symptom; this test covers the cause.
 # Usage: tools/fuzz/regress/refresh_keeps_untracked_exec.sh [MOCHI]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}
@@ -28,10 +29,9 @@ unset MOCHI_REMOTE MOCHI_TOKEN MOCHI_AUTO_UPGRADE MOCHI_UPGRADED MOCHI_MAPPED MO
 MOCHI_DISK_FLOOR=0; export MOCHI_DISK_FLOOR
 
 cd "$T" || fail_setup "cannot enter $T"
-$M init >/dev/null 2>&1 || fail_setup "mochi init failed"
-$M workspace new seed --base head >/dev/null 2>&1 || fail_setup "workspace new seed"
-printf 'x\n' > ws/seed/a.txt
-$M land --agent seed --intent "seed" seed >/dev/null 2>&1 || fail_setup "seed land"
+mkdir src || exit 2
+printf 'x\n' >src/a.txt
+checked_store "$M" . src || fail_setup "genesis"
 N0=$($M log -n 1 | awk '{print $1}')
 [ -n "$N0" ] || fail_setup "no seed change"
 

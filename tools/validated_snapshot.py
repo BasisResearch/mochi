@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Opt-in checkout of the newest landed change whose required checks passed.
+"""Checkout of the newest landed change whose required checks passed.
 
-    validated_snapshot.py check N   --policy P.json --evidence DIR [--remote URL]
-    validated_snapshot.py select WS --policy P.json --evidence DIR [--remote URL]
+    validated_snapshot.py check N   --policy P.json --evidence DIR --box-history FILE [--remote URL]
+    validated_snapshot.py select WS --policy P.json --evidence DIR --box-history FILE [--remote URL]
 
 `check` runs every check the policy requires in a fresh checkout of change N and
 records the result in DIR/N.json. `select` checks out, as workspace WS, the
@@ -28,6 +28,7 @@ import time
 import uuid
 
 sys.dont_write_bytecode = True
+from checked_history import clean, closure, context
 
 FORMAT = 1
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -74,7 +75,7 @@ def parse_json(data, what):
 
 def load_policy(path):
     policy = parse_json(Path(path).read_bytes(), "policy")
-    if not isinstance(policy, dict) or set(policy) - {"format", "checks", "tools", "env", "box_green"}:
+    if not isinstance(policy, dict) or set(policy) - {"format", "checks", "tools", "env"}:
         raise Refused("policy has unknown fields")
     if type(policy.get("format")) is not int or policy["format"] != FORMAT:
         raise Refused(f"policy format must be {FORMAT}")
@@ -99,8 +100,6 @@ def load_policy(path):
         raise Refused("policy tools must be a list of names or absolute paths")
     if not isinstance(env, dict) or not all(isinstance(v, str) for v in env.values()):
         raise Refused("policy env must map names to strings")
-    if type(policy.get("box_green", False)) is not bool:
-        raise Refused("policy box_green must be a boolean")
     return policy
 
 
@@ -171,7 +170,8 @@ def policy_digest(policy):
         if found is not None:
             outside[name] = [found, file_sha(found)]
     return sha(canonical({"policy": policy, "executables": outside,
-                          "checker": file_sha(os.path.abspath(__file__))}))
+                          "checker": file_sha(os.path.abspath(__file__)),
+                          "history": file_sha(Path(__file__).with_name("checked_history.py"))}))
 
 
 # --- integrated state --------------------------------------------------------
@@ -196,15 +196,10 @@ def frontier(rows):
 
 
 def ancestry(rows, n):
-    seen, todo = {n}, [n]
-    while todo:
-        for dep in rows[todo.pop()]["deps"]:
-            if dep not in rows:
-                raise Refused(f"the change log is missing dependency {dep}")
-            if dep not in seen:
-                seen.add(dep)
-                todo.append(dep)
-    return sorted(seen)
+    try:
+        return sorted(closure({i: r["deps"] for i, r in rows.items()}, n))
+    except RuntimeError as error:
+        raise Refused(str(error)) from error
 
 
 def integrates_all(rows, n):
@@ -318,19 +313,49 @@ def require_record(record, n, policy, digest):
         raise Refused("a required check failed")
 
 
-def require_box_green(policy, history, rows, n):
-    if not policy.get("box_green", False):
-        return
+def numbered_verdicts(path):
+    rows = json.loads(path.read_text())
+    if not isinstance(rows, list):
+        raise ValueError("box verdict history is not a list")
+    latest = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("invalid box verdict row")
+        n = row.get("at")
+        # A later incomplete or invalid check also invalidates a prior success.
+        if type(n) is int and n > 0:
+            latest[n] = row
+    return latest
+
+
+def numbered_green(row):
+    if not isinstance(row, dict):
+        return False
+    n = row.get("at")
+    context = row.get("context")
+    return (row.get("schema") == 2 and type(n) is int and n > 0 and row.get("heads") == [n]
+            and row.get("ok") is True and type(row.get("exit")) is int and row.get("exit") == 0
+            and row.get("checked_at") == row.get("at")
+            and not any(row.get(k) for k in ("checking", "stale", "rebaselined"))
+            and isinstance(context, str) and len(context) == 64
+            and all(c in "0123456789abcdef" for c in context)
+            and not row.get("baseline") and clean(row))
+
+
+def require_box_green(history, rows, n):
     if history is None:
         raise Refused("this policy needs --box-history")
     # The existing rule for the box's own verdicts; a later red or unfinished row wins.
-    from checked_merge import numbered_green, numbered_verdicts
     row = numbered_verdicts(history).get(n)
     if not numbered_green(row):
         raise Refused("no completed green box verdict for this exact change")
     # mochi-statement-check's `context` of a numbered head: its dependency closure.
-    if row["context"] != sha(json.dumps(ancestry(rows, n)).encode()):
+    ids = ancestry(rows, n)
+    if row["context"] != context(ids):
         raise Refused("the box verdict is for a different history")
+    base = row.get("from")
+    if type(base) is not int or base == n or base not in ids:
+        raise Refused("the box verdict has no prior green ancestor")
 
 
 # --- processes ---------------------------------------------------------------
@@ -420,7 +445,7 @@ def writer_lock(directory):
         os.close(fd)
 
 
-def check(client, policy, directory, n, box_history=None):
+def check(client, policy, directory, n, box_history):
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     trusted_dir(directory)
     with writer_lock(directory):
@@ -428,8 +453,8 @@ def check(client, policy, directory, n, box_history=None):
         if n not in rows:
             raise Refused(f"change {n} is not landed on main")
         if not integrates_all(rows, n):
-            raise Refused(f"change {n} does not contain every change landed before it; check the merge instead")
-        require_box_green(policy, box_history, rows, n)
+            raise Refused(f"change {n} does not contain every change landed before it; check the integrated root")
+        require_box_green(box_history, rows, n)
         digest = policy_digest(policy)
         record = dict(format=FORMAT, at=n, status="checking", policy=digest,
                       history=history_digest(rows, n), state=None, checks=[])
@@ -464,7 +489,7 @@ def check(client, policy, directory, n, box_history=None):
     return record
 
 
-def select(client, policy, directory, workspace, box_history=None):
+def select(client, policy, directory, workspace, box_history):
     trusted_dir(directory)
     digest, rows, rejected = policy_digest(policy), client.rows(), []
     numbers = sorted((int(m.group(1)) for m in map(RECORD.fullmatch, os.listdir(directory)) if m), reverse=True)
@@ -479,7 +504,7 @@ def select(client, policy, directory, workspace, box_history=None):
                 raise Refused("partial: changes landed before it are missing from its snapshot")
             if record["history"] != history_digest(rows, n):
                 raise Refused("evidence is for a different history")
-            require_box_green(policy, box_history, rows, n)
+            require_box_green(box_history, rows, n)
         except Refused as error:
             rejected.append(dict(at=n, reason=str(error)))
             continue
@@ -494,7 +519,7 @@ def select(client, policy, directory, workspace, box_history=None):
         # Evidence replaced or turned red during the checkout wins.
         if read_record(directory / f"{n}.json") != data:
             raise Refused(f"the evidence for change {n} changed during the checkout")
-        require_box_green(policy, box_history, rows, n)
+        require_box_green(box_history, rows, n)
     except BaseException:
         client.remove(workspace)
         raise
@@ -510,7 +535,7 @@ def main():
         sub.add_argument(target, type=int if target == "change" else str)
         sub.add_argument("--policy", type=Path, required=True)
         sub.add_argument("--evidence", type=Path, required=True)
-        sub.add_argument("--box-history", type=Path, help="the box's verdict history, for a box_green policy")
+        sub.add_argument("--box-history", type=Path, required=True, help="numbered statement verdicts")
         sub.add_argument("--remote")
         sub.add_argument("--root", type=Path, default=Path.cwd(), help="directory holding .mochi or ws/")
         sub.add_argument("--mochi", type=Path,

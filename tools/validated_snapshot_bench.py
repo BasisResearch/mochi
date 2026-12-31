@@ -22,6 +22,8 @@ import tempfile
 
 sys.dont_write_bytecode = True
 import validated_snapshot as vs
+from validated_snapshot_test import box_row
+from fuzz.checked_genesis import genesis
 
 TOOL = Path(vs.__file__).resolve()
 
@@ -39,8 +41,8 @@ def main():
         parser.error("files, changes and rounds must be positive, and lag between 0 and changes")
     mochi = opts.mochi.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="validated-bench-") as temp:
-        root = Path(temp).resolve()
-        env = dict(HOME=str(root), PATH="/usr/bin:/bin", MOCHI_CACHE=str(root / "cache"), MOCHI_DISK_FLOOR="0",
+        root = Path(temp).resolve() / "store"
+        env = dict(HOME=str(root), PATH=vs.default_search_path() + os.pathsep + str(Path(sys.executable).parent), MOCHI_CACHE=str(root / "cache"), MOCHI_DISK_FLOOR="0",
                    MOCHI_AUTO_UPGRADE="0", NO_PROXY="*")
 
         def cli(*args):
@@ -48,13 +50,12 @@ def main():
                                   stdout=subprocess.PIPE).stdout
 
         for i in range(opts.files):
-            path = root / "src" / f"d{i % 50}" / f"f{i}"
+            path = root.parent / "src" / f"d{i % 50}" / f"f{i}"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("".join(f"file {i} line {k}\n" for k in range(40)))
-        cli("init")
-        cli("snapshot", "--agent", "bench", "src")
+        env.update(genesis(mochi, mochi.with_name("mochid"), root, root.parent / "src"))
         cli("workspace", "new", "writer", "--base", "head")
-        for i in range(opts.changes):
+        for i in range(opts.changes + 1):
             (root / "ws/writer/d0/f0").write_text(f"revision {i}\n")
             cli("land", "--intent", f"revision {i}", "writer")
         landed = sorted(vs.landed_rows(cli("log", "--json")))
@@ -62,7 +63,9 @@ def main():
         policy, evidence = root / "policy.json", root / "evidence"
         policy.write_text(json.dumps(dict(format=1, checks=[
             dict(name="present", argv=["/bin/sh", "-c", "test -f d0/f0"], timeout_sec=60)])))
-        common = ["--policy", str(policy), "--evidence", str(evidence), "--mochi", str(mochi)]
+        history = root / "box.json"
+        history.write_text(json.dumps([box_row(vs.landed_rows(cli("log", "--json")), n)]))
+        common = ["--box-history", str(history), "--policy", str(policy), "--evidence", str(evidence), "--mochi", str(mochi)]
         subprocess.run([sys.executable, str(TOOL), "check", str(n), *common], cwd=root, env=env, check=True,
                        stdout=subprocess.DEVNULL)
         cases = {"head": lambda w: [str(mochi), "workspace", "new", w, "--base", "head"],

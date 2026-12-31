@@ -6,9 +6,6 @@ import Mochi.Remote.WriterLiveness
 import Mochi.Foot.MappedLand
 import Mochi.Foot.RefreshFrontierWork
 import Mochi.Coord.Liveness
-import Mochi.Remote.CheckedMerge
-import Mochi.Foot.RequiredMerge
-import Mochi.Foot.RequiredMergeQuery
 import Mochi.Spec.Kind
 import Mochi.Impl.Agent.RefreshStructure
 import Mochi.Spec.Lines

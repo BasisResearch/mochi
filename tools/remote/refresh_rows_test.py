@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
-"""Compare loaded/mapped refresh with absent and historical workspace agents.
-
-A different workspace has an open stale landing: the request-local empty
-projection is not an assertion that the historical flag table is empty.
-"""
+"""Check refresh across planner pool sizes. Private proposals stay out of public rows."""
+import re
 from pathlib import Path
 import json
 import os
@@ -12,6 +9,10 @@ import socket
 import subprocess
 import tempfile
 import time
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis, commit_file
 
 
 def main():
@@ -29,22 +30,17 @@ def main():
         seed.mkdir()
         (source / 'f.py').write_text('def f():\n    return 1\n')
         (source / 'r.txt').write_text('read fixture\n')
-        for words in (['init'], ['snapshot', '--agent', 'setup', str(source)]):
-            result = subprocess.run([str(mochi), *words], cwd=seed, env=env,
-                                    capture_output=True, timeout=30)
-            assert result.returncode == 0, result.stderr
-        # Preserve a genuine older-prefix flags table across two offline snapshots.
+        env.update(genesis(mochi, mochid, seed, source))
+        # Preserve a genuine older-prefix flags table across two checked edits.
         result = subprocess.run([str(mochid), 'flags-table'], cwd=seed, env=env,
                                 capture_output=True, timeout=30)
         assert result.returncode == 0, result.stderr
         for content in ('first seed change\n', 'second seed change\n'):
             (source / 'seed-marker.txt').write_text(content)
-            result = subprocess.run([str(mochi), 'snapshot', '--agent', 'setup', str(source)],
-                                    cwd=seed, env=env, capture_output=True, timeout=30)
-            assert result.returncode == 0, result.stderr
+            commit_file(mochi, seed, env, 'seed-marker.txt', (source / 'seed-marker.txt').read_bytes())
         arms = []
         try:
-            for mode, flags in (('loaded', []), ('mapped', ['--footprint'])):
+            for mode, pool in (('serial', '1'), ('parallel', '2')):
                 arm = root / mode
                 arm.mkdir()
                 store, client = arm / 'store', arm / 'client'
@@ -57,8 +53,8 @@ def main():
                 logpath = arm / 'daemon.log'
                 with logpath.open('wb') as log:
                     daemon = subprocess.Popen(
-                        [str(mochid), 'serve', '--hot', '--plan-pool', '1',
-                         '--port', str(port), *flags], cwd=store, env=env,
+                        [str(mochid), 'serve', '--plan-pool', pool,
+                         '--port', str(port)], cwd=store, env=env,
                         stdout=log, stderr=subprocess.STDOUT)
                 daemons.append(daemon)
                 for _ in range(400):
@@ -75,6 +71,14 @@ def main():
                 replies = [subprocess.run([str(mochi), *words, '--remote', url],
                                           cwd=client, env=env, capture_output=True,
                                           timeout=60) for _, client, url in arms]
+                if allowed == (1,):
+                    for reply, (_, client, _) in zip(replies, arms):
+                        assert b'refused: stale' in reply.stderr, reply
+                        key = re.search(rb'private proposal (P-\S+)', reply.stderr)[1]
+                        body = subprocess.check_output([mochi, 'proposal', 'file', key, 'r.txt'],
+                                                       cwd=client, env=env)
+                        assert body == (client / 'ws/b/r.txt').read_bytes()
+                        reply.stderr = reply.stderr.replace(key, b'P-ID')
                 a, b = replies
                 assert (a.returncode, a.stdout, a.stderr) == (b.returncode, b.stdout, b.stderr), (words, a, b)
                 assert a.returncode in allowed, (words, a)
@@ -93,18 +97,20 @@ def main():
                 (client / 'ws/follow/f.py').write_text('def f():\n    return 3\n')
             pair(['land', '--agent', 'follow', '--intent', 'linear parent fixture', 'follow'])
             pair(['refresh', 'adjacent'])
-            pair(['land', '--agent', 'b', '--intent', 'stale read', '--read', 'f.py', 'b'], (0, 3))
+            def durable():
+                return [(store / '.mochi' / n).read_bytes()
+                        for store, _, _ in arms for n in ('objects', 'log')]
+            before = durable()
+            pair(['land', '--agent', 'b', '--intent', 'stale read', '--read', 'f.py', 'b'], (1,))
+            assert before == durable()
             conflicts = pair(['conflicts', '--json'], (0, 4))
             items = json.loads(conflicts.stdout)['items']
-            assert any(it.get('kind') == 'landing' and it.get('workspace') == 'b' and it.get('open') for it in items), items
+            assert not any(it.get('open') for it in items), items
             cached = (arms[1][0] / '.mochi-flags').read_text().splitlines()
             history = json.loads(pair(['log', '--json']).stdout)['changes']
             landed = [change for change in history if change['landed']]
             assert int(cached[0].split()[4]) == len(landed), cached[0]
-            stale_ids = {it['id'][1:] for it in items
-                         if it.get('kind') == 'landing' and it.get('workspace') == 'b'
-                         and it.get('open')}
-            assert stale_ids & {row.split()[0] for row in cached[1:]}, cached
+            assert not cached[1:], cached
             checks += 2
             pair(['refresh', 'fresh'])
             pair(['refresh', 'b'])

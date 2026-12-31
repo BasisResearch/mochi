@@ -69,7 +69,7 @@ def perform : Mochi.Impl.Cli.Action → IO Bool
 
 /-- Hold an exclusive lock on `.mochi/lock` while reading the store (as `mochi` does). -/
 def lockStore : IO (Option Mochi.Shell.StoreLock) := do
-  if ← Mochi.Shell.isDirR Mochi.Impl.Cli.mochiDir then
+  if ← Mochi.Shell.Fs.isDir Mochi.Impl.Cli.mochiDir then
     Mochi.Shell.lockFile ((Mochi.Impl.Cli.mochiDir : System.FilePath) / "lock") true
   else return none
 
@@ -123,13 +123,16 @@ def main (args : List String) : IO UInt32 := do
     let head ← gitText o.dir ["rev-parse", o.rev ++ "^{commit}"]
     if o.mochi then
       let revs ← gitText o.dir ["rev-list", "--first-parent", "--reverse", head.trimAscii.toString]
-      let objs ← readBytes Mochi.Impl.Cli.objFile
-      let log ← readBytes Mochi.Impl.Cli.logFile
-      match startMochi format objs log, planWindows o revs with
+      match startMochi format [] [], planWindows o revs with
       | .error e, _ => IO.eprintln e; pure 1
       | _, .error e => IO.eprintln e; pure 1
       | .ok s₀, .ok ws =>
-        let _ ← perform (.mkdir Mochi.Impl.Cli.mochiDir)
+        -- Imports are offline inputs. Never open an existing store for append.
+        IO.FS.createDir Mochi.Impl.Cli.mochiDir
+        let some lock ← lockStore | throw (IO.userError "cannot lock fresh import")
+        if (← (Mochi.Impl.Cli.objFile : System.FilePath).pathExists) ||
+           (← (Mochi.Impl.Cli.logFile : System.FilePath).pathExists) then
+          throw (IO.userError "nonempty import destination")
         let mut s := s₀
         for w in ws do
           let batch ← gitBatchCommits o.dir (windowArgs w)
@@ -168,6 +171,7 @@ def main (args : List String) : IO UInt32 := do
               for a in acts do
                 let _ ← perform a
               s := { s with st := st' }
+        lock.unlock
         IO.print (finishMessage s)
         pure 0
     else

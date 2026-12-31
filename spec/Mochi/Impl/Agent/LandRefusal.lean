@@ -111,8 +111,8 @@ theorem landReplyOf_ok_exitOkFlagged (inp : Input) (json : Bool) (ws dir : Strin
   dsimp only
   simp only [← List.append_assoc]
   refine exitOkFlagged_exit ?_
-  exact okFlagged_max (okFlagged_max (okFlagged_max (okFlagged_max (landExit_okFlagged _)
-    (hx _ _ _ _)) (okFlagged_ite (Or.inr rfl) (Or.inl rfl)))
+  exact okFlagged_max (okFlagged_max (okFlagged_max (landExit_okFlagged _)
+    (hx _ _ _ _))
     (okFlagged_ite (Or.inr rfl) (Or.inl rfl))) (okFlagged_ite (Or.inl rfl) (Or.inr rfl))
 
 

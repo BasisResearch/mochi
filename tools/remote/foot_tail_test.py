@@ -28,6 +28,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / "spec/.lake/build/bin"
 KEPT = re.compile(r"footprint tables: kept the stamped base of (\d+) change\(s\), (\d+) in the delta")
@@ -65,7 +68,7 @@ class Fixture:
                         HOME=str(root), TMPDIR=str(root), CURL_HOME=str(root),
                         XDG_CONFIG_HOME=str(root), MOCHI_TOKEN=os.urandom(16).hex(),
                         MOCHI_TYPED_RESOLVE="0", MOCHI_DISK_FLOOR="0",
-                        MOCHI_AUTO_UPGRADE="0", MOCHI_NO_MIRROR="1", MOCHI_RESOLVE_RETRY="0",
+                        MOCHI_AUTO_UPGRADE="0", MOCHI_NO_MIRROR="1",
                         LEAN_NUM_THREADS="2")
         (root / "token").write_text(self.env["MOCHI_TOKEN"])
         (root / ".curlrc").write_text('header = "Authorization: Bearer %s"\n'
@@ -75,9 +78,8 @@ class Fixture:
             p.mkdir()
         for i in range(12):
             (seed / ("f%d.txt" % i)).write_text("".join("line %d\n" % j for j in range(40)))
-        for args in (["init"], ["snapshot", "--agent", "seed", str(seed)]):
-            subprocess.run([client, *args], cwd=self.store, env=self.env, check=True,
-                           capture_output=True, timeout=60)
+        self.env['ELAN_HOME'] = os.environ.get('ELAN_HOME', str(Path.home() / '.elan'))
+        self.env.update(genesis(client, server, self.store, seed))
         self.logs = []
 
     def start(self):
@@ -88,7 +90,7 @@ class Fixture:
         log = self.root / ("daemon%d.log" % len(self.logs))
         self.logs.append(log)
         self.proc = subprocess.Popen(
-            [self.server, "serve", "--hot", "--footprint", "--port", str(port), "--private",
+            [self.server, "serve", "--port", str(port), "--private",
              "--token-file", str(self.root / "token"), "--plan-pool", "2"],
             cwd=self.store, env=self.env, stdout=log.open("wb"), stderr=subprocess.STDOUT,
             start_new_session=True)

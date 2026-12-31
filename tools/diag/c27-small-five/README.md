@@ -31,11 +31,8 @@ The fifteen fresh runs are A/B/C, C/B/A, A/B/C, C/B/A, A/B/C: both adjacent
 comparisons alternate order, and the five B controls are explicitly shared.
 
 Use a private full production-history clone. A generated workspace must be
-based on its **single frontier head**. A clone taken during concurrent lands
-can have several heads: run `mochi merge-heads --agent private-fixture
---intent 'private small-land benchmark single head'` on a separate private
-copy first. This adds an empty merge through Mochi and preserves content.
-Do not repair the fixture by changing its objects, log or conflict guards.
+based on its **single frontier head**. If there is no unique root, stop and
+obtain a recovered copy. Never alter a fixture to manufacture one.
 The profile driver rejects a multiple-head fixture before capture.
 
 Prepare `.mochi-flags` with `mochid flags-table`, then use

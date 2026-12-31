@@ -433,11 +433,11 @@ theorem runAOnF_wsNew (n : String) (json : Bool) (inp : Input) (o l : Bytes) (st
     runAOnF (.wsNew n none json) inp o l st =
       (if !validWsName n then failA json s!"invalid workspace name {n}" else
        if !inp.files.isEmpty || !inp.base.isEmpty then failA json s!"workspace {n} already exists" else
-       headWorkspace inp json n o l st) := rfl
+       headWorkspace inp json n st) := rfl
 
-theorem headWorkspace_one (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState)
+theorem headWorkspace_one (inp : Input) (json : Bool) (n : String) (st : FState)
     (f : ChangeId) (hf : st.frontier = [f]) :
-    headWorkspace inp json n o l st = checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f) := by
+    headWorkspace inp json n st = checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f) := by
   unfold headWorkspace headCheckoutOf; rw [hf]
 
 /-- **`planOnB` is `planOn` with the reply rendered by `renderB`.** -/
@@ -457,7 +457,7 @@ theorem planOnB_eq (now : Nat) (rt : Http.Route) (req : Req) (S : Snap) :
           unfold agentOn
           rw [hst]
           dsimp only
-          rw [runAOnF_wsNew, headWorkspace_one _ _ _ _ _ _ f hf]
+          rw [runAOnF_wsNew, headWorkspace_one _ _ _ _ f hf]
           simp [hv, hfi, hba, ACmd.json]
         have hp : planOn now (.agent (.wsNew n none json) inp) S =
             ⟨none, [event now "workspace_new" [("workspace", .str n), ("base", (Base.change f).toJ)]],

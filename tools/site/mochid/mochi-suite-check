@@ -2,11 +2,7 @@
 # Run the FULL regression suite on every new numbered head, and publish a per-head
 # verdict beside the statement verdict.
 #
-# WHY. The suite ran only inside the auto-merge's JOIN (checked_merge.py --regress), and
-# a single head skips the join entirely -- "no join needed". So on 2026-12-23 revision
-# 2050 was deployed with only the statement check behind it, and 2058/2059 had to be
-# gated by running run_all.sh on the box by hand. The statement check answers a DIFFERENT
-# question (did a pinned statement's meaning change?) and cannot stand in for the suite.
+# Deployment requires both the suite and statement checks for this revision.
 #
 # PRIORITY. This is the lowest-value work on the box and must never cost an agent a
 # planning slot: the unit is Nice=19 with a low CPU and IO weight, and the checkout is
@@ -39,6 +35,8 @@ import uuid
 # The first argument is the BIN DIRECTORY, as it is for mochi-statement-check -- the
 # client is inside it. Treating it as the executable gave "Permission denied: .../bin".
 bin_dir, name, port, www, work, deadline_s, store, lean = sys.argv[1:]
+sys.path.insert(0, bin_dir)
+from checked_history import checked_root
 client = str(Path(bin_dir) / 'mochi')
 deadline_s = int(deadline_s)
 w = Path(work).resolve()
@@ -57,7 +55,7 @@ env['MOCHI_TOKEN'] = token.read_text().strip() if token.is_file() else ''
 # the daemon still tests the plan it is about to act on (SPEED/H29).
 env['MOCHI_AUTOMATION'] = '1'
 env['MOCHI_AUTO_UPGRADE'] = '0'
-for key in ('MOCHI_REMOTE', 'MOCHI_CHECKED_HEAD', 'MOCHI_JOINED_RECEIPT', 'MOCHI_EXPECT_LOG_FILE'):
+for key in ('MOCHI_REMOTE', 'MOCHI_EXPECT_LOG_FILE'):
     env.pop(key, None)
 
 
@@ -143,21 +141,12 @@ def run(args, **kw):
     return subprocess.run(args, env=env, text=True, **kw)
 
 
-def heads():
+def root_number():
     p = run([client, 'log', '--json', '--remote', url], capture_output=True)
     if p.returncode != 0:
         raise RuntimeError(f'mochi log failed ({p.returncode}): {p.stderr.strip()[-300:]}')
     changes = json.loads(p.stdout)['changes']
-    graph = {r['id']: r['deps'] for r in changes}
-    landed = [r['id'] for r in changes if r.get('landed')]
-    covered = set()
-    todo = [d for n in landed for d in graph[n]]
-    while todo:
-        n = todo.pop()
-        if n not in covered:
-            covered.add(n)
-            todo.extend(graph.get(n, []))
-    return sorted(set(landed) - covered)
+    return checked_root(changes)[1]
 
 
 def checkout(number):
@@ -374,8 +363,8 @@ def main():
     settles = int(env.get('MOCHI_SUITE_SETTLE_TRIES', '4') or '4')
     settle_wait = int(env.get('MOCHI_SUITE_SETTLE_WAIT_S', '5') or '5')
     while True:
-        frontier = [n for n in heads() if n not in seen]
-        if not frontier:
+        number = root_number()
+        if number in seen:
             # An empty frontier is not proof there is nothing to do.
             now = log_state()
             if now is not None and now != seen_log:
@@ -395,15 +384,14 @@ def main():
                 continue
             break
         done = settled()
-        for number in frontier:
-            seen.add(number)
-            if number in done:
-                print(f'mochi-suite-check: numbered {number}: '
-                      f'a {"passing" if done[number] else "failing"} verdict for this exact '
-                      f'revision is already published; not running it again', flush=True)
-                continue
-            if not check(number):
-                all_ok = False
+        seen.add(number)
+        if number in done:
+            print(f'mochi-suite-check: numbered {number}: '
+                  f'a {"passing" if done[number] else "failing"} verdict for this exact '
+                  f'revision is already published; not running it again', flush=True)
+            continue
+        if not check(number):
+            all_ok = False
     return 0 if all_ok else 1
 
 

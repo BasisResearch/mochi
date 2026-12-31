@@ -17,8 +17,7 @@ and releases are changes in the log; the queue is a function of both.
   by `id@stmt` (`mem_obligations`: exactly those). A statement change makes a
   new key, so a claim never carries over to a different statement.
 * **Claims.** A claim (release) of `O` by agent `a` is a landed change with no
-  edits whose agent is `a` and whose intent is `claim O` (`release O`), made by
-  the proved `merge-heads` command. `holder S M O` folds the landed changes in
+  edits whose agent is `a` and whose intent is `claim O` (`release O`). `holder S M O` folds the landed changes in
   landing order: a claim sets the holder; a release by the holder clears it
   (`holder_snoc_claim`, `holder_snoc_release`). So the queue is a function of
   the log, and each obligation has at most one holder (an `Option`).

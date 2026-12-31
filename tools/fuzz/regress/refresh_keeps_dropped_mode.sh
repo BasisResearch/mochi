@@ -14,6 +14,7 @@
 #      the C27-R-refresh-drops-modes shape with the sign flipped
 #
 # Usage: tools/fuzz/regress/refresh_keeps_dropped_mode.sh [MOCHI]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}
@@ -24,8 +25,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 
 mkdir -p src && printf 'echo hi\n' > src/run.sh && printf 'x\n' > src/a.txt
 mkdir m && cd m || exit 1
-$M init >/dev/null 2>&1 || fail init
-$M snapshot --agent setup "$T/src" >/dev/null 2>&1 || fail snapshot
+checked_store "$M" . "$T/src" || exit 2
 
 # A gives run.sh the bit; B checks out while it has it
 $M workspace new a --base head >/dev/null 2>&1 || fail "ws a"

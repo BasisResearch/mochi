@@ -3,7 +3,7 @@
 
 Version control systems are the foundation of collaborative software development. As coding agents take on more of that development, a single repository can have many agents editing it in parallel, each landing its changes into the shared main branch without waiting for a reviewer. Merging concurrent changes correctly is difficult to design, and even more difficult to verify.
 
-Mochi is a version control system designed for this workload and verified in Lean. Its merges are proved to keep every edit, either applied or recorded as a conflict. When a change lands on files that another change has modified since the agent read them, Mochi flags the landing as stale. After a crash, Mochi's store recovers every write it reported as complete. The implementation is Lean code proved to refine Mochi's specification. The parts that remain unverified, a shell that performs file and process input and output and makes a few small decisions, are listed in [`docs/TCB.md`](docs/TCB.md).
+Mochi is a version control system designed for this workload and verified in Lean. Its merges are proved to keep every edit, either applied or recorded as a conflict. Each accepted edit advances one checked root. If another writer advances it first, the stale edit stays private. The crash model covers recovery of acknowledged writes. The [trusted computing base](docs/TCB.md) describes the assumptions about the shell, checker and storage.
 
 Install the client: `curl -fsSL https://mochi.kirancodes.me/dl/install.sh | sh`. It installs to `~/.local/bin/mochi` on Linux or macOS; if the published binary cannot run, the native fallback needs Lean (`lake`) and a C compiler.
 
@@ -47,17 +47,16 @@ Keep repositories on ext4 (Linux) or APFS (macOS). The crash proofs assume those
 
 ## Using it
 
-Each agent works in its own workspace and lands into `main` when it is done. A landing is never refused. Concurrent landings take turns on a short per-command lock, which is released before the agent's next turn.
+Start from a migrated store or a checked server. Each agent edits a workspace. The server checks the proposed successor before it becomes visible on main.
 
+```sh
+mochi workspace new alice --base head --remote "$URL"
+# Edit ws/alice and run the project's checks.
+mochi diff alice
+mochi land --agent alice --intent "add parser" alice
 ```
-mochi init
-mochi workspace new alice --base head
-# ... alice edits ws/alice ...
-mochi diff alice                           # hunks against alice's base, without changing files
-mochi land --intent "add parser" alice      # lands, and reports stale and conflict flags
-mochi conflicts --json                      # open conflicts and flagged landings
-mochi resolve L5 --workspace bob            # a resolver hands back a fix
-```
+
+If main advanced, inspect the refusal with `mochi proposal show ID`. Run `mochi refresh alice`, review the result and rerun the tests before resubmitting. If refresh cannot reconcile the changes, keep the original workspace and reconcile in a fresh one on head.
 
 These agent commands are non-interactive, take `--json`, and have stable exit codes. Landings, conflicts, flags and resolutions are appended to `.mochi/events.jsonl`. [`docs/agent-workflow.md`](docs/agent-workflow.md) has the full reference.
 

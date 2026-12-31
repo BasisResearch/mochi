@@ -25,6 +25,7 @@
 # re-created half: 6 of 6 seeds lost bytes, as early as step 7, across
 # remove_recreate, rename_back and rename_cycle.
 # Usage: tools/fuzz/regress/refresh_drops_edit_silently_on_rename_back.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}; D=${2:-$B/mochid}
@@ -39,7 +40,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 mkdir -p S/src A Bu
 printf 'f0\n' > S/src/f.txt
 printf 'g0\n' > S/src/g.txt
-(cd S && $M init >/dev/null && $M snapshot --agent setup src >/dev/null) || fail "seed"
+checked_store "$M" "S" "S/src" || fail "seed"
 echo tok > token; export MOCHI_TOKEN=tok
 (cd S && exec "$D" serve --port $PORT --token-file ../token) > serve.log 2>&1 & SPID=$!
 i=0; while [ $i -lt 200 ]; do curl -s -o /dev/null "$URL/api" 2>/dev/null && break; i=$((i+1)); sleep 0.05; done

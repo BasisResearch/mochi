@@ -6,8 +6,8 @@
 # Removed by itemsc on head 1399, not its own fix: C27-R-wsrm-unlanded is done
 # (codex-loaded-reads, head 1374, Impl/Agent/WsRemove.lean) and the entry was left behind, so
 # run_all.sh was red for everyone on the XPASS. Checked: the regression passes.
-# Added on head 1354 after the unlisted-failure gate reproduced the filed bug.
-textgate_local_vs_remote.sh	C27-R-textgate-scope
+# Removed with the old admission path (C27-R-textgate-scope): local and served landings now
+# take one checked route, so textgate_local_vs_remote.sh passes and is kept as a permanent gate.
 # Added on head 1371: the RE-CREATED half of the refresh byte loss, found by the sweeps
 # after 1335 fixed the removed half.
 # Added on head 1371: the SILENT route into the same family -- the reply names no

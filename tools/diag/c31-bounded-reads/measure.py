@@ -99,7 +99,7 @@ with socket.socket() as sock:
 env = {**os.environ, 'LEAN_NUM_THREADS': '6'}
 for key in ['MOCHI_TOKEN', 'MOCHI_REMOTE', 'MOCHID_FOOTPRINT']:
     env.pop(key, None)
-args = [str(binary), 'serve', '--hot', '--port', str(port), '--plan-pool', '1',
+args = [str(binary), 'serve', '--port', str(port), '--plan-pool', '1',
         '--boot-rows-max', '0', '--land-mem-mb', str(a.memory_mb),
         '--no-mapped' if a.loaded else '--footprint']
 result = {'binary': str(binary), 'binary_sha256': digest(binary), 'args': args,

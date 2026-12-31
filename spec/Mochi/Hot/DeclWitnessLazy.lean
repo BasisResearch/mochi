@@ -38,23 +38,9 @@ theorem witnesses_eq (S : List (Change R)) (inM : ChangeId → Bool) (c : Change
     let M' := (mainOf st).filter (· != c.id)
     let dwit := witnesses S (inMainBut st c.id) c P rs
     let dstale := !dwit.isEmpty
-    -- C17: the elaborated-facts gate (P1-P3), from the facts `leanfacts` wrote.
-    -- The workspace's base is `WS/.mochi/base`, which is what `leanfacts write WS`
-    -- labels its facts with; a workspace on the head is labelled with `main`'s tip.
-    let wsBase : Option ChangeId := match Base.parse inp.base with
-      | some (.change n) => some n
-      | _ => M'.getLast?
-    -- and the statement fingerprints' flags added to P1 (`withFp`, never weaker)
-    -- (`leanfacts statements` writes them after the workspace's facts: `parseWsFacts`)
-    let (wsf, fpf) := Facts.parseWsFacts inp.wsFacts
-    let gv0 := Facts.gateVerdict (Facts.parsePolicy inp.pinned) (Facts.parseFactsFile inp.facts)
-      wsf (M'.getLast?) wsBase r.flags
-    let gv := Facts.withFp gv0 fpf wsBase
-    let gvF := gv.fields ++ [("fingerprint", .bool (Facts.fpApplies gv0 fpf wsBase).isSome)]
     let lost := (ownCheap src c).filter fun (f, cs) => removesB c f || cs.contains c.id
     let treeBad := decide (treePath ∈ c.writes) && !(treeConflicts src.tree).isEmpty
-    let code := max (max (max (max (landExit r) xcode) (if dstale then exitFlagged else exitOk))
-      (if gv.flagged then exitFlagged else exitOk)) (if lost.isEmpty && !treeBad then exitOk else exitFlagged)
+    let code := max (max (max (landExit r) xcode) (if dstale then exitFlagged else exitOk)) (if lost.isEmpty && !treeBad then exitOk else exitFlagged)
     let lostText : List String := lost.map fun (f, cs) =>
       if cs.contains c.id then
         s!"dropped: your edits to {pathOrInode src f} are in no file on main: another landing removed or re-created it without them; they are open as F{f} (mochi conflicts)"
@@ -78,22 +64,18 @@ theorem witnesses_eq (S : List (Change R)) (inM : ChangeId → Bool) (c : Change
       ("workspace", .str (agentOf S i)), ("diff", .str d)])
     (if json then [outJ (.obj ([("ok", .bool true), ("workspace", .str ws)] ++ reportJ src S c r ++
       [("changed", chgJ), ("sides", sdsJ)] ++
-      [("decl_stale", dwJ), ("p4_dropped", p4J), ("gate", .obj gvF), ("dropped", lostJ),
+      [("decl_stale", dwJ), ("p4_dropped", p4J), ("dropped", lostJ),
         ("tree_conflicts", .arr ((if treeBad then (treeConflicts src.tree).eraseDups else []).map fun f => .str s!"F{f}"))] ++ xj ++
       replyTail code))]
      else reportLines src S r ++ (lostText ++ treeText).map (fun t => say (t ++ "\n")) ++
       chg.map (fun (p, d) => say s!"--- {pathStr p}: changed on main since you read it (your file -> main)\n{d}\n") ++
       sds.map (fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabel S i}'s side\n{d}\n") ++
-      gv.lines.map (fun t => say (t ++ "\n")) ++ (dwit.map fun (j, ds) =>
+      (dwit.map fun (j, ds) =>
       say s!"decl-stale: {changeLabel S j} changed {", ".intercalate ds}, which this change uses\n") ++
       dropped.map fun (p, n) =>
         say s!"p4: kept main's proof of {n} ({pathStr p}); this change's proof of the same statement was dropped\n") ++
     (if dstale && !retry then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id), ("flag", .str "decl-stale"),
       ("decl_stale", dwJ)]] else []) ++
-    (if gv.how.ran then [event inp.now "gate" ([("workspace", .str ws),
-      ("change", .num c.id)] ++ gv.fields)] else []) ++
-    (if gv.flagged then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id),
-      ("flag", .str "gate"), ("gate", .obj gvF)]] else []) ++
     [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++ landedModes dir inp ++
     -- the next landing's captured reads start at this one's barrier
     (if inp.mark.isEmpty then [] else [safeWrite (startFile dir) (inp.mark ++ "\n").toUTF8.toList]) ++

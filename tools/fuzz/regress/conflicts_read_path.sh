@@ -5,7 +5,7 @@
 #
 # WHAT THIS PINS, and why each half matters.
 #
-# (a) WITH the flags table, under PRODUCTION's flag set (--hot --footprint), the
+# (a) WITH the flags table, the
 #     conflicts handler takes the branch at Mochid.lean that answers from
 #     `ConflictsDrops.plan` on the publication's rows: no planning child, no
 #     `planSharedLand`. The journal must show `foot: conflicts entry rows=true`.
@@ -32,6 +32,7 @@
 # failed on the box with "setup: no landcost" (exit 2). Using mochid also tests the
 # production writer rather than a development profiler's copy of the format.
 # Usage: tools/fuzz/regress/conflicts_read_path.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 R=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -48,12 +49,12 @@ mkdir -p "$T/S" "$T/src" "$T/C" || exit 2
 i=0
 while [ $i -lt 40 ]; do i=$((i+1)); printf 'f%s l1\nf%s l2\n' $i $i > "$T/src/f$i.txt"; done
 cd "$T/S" || exit 2
-$M init >/dev/null 2>&1 || { echo "setup: init failed"; exit 2; }
-$M snapshot --agent a --intent "the store" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot failed"; exit 2; }
+checked_store "$M" . "$T/src" || exit 2
+"$M" workspace new writer --base head >/dev/null || exit 2
 n=0
 while [ $n -lt 3 ]; do
-  n=$((n+1)); printf 'f1 l1\nedit %s\n' $n > "$T/src/f1.txt"
-  $M snapshot --agent a --intent "edit $n" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot $n failed"; exit 2; }
+  n=$((n+1)); printf 'f1 l1\nedit %s\n' $n > ws/writer/f1.txt
+  "$M" land --agent a --intent "edit $n" writer >/dev/null || exit 2
 done
 
 # The table, written by the daemon's own `flags-table` subcommand next to the store.
@@ -67,7 +68,7 @@ serve() { # serve [extra mochid flags...]
   URL=http://127.0.0.1:$PORT
   cd "$T/S" || exit 2; rm -f .mochi/lock; : > "$T/daemon.log"
   # production's shape: hot AND footprint together (every project runs hot since 2050)
-  ("$D" serve --port "$PORT" --hot --footprint --token-file "$T/token" "$@") > "$T/daemon.log" 2>&1 & DPID=$!
+  ("$D" serve --port "$PORT" --token-file "$T/token" "$@") > "$T/daemon.log" 2>&1 & DPID=$!
   i=0
   while [ $i -lt 1200 ]; do grep -q "ready on" "$T/daemon.log" 2>/dev/null && break; i=$((i+1)); sleep 0.1; done
   grep -q "ready on" "$T/daemon.log" 2>/dev/null || { echo "setup: daemon did not come up"; tail -3 "$T/daemon.log"; exit 2; }
@@ -122,4 +123,4 @@ case "$log2" in *"flags not ready; refused without replay"*)
   echo "  (b) refused without replay, as intended" ;; *) ;; esac
 
 [ "$bad" = 0 ] || exit 1
-echo "PASS conflicts read path: answers via rows=true under --hot --footprint in ${took}s, phase lines present, no land planner; without the table it is prompt (${took2}s)"
+echo "PASS conflicts read path: answers via rows=true in ${took}s, phase lines present, no land planner; without the table it is prompt (${took2}s)"

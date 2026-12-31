@@ -48,7 +48,7 @@ def main():
         probe.bind(('127.0.0.1', 0))
         port = probe.getsockname()[1]
     cases = options.case or ['refresh-empty-text', 'refresh-reads-json', 'status-json']
-    args = [str(binary), 'serve', '--port', str(port), '--hot',
+    args = [str(binary), 'serve', '--port', str(port), 
             '--token-file', str(out / 'token'), '--plan-pool', '1',
             '--land-hard-ms', '1800000']
     result = {'binary': str(binary), 'binary_sha256': digest(binary),

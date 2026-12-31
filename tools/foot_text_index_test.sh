@@ -1,22 +1,6 @@
 #!/bin/sh
-# C31-G7-mapped-indexes: the local client reads P5's mapped text index, and only
-# ever when it is canonical.
-#
-# `.mochi/footprint/text-index` is written by `Mochid.prepareFootTexts`. The local
-# client reads it (FootRead.textIndex) so that `Disk.textRead` answers a line id
-# from a mapped span instead of decoding that line's owning change: on a
-# 1,175-landing clone that is the difference between 13.3 s and over forty minutes
-# for `workspace status --mapped`.
-#
-# It is read on a certificate, not on a stamp, so the three cases that matter are
-#   1. canonical index present -> the mapped answers equal the loaded answers
-#   2. index present but CORRUPT -> `Disk.verifyTextBytes` refuses it and the
-#      answers are still the loaded answers, not wrong ones
-#   3. no index at all          -> the answers are still the loaded answers
-# Case 2 is the one a stamp-only check would get wrong. No suite reaches
-# FootRead.textIndex otherwise: the loaded-vs-mapped client differential builds its
-# store without a daemon, so no text index is ever written there.
-# Usage: tools/foot_text_index_test.sh   (after `lake build mochi mochid`)
+# Compare reads of the checked head after a rejected concurrent edit.
+. "$(dirname "$0")/fuzz/checked_store.sh"
 set -eu
 R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi; D=$B/mochid
 [ -x "$M" ] || { echo "SKIP: mochi not built"; exit 0; }
@@ -32,14 +16,13 @@ PORT=$((28000 + $$ % 7000))
 
 # A store with several changes, so the live lines have several different owning
 # changes -- which is the whole point of the index. Edits touch old lines and add
-# new ones, and one file is left conflicted on main.
+# new ones, and a competing edit stays private.
 mkdir -p "$T/S" "$T/src/sub"
 printf 'a1\na2\na3\n' > "$T/src/top.txt"
 printf 'b1\nb2\n'     > "$T/src/sub/deep.txt"
 printf 'base\n'       > "$T/src/sub/conf.txt"
 cd "$T/S"
-$M init >/dev/null
-$M snapshot --agent setup --intent "the store" ../src >/dev/null
+checked_store "$M" . ../src || exit 2
 n=0
 while [ $n -lt 4 ]; do
   n=$((n+1))
@@ -52,9 +35,7 @@ for w in x y; do $M workspace new $w --base head >/dev/null; done
 printf 'from x\n' > ws/x/sub/conf.txt
 $M land x >/dev/null
 printf 'from y\n' > ws/y/sub/conf.txt
-set +e; $M land y >/dev/null 2>&1; set -e
-$M conflicts 2>&1 | grep -q "conflicted file: sub/conf.txt" \
-  || fail "the fixture has no open conflict on sub/conf.txt"
+stale_proposal "$M" . y sub/conf.txt
 
 # a workspace with real edits, so status has lines to compare on both sides
 $M workspace new w --base head >/dev/null
@@ -62,9 +43,9 @@ printf 'a1\nedit-4\nCHANGED\nadded-4\n' > ws/w/top.txt
 P=sub/deep.txt
 
 # The answers, from the loaded reader.
-$M --no-mapped workspace status w > "$T/status.loaded" 2>&1 || fail "loaded status failed"
-$M --no-mapped show "$P"          > "$T/show.loaded"   2>&1 || fail "loaded show failed"
-$M --no-mapped log                > "$T/log.loaded"    2>&1 || fail "loaded log failed"
+$M workspace status w > "$T/status.loaded" 2>&1 || fail "loaded status failed"
+$M show "$P"          > "$T/show.loaded"   2>&1 || fail "loaded show failed"
+$M log                > "$T/log.loaded"    2>&1 || fail "loaded log failed"
 grep -q "CHANGED" "$T/status.loaded" || grep -q "M top.txt" "$T/status.loaded" \
   || fail "the loaded status reports no edit on top.txt: $(cat "$T/status.loaded")"
 grep -q "deep-4" "$T/show.loaded" || fail "the loaded show does not read the file's last edit"
@@ -72,9 +53,9 @@ grep -q "deep-4" "$T/show.loaded" || fail "the loaded show does not read the fil
 check() { # check LABEL
   for k in status show log; do
     case $k in
-      status) $M workspace status w --mapped > "$T/$k.$1" 2>&1 || fail "$1: mapped $k failed: $(cat "$T/$k.$1")" ;;
-      show)   $M show "$P" --mapped          > "$T/$k.$1" 2>&1 || fail "$1: mapped $k failed: $(cat "$T/$k.$1")" ;;
-      log)    $M log --mapped                > "$T/$k.$1" 2>&1 || fail "$1: mapped $k failed: $(cat "$T/$k.$1")" ;;
+      status) $M workspace status w > "$T/$k.$1" 2>&1 || fail "$1: mapped $k failed: $(cat "$T/$k.$1")" ;;
+      show)   $M show "$P"          > "$T/$k.$1" 2>&1 || fail "$1: mapped $k failed: $(cat "$T/$k.$1")" ;;
+      log)    $M log                > "$T/$k.$1" 2>&1 || fail "$1: mapped $k failed: $(cat "$T/$k.$1")" ;;
     esac
     cmp -s "$T/$k.loaded" "$T/$k.$1" || {
       echo "--- loaded $k:"; cat "$T/$k.loaded"
@@ -97,7 +78,7 @@ check none
 # `check canonical` then compares the mapped answers read through it to loaded.
 
 # the mapped daemon, once, to write the index
-(cd "$T/S" && exec $D serve --port $PORT --footprint) > "$T/daemon.log" 2>&1 &
+(cd "$T/S" && exec $D serve --port $PORT) > "$T/daemon.log" 2>&1 &
 PID=$!
 i=0
 while [ $i -lt 900 ]; do grep -q "ready on" "$T/daemon.log" 2>/dev/null && break; sleep 0.1; i=$((i+1)); done

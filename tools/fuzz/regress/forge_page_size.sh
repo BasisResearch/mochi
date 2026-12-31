@@ -10,7 +10,7 @@ set -eu
 R=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 M=${1:-$R/spec/.lake/build/bin/mochi}
 LIMIT=300000
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); D=; trap '[ -z "$D" ] || kill "$D"; rm -rf "$T"' EXIT
 export MOCHI_DISK_FLOOR=0
 mkdir -p "$T/m"
 d=0; while [ $d -lt 10 ]; do
@@ -20,15 +20,23 @@ d=0; while [ $d -lt 10 ]; do
 done
 echo '# A project' > "$T/src/README.md"
 cd "$T/m"
-"$M" init >/dev/null
-"$M" snapshot --agent setup "$T/src" >/dev/null
-"$M" workspace new w --base head >/dev/null
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$M" --mochid "$R/spec/.lake/build/bin/mochid" \
+  --store "." --source "$T/src" --env "$T/0.env" >/dev/null || exit 1
+. "$T/0.env"
+# A local landing walks the whole store each time, so the daemon makes these.
+PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+"$R/spec/.lake/build/bin/mochid" serve --port "$PORT" >"$T/daemon.log" 2>&1 & D=$!
+n=0; until grep -q 'ready on' "$T/daemon.log"; do
+  n=$((n + 1)); [ $n -lt 300 ] && kill -0 "$D" || { cat "$T/daemon.log"; exit 1; }; sleep .1
+done
+"$M" workspace new w --base head --remote "http://127.0.0.1:$PORT" >/dev/null
 LONG=$(printf 'a long account of the change %.0s' $(seq 100))
 i=0; while [ $i -lt 40 ]; do
   echo "edit $i" > ws/w/own.txt
   (cd ws/w && find a-directory-with-a-long-name/deep-0 -type f) > ws/w/.mochi/reads
-  "$M" land --agent w --intent "edit $i: $LONG" w >/dev/null; i=$((i + 1))
+  "$M" land --agent w --intent "edit $i: $LONG" w --remote "http://127.0.0.1:$PORT" >/dev/null; i=$((i + 1))
 done
+kill "$D"; wait "$D" || :; D=
 "$M" forge site > "$T/site.json"
 MOCHI_BIN=$M python3 -B "$R/tools/forge_site.py" "$T/out" p="$T/m" --front p --replay-flags > "$T/build.log" 2>&1 || {
   cat "$T/build.log"; echo "FAIL: the site did not build"; exit 1; }
@@ -60,7 +68,7 @@ def part(name):
 # what the page says of itself
 counts = forge["counts"]
 assert listed["counts"] == counts
-assert (counts["changes"], counts["landed"], counts["files"]) == (len(bundle["changes"]), 41, 3002), counts
+assert (counts["changes"], counts["landed"], counts["files"]) == (len(bundle["changes"]), 41, 3002 + 6), counts
 newest = sorted(c["id"] for c in bundle["changes"])[-30:]
 assert [c["id"] for c in forge["recent"]["changes"]] == newest
 # every change and landing, whole, in its block

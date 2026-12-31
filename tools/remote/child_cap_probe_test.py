@@ -2,7 +2,7 @@
 """The child memory cap must be enforced without walking the child's page tables.
 
 C31-R-speed-probe-cost. `mochid_fork.c`'s parent samples the planning child's private
-resident memory every SAMPLE_MS (100) to enforce `--land-mem-mb`, and read
+resident memory every SAMPLE_MS (100) to enforce `--plan-child-mb`, and read
 /proc/PID/smaps_rollup to get it. smaps_rollup walks EVERY page table entry of the
 target, so the probe's cost grows with the child's memory: measured on production's
 live daemon at 3.6 GB resident, one read cost 17,993 us against statm's 4.5 us, and
@@ -38,6 +38,9 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
 
 PAGE = os.sysconf('SC_PAGE_SIZE')
 SAMPLE_MS = 100
@@ -148,8 +151,8 @@ def serve(mochid, store, cap_mb, logpath, env, port, strace_to=None):
     the landing is refused by the project-id guard (C27-R-project-id) before the cap is
     ever reached.
     """
-    cmd = [str(mochid), 'serve', '--hot', '--port', str(port), '--plan-pool', '1',
-           '--footprint', '--land-mem-mb', str(cap_mb)]
+    cmd = [str(mochid), 'serve', '--port', str(port), '--plan-pool', '1',
+           '--plan-child-mb', str(cap_mb)]
     if strace_to:
         cmd = ['strace', '-f', '-e', 'trace=openat', '-o', str(strace_to)] + cmd
     log = logpath.open('w')
@@ -175,7 +178,7 @@ def stop(daemon, log):
     log.close()
 
 
-def land_under_cap(mochi, mochid, work, src, cap_mb, strace_to=None, files=0):
+def land_under_cap(mochi, mochid, work, seed, cap_mb, strace_to=None, files=0):
     """Land one edit against a daemon whose per-child cap is `cap_mb`.
 
     The WORKSPACE is made first, against a daemon with a generous cap, and the capped
@@ -192,13 +195,10 @@ def land_under_cap(mochi, mochid, work, src, cap_mb, strace_to=None, files=0):
         env.pop(key, None)
     env['MOCHI_DISK_FLOOR'] = '0'
     store, client = work / 'store', work / 'client'
-    store.mkdir(parents=True)
     client.mkdir(parents=True)
-    subprocess.run([str(mochi), 'init'], cwd=store, env=env, check=True,
-                   capture_output=True)
-    subprocess.run([str(mochi), 'snapshot', '--agent', 'gate', '--intent',
-                    'the fixture', str(src)], cwd=store, env=env, check=True,
-                   capture_output=True)
+    seed_store, seed_env = seed
+    shutil.copytree(seed_store, store)
+    env.update(seed_env)
     # A log PER daemon: with one appended file, `wait_ready` found the first daemon's
     # "ready on" line and reported the second ready before it had started, so the
     # landing could not connect and every case failed on a curl (7).
@@ -283,9 +283,10 @@ def _main():
         src.mkdir()
         for i in range(args.files):
             (src / f'f{i:04d}.txt').write_text(f'line one of {i}\nline two of {i}\n')
+        seed = root / 'seed', genesis(mochi, mochid, root / 'seed', src)
 
         # ---- A: the cap still fires -----------------------------------------
-        reply, code, _, log = land_under_cap(mochi, mochid, root / 'a', src, 1,
+        reply, code, _, log = land_under_cap(mochi, mochid, root / 'a', seed, 1,
                                              files=args.files)
         if reply is None:
             print(f'setup: part A: {log}', file=sys.stderr)
@@ -308,7 +309,7 @@ def _main():
         else:
             trace = root / 'openat.txt'
             reply, code, plan_ms, log = land_under_cap(
-                mochi, mochid, root / 'c', src, 8000, strace_to=trace,
+                mochi, mochid, root / 'c', seed, 8000, strace_to=trace,
                 files=args.files)
             if reply is None:
                 print(f'setup: part C: {log}', file=sys.stderr)

@@ -37,7 +37,9 @@ unset MOCHI_REMOTE MOCHI_AUTO_UPGRADE MOCHI_UPGRADED MOCHI_MAPPED MOCHI_FOOTPRIN
 mkdir -p "$T/store" "$T/src" "$T/a"
 printf 'base\n' > "$T/src/a.txt"
 printf 'tok\n' > "$T/token"
-(cd "$T/store" && "$M" init >/dev/null && "$M" snapshot --agent setup "$T/src" >/dev/null) || fail seed
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$M" --mochid "$D" \
+  --store "$T/store" --source "$T/src" --env "$T/genesis.env" >/dev/null || exit 1
+. "$T/genesis.env"
 PORT=$(python3 "$R/tools/remote/free_port.py"); URL=http://127.0.0.1:$PORT
 (cd "$T/store" && exec "$D" serve --port "$PORT" --token-file "$T/token" --plan-pool 3) > "$T/serve.log" 2>&1 & SPID=$!
 i=0

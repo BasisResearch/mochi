@@ -10,6 +10,7 @@ import tempfile
 # tools/ is this file's own directory, so the helper imports without a path dance
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from search_path import path_for
+from fuzz.checked_genesis import genesis
 
 import threading
 import time
@@ -45,8 +46,7 @@ def age_tree(path, hours):
 def local(root):
     (root / "src").mkdir()
     (root / "src/tracked").write_text("original")
-    run(root, "init")
-    run(root, "snapshot", "--agent", "fixture", "src")
+    genesis(MOCHI, MOCHI.with_name("mochid"), root, root / "src")
     for name in ("clean", "edited", "extra", "unknown", "recent", "future"):
         run(root, "workspace", "new", name, "--base", "1")
     ws = root / "ws"
@@ -211,8 +211,7 @@ def remove(root):
     # All removals here use a new local store inside TemporaryDirectory.
     (root / "src").mkdir()
     (root / "src/tracked").write_text("original")
-    run(root, "init")
-    run(root, "snapshot", "--agent", "fixture", "src")
+    genesis(MOCHI, MOCHI.with_name("mochid"), root, root / "src")
     ws = root / "ws"
     for name in ("clean", "dirty"):
         run(root, "workspace", "new", name, "--base", "1")
@@ -341,8 +340,7 @@ def reuse_name(root):
 def restart_build(root):
     (root / "src").mkdir()
     (root / "src/tracked").write_text("original")
-    run(root, "init")
-    run(root, "snapshot", "--agent", "fixture", "src")
+    genesis(MOCHI, MOCHI.with_name("mochid"), root, root / "src")
     run(root, "workspace", "new", "a", "--base", "1")
     d = root / "ws/a"
     (d / "untracked").write_text("keep")

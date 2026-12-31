@@ -88,7 +88,7 @@ def serve(exe, root, env, tag):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     log = root / (tag + ".log")
-    cmd = [exe, "serve", "--footprint", "--hot", "--plan-pool", "2", "--port", str(port)]
+    cmd = [exe, "serve", "--plan-pool", "2", "--port", str(port)]
     with log.open("wb") as stream:
         p = subprocess.Popen(cmd, cwd=root/"store", env=env, stdout=stream,
                              stderr=subprocess.STDOUT, start_new_session=True)

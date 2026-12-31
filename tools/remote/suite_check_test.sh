@@ -34,8 +34,10 @@ echo "PASS: two.sh"
 echo "fuzz regressions: 2 passed, 0 still failing as expected, 0 failed"
 GATE
 chmod +x "$T/src/tools/fuzz/regress/run_all.sh"
-(cd "$T/store" && "$M" init >/dev/null && "$M" snapshot --agent setup "$T/src" >/dev/null) || fail seed
-cp "$R/tools/site/mochid/mochi-project-env" "$R/tools/site/mochid/mochi-suite-check" "$T/bin/"
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$M" --mochid "$D" \
+  --store "$T/store" --source "$T/src" --env "$T/genesis.env" >/dev/null || exit 1
+. "$T/genesis.env"
+cp "$R/tools/checked_history.py" "$R/tools/site/mochid/mochi-project-env" "$R/tools/site/mochid/mochi-suite-check" "$T/bin/"
 # mochi-project-env resolves a project through `$BIN/mochid projects list`, not by
 # reading the registry directory, so the fixture needs both binaries in its bin
 cp "$M" "$T/bin/mochi"; cp "$D" "$T/bin/mochid"

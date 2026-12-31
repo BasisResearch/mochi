@@ -64,8 +64,7 @@ def check (d : Disk) (base : Nat) (label : String) (inp : InputB)
     if (ReplyTabPlan.tryLand sel cache D.reads 42 "ws" (some "user") label [] json inp).isSome then
       throw (IO.userError s!"{label} previous planner accepted a pair")
     let some mode := next.changes[st.nextChange + 1]? | throw (IO.userError "missing companion")
-    let expected := if st.main.back? == some base then [st.nextChange]
-                    else [st.main.back?.getD 0, st.nextChange]
+    let expected := [st.nextChange]
     unless mode.deps == expected do throw (IO.userError s!"{label} wrong parents {mode.deps}")
     let some prev := st.main.back? | throw (IO.userError "empty seed")
     let N := Rd.ofState next

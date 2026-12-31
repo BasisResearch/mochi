@@ -13,6 +13,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis, commit_file, serving
+
 
 def wait_for(check, message, seconds=30):
     deadline = time.monotonic() + seconds
@@ -70,15 +73,16 @@ def main():
         for index in range(128):
             (source/f'f{index}.txt').write_text(''.join(
                 f'file {index} line {line}\n' for line in range(512)))
-        cli(['init'], seed)
-        cli(['snapshot', '--agent', 'setup', str(source)], seed)
+        env.update(genesis(args.mochi, args.mochid, seed, source))
         result = subprocess.run([str(args.mochid), 'flags-table'], cwd=seed,
                                 env=env, capture_output=True, timeout=90)
         assert result.returncode == 0
         prefix = (seed/'.mochi-flags').read_bytes()
-        for text in ('first\n', 'second\n'):
-            (source/'marker.txt').write_text(text)
-            cli(['snapshot', '--agent', 'setup', str(source)], seed)
+        with serving(args.mochid, seed, env) as url:
+            for text in (b'first\n', b'second\n'):
+                commit_file(args.mochi, seed, env, 'marker.txt', text, url)
+        # The landings kept the table current. Put back the one from before them.
+        (seed/'.mochi-flags').write_bytes(prefix)
 
         for mode in ('stale', 'missing'):
             store = root/mode
@@ -97,7 +101,7 @@ def main():
             stopped = None
             with logpath.open('wb') as log:
                 daemon = subprocess.Popen(
-                    [str(args.mochid), 'serve', '--hot', '--footprint',
+                    [str(args.mochid), 'serve', 
                      '--plan-pool', '2', '--port', str(port)],
                     cwd=store, env=env, stdout=log, stderr=log)
             try:
@@ -110,10 +114,10 @@ def main():
                          'readiness must precede a stopped recovery child', seconds=5)
                 connection = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
                 try:
-                    connection.request('GET', '/api/checked-merge')
+                    connection.request('GET', '/api/project')
                     response = connection.getresponse()
                     assert response.status == 200
-                    assert response.read() == b'mochi checked merge 2\n'
+                    assert response.read().strip()
                 finally:
                     connection.close()
                 checks += 3

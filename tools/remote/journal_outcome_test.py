@@ -13,7 +13,7 @@ samples, which widens four `rfl` statements about the plan wrappers. That half i
 separate change.)
 
 The cap is forced the way tools/remote/limits_test.sh forces it: a landing big enough to
-still be planning when the cap bites -- 6,000 new files -- under `--land-mem-mb 16`. A
+still be planning when the cap bites -- 6,000 new files -- under `--plan-child-mb 16`. A
 small landing is not enough on its own: mochid_fork.c samples the child's PRIVATE
 resident memory every 100 ms, and a child that inherits everything and plans a two-file
 change finishes before the second sample, so the cap is never reached. (A zero cap would
@@ -31,6 +31,9 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
 
 
 def free_port():
@@ -71,25 +74,21 @@ def main():
     for key in ('MOCHI_REMOTE', 'MOCHI_TOKEN', 'MOCHI_READS_LOG'):
         env.pop(key, None)
     env['MOCHI_DISK_FLOOR'] = '0'
-    env['MOCHI_RESOLVE_RETRY'] = '0'
     store, client = work / 'store', work / 'client'
     store.mkdir()
     client.mkdir()
     try:
-        subprocess.run([args.mochi, 'init'], cwd=store, env=env, check=True,
-                       capture_output=True)
         src = work / 'src'
         src.mkdir()
         for i in range(200):
             (src / f'f{i:04d}.txt').write_text(f'one {i}\ntwo {i}\n')
-        subprocess.run([args.mochi, 'snapshot', '--agent', 'gate', '--intent', 'fixture',
-                        str(src)], cwd=store, env=env, check=True, capture_output=True)
+        env.update(genesis(args.mochi, args.mochid, store, src))
 
         port = free_port()
         url = f'http://127.0.0.1:{port}'
         log = (work / 'daemon.log').open('w')
-        daemon = subprocess.Popen([args.mochid, 'serve', '--hot', '--port', str(port),
-                                   '--plan-pool', '1', '--land-mem-mb', '16'],
+        daemon = subprocess.Popen([args.mochid, 'serve', '--port', str(port),
+                                   '--plan-pool', '1', '--plan-child-mb', '16'],
                                   cwd=store, env=env, stdout=log, stderr=log,
                                   start_new_session=True)
         try:

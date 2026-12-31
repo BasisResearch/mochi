@@ -40,6 +40,9 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 
 def free_port():
     with socket.socket() as s:
@@ -92,18 +95,16 @@ def main():
         return len(re.findall(rf'status basis: base={n} child=', journal))
 
     try:
-        subprocess.run([M, 'init'], cwd=store, env=env, check=True, capture_output=True)
         src = work / 'src'
         src.mkdir()
         for i in range(40):
             (src / f'f{i:02d}.txt').write_text(f'line {i}\n' + 'x' * 2048)
-        subprocess.run([M, 'snapshot', '--agent', 'warm', '--intent', 'the base', str(src)],
-                       cwd=store, env=env, check=True, capture_output=True)
+        env.update(genesis(M, D, store, src))
 
         port = free_port()
         url = f'http://127.0.0.1:{port}'
         log = logpath.open('w')
-        daemon = subprocess.Popen([D, 'serve', '--hot', '--footprint', '--port', str(port)],
+        daemon = subprocess.Popen([D, 'serve', '--port', str(port)],
                                   cwd=store, env=env, stdout=log, stderr=log,
                                   start_new_session=True)
         try:

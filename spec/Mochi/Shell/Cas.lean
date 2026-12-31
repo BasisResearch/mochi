@@ -1,3 +1,4 @@
+import Mochi.Shell.Retry
 import Mochi.Impl.Fast.Sha256Dense
 import Mochi.BuildCache.Core
 
@@ -59,14 +60,14 @@ def fileRights (w : Bool) : IO.FileRight :=
 def tmpName (f : FilePath) : IO FilePath := return f.toString ++ s!".mochi-tmp{← IO.Process.getPID}"
 
 def removeIfExists (f : FilePath) : IO Unit := do
-  try IO.FS.removeFile f catch _ => pure ()
+  try Fs.removeFile f catch _ => pure ()
 
 /-- Write bytes through a temporary file and a rename, so no reader sees half. -/
 def writeAtomic (f : FilePath) (b : ByteArray) : IO Unit := do
-  if let some d := f.parent then IO.FS.createDirAll d
+  if let some d := f.parent then Fs.createDirAll d
   let tmp ← tmpName f
-  IO.FS.writeBinFile tmp b
-  IO.FS.rename tmp f
+  Fs.writeBinFile tmp b
+  Fs.rename tmp f
 
 /-- Use the existing verified dense implementation to name workspace blobs.
 The independent byte comparison on a cache hit remains mandatory. -/
@@ -85,8 +86,8 @@ def putBytes (dir : FilePath) (b : ByteArray) : IO (Option FilePath) := do
   let h := blobName b
   let f := blobPath dir h
   try
-    if ← f.pathExists then
-      if (← IO.FS.readBinFile f) == b then return some f
+    if ← Fs.pathExists f then
+      if (← Fs.readBinFile f) == b then return some f
       -- a damaged blob: replace it
       try IO.setAccessRights f (fileRights true) catch _ => pure ()
     writeAtomic f b
@@ -98,18 +99,18 @@ def putBytes (dir : FilePath) (b : ByteArray) : IO (Option FilePath) := do
 cache shares its blocks; a copy where the file system cannot clone. -/
 def putFile (dir : FilePath) (src : FilePath) (h : String) : IO Bool := do
   let f := blobPath dir h
-  if ← f.pathExists then
-    if sha256Hex (← IO.FS.readBinFile f) == h then return true
+  if ← Fs.pathExists f then
+    if sha256Hex (← Fs.readBinFile f) == h then return true
     try IO.setAccessRights f (fileRights true) catch _ => pure ()
   try
-    if let some d := f.parent then IO.FS.createDirAll d
+    if let some d := f.parent then Fs.createDirAll d
     let tmp ← tmpName f
     removeIfExists tmp
-    if !(← cloneFile src.toString tmp.toString) then IO.FS.writeBinFile tmp (← IO.FS.readBinFile src)
+    if !(← cloneFile src.toString tmp.toString) then Fs.writeBinFile tmp (← Fs.readBinFile src)
     -- the clone is a snapshot: check it is the bytes hashed
-    if sha256Hex (← IO.FS.readBinFile tmp) != h then removeIfExists tmp; return false
+    if sha256Hex (← Fs.readBinFile tmp) != h then removeIfExists tmp; return false
     IO.setAccessRights tmp (fileRights false)
-    IO.FS.rename tmp f
+    Fs.rename tmp f
     return true
   catch _ => return false
 
@@ -117,29 +118,29 @@ def putFile (dir : FilePath) (src : FilePath) (h : String) : IO Bool := do
 `linkOk` and the file system cannot clone, a hard link to the read-only blob.
 False if neither worked (the caller writes). -/
 def placeBlob (blob f : FilePath) (linkOk : Bool) : IO Bool := do
-  if let some d := f.parent then IO.FS.createDirAll d
+  if let some d := f.parent then Fs.createDirAll d
   let tmp ← tmpName f
   removeIfExists tmp
   if ← cloneFile blob.toString tmp.toString then
     IO.setAccessRights tmp (fileRights true)
-    IO.FS.rename tmp f
+    Fs.rename tmp f
     return true
   if linkOk then
     if ← linkFile blob.toString tmp.toString then
-      IO.FS.rename tmp f
+      Fs.rename tmp f
       return true
   return false
 
 /-- **Make `f` hold exactly `b`**: a clone of the cache's blob for `b` when
 cloning is on and `b` is large enough, else a plain write. -/
 def materialize (f : FilePath) (b : ByteArray) : IO Unit := do
-  if b.size < minClone || !(← enabled) then IO.FS.writeBinFile f b; return
+  if b.size < minClone || !(← enabled) then Fs.writeBinFile f b; return
   let dir ← cacheDir
   match ← putBytes dir b with
   | some blob =>
     if ← (try placeBlob blob f false catch _ => pure false) then return
-    IO.FS.writeBinFile f b
-  | none => IO.FS.writeBinFile f b
+    Fs.writeBinFile f b
+  | none => Fs.writeBinFile f b
 
 /-- Lean replaces these build outputs (unlink, then write), so a hard link to a
 read-only blob is safe for them; it rewrites the others in place. C29 added the module
@@ -151,11 +152,11 @@ def linkSafe (p : String) : Bool :=
 
 /-- Total size of the regular files under `d` (apparent bytes) and their count. -/
 partial def duApparent (d : FilePath) : IO (Nat × Nat) := do
-  if !(← d.pathExists) then return (0, 0)
+  if !(← Fs.pathExists d) then return (0, 0)
   let mut n := 0
   let mut k := 0
-  for ent in ← d.readDir do
-    let md ← try some <$> ent.path.symlinkMetadata catch _ => pure none
+  for ent in ← Fs.readDir d do
+    let md ← try some <$> Fs.symlinkMetadata ent.path catch _ => pure none
     match md with
     | some m =>
       if m.type == .dir then

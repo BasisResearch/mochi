@@ -171,9 +171,6 @@ def run (dir ws : String) : IO UInt32 := do
   let files ← walk (System.FilePath.mk ws) []
   let base ← readOpt s!"{ws}/.mochi/base"
   let rds ← readOpt s!"{ws}/.mochi/reads"
-  let pinned ← readOpt s!"{dir}/.mochi/pinned"
-  let facts ← readOpt s!"{dir}/.mochi/facts"
-  let wsFacts ← readOpt s!"{ws}/.mochi/facts"
   let imports ← readOpt s!"{ws}/.mochi/imports"
   let start ← IO.monoMsNow
   let .ok st := FState.loadB ob lb | throw (IO.userError "store load failed")
@@ -182,8 +179,8 @@ hotGate {hotGate st}; files {files.length}"
   let R := reads st
   let now := 1765000000
   let mkInp := fun (fs : List (List String × ByteArray)) (b : ByteArray) =>
-    ({ files := fs, base := b, reads := rds, pinned := pinned, facts := facts,
-       wsFacts := wsFacts, mark := "", imports := imports, now := now } : InputB)
+    ({ files := fs, base := b, reads := rds,
+       mark := "", imports := imports, now := now } : InputB)
   -- an older base: the landed change before the head of `main`. A base five
   -- changes back makes the daemon's own plan on the loaded state run for over
   -- 85 minutes on Cove (measured, 2026-12-11), so the comparison uses one.

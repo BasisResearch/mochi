@@ -23,6 +23,7 @@
 # cost as the next one's for exactly that reason; this asserts the order.
 #
 # Usage: tools/fuzz/regress/child_plan_phases.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 R=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -55,19 +56,19 @@ mkdir -p "$T/S" "$T/src" "$T/C" || exit 2
 i=0
 while [ $i -lt 40 ]; do i=$((i+1)); printf 'f%s l1\nf%s l2\n' $i $i > "$T/src/f$i.txt"; done
 cd "$T/S" || exit 2
-$M init >/dev/null 2>&1 || { echo "setup: init failed"; exit 2; }
-$M snapshot --agent a --intent "the store" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot failed"; exit 2; }
+checked_store "$M" . "$T/src" || exit 2
+"$M" workspace new writer --base head >/dev/null || exit 2
 n=0
 while [ $n -lt 3 ]; do
-  n=$((n+1)); printf 'f1 l1\nedit %s\n' $n > "$T/src/f1.txt"
-  $M snapshot --agent a --intent "edit $n" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot $n failed"; exit 2; }
+  n=$((n+1)); printf 'f1 l1\nedit %s\n' $n > ws/writer/f1.txt
+  "$M" land --agent a --intent "edit $n" writer >/dev/null || exit 2
 done
 
 PORT=$(python3 "$R/tools/remote/free_port.py" 2>/dev/null) || { echo "setup: no free port"; exit 2; }
 U=http://127.0.0.1:$PORT
 rm -f .mochi/lock
 # production's shape: hot AND footprint together
-("$D" serve --port "$PORT" --hot --footprint --token-file "$T/token") > "$T/d.log" 2>&1 & DPID=$!
+("$D" serve --port "$PORT" --token-file "$T/token") > "$T/d.log" 2>&1 & DPID=$!
 i=0
 while [ $i -lt 1200 ]; do grep -q "ready on" "$T/d.log" 2>/dev/null && break; i=$((i+1)); sleep 0.1; done
 grep -q "ready on" "$T/d.log" 2>/dev/null || { echo "setup: daemon did not come up"; tail -3 "$T/d.log"; exit 2; }

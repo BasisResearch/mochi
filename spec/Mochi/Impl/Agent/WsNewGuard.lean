@@ -88,7 +88,7 @@ theorem live_refusal (ws : String) (at_ : Option Nat) (json : Bool)
   simp [refusal, hv, ha]
 
 /-- A reserved ID is refused by the entire command, for arbitrary stores,
-inputs and bases, including a multi-head base that would otherwise land a merge.
+inputs and bases.
 No store append, checkout write/removal, or audit append can occur. -/
 theorem runOn_live_no_effect (ws : String) (at_ : Option Nat) (json : Bool)
     (rows : List Workspaces.Row) (inp : Input) (o l : Bytes) (st : FState)

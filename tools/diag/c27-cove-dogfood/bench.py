@@ -116,8 +116,8 @@ def main():
                   binaries={n: sha(bins / n) for n in ['mochi', 'mochid']}, requests=[], passed=False,
                   memory_note='100ms sampled per-command daemon peaks; RSS of forks not summed; client GNU time max RSS',
                   source='https://mochi.kirancodes.me/cove')
-    command = ['nice', '-n', '10', str(bins / 'mochid'), 'serve', '--hot',
-               '--no-mapped' if args.mode == 'loaded' else '--footprint',
+    command = ['nice', '-n', '10', str(bins / 'mochid'), 'serve', 
+               '--no-mapped' if args.mode == 'loaded' else 
                '--plan-pool', '1', '--land-mem-mb', '3222', '--port', str(port),
                '--token-file', str(out / 'token')]
     report['serve_command'] = command

@@ -41,9 +41,9 @@ else
 fi
 chgrp mochi /var/www/mochi; chmod g+w /var/www/mochi
 [ ! -f /var/www/mochi/forge.html ] || chgrp mochi /var/www/mochi/forge.html
-# mochid.service too, so a deploy refreshes its flags (--hot, board C27-G) instead of keeping a stale
-# unit; installing the file does not enable it (the socket mode below stays as it was)
-for u in mochid.service mochid.socket mochid@.service mochid-project@.service mochi-mirror@.path mochi-mirror@.service \
+# mochid.service too, so a deploy refreshes its flags instead of keeping a stale
+# unit; installing the file does not enable it
+for u in mochid.service mochid-project@.service mochi-mirror@.path mochi-mirror@.service \
     mochi-github-sync@.service mochi-github-sync@.timer; do install -m 644 "$D/$u" /etc/systemd/system/; done
 # C27-R-planlane: size the base unit here, on the target box, before reload.
 # A deploy calls this installer too; a temporary MemoryMax drop-in is unnecessary.
@@ -59,8 +59,7 @@ fi
 systemctl daemon-reload
 # box hygiene (board C31-R3): fleet.slice, fleet-run, fleet-check.timer
 sh $SRC/tools/box/install-fleet.sh
-# the daemon (switch-daemon.sh) and the per-connection socket both listen on 7878: keep whichever is enabled
-systemctl is-enabled -q mochid.service 2>/dev/null || systemctl enable --now mochid.socket
+systemctl enable --now mochid.service
 # mochi's forge pages and mirror moved to the per-project units
 systemctl disable --now mochi-mirror.path mochi-github-sync.timer 2>/dev/null || true
 install -d /srv/projects /srv/mirrors

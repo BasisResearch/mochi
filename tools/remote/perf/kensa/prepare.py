@@ -56,7 +56,7 @@ def prepare(m,src,overlay,dest):
         for n in (435,359,429):
             w="board" if n==429 else "rv"+str(n)
             start=time.monotonic()
-            p=sp.run([m,"workspace","new",w,"--base",str(n),"--no-mapped","--adopt","--json"],cwd=tmp,env=env(dest),capture_output=True,timeout=240)
+            p=sp.run([m,"workspace","new",w,"--base",str(n),"--adopt","--json"],cwd=tmp,env=env(dest),capture_output=True,timeout=240)
             print("checkout",n,round(time.monotonic()-start,2),p.returncode,flush=True)
             (dest/f"checkout{n}.err").write_bytes(p.stderr+p.stdout)
             assert p.returncode==0

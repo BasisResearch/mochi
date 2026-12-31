@@ -22,8 +22,6 @@ the one it stands for with the thunk forced (`Thunk.pure o = ⟨fun _ => o⟩`, 
 * `landStoreOnT`, `landWithOnT`, `landCheckedOnT` -- the resolve path;
 * `landStoreOnUT`, `landWithOnUT`, `landCheckedOnUT` -- the landing path with
   the overlap-only gate;
-* `headWorkspaceT` -- `workspace new --base head`, which needs the bytes only
-  when `main` has several heads and a `merge-heads` is landed first;
 * `runAOnT`, `runAOnFT`, `runAOnFUT`, `runARWUT` -- the dispatchers;
 * `runARWUA` -- the entry: `FState.loadB` on the files' arrays, and the lists
   only as thunks (`runARWUA_eq`: `runARWU` on the files' bytes).
@@ -281,24 +279,6 @@ theorem landCheckedOnUT_eq (inp : Input) (json : Bool) (ws : String) (o l : Thun
   simp only [landWithOnUT_eq]
   try rfl
 
-/-! ## `workspace new --base head` -/
-
-/-- `headWorkspace` with the store's bytes behind a thunk: a single-headed
-`main` -- production's shape -- is a checkout of that change and needs none of
-them. -/
-def headWorkspaceT (inp : Input) (json : Bool) (n : String) (o l : Thunk Bytes) (st : FState) :
-    List Action :=
-  match st.frontier with
-  | [f] => headCheckoutOf inp json n st f
-  | _ => headWorkspace inp json n o.get l.get st
-
-theorem headWorkspaceT_eq (inp : Input) (json : Bool) (n : String) (o l : Thunk Bytes)
-    (st : FState) : headWorkspaceT inp json n o l st = headWorkspace inp json n o.get l.get st := by
-  unfold headWorkspaceT headWorkspace
-  rcases hf : st.frontier with _ | ⟨f, fs⟩
-  · rfl
-  · cases fs <;> rfl
-
 /-! ## The dispatchers -/
 
 /-- `runAOn` with the store's bytes behind a thunk. `conflicts`, `obligations`,
@@ -314,7 +294,7 @@ def runAOnT (cmd : ACmd) (inp : Input) (o l : Thunk Bytes) (st : FState) : List 
      | some i =>
        if st.mainSet.contains i then checkoutActs inp.now json n st (st.changeView i) (wsDir n) (.change i)
        else failA json s!"change {i} has not landed"
-     | none => headWorkspaceT inp json n o l st)
+     | none => headWorkspace inp json n st)
   | .conflicts json => conflictsActs json st
   | .obligations json => obligationsActs json st
   | .status ws json => statusActs json ws inp st
@@ -322,7 +302,7 @@ def runAOnT (cmd : ACmd) (inp : Input) (o l : Thunk Bytes) (st : FState) : List 
 
 theorem runAOnT_eq (cmd : ACmd) (inp : Input) (o l : Thunk Bytes) (st : FState) :
     runAOnT cmd inp o l st = runAOn cmd inp o.get l.get st := by
-  cases cmd <;> simp only [runAOnT, runAOn, headWorkspaceT_eq] <;> try rfl
+  cases cmd <;> simp only [runAOnT, runAOn] <;> try rfl
 
 /-- `runAOnF` through `landCheckedOnT`. -/
 def runAOnFT (cmd : ACmd) (inp : Input) (o l : Thunk Bytes) (st : FState) : List Action :=
@@ -456,7 +436,6 @@ theorem runARWUA_eq (cmd : ACmd) (inp : Input) (ob lb : ByteArray) :
 #print axioms landStoreOnUT_eq
 #print axioms landWithOnUT_eq
 #print axioms landCheckedOnUT_eq
-#print axioms headWorkspaceT_eq
 #print axioms runAOnT_eq
 #print axioms runAOnFT_eq
 #print axioms runAOnFUT_eq

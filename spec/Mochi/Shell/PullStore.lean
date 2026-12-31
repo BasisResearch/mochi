@@ -11,15 +11,15 @@ def sysB (c : CallB) : IO RetB := do
   try
     match c with
     | .read f =>
-      if ← pathExistsR (inStore f) then
-        return .data (← retryIntr (IO.FS.readBinFile (inStore f)))
+      if ← Fs.pathExists (inStore f) then
+        return .data (← Fs.readBinFile (inStore f))
       return .enoent
     | .write f off b =>
-      unless ← pathExistsR (inStore f) do return .enoent
+      unless ← Fs.pathExists (inStore f) do return .enoent
       if off ≠ 0 then return .err
       return if (← writePath (inStore f).toString b 0) == 0 then .wrote b.size else .err
     | .append f b =>
-      unless ← pathExistsR (inStore f) do return .enoent
+      unless ← Fs.pathExists (inStore f) do return .enoent
       return if (← writePath (inStore f).toString b 1) == 0 then .wrote b.size else .err
     | c => return RetB.ofRet (← sys c.toCall)
   catch _ => return .err

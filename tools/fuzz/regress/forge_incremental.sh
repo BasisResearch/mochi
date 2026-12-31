@@ -7,32 +7,33 @@ M=${1:-$R/spec/.lake/build/bin/mochi}
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 export MOCHI_DISK_FLOOR=0
-mkdir -p "$T/m" "$T/src/docs" "$T/src/spec"
+mkdir -p "$T/m" "$T/src/docs" "$T/src/lib"
 cd "$T/m"
 printf '# Demo\n\nA small fixture.\n' > "$T/src/README.md"
 printf '\000\377\n' > "$T/src/binary"
 printf '```tcb-files\nspec/\n```\n' > "$T/src/docs/TCB.md"
-printf 'namespace A\ndef support := 1\nend A\n' > "$T/src/spec/One.lean"
-printf 'open A\ndef uses := support + extra\n' > "$T/src/spec/Two.lean"
+printf 'namespace A\ndef support := 1\nend A\n' > "$T/src/lib/One.lean"
+printf 'open A\ndef uses := support + extra\n' > "$T/src/lib/Two.lean"
 
 compare() {
   "$M" forge site --no-flags --lines > "$T/reference"
   "$M" forge site-inc --no-flags --lines --cache "$T/cache" --cache-out "$T/cache" > "$T/result" 2>"$T/log"
   cmp "$T/reference" "$T/result"
 }
-"$M" init >/dev/null
-"$M" snapshot --agent fixture "$T/src" >/dev/null
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$M" --mochid "$R/spec/.lake/build/bin/mochid" \
+  --store "." --source "$T/src" --env "$T/0.env" >/dev/null || exit 1
+. "$T/0.env"
 compare
 compare
-grep '0/5 files' "$T/log"
+grep '0/11 files' "$T/log"
 grep '0 diffs' "$T/log"
 "$M" workspace new w --base head >/dev/null
-printf 'def extra := 2\n' >> ws/w/spec/One.lean
+printf 'def extra := 2\n' >> ws/w/lib/One.lean
 "$M" land --agent w --intent "Add extra" w >/dev/null
 compare
-grep '1/5 files' "$T/log"
+grep '1/11 files' "$T/log"
 grep '1 diffs' "$T/log"
-mv ws/w/spec/One.lean ws/w/spec/Renamed.lean
+mv ws/w/lib/One.lean ws/w/lib/Renamed.lean
 rm ws/w/binary
 "$M" land --agent w --intent "Move and remove" w >/dev/null
 compare
@@ -68,9 +69,10 @@ PY
 # A second store can reuse every numeric id while changing its content.
 mkdir "$T/other"
 cd "$T/other"
-"$M" init >/dev/null
 printf 'another root\n' > "$T/src/README.md"
-"$M" snapshot --agent fixture "$T/src" >/dev/null
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$M" --mochid "$R/spec/.lake/build/bin/mochid" \
+  --store "." --source "$T/src" --env "$T/1.env" >/dev/null || exit 1
+. "$T/1.env"
 compare
 # Damage the first record but preserve the version and directory.
 printf 'bad bytes' | dd of="$T/cache" bs=1 seek=12 conv=notrunc 2>/dev/null

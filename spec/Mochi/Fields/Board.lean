@@ -5,8 +5,7 @@ import Mochi.Fields.Merge3
 
 The board is a JSON list of task objects written as
 `json.dumps(d, indent=1, ensure_ascii=False) + "\n"`. Concurrent board edits by
-different agents are the most common line conflict on Mochi's `main` (C27-P2:
-several heads), though they rarely touch the same task. Read as fields, they
+different agents are the most common line conflict on Mochi's `main` (C27-P2), though they rarely touch the same task. Read as fields, they
 merge per task and per field, as C15c does for `lake-manifest.json`.
 
 * **Reading** (`readBoard`): the file is split into tasks and each task into

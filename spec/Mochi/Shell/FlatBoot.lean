@@ -26,14 +26,14 @@ theorem table_ok {R : Rd} {st : Mochi.Impl.Fast.FState} (I : st.Inv) (hR : R.Agr
 
 def read (ob lb : ByteArray) (R : Rd) : IO (Option SavedRows × String) := do
   try
-    let raw ← IO.FS.readBinFile FootRead.flatTabStampFile
+    let raw ← Fs.readBinFile FootRead.flatTabStampFile
     let (frames,endPos) := Mochi.Impl.Fast.readFramesB raw 0
     unless endPos == raw.size do return (none,"torn stamp")
     let [one] := frames | return (none,"invalid stamp frame")
     let some st := Mochi.Disk.headTreeStampB.decode one | return (none,"invalid stamp")
     unless st.covers (fun b => (FootRead.tabHash b).toNat) ob lb R.main.size do
       return (none,"store prefix changed")
-    let data ← IO.FS.readBinFile FootRead.flatTabFile
+    let data ← Fs.readBinFile FootRead.flatTabFile
     unless (FootRead.tabHash data).toNat == st.dataH do return (none,"payload hash mismatch")
     let some (c,rows) := flatSavedDataB.decode data | return (none,"invalid payload")
     unless st.base > 0 && R.main[st.base-1]? == some c do
@@ -44,7 +44,7 @@ def read (ob lb : ByteArray) (R : Rd) : IO (Option SavedRows × String) := do
 
 def write (ob lb : ByteArray) (R : Rd) (r : SavedRows) : IO Bool := do
   try
-    IO.FS.createDirAll FootRead.dir
+    Fs.createDirAll FootRead.dir
     let data := flatSavedDataB.enc r ByteArray.empty
     unless ← Mochi.Disk.replaceTable FootRead.flatTabFile data do return false
     let stamp : Mochi.Disk.HeadTreeStamp :=

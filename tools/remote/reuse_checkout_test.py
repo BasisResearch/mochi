@@ -4,6 +4,9 @@ generation, and a reply that carries only the files that differ."""
 import argparse, os, re, secrets, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 BIN = Path(__file__).resolve().parents[2] / "spec/.lake/build/bin"
 
 
@@ -53,7 +56,6 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--mochi", default=str(BIN / "mochi"))
     p.add_argument("--mochid", default=str(BIN / "mochid"))
-    p.add_argument("--earlier-mochi", help="a client from before the base was kept whole")
     p.add_argument("--daemon-arg", action="append", default=[])
     o = p.parse_args()
     o.mochi, o.mochid = os.path.abspath(o.mochi), os.path.abspath(o.mochid)
@@ -84,12 +86,11 @@ def main():
 
         def cli(*a, cwd=c):
             return subprocess.run([o.mochi, *a], cwd=cwd, env=env, capture_output=True, text=True, timeout=60)
-        assert cli("init", cwd=store).returncode == 0
-        assert cli("snapshot", "../src", cwd=store).returncode == 0
+        env.update(genesis(o.mochi, o.mochid, store, src))
         port = free_port(); log = d / "log"
         with log.open("w") as f:
             daemon = subprocess.Popen([o.mochid, "serve", "--port", str(port), "--token-file", str(d / "tok"),
-                                       "--private", "--hot", *(o.daemon_arg or ["--footprint"])],
+                                       "--private", *o.daemon_arg],
                                       cwd=store, env=env, stdout=f, stderr=f)
         try:
             end = time.time() + 30
@@ -177,26 +178,6 @@ def main():
             new("h", "head", "--reuse", "g2"); same("h", "fresh")
             (old / "status-basis").unlink()
             new("i", "head", "--reuse", "g2"); same("i", "fresh")
-            if o.earlier_mochi:
-                # its base file lacks the files its manifest names
-                new("bump", "head"); (c / "ws/bump/d/f3.txt").write_text("bumped\n")
-                r = cli("land", "--intent", "bump", "bump", *url)
-                published(first + 2)
-                now, o.mochi = o.mochi, o.earlier_mochi
-                new("p", "head", "--reuse", "g1")
-                o.mochi = now
-                new("q", "head", "--reuse", "p"); new("late", "head", "--reuse", "absent"); same("q", "late")
-                r = cli("diff", "p", *url)
-                check("diff of the earlier checkout", r.returncode == 0 and not r.stdout, r.stdout[:80])
-            # a base with a conflicted file: no clean base is served for it
-            for x in ("c1", "c2"):
-                new(x, "head"); (c / f"ws/{x}/d/f9.txt").write_text(f"{x}\n")
-            for x in ("c1", "c2"):
-                cli("land", "--intent", x, x, *url)
-            new("con", "head", "--reuse", "g1")
-            shutil.move(c / "ws", c / "aside"); new("plain", "head")
-            shutil.move(c / "ws/plain", c / "aside/plain"); (c / "ws").rmdir(); shutil.move(c / "aside", c / "ws")
-            check("a conflicted base checks out the same", tree("con") == tree("plain") and (c / "ws/con/.mochi/conflicts").is_dir())
             env["MOCHI_TOKEN"] = "wrong"
             r = cli("workspace", "new", "no", "--base", "head", "--reuse", "g1", *url)
             check("wrong token refused, nothing left behind", r.returncode != 0 and not (c / "ws/no").exists())

@@ -42,6 +42,9 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import commit_file, genesis
+
 HERE = Path(__file__).resolve().parent
 SCOPE = [
     "systemd-run", "--user", "--scope",
@@ -86,7 +89,7 @@ def enc(s: str) -> bytes:
 # Exit codes (spec/Mochi/Impl/Agent/Cli.lean).
 EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_FLAGGED, EXIT_OPEN, EXIT_UNRESOLVED = 0, 1, 2, 3, 4, 5
 # A reply that did not refuse: it is allowed to have changed the store.
-APPLIED = (EXIT_OK, EXIT_FLAGGED)
+APPLIED = (EXIT_OK,)
 
 LONGNAME = "L" * 180 + ".txt"
 PATHS = [
@@ -336,13 +339,13 @@ class World:
         # Cove-sized one more still
         slow = max(getattr(cfg, "seed_changes", 0) // 100, 0) * 120
         self.sh = Shell(self.logs, env,
-                        timeout=180 + slow + (600 if getattr(cfg, "p2_seed", None) else 0))
+                        timeout=180 + slow)
 
     # ---- setup ----------------------------------------------------------
     def build(self, users: int, seedpaths: dict[str, bytes]):
         if self.root.exists():
             shutil.rmtree(self.root)
-        for d in (self.root, self.logs, self.server / "src", self.root / "bin"):
+        for d in (self.root, self.logs, self.root / "src", self.root / "bin"):
             d.mkdir(parents=True, exist_ok=True)
         # Pin the binaries INTO the run. A sweep that reads spec/.lake/build/bin
         # directly breaks the moment someone runs `lake build` in the same workspace:
@@ -359,22 +362,13 @@ class World:
             seedpaths = dict(seedpaths)
             seedpaths[OBL_PATH] = obligation_file()
         for p, b in seedpaths.items():
-            f = self.server / "src" / p
+            f = self.root / "src" / p
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_bytes(b)
-        r = self.sh.run("init", [self.mochi, "init"], self.server)
-        self._must(r, "init")
-        # The fixture's D.lean carries the `sorry`s that make `mochi obligations`
-        # non-empty, so its landings carry sorry text: the local text gate is off
-        # for this store (docs/no-sorry-text-gate.md). The served daemon refuses
-        # them whatever this says, which is what
-        # tools/fuzz/regress/textgate_local_vs_remote.sh reports.
-        (self.server / ".mochi").mkdir(parents=True, exist_ok=True)
-        (self.server / ".mochi" / "textgate").write_bytes(b"gate off\n")
-        r = self.sh.run("seed", [self.mochi, "snapshot", "--agent", "setup", "src"], self.server)
-        self._must(r, "seed snapshot")
-        shutil.rmtree(self.server / "src")
-        seed_more_changes(self, getattr(self.cfg, "seed_changes", 0), seedpaths)
+        self.env1 = dict(self.sh.env)
+        self.env1.update(genesis(self.cfg.mochi, self.cfg.mochid, self.server, self.root / "src"))
+        self.sh.env = self.env1
+        seed_more_changes(self, getattr(self.cfg, "seed_changes", 0))
         self.check_fixture(seedpaths)
         self.start_daemon()
         if getattr(self.cfg, "projects", False):
@@ -386,55 +380,23 @@ class World:
             self.users.append(u)
 
     def build_project2(self):
-        """The second project's store and daemon.
-
-        With --p2-seed it is a copy of a real store -- the imported Cove project, 123
-        changes and 1,295 files including a 184-byte name, a symlink-turned-file and a
-        deep kitty tree -- so the workload runs against the content Kiran's work
-        actually lands on. Otherwise it is a small marked fixture."""
-        seed = getattr(self.cfg, "p2_seed", None)
-        if seed:
-            src = Path(seed) / ".mochi"
-            if not src.is_dir():
-                raise RuntimeError(f"--p2-seed {seed} has no .mochi")
-            self.server2.mkdir(parents=True, exist_ok=True)
-            subprocess.run(["cp", "-a", "--reflink=auto", str(src),
-                            str(self.server2 / ".mochi")], check=True)
-            for junk in ("remote", "remote.disabled", "lock"):
-                j = self.server2 / ".mochi" / junk
-                if j.exists():
-                    j.unlink()
-            r = self.sh.run("p2-seeded-log", [self.mochi, "log", "-n", LOG_ALL],
-                            self.server2)
-            self._must(r, f"the seeded project-two store does not load ({seed})")
-            self.p2_changes = len([x for x in r.out.splitlines() if x.strip()])
-            self.start_daemon2()
-            return
-        (self.server2 / "src").mkdir(parents=True, exist_ok=True)
-        (self.server2 / "src" / "p2only.txt").write_bytes(P2_MARK + b"\n")
-        (self.server2 / "src" / "shared-name.txt").write_bytes(
-            b"project two's copy " + P2_MARK + b"\n")
-        r = self.sh.run("p2-init", [self.mochi, "init"], self.server2)
-        self._must(r, "project 2 init")
-        r = self.sh.run("p2-seed", [self.mochi, "snapshot", "--agent", "setup", "src"],
-                        self.server2)
-        self._must(r, "project 2 seed")
-        shutil.rmtree(self.server2 / "src")
+        """The second project's store and daemon: a small marked fixture."""
+        src = self.root / "src2"
+        src.mkdir()
+        (src / "p2only.txt").write_bytes(P2_MARK + b"\n")
+        (src / "shared-name.txt").write_bytes(b"project two's copy " + P2_MARK + b"\n")
+        self.env2 = dict(self.sh.env)
+        self.env2.update(genesis(self.cfg.mochi, self.cfg.mochid, self.server2, src))
         self.start_daemon2()
 
     def start_daemon2(self):
         self.port2 = free_port()
         self.url2 = f"http://127.0.0.1:{self.port2}"
         log = open(self.logs / "mochid2.log", "ab")
-        # The box serves the cove project with --hot (tools/site/mochid/mochid-project,
-        # C27-R-cove-history-memory): a seeded project two stands in for cove, so it
-        # gets the same flags, or the arm measures a configuration production left
-        # behind in 1531.
-        flags = ["--hot"] if getattr(self.cfg, "p2_seed", None) else []
         self.daemon2 = subprocess.Popen(
             SCOPE + [self.mochid, "serve", "--port", str(self.port2),
-                     "--token-file", str(self.root / "token")] + flags,
-            cwd=str(self.server2), stdout=log, stderr=log, env=self.sh.env)
+                     "--token-file", str(self.root / "token")],
+            cwd=str(self.server2), stdout=log, stderr=log, env=self.env2)
         for _ in range(400):
             try:
                 import urllib.request
@@ -896,30 +858,11 @@ def check_land_reply(w: World, u: User, ws: str, r: Res, before_files: dict[str,
             raise Violation("P2-reply-effect",
                             f"land says it landed change {ch} but `mochi log` does not list it",
                             {"reply": r.out[-4000:], "log": rl.out[-6000:]})
-    # what it flagged is open in `conflicts`
+    # what is on main is never flagged
     flags = j.get("flags") or []
-    if r.rc == EXIT_FLAGGED and flags and flags != ["clean"]:
-        rc_ = w.sh.run("conf-after", [w.mochi, "conflicts", "--json", "--all",
-                                      "--remote", w.url], u.dir)
-        cj = rc_.jsonreply()
-        if cj is not None:
-            ids = {i.get("id") for i in cj.get("items", [])}
-            want = f"L{ch}" if ch is not None else None
-            if want and want not in ids:
-                raise Violation("P2-reply-effect",
-                                f"land exited flagged ({flags}) as change {ch} but "
-                                f"`conflicts` has no item {want}",
-                                {"reply": r.out[-4000:], "conflicts": rc_.out[-6000:]})
-    # every conflict side the reply names must exist locally (bug 4's shape)
-    sides = j.get("sides") or []
-    if sides:
-        d = ws_dir(w, u, ws)
-        have = {str(p.relative_to(d)) for p in d.rglob("*") if p.is_file()} if d.is_dir() else set()
-        cdir = [h for h in have if h.startswith(".mochi/conflicts/")]
-        if not cdir:
-            w.notes.append(
-                f"step {w.step}: known bug 4: flagged land named {len(sides)} side(s) "
-                f"but wrote no .mochi/conflicts/ in {u.name}/ws/{ws}")
+    if flags != ["clean"] or j.get("conflicts") or j.get("sides"):
+        raise Violation("P2-reply-effect", f"change {ch} landed with flags {flags}",
+                        {"reply": r.out[-4000:]})
 
 
 def check_ws_new_reply(w: World, u: User, ws: str, r: Res):
@@ -987,15 +930,13 @@ class Gen:
             ("ws_new", 8.0 if len(wss) < 3 else 1.0),
             ("edit", 18.0 if wss else 0.0),
             ("land", 12.0 if wss else 0.0),
-            ("resolve", 7.0),
+            ("review", 7.0 if wss else 0.0),
             ("refresh", 6.0 if wss else 0.0),
             ("status", 3.0 if wss else 0.0),
             ("diff", 3.0 if wss else 0.0),
             ("log", 2.0),
             ("show", 2.0),
             ("conflicts", 3.0),
-            ("pull", 5.0 if u.cloned else 0.0),
-            ("fetch_history", 1.5 if (u.cloned and u.kind in ("ckpt", "head")) else 0.0),
             ("ws_rm", 1.0 if len(wss) > 1 else 0.0),
             ("reads", 5.0 if wss else 0.0),
             ("obligations", 3.0 if self.obligations else 0.5),
@@ -1026,7 +967,6 @@ class Gen:
         if self.faults:
             weights += [
                 ("kill_land", 3.0 if wss else 0.0),
-                ("kill_pull", 2.0 if u.cloned else 0.0),
                 ("stale_lock", 2.5),
                 ("concurrent", 3.0 if len(w.users) > 1 else 0.0),
                 ("kill_daemon", 3.0 if wss else 0.0),
@@ -1064,7 +1004,8 @@ class Gen:
             if kind == "reads":
                 op["paths"] = list({pick_path(rng, EDIT_TEXT_PATHS, HOT_TEXT_PATHS)
                                     for _ in range(rng.randint(1, 3))})
-        elif kind == "resolve":
+        elif kind == "review":
+            op["ws"] = rng.choice(wss)
             op["pick"] = rng.choice(["ours", "theirs", "merge", "empty"])
             op["n"] = rng.randint(1, 3)
             op["where"] = rng.choice(["new", "new", "existing"])
@@ -1072,7 +1013,7 @@ class Gen:
                 op["ws"] = rng.choice(wss)
         elif kind == "show":
             op["path"] = rng.choice(PATHS)
-        elif kind in ("kill_pull", "kill_daemon"):
+        elif kind == "kill_daemon":
             op["after"] = round(rng.uniform(0.0, 0.5), 3)
         elif kind == "fill_disk":
             op["mb"] = rng.choice([1, 2, 4])
@@ -1419,12 +1360,17 @@ def note_land(w: World, r: Res):
         w.bump(f"land_refused_{r.rc}")
 
 
-def open_ids(w: World, u: User, kinds=("file", "landing", "dropped")) -> list[dict]:
-    r = w.sh.run("conf-ids", [w.mochi, "conflicts", "--json", "--remote", w.url], u.dir)
-    j = r.jsonreply()
-    if not j:
-        return []
-    return [i for i in j.get("items", []) if i.get("open") and i.get("kind") in kinds]
+def check_proposal(w: World, u: User, d: Path, r: Res):
+    """P3: the refusal names a private copy that holds every file the author sent."""
+    key = re.search(r"private proposal (P-[\w-]+)", r.text)[1]
+    for p, data in ws_files(d).items():
+        if (d / p).is_symlink() or data == b"":
+            continue
+        got = subprocess.run([w.mochi, "proposal", "file", key, p], cwd=u.dir, env=w.sh.env,
+                             capture_output=True, timeout=60)
+        if got.returncode != 0 or got.stdout != data:
+            raise Violation("P3-no-lost-bytes", f"proposal {key} does not hold {p} as submitted",
+                            {"rc": got.returncode, "err": got.stderr.decode(errors="replace")[-800:]})
 
 
 def do_op(w: World, op: dict) -> list[Res]:
@@ -1435,7 +1381,7 @@ def do_op(w: World, op: dict) -> list[Res]:
     before = w.server_sig()
 
     if kind == "clone":
-        mode = {"full": "--full", "head": "--head", "ckpt": "--checkpoint"}.get(op["mode"])
+        mode = {"head": "--head"}.get(op["mode"])
         argv = [M, "clone"] + ([mode] if mode else []) + [URL, "."]
         r = w.sh.run(f"clone-{u.name}", argv, u.dir)
         out.append(r)
@@ -1501,67 +1447,58 @@ def do_op(w: World, op: dict) -> list[Res]:
                 ws.pending_removals = set()
                 ws.submitted = True
             note_land(w, r)
-            if r.rc == EXIT_FLAGGED:
-                w.bump("flagged_landings")
-            j = r.jsonreply()
-            for f in ((j or {}).get("flags") or []):
-                if f != "clean":
-                    w.bump(f"flag_{f}")
+            if "private proposal " in r.text:
+                w.bump("private_proposals")
+                check_proposal(w, u, d, r)
             if kind == "land":
                 check_refusal_no_effect(w, before, r, "land")
                 check_land_reply(w, u, ws.name, r, pt)
 
-    elif kind == "resolve":
-        items = open_ids(w, u)
-        if items:
-            ids = [i["id"] for i in items[:op["n"]]]
-            reuse = op.get("where") == "existing" and op.get("ws") in u.workspaces
-            if reuse:
-                rws = op["ws"]
-                # a real agent refreshes before resolving in a workspace it kept
-                rn = w.sh.run("resolve-refresh", [M, "refresh", rws, "--remote", URL],
-                              u.dir)
-                out.append(rn)
-                rn = Res("resolve-reuse", [], str(u.dir), 0, "", "", 0.0)
-            else:
-                rws = f"r{u.idx + 1}s{w.step}"
-                rn = w.sh.run("resolve-wsnew", [M, "workspace", "new", rws, "--base",
-                                                "head", "--remote", URL], u.dir)
-                out.append(rn)
-            if rn.rc == 0:
+    elif kind == "review":
+        # What a refused author does: read main in a fresh workspace, decide each file
+        # they changed, and land that. The refused workspace keeps its own bytes.
+        old = u.workspaces.get(op["ws"])
+        if old:
+            rst = w.sh.run("review-status", [M, "workspace", "status", old.name, "--json",
+                                             "--remote", URL], u.dir)
+            out.append(rst)
+            st = rst.jsonreply() or {}
+            paths = [p for k in ("changed", "added") for p in st.get(k, [])][:op["n"]]
+            rws = f"r{u.idx + 1}s{w.step}"
+            rn = w.sh.run("review-wsnew", [M, "workspace", "new", rws, "--base", "head",
+                                           "--remote", URL], u.dir)
+            out.append(rn)
+            if rn.rc == 0 and paths:
                 u.workspaces.setdefault(rws, Ws(rws, u.idx))
-                d = ws_dir(w, u, rws)
-                paths = [i.get("path") for i in items if i.get("path")]
+                d, src = ws_dir(w, u, rws), ws_dir(w, u, old.name)
+                kept = ws_files(src)
                 tok = f"TOK-{u.name}-s{w.step}-res"
                 for p in paths:
-                    f = d / p
+                    f, mine = d / p, src / p
+                    if mine.is_symlink() or f.is_symlink() or f.is_dir() or not mine.is_file() \
+                            or any(q.is_file() or q.is_symlink() for q in f.parents if q != d and d in q.parents):
+                        continue
                     f.parent.mkdir(parents=True, exist_ok=True)
-                    if op["pick"] == "empty":
-                        f.write_bytes(b"")
-                    elif op["pick"] == "merge":
-                        old = f.read_bytes() if f.is_file() else b""
-                        f.write_bytes(old + tok.encode() + b"\n")
-                    elif op["pick"] == "ours":
-                        pass
-                    else:
-                        f.write_bytes(tok.encode() + b"\n")
-                if paths:
-                    (d / ".mochi").mkdir(exist_ok=True)
-                    (d / ".mochi" / "reads").write_text("".join(p + "\n" for p in paths))
+                    theirs = f.read_bytes() if f.is_file() else b""
+                    f.write_bytes({"empty": b"", "ours": mine.read_bytes(), "theirs": theirs,
+                                   "merge": theirs + tok.encode() + b"\n"}[op["pick"]])
                 pt = path_tokens(d)
                 before2 = w.server_sig()
-                argv = [M, "resolve"] + ids + ["--workspace", rws, "--json", "--remote", URL]
-                r = w.sh.run(f"resolve-{'-'.join(ids)}", argv, u.dir)
+                r = w.sh.run(f"review-{rws}", [M, "land", "--agent", u.name, "--intent",
+                                               f"fuzz step {w.step} review", "--json", rws,
+                                               "--remote", URL], u.dir)
                 out.append(r)
                 if r.rc in APPLIED:
-                    w.submit(u.workspaces[rws], pt, f"resolve {ids} exit {r.rc}")
-                else:
-                    # a refused resolve decided nothing; its own bytes stay in its ws
-                    pass
-                check_refusal_no_effect(w, before2, r, f"resolve {ids}")
-                w.bump("resolve_ok" if r.rc == EXIT_OK else f"resolve_exit_{r.rc}")
-                if r.rc in APPLIED:
-                    check_resolve_closed(w, u, ids, r)
+                    w.submit(u.workspaces[rws], pt, f"review of {old.name} exit {r.rc}")
+                ack = ack_change(r)
+                if ack is not None and r.rc in APPLIED:
+                    w.acked[ack] = f"step {w.step}: review {u.name}/{rws}"
+                check_refusal_no_effect(w, before2, r, "review")
+                check_land_reply(w, u, rws, r, pt)
+                note_land(w, r)
+                w.bump("review_ok" if r.rc == EXIT_OK else f"review_exit_{r.rc}")
+                if ws_files(src) != kept:
+                    raise Violation("P3-no-lost-bytes", f"reviewing {old.name} changed it")
 
     elif kind == "refresh":
         ws = u.workspaces.get(op["ws"])
@@ -1608,18 +1545,6 @@ def do_op(w: World, op: dict) -> list[Res]:
 
     elif kind == "conflicts":
         out.append(w.sh.run("conflicts", [M, "conflicts", "--remote", URL], u.dir))
-
-    elif kind == "pull":
-        pre = w.store_bytes(u.dir)
-        r = w.sh.run(f"pull-{u.name}", [M, "pull"], u.dir)
-        out.append(r)
-        post = w.store_bytes(u.dir)
-        if r.rc != 0 and "already up to date" not in r.text:
-            for f in STORE_FILES:
-                if pre[f] != post[f]:
-                    raise Violation("P2-refusal-no-effect",
-                                    f"pull refused (exit {r.rc}) but changed "
-                                    f"{u.name}/.mochi/{f}", {"reply": r.text[-4000:]})
 
     elif kind == "obligations":
         out.append(w.sh.run("obligations", [M, "obligations", "--json",
@@ -2020,15 +1945,13 @@ def do_op(w: World, op: dict) -> list[Res]:
         elif what == "clone":
             cd = u.dir / f"p2clone{w.step}"
             cd.mkdir(parents=True, exist_ok=True)
-            r = w.sh.run("p2-clone", [M, "clone", "--full", w.url2, "."], cd)
+            r = w.sh.run("p2-clone", [M, "clone", w.url2, "."], cd)
             out.append(r)
             if r.rc == 0:
                 # a clone of project two must hold its content and none of one's
                 rl = w.sh.run("p2-clone-show", [M, "show"], cd)
                 # What project two's files ARE is a question for project two's store,
-                # not for a filename written into this harness: with --p2-seed the
-                # project is the imported Cove and has no p2only.txt, which is what
-                # hardcoding it cost on the box.
+                # not for a filename written into this harness.
                 rs = w.sh.run("p2-own-show", [M, "show"], w.server2)
                 if (rl.rc == 0 and rs.rc == 0 and not w.p2_contaminated):
                     want = {x.strip() for x in rs.out.splitlines() if x.strip()}
@@ -2122,9 +2045,6 @@ def do_op(w: World, op: dict) -> list[Res]:
                                                   f"theorem r{w.step}_".encode(), 1)
                 f.write_bytes(b"\n".join(keep) + b"\n")
 
-    elif kind == "fetch_history":
-        out.append(w.sh.run(f"fetch-{u.name}", [M, "fetch-history"], u.dir))
-
     elif kind == "ws_rm":
         ws = u.workspaces.get(op["ws"])
         if ws:
@@ -2135,11 +2055,6 @@ def do_op(w: World, op: dict) -> list[Res]:
                 u.workspaces.pop(ws.name, None)
 
     # ---- faults ---------------------------------------------------------
-    elif kind == "kill_pull":
-        if u.cloned:
-            r = w.sh.run_and_kill(f"pull-kill-{u.name}", [M, "pull"], u.dir, op["after"])
-            out.append(r)
-
     elif kind == "stale_lock":
         d = u.dir if op.get("where") == "clone" and u.cloned else w.server
         lock = d / ".mochi" / "lock"
@@ -2152,7 +2067,7 @@ def do_op(w: World, op: dict) -> list[Res]:
                 out.append(w.sh.run("after-stale-lock",
                                     [M, "conflicts", "--remote", URL], u.dir))
             else:
-                out.append(w.sh.run("after-stale-lock-pull", [M, "pull"], u.dir))
+                out.append(w.sh.run("after-stale-lock-log", [M, "log"], u.dir))
             if lock.exists() and lock.read_text().strip() == "999999":
                 lock.unlink()               # we planted it; take it back out
 
@@ -2395,26 +2310,6 @@ def check_status_reply(w: World, u: User, ws: str, r: Res):
                  "base_files": sorted(base)})
 
 
-def check_resolve_closed(w: World, u: User, ids: list[str], r: Res):
-    """P2e: a resolve that exits 0 closed the items it names."""
-    if r.rc != EXIT_OK:
-        return
-    rc_ = w.sh.run("conf-after-res", [w.mochi, "conflicts", "--json", "--all",
-                                      "--remote", w.url], u.dir)
-    j = rc_.jsonreply()
-    if not j:
-        return
-    still = [i["id"] for i in j.get("items", []) if i.get("id") in ids and i.get("open")]
-    if still:
-        raise Violation("P2-reply-effect",
-                        f"resolve {ids} exited 0 but {still} are still open",
-                        {"reply": r.out[-4000:], "conflicts": rc_.out[-6000:]})
-
-
-# --------------------------------------------------------------------------
-# a run
-# --------------------------------------------------------------------------
-
 def guard_small(path: str, limit_mb: int = 2048):
     """Refuse to run the disk-filling scenario anywhere but a small file system."""
     os.makedirs(path, exist_ok=True)
@@ -2461,32 +2356,11 @@ def obligation_file() -> bytes:
                    for i, n in enumerate(["one", "two", "three"], 1)).encode()
 
 
-def seed_more_changes(w: "World", n: int, fixture: dict[str, bytes]):
-    """Land `n` extra changes locally before mochid starts, for a bigger store.
-
-    `mochi snapshot DIR` snapshots DIR as the WHOLE tree, so the stage has to carry
-    the fixture forward or the seeding quietly replaces it. It did, in the first
-    bigger-store sweep: 400 seeded changes left main holding 40 bland s*.txt files
-    and none of the unicode, long, empty, binary or ~F paths the fixture exists for."""
-    if n <= 0:
-        return
-    stage = w.server / "seedstage"
-    stage.mkdir(parents=True, exist_ok=True)
-    for q, b in fixture.items():
-        f = stage / q
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_bytes(b)
-    for i in range(40):
-        (stage / f"s{i}.txt").write_bytes(f"seed file {i}\n".encode())
+def seed_more_changes(w: "World", n: int):
+    """Land `n` extra checked changes before mochid starts, for a bigger store."""
     for i in range(n):
-        f = stage / f"s{i % 40}.txt"
-        with open(f, "ab") as fh:
-            fh.write(f"seeded line {i}\n".encode())
-        r = w.sh.run("seed-change", [w.mochi, "snapshot", "--agent", f"seed{i}",
-                                     "--intent", f"seed change {i}", "seedstage"], w.server)
-        if r.rc != 0:
-            raise RuntimeError(f"seeding change {i} failed: {r.text[:800]}")
-    shutil.rmtree(stage, ignore_errors=True)
+        commit_file(w.mochi, w.server, w.env1, f"s{i % 40}.txt",
+                    f"seed file {i % 40}\nseeded line {i}\n".encode())
 
 
 def do_run(cfg, ops: list[dict] | None = None):
@@ -2507,7 +2381,6 @@ def do_run(cfg, ops: list[dict] | None = None):
                "diffsizes": getattr(cfg, "diffsizes", False),
                "cove": getattr(cfg, "cove", False),
                "modes": getattr(cfg, "modes", False),
-               "p2_seed": getattr(cfg, "p2_seed", None),
                "mochi": w.mochi, "mochid": w.mochid,
                "binary_sha256": w.binary_sha()}
     try:
@@ -2523,7 +2396,7 @@ def do_run(cfg, ops: list[dict] | None = None):
                 before2 = (w.store_bytes(w.server2) if w.url2 else {})
                 w.check_daemon = op["op"] in (
                     "kill_daemon", "lock_while_down", "stale_lock", "fill_disk",
-                    "concurrent", "kill_land", "kill_pull", "fsize_land")
+                    "concurrent", "kill_land", "fsize_land")
                 results = do_op(w, op)
                 op["_results"] = [{"label": r.label, "rc": r.rc, "killed": r.killed,
                                    "out": r.out[-1500:], "err": r.err[-1500:]}
@@ -2638,10 +2511,6 @@ def main():
                          "executable bit, symlinks, renames and deletes of both, "
                          "concurrent disagreeing mode changes, and a mogi export "
                          "round-trip")
-    ap.add_argument("--p2-seed", default=None,
-                    help="seed the second project from this directory's .mochi (for "
-                         "example .worker/c27-fuzz/cove/store256, the imported Cove), "
-                         "so the workload runs against real content")
     ap.add_argument("--cove", action="store_true",
                     help="drive the FULL workflow against the second project: rounds of "
                          "2-4 concurrent landings from separate workspaces with a "
@@ -2688,7 +2557,6 @@ def main():
     cfg.projects = a.projects or a.cove
     cfg.cove = a.cove
     cfg.modes = a.modes
-    cfg.p2_seed = a.p2_seed
     cfg.diffsizes = a.diff_sizes
     if a.diskfull:
         guard_small(base)
@@ -2740,7 +2608,6 @@ def main():
     cfg.diffsizes = data.get("diffsizes", False)
     cfg.cove = data.get("cove", False)
     cfg.modes = data.get("modes", False)
-    cfg.p2_seed = data.get("p2_seed")
     cfg.port = port_for(cfg.seed)
 
     if a.cmd == "replay":

@@ -38,6 +38,9 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 
 def free_port():
     with socket.socket() as s:
@@ -79,7 +82,6 @@ def main():
         return journal.count('obligations from the generation memo')
 
     try:
-        subprocess.run([M, 'init'], cwd=store, env=env, check=True, capture_output=True)
         src = work / 'src'
         src.mkdir()
         (src / 'Clean.lean').write_text('theorem settled : 1 = 1 := rfl\n')
@@ -88,13 +90,12 @@ def main():
         (src / 'Open.lean').write_text('theorem pending : 2 = 2 := by\n  sorry\n')
         for i in range(8):
             (src / f'f{i}.txt').write_text(f'line {i}\n')
-        subprocess.run([M, 'snapshot', '--agent', 'obl', '--intent', 'the base', str(src)],
-                       cwd=store, env=env, check=True, capture_output=True)
+        env.update(genesis(M, D, store, src))
 
         port = free_port()
         url = f'http://127.0.0.1:{port}'
         log = logpath.open('w')
-        daemon = subprocess.Popen([D, 'serve', '--hot', '--footprint', '--port', str(port)],
+        daemon = subprocess.Popen([D, 'serve', '--port', str(port)],
                                   cwd=store, env=env, stdout=log, stderr=log,
                                   start_new_session=True)
         try:

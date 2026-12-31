@@ -7,6 +7,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 ROOT = Path(__file__).resolve().parents[2]
 M = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "spec/.lake/build/bin/mochi"
 SCRIPT = ROOT / "tools/site/mochid/mochi-github-sync"
@@ -36,13 +39,13 @@ with tempfile.TemporaryDirectory(prefix="mochi-mirror-empty-") as tmp:
     for populated in (False, True):
         store = root / ("populated" if populated else "empty")
         store.mkdir()
-        subprocess.run([str(M), "init"], cwd=store, env=ENV, check=True, capture_output=True)
         if populated:
-            src = store / "src"
+            src = root / "src"
             src.mkdir()
             (src / "a.txt").write_text("content\n")
-            subprocess.run([str(M), "snapshot", "src"], cwd=store, env=ENV,
-                           check=True, capture_output=True)
+            env.update(genesis(M, M.with_name("mochid"), store, src))
+        else:
+            subprocess.run([M, "init"], cwd=store, env=ENV, check=True, capture_output=True)
         r = subprocess.run(["sh", str(SCRIPT), "fixture"], env=dict(env, STORE=str(store)),
                            capture_output=True, timeout=10)
         assert not forbidden.exists(), "Git was invoked"

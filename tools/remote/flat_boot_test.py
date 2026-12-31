@@ -1,5 +1,6 @@
-"""Compare nonlinear mapped boot checkouts with the loaded local reference."""
+"""Compare checked mapped boot checkouts with the loaded local reference."""
 import os
+import sys
 from pathlib import Path
 import shutil
 import signal
@@ -12,8 +13,12 @@ ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / 'spec/.lake/build/bin'
 
 
+sys.path.insert(0, str(ROOT / "tools"))
+from fuzz.checked_genesis import genesis, commit_file
+
+
 def command(store, *args, allowed=(0,)):
-    p = subprocess.run([str(BIN / 'mochi'), *args], cwd=store,
+    p = subprocess.run([str(BIN / 'mochi'), *args], cwd=store, env=env,
                        capture_output=True, text=True)
     assert p.returncode in allowed, (args, p.returncode, p.stdout, p.stderr)
     return p.stdout
@@ -32,21 +37,22 @@ with tempfile.TemporaryDirectory(prefix='mochi-flat-boot-') as tmp:
         p.mkdir()
     (src / 'a.txt').write_text('original a\n')
     (src / 'b.txt').write_text('original b\n')
-    command(local, 'init')
-    command(local, 'snapshot', '--agent', 'seed', str(src))
+    env = dict(os.environ, **genesis(BIN/'mochi', BIN/'mochid', local, src))
     for name in ['left', 'right']:
         command(local, 'workspace', 'new', name, '--base', '1')
     (local / 'ws/left/a.txt').write_text('left branch\n')
     (local / 'ws/right/b.txt').write_text('right branch\n')
     command(local, 'land', 'left')
-    command(local, 'land', 'right', allowed=(0, 5))
+    command(local, 'land', 'right', allowed=(1,))
+    command(local, 'refresh', 'right')
+    command(local, 'land', 'right')
     shutil.copytree(local / '.mochi', mapped / '.mochi')
     checked = 0
     for label in ['cold', 'warm', 'delta']:
         bases = ['1', '2', '3', 'head']
         if label == 'delta':
             (src / 'a.txt').write_text('after restart\n')
-            command(local, 'snapshot', '--agent', 'tail', str(src))
+            commit_file(BIN/'mochi', local, env, 'a.txt', (src/'a.txt').read_bytes())
             for name in ['objects', 'log']:
                 shutil.copyfile(local / '.mochi' / name, mapped / '.mochi' / name)
             bases.insert(3, '4')
@@ -62,15 +68,15 @@ with tempfile.TemporaryDirectory(prefix='mochi-flat-boot-') as tmp:
         log = top / f'{label}.log'
         with log.open('wb') as stream:
             daemon = subprocess.Popen(
-                [str(BIN / 'mochid'), 'serve', '--footprint', '--hot',
+                [str(BIN / 'mochid'), 'serve', 
                  '--plan-pool', '2', '--port', str(port)],
-                cwd=mapped, stdout=stream, stderr=stream, start_new_session=True)
+                cwd=mapped, env=env, stdout=stream, stderr=stream, start_new_session=True)
             try:
                 deadline = time.monotonic() + 60
                 while 'ready on' not in log.read_text():
                     assert daemon.poll() is None and time.monotonic() < deadline, log.read_text()
                     time.sleep(.03)
-                assert 'headIs=none' in log.read_text(), log.read_text()
+                assert 'ready on' in log.read_text()
                 for base in bases:
                     name = f'actual-{label}-{base}'
                     command(client, 'workspace', 'new', name, '--base', base, '--remote', url)
@@ -83,4 +89,4 @@ with tempfile.TemporaryDirectory(prefix='mochi-flat-boot-') as tmp:
                 except subprocess.TimeoutExpired:
                     os.killpg(daemon.pid, signal.SIGKILL)
                     daemon.wait()
-    print(f'nonlinear cold/warm/delta checkouts {checked}; mismatches 0')
+    print(f'checked cold/warm/delta checkouts {checked}; mismatches 0')

@@ -185,13 +185,16 @@ def save_record(path, record):
 def clean_env():
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("MOCHI_", "MOCHID_")) and k not in ("GIT_DIR", "GIT_WORK_TREE")}
-    env.update(MOCHI_AUTO_UPGRADE="0", MOCHI_NO_MIRROR="1", MOCHI_TYPED_RESOLVE="0",
-               MOCHI_RESOLVE_RETRY="0", MOCHI_LOCK_WAIT="0")
+    for key in ("MOCHI_CHECKER_ROOT", "MOCHI_PUBLICATION_CHECKER", "MOCHI_PUBLICATION_SEED",
+                "MOCHI_STATEMENTS_DIR", "MOCHI_PROPOSALS", "MOCHI_PUBLICATION_TIMEOUT_MS"):
+        if key in os.environ:
+            env[key] = os.environ[key]
+    env.update(MOCHI_AUTO_UPGRADE="0", MOCHI_NO_MIRROR="1", MOCHI_LOCK_WAIT="0")
     return env
 
 
 class Client:
-    def __init__(self, store, exe, temporary, mapped, daemon_exe, daemon_log):
+    def __init__(self, store, exe, temporary, daemon_exe, daemon_log):
         self.store, self.exe = store, exe
         self.work = temporary / "client"
         self.work.mkdir()
@@ -204,9 +207,8 @@ class Client:
         self.url = f"http://127.0.0.1:{self.port}"
         self.env = clean_env()
         self.env.update(MOCHI_TOKEN=self.token.read_text(), LEAN_NUM_THREADS="6")
-        self.mode = "--mapped" if mapped else "--no-mapped"
         self.daemon_exe, self.daemon_log = daemon_exe, daemon_log
-        self.mapped, self.daemon, self.output = mapped, None, None
+        self.daemon, self.output = None, None
 
     def start(self, initial_log):
         # Probe while exclusively locked, then recheck AFTER our daemon holds
@@ -224,8 +226,7 @@ class Client:
                 objects = hashlib.file_digest(handle, "sha256").hexdigest()
         self.output = self.daemon_log.open("wb")
         self.daemon = subprocess.Popen(
-            [str(self.daemon_exe), "serve", "--hot", "--footprint" if self.mapped else "--no-mapped",
-             "--plan-pool", "1", "--port", str(self.port), "--token-file", str(self.token)],
+            [str(self.daemon_exe), "serve", "--plan-pool", "1", "--port", str(self.port), "--token-file", str(self.token)],
             cwd=self.store, env=self.env, stdout=self.output, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 300
         while "ready on" not in self.daemon_log.read_text(errors="replace"):
@@ -254,7 +255,7 @@ class Client:
             self.output.close()
 
     def call(self, *args):
-        return run([str(self.exe), *args, self.mode, "--remote", self.url], cwd=self.work, env=self.env)
+        return run([str(self.exe), *args, "--remote", self.url], cwd=self.work, env=self.env)
 
     def rows(self):
         return json.loads(self.call("log", "--json"))["changes"]
@@ -298,13 +299,13 @@ def import_range(args):
     baseline = archive(repo, start)
     record_path.parent.mkdir(parents=True, exist_ok=True)
     record = {"format": 1, "status": "checking", "git": str(repo), "store": str(store),
-              "from": start, "to": end, "base": args.base, "mode": "mapped" if args.mapped else "loaded",
+              "from": start, "to": end, "base": args.base,
               "initial_log_sha256": args.expect_log_sha256, "commits": [], "mismatches": 0}
     save_record(record_path, record)
     started = time.monotonic()
     name_prefix = "git-import-" + uuid.uuid4().hex[:12]
     with tempfile.TemporaryDirectory(prefix="mogi-incremental-") as temporary:
-        client = Client(store, exe, Path(temporary), args.mapped,
+        client = Client(store, exe, Path(temporary),
                         Path(args.mochid).expanduser().resolve(), record_path.with_suffix(".daemon.log"))
         try:
             client.start(initial_log)
@@ -390,7 +391,6 @@ def main():
     parser.add_argument("--mochid", default=str(Path(__file__).resolve().parents[1] / "spec/.lake/build/bin/mochid"),
                         help="native daemon; only a private loopback instance is started")
     parser.add_argument("--record", required=True, help="new progress/evidence JSON, outside the store")
-    parser.add_argument("--no-mapped", dest="mapped", action="store_false", help="test the loaded reader instead")
     args = parser.parse_args()
     try:
         import_range(args)

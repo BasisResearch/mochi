@@ -49,7 +49,7 @@ def main() -> None:
             (d/'token').write_text('private-cli-check\n')
             log = d/'daemon.log'
             with log.open('wb') as stream:
-                proc = subprocess.Popen([str(daemon), 'serve', '--no-mapped', '--hot',
+                proc = subprocess.Popen([str(daemon), 'serve', '--no-mapped', 
                                          '--port', str(port), '--plan-pool', '1',
                                          '--token-file', str(d/'token')], cwd=d, env=env,
                                         stdout=stream, stderr=stream, start_new_session=True)

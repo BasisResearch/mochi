@@ -41,7 +41,7 @@ def main():
     stop = threading.Event()
     log = (root / 'daemon.log').open('wb')
     daemon = subprocess.Popen([str(args.mochid.resolve()), 'serve', '--port', str(port),
-                               '--plan-pool', '2', '--hot', '--land-mem-mb', '4096'], cwd=root/'store', env=env,
+                               '--plan-pool', '2', '--land-mem-mb', '4096'], cwd=root/'store', env=env,
                               stdout=log, stderr=subprocess.STDOUT)
 
     def sample():

@@ -1,9 +1,6 @@
 import Mochi.Foot.LocalRefreshPair
 import Mochi.Foot.RefreshConflictView
 
-/-! Mapped refresh can query an empty merge just like a landed change.
-The preview extends the exact source and the compact reader separately.
-Only the exact source supplies the load witness and the file history. -/
 namespace Mochi.Foot.RefreshFrontier
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
 open Mochi.Foot.TreeReadMap
@@ -52,8 +49,6 @@ theorem conflicted (g : Tree.Op → Tree.Op) (R : Rd) (V : Valid g R)
     HistoricalRefresh.checkPaths_proposed, check_map g R V, viewAny g R V, TreeRefreshMap.moved g R V,
     TreeQueryRefresh.refreshMarkRead g R V]
 
-/-- Keep the merge actions inside the original reply transformation.
-The clean branch already knows that the target needs no conflict sides. -/
 @[noinline] def views (N : Rd) (tabs : TabI × TabI) (rows : List (ChangeId × List Flag))
     (inp : Input) (files : WorkspaceB) (json : Bool) (ws : String) (n h : Nat)
     (finish : List Action → List Action) : Option Plan :=
@@ -142,12 +137,7 @@ theorem cachedViews_eq (cache : KeyCache) (N : Rd) (hc : cache.Valid N)
   let ds := cachedFrontier cache R
   match ds with
   | [h] => cachedViews cache N (get n h) rows inp files j ws n h id
-  | _ =>
-    let o := ReplyRd.mergeOn R ds ⟨wsId ws,"merge heads"⟩
-    if PreviewRd.mergeBlocked R o then none else
-    let A := WriteTreeMemo.reader (PreviewRd.result N o) o.id
-    let tabs := pair (cache.add o) (PreviewRd.result R o) A n o.id
-    cachedViews (cache.add o) A tabs rows inp files j ws n o.id (mergeThen j (PreviewRd.landActions o none))
+  | _ => none
 
 theorem route_eq {R : Rd} {st : FState} {ob lb : ByteArray}
     (hl : FState.loadB ob lb = .ok st) (I : st.Inv) (hr : R.Agrees st)
@@ -159,52 +149,17 @@ theorem route_eq {R : Rd} {st : FState} {ob lb : ByteArray}
     (rows inp files j ws n) :
     route get cache R (reader (TreePastSafe.retain index) R) rows inp files j ws n =
       RefreshByteViews.routeAll R rows inp files j ws n := by
-  let o := PreviewRd.mergeObj R (wsId ws) "merge heads"
-  have hf : ∀ e ∈ o.edits, st.nextId ≤ e.id := hr.nextId ▸ (ReplyRd.mergeOn_ids R _ _).1
-  have fixed := TreePastSafe.fresh_fixed (R := R) B hf
   have hd : cachedFrontier cache R = frontierRd R := cachedFrontier_eq cache R hc
-  have multi :
-      (if PreviewRd.mergeBlocked R o then none else
-        let A := WriteTreeMemo.reader (PreviewRd.result (reader (TreePastSafe.retain index) R) o) o.id
-        cachedViews (cache.add o) A (pair (cache.add o) (PreviewRd.result R o) A n o.id) rows inp files j ws n o.id
-          (mergeThen j (PreviewRd.landActions o none))) =
-      (if PreviewRd.mergeBlocked R o then none else
-        (RefreshByteViews.singleAny (PreviewRd.result R o) rows inp files j ws n o.id).map
-          fun ys => RefreshRd.readPlan (PreviewRd.result R o) inp files ws n o.id
-            (mergeThen j (PreviewRd.landActions o none) ys)) := by
-    split
-    · rfl
-    · next h =>
-      obtain ⟨u,_,ha,iu,_,ob',lb',hu⟩ := PreviewRd.merge_exists hl I hr (wsId ws) "merge heads"
-        (PreviewRd.mergeBlocked_false (Bool.eq_false_iff.mpr h)).1
-      have hn : st.nextId ≤ u.nextId := by
-        have hmax : ∀ (l : List Nat) (a : Nat), a ≤ l.foldl max a := by
-          intro l
-          induction l with
-          | nil => exact Nat.le_refl
-          | cons b l ih => exact fun a => Nat.le_trans (Nat.le_max_left a b) (ih (max a b))
-        rw [← ha.nextId, ← hr.nextId]
-        change R.nextId ≤ (FState.idsOf o).foldl max (R.nextId - 1) + 1
-        have := hmax (FState.idsOf o) (R.nextId - 1)
-        omega
-      have HS : TreePastSafe.ReadsSafe index st.nextId (PreviewRd.result R o) :=
-        TreePastSafe.after_safe H o (TreePastSafe.fresh_safe (R := R) B hf) _ _
-      simp only [WriteTreeMemo.reader_eq,TreeReadMap.result _ (TreePastSafe.retain_id index) R o fixed]
-      have hcache : (cache.add o).Valid (reader (TreePastSafe.retain index) (PreviewRd.result R o)) :=
-        cache.add_result_valid R hc o
-      rw [cachedViews_eq _ _ hcache _ (pair_exact hu iu ha _ (cache.add_result_valid R hc o) _ _ _)]
-      exact views_eq iu ha index hn HS B _
-        (pair_exact hu iu ha _ (cache.add_result_valid R hc o) _ _ _) _ _ _ _ _ _ _ _
   simp only [route,hd,RefreshByteViews.routeAll]
   cases hx : frontierRd R with
-  | nil => simp only [o,PreviewRd.mergeObj,hx] at multi ⊢; exact multi
+  | nil => rfl
   | cons h ds =>
     cases ds with
     | nil =>
       have hcache : cache.Valid (reader (TreePastSafe.retain index) R) := hc
       simp only [cachedViews_eq _ _ hcache _ (ht n h)]
       exact views_eq I hr index (Nat.le_refl _) H B _ (ht n h) _ _ _ _ _ _ _ id
-    | cons _ _ => simp only [o,PreviewRd.mergeObj,hx] at multi ⊢; exact multi
+    | cons _ _ => rfl
 
 def tryPlan (get : Nat → Nat → TabI × TabI) (cache : KeyCache) (R N : Rd)
     (rows : List (ChangeId × List Flag)) (now : Nat) (ws : String) (json : Bool)

@@ -7,7 +7,7 @@
 # clean, 3 something changed, 4 it could not compare.
 # Usage: tools/spec_statements.sh OLD_SPEC NEW_SPEC [LEANFACTS]
 #   e.g. tools/spec_statements.sh ../main/spec spec   (a workspace of main's head, and yours)
-# The server runs the same check after every landing (tools/site/mochid/mochi-statement-check).
+# The server makes the same check before it publishes a landing (tools/publication_check.py).
 set -euo pipefail
 OLD=$(cd "$1" && pwd); NEW=$(cd "$2" && pwd)
 LF=${3:-$NEW/.lake/build/bin/leanfacts}

@@ -249,40 +249,6 @@ def runAOnHK (cmd : ACmd) (inp : Input) (o l : Thunk Bytes) (st : FState) : List
             (withBuildReads json gr (withFields inp json fs.1 fs.2.1 fs.2.2 fun _ _ _ _ => ([], [], exitOk)))
     | cmd => runAOnFK cmd inp o l st
 
-def headWorkspaceOnK (inp : Input) (json : Bool) (n : String) (o l : Thunk Bytes) (st : FState) : List Action :=
-  match st.frontier with
-  | [f] => headCheckoutOf inp json n st f
-  | _ =>
-    let cid := st.nextChange
-    let a1 := mergeHeadsOn st n "merge heads"
-    if !snapAppends a1 then failA json (errText a1) else
-    match afterOn st a1 with
-    | some (.ok st1) => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))
-    | some (.error e) => failA json e
-    | none =>
-      let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
-      match FState.load d1.objs d1.log with
-      | .error e => failA json e
-      | .ok st1 => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))
-
-/-- `headViewOn` with the store's bytes behind thunks (C27-R-view-plan-cost): the view's
-merge comes from the loaded state, so the bytes are forced only on the fallback. -/
-def headViewOnK (inp : Input) (json : Bool) (n : String) (o l : Thunk Bytes) (st : FState) : List Action :=
-  match st.frontier with
-  | [f] => checkoutMark inp.now json n st (st.changeView f) (wsDir n) (viewMarker [f])
-  | _ =>
-    let cid := st.nextChange
-    let a1 := mergeHeadsOn st n "merge heads"
-    if !snapAppends a1 then failA json (errText a1) else
-    match afterOn st a1 with
-    | some (.ok st1) => checkoutMark inp.now json n st1 (st1.changeView cid) (wsDir n) (viewMarker st.frontier)
-    | some (.error e) => failA json e
-    | none =>
-      let d1 := (⟨o.get, l.get⟩ : Disk).performAll a1
-      match FState.load d1.objs d1.log with
-      | .error e => failA json e
-      | .ok st1 => checkoutMark inp.now json n st1 (st1.changeView cid) (wsDir n) (viewMarker st.frontier)
-
 def reportAfterK (rep : FState → ChangeId → Except String (FState × Change R × Report))
     (o l : Thunk Bytes) (st : FState) (sa : List Action) (cid : ChangeId) : Except String (FState × Change R × Report) :=
   match afterOn st sa with
@@ -322,14 +288,6 @@ theorem runAOnFK_eq (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) :
 theorem runAOnHK_eq (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) :
     runAOnHK cmd inp (Thunk.pure o) (Thunk.pure l) st = runAOnH cmd inp o l st := by
   cases cmd <;> first | rfl | simp only [runAOnHK, runAOnH, runAOnFK_eq]
-
-theorem headWorkspaceOnK_eq (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState) :
-    headWorkspaceOnK inp json n (Thunk.pure o) (Thunk.pure l) st = headWorkspaceOn inp json n o l st := by
-  rfl
-
-theorem headViewOnK_eq (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState) :
-    headViewOnK inp json n (Thunk.pure o) (Thunk.pure l) st = headViewOn inp json n o l st := by
-  rfl
 
 theorem reportAfterK_eq (rep : FState → ChangeId → Except String (FState × Change R × Report)) (o l : Bytes) (st : FState) (sa : List Action) (cid : ChangeId) :
     reportAfterK rep (Thunk.pure o) (Thunk.pure l) st sa cid = reportAfter rep o l st sa cid := by

@@ -26,7 +26,7 @@ class RunnerTest(unittest.TestCase):
             if not missing_bug:
                 (root / "coord/tasks/C27-test.json").write_text("[]\n")
             # Existing binaries must never excuse a failed fresh build.
-            for name in ("mochi", "mochid"):
+            for name in ("mochi", "mochid", "leanfacts"):
                 p = bins / name
                 p.write_text("#!/bin/sh\nexit 0\n")
                 p.chmod(0o755)
@@ -51,7 +51,7 @@ test "$2" = "$RG_TEST_ROOT/spec/.lake/build/bin/mochid" || exit 4
 test "${MOCHI_REMOTE+x}${MOCHI_TOKEN+x}" = "" || exit 5
 ''', "later.sh": "exit 0"})
         self.assertEqual(code, 0, out)
-        self.assertEqual(built, "build mochi mochid\n")
+        self.assertEqual(built, "build mochi mochid leanfacts\nbuild\n")
         self.assertIn("2 passed, 0 still failing as expected, 0 failed", out)
 
     def test_expected_failure(self):

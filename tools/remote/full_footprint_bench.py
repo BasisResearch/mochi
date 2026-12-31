@@ -211,7 +211,6 @@ def main():
     ap.add_argument('--bin', type=Path, required=True)
     ap.add_argument('--fixture', type=Path, required=True)
     ap.add_argument('--out', type=Path, required=True)
-    ap.add_argument('--mode', choices=['loaded', 'footprint'], required=True)
     ap.add_argument('--legacy-client', type=Path)
     ap.add_argument('--flags-cache', type=Path,
                     help='optional checked loaded boot cache; never changes objects/log')
@@ -245,10 +244,9 @@ def main():
         for key in ['MOCHI_REMOTE', 'MOCHI_TOKEN', 'MOCHI_LEANFACTS', 'MOCHID_FOOTPRINT']:
             env.pop(key, None)
         env.update(MOCHI_TYPED_RESOLVE='0', MOCHI_DISK_FLOOR='1G')
-        flag = '--no-mapped' if args.mode == 'loaded' else '--footprint'
-        serve = [str(bins / 'mochid'), 'serve', '--hot', '--plan-pool', '1',
-                 '--port', str(port), flag]
-        report = dict(head=args.head, mode=args.mode, url=url, serve_args=serve[1:],
+        serve = [str(bins / 'mochid'), 'serve', '--plan-pool', '1',
+                 '--port', str(port)]
+        report = dict(head=args.head, url=url, serve_args=serve[1:],
                       fixture=str(args.fixture.resolve()),
                       flags_cache=str(args.flags_cache.resolve()) if args.flags_cache else None,
                       binaries={p.name: sha(p) for p in bins.iterdir()}, requests=[], passed=False)

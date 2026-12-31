@@ -24,8 +24,7 @@ def stage (w : Writer) (state : Except String StoreRd) (p : PlanReplyB.Packed) (
     PlanReplyB.Packed := Id.run do
   let .edit _ := w | return p
   let some b := p.batch | return p
-  let .ok D := state | return p
-  unless pinned ix D.reads do return p
+  let .ok _ := state | return p
   -- A flagged plan has no public effects, including reply-side base moves.
   if let .acts acts := p.reply then
     if (exitOfB acts).getD 0 != 0 then
@@ -57,23 +56,7 @@ theorem dispatch_spec {α : Type} (w : Writer) (state : Except String StoreRd) (
   unfold dispatch
   cases decision w state b key r ix <;> simp
 
-def localPlan (w : Writer) (state : Except String StoreRd) (r : Option Receipt) (p : Plan) (ix : Index := {}) : Plan :=
-  match p.batch with
-  | none => p
-  | some b => dispatch w state b (0,0) r (fun e => ⟨none,[],e⟩) (fun _ => p) ix
-
-theorem localPlan_batch {w state r p b ix} (h : (localPlan w state r p ix).batch = some b) :
-    p.batch = some b ∧ decision w state b (0,0) r ix = none := by
-  unfold localPlan at h
-  cases he : p.batch with
-  | none => simp [he] at h
-  | some batch =>
-    simp only [he,dispatch] at h
-    split at h
-    · contradiction
-    next hd => rw [he] at h; cases h; exact ⟨rfl,hd⟩
-
-private def writeSource (h : IO.FS.Handle) (im : Image) : IO Unit := do
+def writeSource (h : IO.FS.Stream) (im : Image) : IO Unit := do
   let files := source im
   h.putStrLn (toString files.length)
   for (p,k,b) in files do
@@ -82,47 +65,52 @@ private def writeSource (h : IO.FS.Handle) (im : Image) : IO Unit := do
     h.putStrLn (String.ofList row.enc)
     h.write b
 
+/-- The one time limit on a statement check, in milliseconds. It has no default and no cap:
+the service's unit sets it, and `Admission.openStore` refuses a writer without it. -/
+def checkLimit : IO Nat := do
+  match (← IO.getEnv "MOCHI_PUBLICATION_TIMEOUT_MS").bind String.toNat? with
+  | some (n+1) => return n+1
+  | _ => throw (IO.userError "set MOCHI_PUBLICATION_TIMEOUT_MS to the statement-check limit in milliseconds; refusing to open the store")
+
 def preflight (key : Nat × Nat) (w : Writer)
     (state : Except String StoreRd) (ix : Index := {}) : IO (Option Receipt) := do
   if let .unknown := w then return none
   let some checker ← IO.getEnv "MOCHI_PUBLICATION_CHECKER" | return none
   unless (checker : System.FilePath).isAbsolute do return none
   let .ok D := state | return none
-  unless pinned ix D.reads do return none
+  unless LandAdmission.protectedTree D.reads do return none -- no policy to check against
   let some p := propose D w ix | return none
   if authorize key p none then return none
   let some slot ← (try Mochi.Shell.lockFile ((mochiDir : System.FilePath) / "publication.slot") false
                    catch _ => pure none) | return none
   try
-    let budget := min 120000 (((← IO.getEnv "MOCHI_PUBLICATION_TIMEOUT_MS").bind String.toNat?).getD 5000)
+    let budget ← checkLimit
     let start ← IO.monoMsNow
-    for im in p.inputs do
-      if source im == source p.request.wanted then continue
-      let ok ← IO.FS.withTempFile fun h path => do
-        writeSource h im
-        writeSource h p.request.wanted
-        h.flush
-        IO.FS.withTempFile fun _ result => do
-          let expected := "mochi publication checked 1\n".toUTF8
-          -- One deadline for the entire frontier. Keep the pipeline leader
-          -- alive so timeout can escalate to KILL when a child ignores TERM.
-          let left := budget - ((← IO.monoMsNow) - start)
-          if left == 0 then return false
-          let duration := toString left ++ "e-3s"
-          let child ← IO.Process.spawn {
-            cmd := "timeout", args := #["-k","1s",duration,"bash","-o","pipefail","-c",
-              "trap : TERM; \"$1\" \"$2\" | head -c \"$4\" > \"$3\"",
-              "publication",checker,path.toString,result.toString,toString (expected.size + 1)]
-            stdin := .null, stdout := .null, stderr := .null }
-          let code ← child.wait
-          unless code == 0 && (← IO.monoMsNow) - start < budget do return false
-          let got ← IO.FS.withFile result .read fun file => file.read (expected.size + 1).toUSize
-          return got == expected
-      unless ok do return none
-    return some ⟨key,p.before,p.request.wanted,p.parents⟩
+    let ok ← IO.FS.withTempFile fun h path => do
+      let out := IO.FS.Stream.ofHandle h
+      writeSource out p.before.image
+      writeSource out p.request.wanted
+      h.flush
+      IO.FS.withTempFile fun _ result => do
+        let expected := "mochi publication checked 1\n".toUTF8
+        -- Include request staging in the deadline. Keep the pipeline leader
+        -- alive so timeout can escalate to KILL when a child ignores TERM.
+        let left := budget - ((← IO.monoMsNow) - start)
+        if left == 0 then return false
+        let duration := toString left ++ "e-3s"
+        let child ← IO.Process.spawn {
+          cmd := "timeout", args := #["-k","1s",duration,"bash","-o","pipefail","-c",
+            "trap : TERM; \"$1\" \"$2\" | head -c \"$4\" > \"$3\"",
+            "publication",checker,path.toString,result.toString,toString (expected.size + 1)]
+          stdin := .null, stdout := .null, stderr := .null }
+        let code ← child.wait
+        unless code == 0 && (← IO.monoMsNow) - start < budget do return false
+        let got ← Mochi.Shell.Fs.readPrefix result (expected.size + 1).toUSize
+        return got == expected
+    unless ok do return none
+    return some ⟨key,p.before,p.request.wanted⟩
   catch _ => return none
   finally slot.unlock
 
 #print axioms dispatch_spec
-#print axioms localPlan_batch
 end Mochi.Remote.Publication

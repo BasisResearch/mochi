@@ -32,11 +32,14 @@ id mochi >/dev/null 2>&1 || { echo "install-statements.sh: no user mochi (run in
 install -d $BIN
 install -m 755 $LF $BIN/leanfacts.new && mv $BIN/leanfacts.new $BIN/leanfacts
 cmp -s $LF $BIN/leanfacts || { echo "install-statements.sh: $BIN/leanfacts is not the binary just built" >&2; exit 1; }
+install -m 644 "$SRC/tools/checked_history.py" "$BIN/checked_history.py.new" && mv "$BIN/checked_history.py.new" "$BIN/checked_history.py"
 install -m 755 $D/mochi-statement-check $BIN/mochi-statement-check.new && mv $BIN/mochi-statement-check.new $BIN/mochi-statement-check
 # Every file this installs is compared with what the deployed head holds, for the
 # reason the leanfacts check above exists: a deploy that installs something older
 # than its own checkout is the failure that cost two deploys and three OOM kills,
 # and it is silent unless something looks.
+cmp -s "$SRC/tools/checked_history.py" "$BIN/checked_history.py" || {
+  echo "install-statements.sh: checked_history.py does not match source" >&2; exit 1; }
 cmp -s $D/mochi-statement-check $BIN/mochi-statement-check || {
   echo "install-statements.sh: $BIN/mochi-statement-check is not the script in $D" >&2; exit 1; }
 # the toolchain spec/ builds with, readable by mochi (the check builds spec/ as mochi)
@@ -51,6 +54,3 @@ for u in mochi-statements@.path mochi-statements@.service; do install -m 644 $D/
 systemctl daemon-reload
 systemctl enable --now mochi-statements@mochi.path
 echo "statement check installed: leanfacts $(md5sum $BIN/leanfacts 2>/dev/null | cut -c1-12) built from change $(cat $SRC/.mochi/base 2>/dev/null || echo unknown), mochi-statement-check, toolchain $tc, mochi-statements@mochi.path $(systemctl is-active mochi-statements@mochi.path)"
-# Keep the separate join worker and its checked-merge helpers matched to each
-# deployment. It consumes verdicts; it cannot advance this checker's baseline.
-SRC="$SRC" MOCHI_BIN_DIR="$BIN" sh "$D/install-auto-merge.sh"

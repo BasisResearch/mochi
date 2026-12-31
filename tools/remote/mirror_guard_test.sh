@@ -19,6 +19,7 @@
 #      landing makes the next run mirror it, and a REFUSED run leaves the stamp alone
 #      so the next run tries again (the export is this unit's whole cost)
 # Usage: tools/remote/mirror_guard_test.sh   (after `lake build mochi mogi`)
+. "$(dirname "$0")/../fuzz/checked_store.sh"
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd); B=$R/spec/.lake/build/bin
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -103,6 +104,13 @@ run() { STORE=$1 MOCHI_ENV=$T/env.sh sh "$SY" cove 2>"$T/e7"; }
 tip() { git -C "$T/origin.git" rev-parse refs/heads/cove; }
 before=$(tip)
 
+# The store holds the branch's 60 paths (and the policy its genesis adds).
+mkdir -p "$T/ok" "$T/src"; i=1
+while [ $i -le 60 ]; do printf 'f%s\n' $i > "$T/src/f$i.txt"; i=$((i + 1)); done
+checked_store "$B/mochi" "$T/ok" "$T/src" || fail "genesis"
+(cd "$T/ok" && "$B/mochi" workspace new w --base head >/dev/null)
+land_ok() { printf '%s\n' "$2" > "$T/ok/ws/w/$1"; (cd "$T/ok" && "$B/mochi" land w >/dev/null); }
+
 # an empty store: nothing is pushed, and the unit does not fail
 run "$T/empty" || fail "the empty store made the unit fail: $(tr -d '\n' < "$T/e7")"
 [ "$(tip)" = "$before" ] || fail "the empty store pushed a commit"
@@ -110,18 +118,16 @@ case "$(tr -d '\n' < "$T/e7")" in *"no changes"*) ;;
   *) fail "the empty store did not log why: $(tr -d '\n' < "$T/e7")" ;; esac
 
 # a store that would delete most of the branch: nothing is pushed, and the unit fails
-mkdir -p "$T/small/src"; printf 'only\n' > "$T/small/src/f1.txt"
-(cd "$T/small" && "$B/mochi" init >/dev/null && "$B/mochi" snapshot --agent t src >/dev/null)
-if run "$T/small"; then fail "a 1-path store against a 60-path branch was allowed"; fi
+mkdir "$T/small"; cp -R "$T/ok/.mochi" "$T/small/.mochi"
+(cd "$T/small" && "$B/mochi" workspace new cut --base head >/dev/null && rm ws/cut/f?.txt ws/cut/f??.txt &&
+  printf 'only\n' > ws/cut/f1.txt && "$B/mochi" land cut >/dev/null) || fail "the landing that deletes most of the store"
+if run "$T/small"; then fail "a store with one of the 60 paths against a 60-path branch was allowed"; fi
 [ "$(tip)" = "$before" ] || fail "the destructive export pushed a commit"
 case "$(tr -d '\n' < "$T/e7")" in *"REFUSED to push"*) ;;
   *) fail "the destructive export did not log a refusal: $(tr -d '\n' < "$T/e7")" ;; esac
 
 # an ordinary change does push: the same 60 paths with one edited
-mkdir -p "$T/ok/src"; i=1
-while [ $i -le 60 ]; do printf 'f%s\n' $i > "$T/ok/src/f$i.txt"; i=$((i + 1)); done
-printf 'edited by mochi\n' > "$T/ok/src/f2.txt"
-(cd "$T/ok" && "$B/mochi" init >/dev/null && "$B/mochi" snapshot --agent t src >/dev/null)
+land_ok f2.txt 'edited by mochi' || fail "the ordinary landing"
 run "$T/ok" || fail "an ordinary change was refused: $(tr -d '\n' < "$T/e7")"
 [ "$(tip)" != "$before" ] || fail "an ordinary change pushed nothing"
 [ "$(git -C "$T/origin.git" rev-parse "$(tip)^")" = "$before" ] ||
@@ -144,8 +150,7 @@ case "$(tr -d '\n' < "$T/e7")" in *"nothing has landed"*) ;;
 [ -s "$MOCHI_MIRROR_STAMP_DIR/cove.at" ] || fail "the pushing run wrote no stamp"
 
 # a landing moves the log, so the next run mirrors it
-printf 'landed after the mirror\n' > "$T/ok/src/f3.txt"
-(cd "$T/ok" && "$B/mochi" snapshot --agent t src >/dev/null)
+land_ok f3.txt 'landed after the mirror' || fail "the landing after the mirror"
 run "$T/ok" || fail "the run after a landing failed: $(tr -d '\n' < "$T/e7")"
 [ "$(tip)" != "$tip8" ] || fail "the run after a landing pushed nothing"
 [ "$(git -C "$T/origin.git" show "$(tip):f3.txt")" = "landed after the mirror" ] ||
@@ -196,8 +201,7 @@ case "$(cat "$T/e7")" in *"mirror held by"*) ;; *) fail "the fetch-time hold was
 
 # Releasing this project's hold allows its next real change to mirror normally.
 rm "$MOCHI_MIRROR_HOLD_DIR/cove"
-printf 'after release\n' > "$T/ok/src/f4.txt"
-(cd "$T/ok" && "$B/mochi" snapshot --agent t src >/dev/null)
+land_ok f4.txt 'after release' || fail "the landing after the release"
 run "$T/ok" || fail "releasing the hold did not restore the mirror"
 [ "$(tip)" != "$held_tip" ] || fail "the released mirror pushed nothing"
 [ "$(git -C "$T/origin.git" show "$(tip):f4.txt")" = 'after release' ] || fail "the released mirror lost the new content"

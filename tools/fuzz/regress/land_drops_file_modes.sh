@@ -23,6 +23,7 @@
 #
 # This fixture passes when a landed chmod and a landed symlink survive a fresh checkout.
 # Usage: tools/fuzz/regress/land_drops_file_modes.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}; D=${2:-$B/mochid}
@@ -39,7 +40,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 mkdir -p S/src A
 printf 'plain\n' > S/src/a.txt
 printf '#!/bin/sh\necho hi\n' > S/src/s.sh
-(cd S && $M init >/dev/null && $M snapshot --agent setup src >/dev/null) || fail seed
+checked_store "$M" "S" "S/src" || fail seed
 echo tok > token; export MOCHI_TOKEN=tok
 (cd S && exec "$D" serve --port $PORT --token-file ../token) > s.log 2>&1 & Q=$!
 i=0; while [ $i -lt 300 ]; do curl -s -o /dev/null "$URL/api" 2>/dev/null && break; i=$((i+1)); sleep 0.05; done

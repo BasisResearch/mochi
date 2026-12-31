@@ -12,6 +12,7 @@
 # and keep passing while macOS stayed broken, so instead this puts a chmod on PATH that
 # BEHAVES LIKE BSD: it refuses a literal `--` operand. That makes the platform contract
 # checkable on any machine, which is the only way this stays fixed.
+. "$(dirname "$0")/../fuzz/checked_store.sh"
 set -eu
 CLI=${1:-spec/.lake/build/bin/mochi}
 [ -x "$CLI" ] || { echo "modes_portable_test: no mochi at $CLI" >&2; exit 2; }
@@ -55,23 +56,19 @@ export REAL_CHMOD
 export MODES_TEST_LOG="$T/chmod.log"
 : > "$MODES_TEST_LOG"
 
-# A store that actually HAS a recorded mode, which takes three steps: `snapshot` records
-# none (its .mochi/modes is empty), so the bit has to arrive through a landing -- and a
-# landing records modes as a change of their OWN, "... (file modes)", exactly as
-# `mogi import --mochi` does. So the base to check out is that change, not the content one.
+# One checked landing carries the executable mode.
 mkdir -p "$T/src/sub"
 printf '#!/bin/sh\necho hi\n' > "$T/src/sub/script.sh"
 printf 'plain\n' > "$T/src/plain.txt"
 mkdir -p "$T/store"
-( cd "$T/store" && "$CLI" init >/dev/null && "$CLI" snapshot --agent setup ../src >/dev/null \
-    && "$CLI" workspace new w --base 1 >/dev/null ) ||
-  { echo "modes_portable_test: the setup snapshot failed" >&2; exit 1; }
+checked_store "$CLI" "$T/store" "$T/src"
+( cd "$T/store" && "$CLI" workspace new w --base 1 >/dev/null ) ||
+  { echo "modes_portable_test: the setup genesis failed" >&2; exit 1; }
 "$REAL_CHMOD" +x "$T/store/ws/w/sub/script.sh"
 ( cd "$T/store" && "$CLI" land --agent modes --intent "mark script.sh executable" w >/dev/null 2>&1 ) ||
   { echo "modes_portable_test: the setup landing failed" >&2; exit 1; }
-# the modes change is the one after the content change; find it rather than assume a number
-MODEBASE=$( cd "$T/store" && "$CLI" log 2>/dev/null | awk '/\(file modes\)/{print $1; exit}' )
-[ -n "$MODEBASE" ] || { echo "modes_portable_test: no '(file modes)' change was landed" >&2; exit 1; }
+MODEBASE=$(cat "$T/store/ws/w/.mochi/base")
+[ "$MODEBASE" = 2 ] || { echo "mode change not admitted exactly once" >&2; exit 1; }
 # and the checkout must really have something to do, or this test proves nothing
 ( cd "$T/store" && "$CLI" workspace new wcheck --base "$MODEBASE" >/dev/null 2>&1 )
 grep -q 'exe sub/script.sh' "$T/store/ws/wcheck/.mochi/modes" 2>/dev/null ||

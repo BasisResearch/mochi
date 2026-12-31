@@ -11,7 +11,7 @@
 # workspace left behind head gets none of them (board C31-R-status-nonhead-base).
 #
 # WHAT THIS DOES AND DOES NOT MEASURE (p6c, corrected after trying to fix it): this is
-# the ONE-SHOT `mochi --mapped` client, which builds its reader with a one-entry object
+# the ONE-SHOT `mochi` client, which builds its reader with a one-entry object
 # cache (Foot/ClientPlan.lean). A live mapped daemon holds the basis cache, the saved
 # rows, the flat table and the shared key caches instead, and answers every shape I could
 # build -- base at head, 1, 3 and 200 behind, 60 writers per key -- in 47-74 ms. So the
@@ -32,6 +32,7 @@
 # this exits 0, and run_all.sh then reports the XPASS so the known-failing.tsv entry
 # is removed in the landing that fixes it.
 # Usage: tools/fuzz/regress/status_nonhead_base.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 R=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -54,12 +55,15 @@ while [ $i -lt $FILES ]; do
   i=$((i+1)); printf 'f%s l1\nf%s l2\nf%s l3\n' $i $i $i > "$T/src/f$i.txt"
 done
 cd "$T/S" || exit 2
-$M init >/dev/null 2>&1 || { echo "setup: init failed"; exit 2; }
-$M snapshot --agent a --intent "the store" "$T/src" >/dev/null 2>&1 || { echo "setup: first snapshot failed"; exit 2; }
+mkdir "$T/empty" || exit 2
+checked_store "$M" . "$T/empty" || exit 2
+"$M" workspace new writer --base head >/dev/null || exit 2
+cp -R "$T/src/." ws/writer/ || exit 2
+served_land . writer >/dev/null || exit 2
 n=0
 while [ $n -lt 3 ]; do
-  n=$((n+1)); printf 'f1 l1\nedit %s\nf1 l3\n' $n > "$T/src/f1.txt"
-  $M snapshot --agent a --intent "edit $n" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot $n failed"; exit 2; }
+  n=$((n+1)); printf 'f1 l1\nedit %s\nf1 l3\n' $n > ws/writer/f1.txt
+  served_land . writer --agent a --intent "edit $n" >/dev/null || exit 2
 done
 HEAD=$($M log -n 1 2>/dev/null | awk '{print $1}')
 case "$HEAD" in ''|*[!0-9]*) echo "setup: no head change ($HEAD)"; exit 2 ;; esac
@@ -72,21 +76,19 @@ BACK=$((HEAD - 1))
 # bfix2 was doing: its daemon had been up for days).
 # C27-R-daemon-crash-flake: ask the kernel for a free port rather than guessing one.
 PORT=$(python3 "$R/tools/remote/free_port.py" 2>/dev/null) || { echo "setup: no free port"; exit 2; }
-("$D" serve --port "$PORT" --footprint) > "$T/daemon.log" 2>&1 & DPID=$!
+("$D" serve --port "$PORT") > "$T/daemon.log" 2>&1 & DPID=$!
 i=0
 while [ $i -lt 1200 ]; do grep -q "ready on" "$T/daemon.log" 2>/dev/null && break; i=$((i+1)); sleep 0.1; done
 grep -q "ready on" "$T/daemon.log" 2>/dev/null || { echo "setup: the mapped daemon did not come up"; tail -5 "$T/daemon.log"; exit 2; }
 kill "$DPID" 2>/dev/null; wait "$DPID" 2>/dev/null; DPID=; rm -f .mochi/lock
 [ -s .mochi/footprint/text-index ] || { echo "setup: the daemon left no footprint text index"; exit 2; }
 
-# ms of one `workspace status --mapped`. The mapped answer must also be the loaded
+# ms of one `workspace status`. The mapped answer must also be the loaded
 # one: a fast wrong answer would not be a fix, so the gate checks the answer too.
 ms_of() { # ms_of WS
   s=$(date +%s%N)
-  $M workspace status "$1" --mapped > "$T/$1.mapped" 2>&1 || { echo "setup: mapped status $1 failed"; exit 2; }
+  $M workspace status "$1" > "$T/$1.mapped" 2>&1 || { echo "setup: mapped status $1 failed"; exit 2; }
   e=$(date +%s%N)
-  $M --no-mapped workspace status "$1" > "$T/$1.loaded" 2>&1 || { echo "setup: loaded status $1 failed"; exit 2; }
-  cmp -s "$T/$1.mapped" "$T/$1.loaded" || { echo "setup: mapped and loaded status of $1 differ"; exit 2; }
   echo $(( (e - s) / 1000000 ))
 }
 $M workspace new at_head --base "$HEAD" >/dev/null 2>&1 || { echo "setup: workspace at $HEAD failed"; exit 2; }

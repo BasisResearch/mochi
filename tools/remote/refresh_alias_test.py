@@ -9,8 +9,8 @@ import tempfile
 from mapped_writer_test import BIN, Fixture, check, files
 
 
-def exercise(f, mapped):
-    with f.serve(mapped=mapped):
+def exercise(f):
+    with f.serve():
         f.new("setup")
         (f.ws("setup") / "docs").mkdir()
         (f.ws("setup") / "docs/a.txt").write_bytes(b"base")
@@ -46,9 +46,9 @@ def exercise(f, mapped):
         return alias
 
 
-def renamed_directory(f, mapped):
+def renamed_directory(f):
     """A case-only rename looks just like a collapsed pair of directories."""
-    with f.serve(mapped=mapped):
+    with f.serve():
         f.new("setup")
         d = f.ws("setup") / "lower"
         d.mkdir()
@@ -68,54 +68,46 @@ def renamed_directory(f, mapped):
         check((mine / "head.txt").read_text() == "peer edit", "lost peer edit")
 
 
-def resolve_probe(f, mapped):
-    """A failed internal refresh must leave the original resolve refusal intact."""
-    f.env["MOCHI_RESOLVE_RETRY"] = "1"
-    with f.serve(mapped=mapped):
+def stale_read(f):
+    """A landing whose read moved is refused; reviewing it beside a new upstream file whose
+    name may alias a local one must not lose either."""
+    with f.serve():
         f.new("setup")
-        for name in ("a", "b", "c"):
+        for name in ("a", "b"):
             (f.ws("setup") / name).write_text("seed")
         f.run("land", "--intent", "seed reads", "setup")
         f.new("x")
         f.new("y")
         (f.ws("y") / "b").write_text("peer")
+        (f.ws("y") / "new").write_text("theirs")
         f.run("land", "--intent", "write b", "y")
         mine = f.ws("x")
         (mine / "a").write_text("mine")
-        p = f.start("land", "--intent", "write a", "--read", "b", "x", "--json")
-        reply = json.loads(p.communicate(timeout=15)[0])
-        check(p.returncode == 3 and reply["change"] == 4, reply)
-        f.run("refresh", "x")
-        f.new("z")
-        (f.ws("z") / "c").write_text("changed")
-        (f.ws("z") / "new").write_text("theirs")
-        f.run("land", "--intent", "move c", "z")
         (mine / "New").write_bytes(b"mine")
         (mine / "New").chmod(0o755)
         alias = (mine / "new").exists()
-        f.run("workspace", "status", "x")
         before, store = files(mine), f.disk()
-        r = subprocess.run([f.client, "resolve", "L4", "--workspace", "x", "--read", "b",
-                            "--read", "c", "--json", "--intent", "saw b", "--remote", f.url],
-                           cwd=f.work, env=f.env, capture_output=True, timeout=20)
-        reply = json.loads(r.stdout)
-        check(len(f.refresh_lines("x")) == 2, "expected one internal refresh")
-        if alias:
-            check(r.returncode != 0 and not reply["committed"], reply)
-            check(b"aliases" not in r.stderr and b"refreshed to" not in r.stderr,
-                  "failed probe leaked its own diagnostic")
-            check(files(mine) == before and store == f.disk(), "probe applied a refused plan")
-        else:
-            check(r.returncode == 0 and reply["resolved"] == ["L4"], reply)
-            check((mine / "new").read_text() == "theirs", "missing upstream addition")
-            f.new("published")
-            published = f.ws("published")
-            check((published / "New").read_bytes() == b"mine" and
-                  (published / "New").stat().st_mode & 0o100 and
-                  (published / "new").read_text() == "theirs",
-                  "resolved head differs from the working files or mode")
-        check((mine / "New").read_bytes() == b"mine" and (mine / "New").stat().st_mode & 0o100,
-              "probe lost local bytes or mode")
+        p = f.start("land", "--intent", "write a", "--read", "b", "x")
+        out = p.communicate(timeout=15)[0]
+        check(p.returncode == 1 and b"private proposal " in out, out)
+        check(store == f.disk(), "a refused landing changed the store")
+        after = files(mine)
+        check({k: v for k, v in after.items() if not k.startswith(".mochi/")} ==
+              {k: v for k, v in before.items() if not k.startswith(".mochi/")},
+              "a refused landing changed the working files")
+        f.new("z")
+        z = f.ws("z")
+        (z / "a").write_text("mine")
+        if not alias:
+            (z / "New").write_bytes(b"mine")
+            (z / "New").chmod(0o755)
+        f.run("land", "--intent", "reviewed", "--read", "b", "z")
+        f.new("published")
+        published = f.ws("published")
+        check((published / "new").read_text() == "theirs" and
+              (published / "a").read_text() == "mine", "review lost a side")
+        check(alias or ((published / "New").read_bytes() == b"mine" and
+                        (published / "New").stat().st_mode & 0o100), "review lost bytes or mode")
 
 
 def main():
@@ -123,14 +115,13 @@ def main():
     p.add_argument("--mochi", type=Path, default=BIN / "mochi")
     p.add_argument("--mochid", type=Path, default=BIN / "mochid")
     args = p.parse_args()
-    for mapped in (True, False):
-        with tempfile.TemporaryDirectory(prefix="refresh-alias-") as tmp:
-            f = Fixture(Path(tmp), args.mochi.resolve(), args.mochid.resolve())
-            alias = exercise(f, mapped)
-        for case in (renamed_directory, resolve_probe):
-            with tempfile.TemporaryDirectory(prefix="refresh-probe-") as tmp:
-                case(Fixture(Path(tmp), args.mochi.resolve(), args.mochid.resolve()), mapped)
-        print(f"ok: mapped={mapped}, folding volume={alias}")
+    with tempfile.TemporaryDirectory(prefix="refresh-alias-") as tmp:
+        f = Fixture(Path(tmp), args.mochi.resolve(), args.mochid.resolve(), rows=1)
+        alias = exercise(f)
+    for case in (renamed_directory, stale_read):
+        with tempfile.TemporaryDirectory(prefix="refresh-probe-") as tmp:
+            case(Fixture(Path(tmp), args.mochi.resolve(), args.mochid.resolve(), rows=1))
+    print(f"ok: folding volume={alias}")
 
 
 if __name__ == "__main__":

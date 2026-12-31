@@ -14,6 +14,9 @@ import tempfile
 import threading
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 
 def main():
     repo = Path(__file__).resolve().parents[2]
@@ -36,17 +39,15 @@ def main():
         # production store. This is process scheduling, not a speed assertion.
         for n in range(96):
             (src/f'f{n}.txt').write_text(f'file {n}\n' + 'x'*32768)
-        for args in (['init'], ['snapshot', '--agent', 'fixture', str(src)]):
-            subprocess.run([str(a.mochi.resolve()), *args], cwd=store, env=env,
-                           check=True, capture_output=True, timeout=60)
+        env.update(genesis(a.mochi, a.mochid, store, src))
         before = {n: hashlib.sha256((store/'.mochi'/n).read_bytes()).hexdigest()
                   for n in ('objects', 'log')}
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
         logpath = root/'daemon.log'
         with logpath.open('wb') as log:
-            daemon = subprocess.Popen([str(a.mochid.resolve()), 'serve', '--hot',
-                '--footprint', '--plan-pool', '1', '--port', str(port),
+            daemon = subprocess.Popen([str(a.mochid.resolve()), 'serve', 
+                '--plan-pool', '1', '--port', str(port),
                 '--read-hard-ms', '250', '--read-soft-ms', '5000',
                 '--land-hard-ms', '5000'], cwd=store, env=env, stdout=log, stderr=log)
         stopped = set()

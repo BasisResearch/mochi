@@ -1,5 +1,6 @@
 #!/bin/sh
-# Explain the conditional merge before workspace creation/refresh can land it.
+# Neither workspace creation nor refresh publishes a revision.
+. "$(dirname "$0")/../fuzz/checked_store.sh"
 set -eu
 R=$(cd "$(dirname "$0")/../.." && pwd)
 M=${MOCHI:-$R/spec/.lake/build/bin/mochi}
@@ -8,26 +9,25 @@ PID=
 trap 'if [ -n "$PID" ]; then kill "$PID" 2>/dev/null || :; wait "$PID" 2>/dev/null || :; fi; rm -rf "$T"' EXIT
 unset MOCHI_REMOTE MOCHI_TOKEN MOCHI_AUTO_UPGRADE
 fail() { echo "FAIL: $*"; exit 1; }
-for mode in local loaded mapped; do
+mkdir "$T/source" "$T/seed"
+echo 'base a' > "$T/source/a.txt"
+echo 'base b' > "$T/source/b.txt"
+checked_store "$M" "$T/seed" "$T/source"
+(cd "$T/seed"
+ "$M" workspace new writer --base head
+ echo alice >ws/writer/a.txt
+ "$M" land writer
+ echo bob >ws/writer/b.txt
+ "$M" land writer)
+for mode in local serve; do
   for operation in new refresh; do
     for format in text json; do
       D=$T/$mode-$operation-$format
       mkdir -p "$D/store" "$D/source" "$D/client"
       cd "$D/store"
-      printf 'base a\n' >../source/a.txt
-      printf 'base b\n' >../source/b.txt
-      "$M" init >/dev/null
-      "$M" snapshot ../source >/dev/null
-      # Reserve "keep" only on the actual client. The server store must not
-      # preempt the remote client's workspace reservation.
+      cp -R "$T/seed/.mochi" .
+      before=$(cksum .mochi/objects .mochi/log)
       if [ "$mode" = local ]; then "$M" workspace new keep --base 1 >/dev/null; fi
-      printf 'alice\n' >../source/a.txt
-      "$M" snapshot --on 1 ../source >/dev/null
-      printf 'base a\n' >../source/a.txt
-      printf 'bob\n' >../source/b.txt
-      "$M" snapshot --on 1 ../source >/dev/null
-      "$M" merge 2 >/dev/null
-      "$M" merge 3 >/dev/null
       # For the remote fixture, create its client workspace through Mochi.
       if [ "$mode" != local ]; then
 # C27-R-daemon-crash-flake: a port from `$$ % 20000` can already be in use, and a
@@ -35,9 +35,7 @@ for mode in local loaded mapped; do
 # holds the port. Ask the kernel for a free one instead.
         PORT=$(python3 "$R/tools/remote/free_port.py")
         URL=http://127.0.0.1:$PORT
-        flag=--no-mapped
-        if [ "$mode" = mapped ]; then flag=--footprint; fi
-        "$R/spec/.lake/build/bin/mochid" serve --hot "$flag" --port "$PORT" >../daemon.log 2>&1 & PID=$!
+        "$R/spec/.lake/build/bin/mochid" serve --port "$PORT" >../daemon.log 2>&1 & PID=$!
         for i in $(seq 100); do grep -q ready ../daemon.log && break; sleep .1; done
         grep -q ready ../daemon.log || fail 'daemon did not start'
         cd "$D/client"
@@ -56,12 +54,11 @@ for mode in local loaded mapped; do
         cli refresh keep "$@" >"$D/out" 2>"$D/err"
         WS=keep
       fi
-      [ "$(cat ws/$WS/.mochi/base)" = 4 ] || fail "$mode/$operation/$format did not land merge4"
+      [ "$(cat ws/$WS/.mochi/base)" = 3 ] || fail "$mode/$operation/$format did not read head 3"
       [ "$(cat ws/$WS/a.txt)" = alice ] || fail 'lost Alice'
       [ "$(cat ws/$WS/b.txt)" = bob ] || fail 'lost Bob'
       if [ "$format" = text ]; then
-        grep -q 'lands a merge change if main has multiple heads' "$D/err" || fail "$mode/$operation: no advance notice"
-        grep -q 'change 4 landed' "$D/out" || fail 'missing actual landing report'
+        if grep -Eq 'merge change|change [0-9]+ landed' "$D/err" "$D/out"; then fail "claimed a merge"; fi
       else
         [ ! -s "$D/err" ] || fail 'JSON has unsolicited stderr'
         [ "$(wc -l <"$D/out")" = 1 ] || fail 'JSON is not one line'
@@ -70,8 +67,9 @@ for mode in local loaded mapped; do
       # An explicit base is a checkout, without the automatic-merge notice.
       cli workspace new numbered --base 1 >"$D/out" 2>"$D/err"
       [ ! -s "$D/err" ] || fail 'explicit base got automatic-merge notice'
+      test "$before" = "$(cd "$D/store" && cksum .mochi/objects .mochi/log)" || fail "checkout or refresh wrote"
       if [ -n "$PID" ]; then kill "$PID"; wait "$PID" 2>/dev/null || :; PID=; fi
     done
   done
 done
-echo 'automatic landing notices: local/loaded/mapped new/refresh text/JSON, PASS'
+echo 'read-only checkouts: local/loaded/mapped new/refresh text/JSON, PASS'

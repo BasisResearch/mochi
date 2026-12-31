@@ -1,5 +1,6 @@
 import Mochi.Foot.ResolvePrepared
-import Mochi.Foot.CheckoutMergeTab
+import Mochi.Foot.ResolveEveryday
+import Mochi.Foot.PreparedAdvance
 
 namespace Mochi.Foot.EverydayPlan
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
@@ -74,48 +75,26 @@ theorem readStore_eq (tab : Option TabI) {D : StoreRd} {st : FState} {ob lb : By
     let p := rrPlan tab cache prov rows now E.reads req ⟨S.bytes,S.l,.ok default⟩
     if admitRd E (TreeGate.checkedReqB req) (RepairGate.baseReqB req) p then p
     else RdMachine.planResolveIndexed tab cache prov rows now req S
-  | .ok D,.agent (.wsNew n none j) inp =>
-    match CheckoutMergeTab.route tab cache now D.reads (.wsNew n none j) inp with
-    | some acts => actionsPlan acts
-    | none => CheckoutMerge.plan tab cache prov rows now req S
-  | _,_ => CheckoutMerge.plan tab cache prov rows now req S
+  | _,_ => ResolveEveryday.plan tab cache prov rows now req S
 
 theorem plan_eq (tab cache prov rows now req S T)
     (h : RdMachine.RelF2 S T) (I : InvSnap T)
     (hc : ∀ D, S.rd = .ok D → cache.Valid D.reads)
     (ht : ∀ st, T.st = .ok st → TabIFor st tab) :
-    plan tab cache prov rows now req S = CheckoutMerge.plan tab cache prov rows now req S := by
-  cases hr : S.rd with
-  | error e => cases req <;> simp only [plan,hr]
-  | ok D =>
-    cases req with
-    | other q => simp only [plan,hr]
-    | agent cmd inp =>
-      cases cmd <;> try simp only [plan,hr]
-      case resolve ids ws it rd j =>
-        have hd := h.2.2.2.1
-        cases hs : T.st with
-        | error e => rw [hr,hs] at hd; exact hd.elim
-        | ok st =>
-          rw [hr,hs] at hd
-          simp only [plan,CheckoutMerge.plan,CheckoutMerge.route,ResolveEveryday.plan,hr,
-            readStore_eq tab (h.2.2.2.2 st hs) (I st hs) hd cache (hc D hr),
-            ResolveEveryday.readStore_eq (h.2.2.2.2 st hs) (I st hs) hd cache (hc D hr),
-            rrPlan_eq tab (I st hs) hd.reads (ht st hs) cache (hc D hr)]
-      case wsNew n base j =>
-        cases base with
-        | some i => rfl
-        | none =>
-          have hd := h.2.2.2.1
-          cases hs : T.st with
-          | error e => rw [hr,hs] at hd; exact hd.elim
-          | ok st =>
-            rw [hr,hs] at hd
-            simp only [plan,hr,CheckoutMergeTab.route_eq tab (h.2.2.2.2 st hs)
-              (I st hs) hd.reads (ht st hs) cache (hc D hr)]
-            cases ha : CheckoutMerge.route cache now D.reads (.wsNew n none j) inp with
-            | none => rfl
-            | some acts => simp only [CheckoutMerge.plan,hr,ha]
+    plan tab cache prov rows now req S = ResolveEveryday.plan tab cache prov rows now req S := by
+  unfold plan
+  split
+  · next D ids ws it rd j inp hr =>
+    have hd := h.2.2.2.1
+    cases hs : T.st with
+    | error e => rw [hr,hs] at hd; exact hd.elim
+    | ok st =>
+      rw [hr,hs] at hd
+      simp only [ResolveEveryday.plan,hr,
+        readStore_eq tab (h.2.2.2.2 st hs) (I st hs) hd cache (hc D hr),
+        ResolveEveryday.readStore_eq (h.2.2.2.2 st hs) (I st hs) hd cache (hc D hr),
+        rrPlan_eq tab (I st hs) hd.reads (ht st hs) cache (hc D hr)]
+  · rfl
 
 theorem plan_sound (tab cache prov rows now req S T)
     (h : RdMachine.RelF2 S T) (I : InvSnap T)
@@ -123,7 +102,7 @@ theorem plan_sound (tab cache prov rows now req S T)
     (ht : ∀ st, T.st = .ok st → TabIFor st tab) :
     plan tab cache prov rows now req S = RepairGate.guardB req T (mkOfGTU prov rows none none now req T) := by
   rw [plan_eq tab cache prov rows now req S T h I hc ht]
-  exact CheckoutMerge.plan_sound tab cache prov rows now req S T h I hc ht
+  exact ResolveEveryday.plan_sound tab cache prov rows now req S T h I hc ht
 
 #print axioms tryResolve_eq
 #print axioms rrActions_eq

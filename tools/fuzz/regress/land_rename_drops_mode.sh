@@ -20,6 +20,7 @@
 #
 # Self-contained: a native Mochi snapshot and mode ops seed the same three files.
 # Usage: tools/fuzz/regress/land_rename_drops_mode.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 R=$(cd "$(dirname "$0")/../../.." && pwd)
 B=$R/spec/.lake/build/bin
@@ -43,7 +44,7 @@ mkdir -p src S A
 printf '#!/bin/sh\necho hi\n' > src/run.sh
 printf 'plain\n' > src/p.txt
 printf 'p.txt' > src/link
-(cd S && "$M" init >/dev/null && "$M" snapshot --agent setup --intent "mode fixture" ../src >/dev/null) || fail "snapshot"
+checked_store "$M" "S" "src" || fail "snapshot"
 cat > "$T/modes.lean" <<'LEAN'
 import Mochi.Impl.Fast.Cli
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast

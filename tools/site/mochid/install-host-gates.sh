@@ -30,6 +30,9 @@ UNITS=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 # -- and installing this tree's over it breaks every script that sources it. I did exactly
 # that on 2026-12-25 and had to put the edits back by hand. If the tree should carry them,
 # land them; until then, leave that file alone.
+install -m 644 "$D/../../checked_history.py" "$HOST/bin/checked_history.py.new"
+mv "$HOST/bin/checked_history.py.new" "$HOST/bin/checked_history.py"
+cmp "$D/../../checked_history.py" "$HOST/bin/checked_history.py"
 install -m 755 "$D/mochi-suite-check" "$HOST/bin/mochi-suite-check.new"
 mv "$HOST/bin/mochi-suite-check.new" "$HOST/bin/mochi-suite-check"
 cmp -s "$D/mochi-suite-check" "$HOST/bin/mochi-suite-check" || {

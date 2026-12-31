@@ -14,43 +14,16 @@ decide whether the gate can be fooled. The Lean half -- that a theorem really
 has the shape `X = X_stock` and uses standard axioms only -- is checked by
 `leanfacts certify` against its own compiled fixtures and is stubbed here.
 
-`certify_meaning` lives inside `mochi-statement-check`, which is a shell/Python
-polyglot run from a heredoc on the box and has no importable siblings there. So
-the function is lifted out of the real script by source, not re-implemented: a
-copy would pass while the deployed code was wrong, which is the one thing this
-must not do.
 """
-import ast
+import functools
 import json
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-SCRIPT = HERE / "mochi-statement-check"
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import checked_history
 
 FAILED = []
-
-
-def load_certify_meaning():
-    """The real `certify_meaning`, compiled out of the deployed script."""
-    src = SCRIPT.read_text()
-    start = src.index("<<'PY'\n") + len("<<'PY'\n")
-    body = src[start:]
-    tree = ast.parse(body)
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef) and node.name == "certify_meaning":
-            seg = ast.get_source_segment(body, node)
-            break
-    else:
-        raise SystemExit("policy_a_cause_test: no certify_meaning in " + str(SCRIPT))
-    ns = {"json": json, "subprocess": _FakeSubprocess, "lf": "leanfacts",
-          "lean_env": lambda build: {}, "run": _RUN}
-    exec(compile(seg, str(SCRIPT), "exec"), ns)
-    return ns["certify_meaning"]
-
-
-class _FakeSubprocess:
-    PIPE = -1
 
 
 class _Completed:
@@ -86,7 +59,7 @@ def case(name, got, want):
 
 def main():
     global _ANSWER, _CALLS
-    certify_meaning = load_certify_meaning()
+    certify_meaning = functools.partial(checked_history.certify_meaning, run=_RUN, lf="leanfacts", env={})
     print("POLICY-A by cause (certify_meaning's roll-up):")
 
     # ONE definition behind many theorems: the shape this whole decision exists for.

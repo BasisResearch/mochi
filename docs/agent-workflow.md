@@ -26,23 +26,22 @@ The explicit reuse flags never authorize overwriting an existing local checkout.
 | Command | What it does |
 | --- | --- |
 | `mochi workspace new NAME --base N` | Writes the files of landed change `N` into the new directory `ws/NAME` and records the base in `ws/NAME/.mochi/base`. |
-| `mochi workspace new NAME --base head` | The same, for the head of `main` (see below). With several heads it lands a merge change first and then checks out; if it refuses instead (a bad merge batch, or a store that will not reload) the merge is **not** kept, so nothing is written and nothing says a change landed (`wsNew_refusal_no_effect`, `mergeThen`). |
+| `mochi workspace new NAME --base head` | Checks out the sole current root. |
 | `mochi workspace new NAME --base N\|head --remote URL [--reuse WS]` | Lays the files down from the base `WS` was made with and asks the server only for what differs. `WS`'s own edits are never copied. Without `--reuse`, `--base head` takes the neighbour in `ws/` with the newest manifest from the same URL, if that manifest is at most 1 MiB. The result is the ordinary checkout. Naming a workspace that does not exist asks for the whole tree. |
 | `mochi workspace rm NAME [--discard-unlanded]` | Removes a clean `ws/NAME`. Refuses and lists unlanded paths unless `--discard-unlanded` is given; an unreadable base also refuses by default. |
 | `mochi workspace new NAME --base N\|head --adopt` | Explicitly reuses a reserved name. `--from OLD` also authorizes reuse while carrying OLD's unlanded edits. |
-| `mochi land [--intent I] [--read PATH]... WS` | Records the workspace as a change on its base, lands it, prints its flags and moves the base to the new change. The read set is described below; C17's proof gate is below too. |
-| `mochi refresh WS` | Moves the workspace onto the head of `main`, keeping its edits, without landing: the files become what `land` would make `main` (computed in memory), and the base the head. Lists the hunks of the files the base change read that changed, and the other changed files by name. A file the workspace edited at a path `main` has removed, or removed and **re-created** (a new key, so a landing of that edit could reach no file on main -- `recreated`), is **kept, not deleted and not overwritten** -- its bytes are in no change, since the workspace never landed them -- and named under `kept`: land them to open them as conflict items, or delete the file if main's removal is right (C27-R-refresh-drops-edit; `refresh_removes_only_base`). Refused (workspace **and store** untouched: with several heads the merge change is kept only when the refresh succeeds, `mergeThen`) if the edits conflict with `main` (exit 3, with both sides), if `main` already has an open conflict that is not from these edits and the workspace has edits (exit 4, with its `F` items: resolve them first, or land as is), if the workspace's own base has conflicts and it has edits (exit 1), or if a file read since the last landing changed (exit 1: land first). A workspace with no edits moves onto any `main`, a conflicted one included. See below. |
+| `mochi land [--intent I] [--read PATH]... WS` | Proposes the workspace edits on the checked root. A successful commit advances the workspace base. |
+| `mochi refresh WS` | Updates the workspace while keeping local edits. Refuses on conflicts or changed reads. |
 | `mochi conflicts` | Lists open files (`F<inode>`) and reviews (`L<change>`). A successful listing exits 0. Use `--all` for full intents and resolved flags. JSON includes every item and the open ids. |
 | `mochi blame PATH`, `mochi history PATH`, `mochi log [-n N]` (with `--remote`) | The forge's reads as commands (C31-G6): each line of PATH with the change and agent that wrote it; the changes that wrote PATH, newest first; the last N landed changes (20 by default). `--json` prints the forge's answer. History follows the file's inode, so a file a landing removed and re-created starts its history there. |
 | `mochi resolve ID... --workspace WS [--intent I] [--read PATH]...` | Lands the resolver's workspace as `land` does, and reports whether each named item is now resolved. Its reads include, at their paths on `main`, everything each named landing `L<c>` read (`Agent.flagReads`), so a resolve with no edits and no `--read` closes a stale flag. |
 | `mochi obligations` | Lists the open `sorry` obligations on `main` (`NAME@STATEMENT-HASH`) and who holds each (C14 P6). |
 | `mochi claim O --workspace WS` / `mochi release O --workspace WS` | Claims an obligation for the workspace's agent, refused if another agent holds it (first-come under the store lock), or releases it. Both land a change with no edits through the engine. |
-| `mochi merge-heads [--agent A] [--intent I]` | Lands a change with no edits whose dependencies are all of `main`'s heads (`workspace new --base head` runs it when there are several). |
 | `mogi export GIT-DIR [--branch B]` | Writes `main`'s files into the git repository `GIT-DIR` as one commit on branch `B` (default `mochi-main`), and checks it (see below). |
 
 `WS` is a workspace name or a path containing `/`. The workspace id recorded in changes and events is the directory's last component.
 
-**Head workspaces.** If `main` has one head change `f`, the workspace is based on `f`. If it has several, conflicted or not, `mochi merge-heads` first lands a change with no edits whose dependencies are all the heads, and the workspace is based on that change. So a head workspace lands like any other: snapshot on its base, then merge. It is never refused, even if `main` moves while the resolver works.
+**Head workspaces.** Checkout and refresh require one current root. Neither can publish a revision.
 
 A conflicted file is written as one side. Every side is in `ws/NAME/.mochi/conflicts/PATH.CHANGE`: each landed change's own version of the file, for the resolver.
 
@@ -70,7 +69,7 @@ A stale review alone does not mean a file is conflicted. For automation, read th
 
 The hunks come from a checked diff: `segsOld_segsOf` and `segsNew_segsOf` prove that the kept and old parts are exactly the first file and the kept and new parts exactly the second, whatever the untrusted matcher (`lcsPairs`) proposes. `tools/report_check.py` applies the printed hunks to random two-agent landings and compares with `main` and with the sides. The event log is unchanged.
 
-**Refresh: the cheap path after a stale flag.** After a landing flagged stale and not conflicted, `mochi refresh WS` puts `main` into the workspace (the agent's landed edits are already in it), the agent re-runs its tests, and `mochi resolve L<c> --workspace WS` lands the re-read and resolves the flag, with no handoff. `tools/revalidate.py` can run only the tests whose recorded inputs the refresh changed ([revalidate.md](revalidate.md)). Proved (`Agent/CliProof.lean`): `refresh_store` (the store is untouched, or gets one `merge-heads` when `main` has several heads, so `agent_runs` and `agent_twin` cover it), `refresh_open` (exit 4 only when `main` has conflicts the workspace did not make and the workspace has edits, and then it only prints: no workspace file, base, event or store write), and `refresh_reads` (when it moves the workspace, every file read since the last landing has the same content in the new base as in the old, so read sets still name what the agent read), `refresh_removes_only_base` (every workspace file it removes still held its base's checkout bytes, or the workspace had no edits at all: it never removes a file the workspace had its own bytes in), and `refresh_refusal_prints`/`refresh_refusal_no_effect` with `refresh_open_cmd` (a refresh that does not exit 0 only prints -- no store write and no workspace write -- stated at the command, which is where C27-R-refresh-refusal-writes was: `refresh_open` was true of the inner `refreshOn` and false of `refreshActs`, whose merge batch sat in front of it). `workspace new --base head` shares it too (`wsNew_refusal_prints`, `wsNew_refusal_no_effect`, stated on `runAOn` as C27-R-spec-family's A is), and `claim` and `release` through `noteWith` (`noteWith_prints_of_refusal`, `noteWith_refusal_no_effect`, and `noteWith_store`, now "the merge, or nothing"). Over `--remote`, refresh needs a `mochid` built from this change.
+**Stale base.** Refresh, review the result, rerun tests and submit again. If refresh refuses, reconcile the preserved edits in a fresh workspace based on head.
 
 ## The next action, bounded
 
@@ -80,11 +79,6 @@ the commands to run next, at most `--limit` witnesses (5 by default, 50 at most)
 and the count of everything it left out.
 
 ```
-$ mochi land bob --json | mochi next
-{"ok":true,"exit":3,"next":["mochi refresh bob --json","mochi resolve L3 --workspace bob --json"],
- "note":"after refresh, rerun the tests before resolving","ids":["L3"],
- "witnesses":[{"kind":"stale","id":"L3","change":2,"workspace":"alice","paths":["lib.py"]},
-  {"kind":"changed","path":"lib.py","at":"@@ -1 +1 @@","omitted_diff_lines":3}],"omitted_witnesses":0}
 $ mochi conflicts --json | mochi next --workspace bob
 ```
 
@@ -103,44 +97,22 @@ The value it acts on is the one the proved JSON parser gives (`NextAction.accept
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. `land`/`resolve`: landed clean, and every named item is resolved. `conflicts` returned the list, possibly nonempty. |
-| 1 | Failed; nothing was changed (not a workspace, unknown change or item, a store error, or a `land`/`resolve` refused because its base has a conflict it does not name). |
+| 1 | Request failed. A refused proposal has no public change number. |
 | 2 | Usage error. |
-| 3 | `land`/`resolve`: landed, and the landing is flagged stale or conflicted. `refresh`: refused, the edits conflict with `main`. |
+| 3 | Refresh refused because the workspace edits conflict with main. The workspace remains unchanged. |
 | 4 | `refresh`: refused, `main` has an open conflict (not from the workspace's edits), so there is no single `main` to refresh onto. |
 | 5 | A resolve was refused or a closed retry requires review. Inspect remaining IDs and reconciliation. |
 | 6 | A claim is contended or expired, or the requested wait timed out. |
 
-For `land`/`resolve`, exit 3 also covers `decl_stale`, C17's proof gate and C15c's `field_conflicts`. For `obligations`, 4 means some obligation is open.
+For `obligations`, 4 means some obligation is open.
 
-## "publishing this merge needs a clean joined-tree statement check"
+## Checked publication
 
-A `refresh` or a `workspace new --base head` has to land a `merge heads` change when `main` has
-several heads. On a tree with a pinned statement set (`spec/pinned`, which Mochi's own tree has)
-that merge is admitted only against a receipt that names a clean statement check for **every**
-current head, so without one the command is refused and nothing is written:
+An accepted write extends the checked root. An unavailable checker, missing
+binding or stale proposal cannot authorize a new root. Use the private proposal
+identifier from the refusal with `mochi proposal show ID` to inspect the evidence.
+A proposal is never a checkout base, comparison baseline or release candidate.
 
-```
-refused: publishing this merge needs a clean joined-tree statement check for every current head;
-nothing written. Run tools/checked_refresh.py with a checked numbered baseline
-(a head header alone is insufficient).
-```
-
-It is not about your edits, and it is not an error in your workspace. It means `main` is forked
-at this moment. What to do, cheapest first:
-
-- **Wait.** `mochi-auto-merge.timer` looks for green forked heads every minute and publishes a
-  checked join. A join builds `spec/` and extracts its statements, so it takes minutes; on a busy
-  day the fork can outlive several of them.
-- **Use a numbered base.** `mochi workspace new <you> --base <N>` never merges, so a checkout and
-  the work on it are never blocked by a fork. Only the move onto `head` is.
-- **Join it yourself**: `tools/checked_refresh.py` with a checked numbered baseline, which is what
-  the message asks for.
-
-Since change 2135 the refusal arrives **before** the merge is planned. It used to be computed by
-`RequiredMerge.guard`, which takes the plan as an argument, so a request that was always going to
-be refused paid for the whole merge plan first: measured against production with two heads on
-2026-12-25, `mochi refresh` took 2 min 50 s to say no and `mochi resolve` 2 min 59 s. It is now
-about 2 s, and `outcome=refused:merge` in the journal says the early gate did it.
 
 ## JSON output
 
@@ -198,33 +170,15 @@ failure        {"ok":false,"error":"...","exit":1}
 | `claim` / `release` | `workspace`, `obligation`, `change` |
 | `refresh` | `workspace`, `from`, `base` |
 | `p4` | `workspace`, `change`, `dropped` (theorems whose proof was dropped in favour of `main`'s) |
-| `gate` | `workspace`, `change`, `how`, `ok`, `pinned_changed`, `new_axioms`, `theorems_lost` (C17's proof gate, when it ran) |
 | `field_conflict` | `workspace`, `change`, `paths` (C15c: the typed fields of `lean-toolchain` or `lake-manifest.json` that conflict, with both sides' values) |
 
-A `flag` event with `"flag":"decl-stale"` carries `decl_stale`, and one with `"flag":"gate"` carries `gate`.
+A declaration-staleness event carries `decl_stale`.
 
-## The proof gate (C17)
+## Source and proof checks
 
-With a policy in `.mochi/pinned` and the elaborated facts in `.mochi/facts` and `WS/.mochi/facts`, `land` and `resolve` also run P1-P3 of `spec/Mochi/Spec/Facts.lean` over the facts Lean's elaborator reports: a landing that weakens a pinned statement, gains an axiom (`sorryAx` included) or loses a theorem is **flagged** — exit 3, a `gate` event and a `flag` event — and still lands, like any other flag.
-
-The facts gate sees only what Lean elaborates: a `sorry` that never runs (such as `all_goals sorry` after the goals are closed) uses no axiom, so Lean reports nothing and the gate passes it (change 484 carried one in `snapshotB_core` until it was removed). Kiran's rule is about the text, so `land` and `resolve` also run the text gate themselves, locally as well as on the box (`docs/no-sorry-text-gate.md`): a supplied `.lean` file carrying a `sorry`, tactic `admit` or `native_decide` is refused before anything is planned. Run `python3 tools/no_sorry_text.py spec` (exit 0 clean, 1 found) before landing to see it first rather than as a refusal; with `scope written` in `.mochi/textgate`, `python3 tools/no_sorry_text.py --change WS spec` reads only the files the change writes.
-
-```
-.mochi/pinned     pin NAME      the statement of NAME may not change
-                  approve NAME  NAME may change or lose its proof
-```
-
-`leanfacts` writes the facts (it links Lean's elaborator; `mochi` does not):
-
-```
-leanfacts . write        elaborate main, write .mochi/facts
-leanfacts . write alice  elaborate ws/alice, write ws/alice/.mochi/facts
-leanfacts . gate         the exact verdict for the last landing, from the store
-```
-
-The `gate` object's `how` says what the verdict is worth: `exact` when the landing merged nothing and both facts files are current, `merged` when the landing was stale or conflicted (so the merged content is not the workspace's and the report is approximate), and `off`, `missing`, `stale-facts` or `other-base` when it did not run. `leanfacts . gate` recomputes it exactly from the store, where both views are available. Details and the theorems: `docs/proof-plan-c17.md`.
-
-The lines are written once the landing's batch is durable, while the store lock is held, so their order is the landing order.
+The [source-text gate](no-sorry-text-gate.md) runs on land and resolve.
+Publication checks statements against an authenticated ancestor using the
+server's policy. Only a checked candidate can advance the root.
 
 ## What is proved
 
@@ -240,8 +194,7 @@ All of this is in `spec/Mochi/Impl/Agent/` and `spec/Mochi/Git/Export.lean`. The
   - A per-key cache of `clean` is part of the representation invariant (`rep_addK`).
   - The backend runs `cleanLF`: the same checks on the indexed snapshot of `Impl/Fast` (`FL.flatten`), built from the snapshot's own ops in `O(n log n)` (`cleanLF_eq`: it is `cleanL` on every snapshot with `Inv`; the reference checks are quadratic). Applying a change groups its edits by key once (`addC_eq_addCF`), and `LSnap.apply` runs in linear time (`apply_eq_applyF`, `@[csimp]`).
 - **The declaration read set is computed once per landing.** `spanTab` computes the change's tree, past and grouped edits once, and each file's serial order once (a thunk, forced by the first declaration of the file that asks); `spanWith_eq`: it is `spanOf`, which redid all of it per declaration.
-- **Repositories stay `mochi` repositories.** `land_store`: on the store files, `land` and `resolve` are exactly `mochi snapshot --on BASE` followed by `mochi merge`. `wsNew_store`: `workspace new` is nothing, or one `mochi merge-heads`. `other_neutral`: `workspace rm` and `conflicts` never write the store. `agent_twin`: every agent command keeps the repository one built by `mochi` commands, so `twin_outputs` and the forge's `serve_twin` hold for repositories built by agents.
-- **`merge-heads` is a `mochi` command like the others,** proved at every layer: the reference store (`Built.mergeHeads`, `good_mergeHeads`: the store invariant holds after it), reloading (`load_mergeHeads`), the fast binary against the reference (`mhStep`, a case of `twinStep`), and the checkpointed command path (`fgood_mergeHeads`, `mh_ok`, cases of `runC_refines`).
+- **Read-only planning.** `wsNew_store` and `refresh_store` show that checkout and refresh leave the store unchanged.
 - **`conflicts`.** `conflictFiles_spec`: each `F` item is live at its path, and its Level A content is not clean. `flagged_sound`: each `L` item's flags were exactly the spec's when it landed.
 - **Events.** `event_parses`: each line is the encoding of the JSON object built from the report, and parses back to it.
 - **Export.** After `git fast-import` writes the commit (untrusted), the shell reads the commit's objects back from git. The core then hashes them itself (`ofBatch`, `Verified`) and resolves the commit's tree through the proved importer.
@@ -251,7 +204,7 @@ All of this is in `spec/Mochi/Impl/Agent/` and `spec/Mochi/Git/Export.lean`. The
 
 Brute-force evidence:
 
-- `tools/agent_workflow_test.sh` runs end to end: every command, the JSON shapes, exit codes and events, export, and eight parallel landings. It passes on macOS and on the Hetzner box, including a resolver landing after `main` moved and `merge-heads` over nine heads (Ubuntu 26.04, ext4).
+- `tools/agent_workflow_test.sh` exercises the agent commands on a private store.
 - `impl_check` compares `cleanL` and `cleanBrute` with the reference flattening on random op sets, both well-formed and not.
 
 ## Limits and open items

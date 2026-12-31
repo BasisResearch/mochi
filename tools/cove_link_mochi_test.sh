@@ -1,6 +1,5 @@
 #!/bin/sh
-# `mochi land --remote` over the Cove link (L4): a scratch mochid (served as on
-# the box, one process per connection: tools/remote/inetd.py) on the "host",
+# `mochi land --remote` over the Cove link (L4): a scratch mochid on the "host",
 # reached through `cove-link forward`, with datagrams dropped and duplicated at
 # LOSS% by both daemons (test builds). Never a production store.
 #  1. a workspace made and landed through the link;
@@ -10,6 +9,7 @@
 #     as in tools/remote/retry_test.sh) through the link: it does not land
 #     again, and replies exactly as the first time (Remote.land_twice).
 # Usage: tools/cove_link_mochi_test.sh   (after `lake build mochi mochid cove-link`)
+. "$(dirname "$0")/fuzz/checked_store.sh"
 set -eu
 R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin
 M=$B/mochi; CL=${COVE_LINK_BIN:-$B/cove-link}
@@ -40,9 +40,9 @@ cd "$T"
 mkdir src S C
 printf 'def a():\n    return 1\n' > src/lib.py
 printf 'from lib import a\nprint(a())\n' > src/main.py
-(cd S && $M init >/dev/null && $M snapshot --agent setup ../src >/dev/null)
-python3 "$R/tools/remote/inetd.py" "$B/mochid" "$T/S" $TPORT > inetd.log 2>&1 & IPID=$!
-for i in $(seq 50); do grep -q ready inetd.log 2>/dev/null && break; sleep 0.1; done
+checked_store "$M" S src
+(cd S && exec "$B/mochid" serve --port $TPORT) > mochid.log 2>&1 & IPID=$!
+for i in $(seq 300); do grep -q ready mochid.log 2>/dev/null && break; sleep 0.1; done
 daemon
 "$CL" forward --host $H --addr 127.0.0.1 --port $PORT --listen $LPORT --to 127.0.0.1:$TPORT 2>> fwd.err &
 sleep 1

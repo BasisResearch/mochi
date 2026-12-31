@@ -27,6 +27,7 @@
 #   3. A BARE `mochi log --json` still returns the whole log -- tools/decl_measure
 #      and the crash tests read it that way, and `-n 0` means all.
 # Usage: tools/fuzz/regress/log_json_limit.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}; D=${2:-$B/mochid}
@@ -36,10 +37,12 @@ PORT=$(python3 "$B/../../../../tools/remote/free_port.py"); URL=http://127.0.0.1
 fail() { echo "FAIL: $*"; exit 1; }
 
 mkdir -p S/src
-(cd S && $M init >/dev/null) || fail "init"
-i=1; while [ $i -le 6 ]; do
-  printf 'v%s\n' "$i" > S/src/f$i.txt
-  (cd S && $M snapshot --agent t --intent "change $i" src >/dev/null) || fail "snapshot $i"
+printf 'v1\n' >S/src/f1.txt
+checked_store "$M" S S/src || fail genesis
+(cd S && "$M" workspace new writer --base head >/dev/null) || fail workspace
+i=2; while [ $i -le 6 ]; do
+  printf 'v%s\n' "$i" > "S/ws/writer/f$i.txt"
+  (cd S && "$M" land --agent t --intent "change $i" writer >/dev/null) || fail "land $i"
   i=$((i+1))
 done
 echo tok > token; export MOCHI_TOKEN=tok

@@ -7,6 +7,7 @@
 # The second direction is the one that matters as much as the first: a flag that turned
 # EVERY project private would pass a test that only checked the refusals.
 set -eu
+R=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 BIN=${1:-spec/.lake/build/bin/mochid}
 CLI=${2:-spec/.lake/build/bin/mochi}
 [ -x "$BIN" ] || { echo "private_test: no mochid at $BIN" >&2; exit 2; }
@@ -21,7 +22,10 @@ cleanup() { for p in $pids; do kill "$p" 2>/dev/null || true; done; rm -rf "$T";
 trap cleanup EXIT INT TERM
 
 # A store with one change, so the read routes have something to answer.
-mkdir -p "$T/store" && (cd "$T/store" && "$CLI" init >/dev/null 2>&1)
+mkdir "$T/src"
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$CLI" --mochid "$BIN" \
+  --store "$T/store" --source "$T/src" --env "$T/genesis.env" >/dev/null || exit 1
+. "$T/genesis.env"
 TOKEN=private-test-token
 printf '%s' "$TOKEN" > "$T/token"
 

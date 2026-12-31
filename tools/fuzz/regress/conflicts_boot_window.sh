@@ -19,6 +19,7 @@
 # pass a weaker test while still costing minutes on a real store.
 #
 # Usage: tools/fuzz/regress/conflicts_boot_window.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 R=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -35,12 +36,12 @@ mkdir -p "$T/S" "$T/src" "$T/C" || exit 2
 i=0
 while [ $i -lt 24 ]; do i=$((i+1)); printf 'f%s l1\nf%s l2\n' $i $i > "$T/src/f$i.txt"; done
 cd "$T/S" || exit 2
-$M init >/dev/null 2>&1 || { echo "setup: init failed"; exit 2; }
-$M snapshot --agent a --intent "the store" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot failed"; exit 2; }
+checked_store "$M" . "$T/src" || exit 2
+"$M" workspace new writer --base head >/dev/null || exit 2
 n=0
 while [ $n -lt 4 ]; do
-  n=$((n+1)); printf 'f1 l1\nedit %s\n' $n > "$T/src/f1.txt"
-  $M snapshot --agent a --intent "edit $n" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot $n failed"; exit 2; }
+  n=$((n+1)); printf 'f1 l1\nedit %s\n' $n > ws/writer/f1.txt
+  "$M" land --agent a --intent "edit $n" writer >/dev/null || exit 2
 done
 # no .mochi-flags: the daemon must reach its rows through the warmup, as a fresh boot does
 rm -f "$T/S/.mochi-flags"
@@ -48,7 +49,7 @@ rm -f "$T/S/.mochi-flags"
 PORT=$(python3 "$R/tools/remote/free_port.py" 2>/dev/null) || { echo "setup: no free port"; exit 2; }
 U=http://127.0.0.1:$PORT
 rm -f .mochi/lock
-("$D" serve --port "$PORT" --hot --footprint --token-file "$T/token") > "$T/d.log" 2>&1 & DPID=$!
+("$D" serve --port "$PORT" --token-file "$T/token") > "$T/d.log" 2>&1 & DPID=$!
 i=0
 while [ $i -lt 1200 ]; do grep -q "ready on" "$T/d.log" 2>/dev/null && break; i=$((i+1)); sleep 0.1; done
 grep -q "ready on" "$T/d.log" 2>/dev/null || { echo "setup: daemon did not come up"; tail -3 "$T/d.log"; exit 2; }
@@ -82,26 +83,5 @@ case "$log" in *"conflicts entry rows=false"*)
   *) echo "  (the warmup won the race on this fixture; the invariant still holds)" ;;
 esac
 
-# (e) WITHOUT --hot the rows can never arrive (`rowsFoot` returns none `unless d.prov`), so
-#     the handler must NOT wait: that would be a minute of latency before the same
-#     fall-through. This half is what gives the gate teeth -- on a fixture this small the
-#     warmup wins the race above, so (d) cannot discriminate, but this can.
-kill "$DPID" 2>/dev/null; wait "$DPID" 2>/dev/null; DPID=
-cd "$T/S" || exit 2
-rm -f .mochi/lock; : > "$T/d2.log"
-PORT2=$(python3 "$R/tools/remote/free_port.py" 2>/dev/null) || { echo "setup: no free port (2)"; exit 2; }
-("$D" serve --port "$PORT2" --footprint --token-file "$T/token") > "$T/d2.log" 2>&1 & DPID=$!
-i=0
-while [ $i -lt 1200 ]; do grep -q "ready on" "$T/d2.log" 2>/dev/null && break; i=$((i+1)); sleep 0.1; done
-grep -q "ready on" "$T/d2.log" 2>/dev/null || { echo "setup: plain daemon did not come up"; tail -3 "$T/d2.log"; exit 2; }
-cd "$T/C" || exit 2
-s2=$(date +%s)
-$M conflicts --remote "http://127.0.0.1:$PORT2" >"$T/out2" 2>&1
-took2=$(( $(date +%s) - s2 ))
-log2=$(cat "$T/d2.log")
-case "$log2" in *"conflicts waited "*)
-  echo "FAIL: a daemon without --hot waited for a warmup that can never install rows"; bad=1 ;; *) ;; esac
-[ "$took2" -le 90 ] || { echo "FAIL: conflicts without --hot took ${took2}s; it must not wait"; bad=1; }
-
 [ "$bad" = 0 ] || exit 1
-echo "PASS conflicts boot window: answered without reaching the land planner (rc=$rc), and a daemon without --hot did not wait (${took2}s)"
+echo "PASS conflicts boot window: answered without reaching the land planner (rc=$rc)"

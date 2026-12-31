@@ -113,25 +113,12 @@ def main (args : List String) : IO UInt32 := do
   let lb ← IO.FS.readBinFile s!"{store}/.mochi/log"
   let loaded ← phase "setup-load" fun _ => IO.ofExcept (FState.loadB ob lb)
   IO.println s!"loaded main={loaded.main.size} snapshots={loaded.snaps.size} frontier={loaded.frontier}"
-  let (ob,lb,st) ← if mode == "capture" then do
-    let (_,a) ← IO.ofExcept (loaded.doMergeHeads "wsnew-copy-a" "private concurrent no-op branch")
-    let (_,b) ← IO.ofExcept (({loaded with nextChange:=loaded.nextChange+1}:FState).doMergeHeads
-      "wsnew-copy-b" "private concurrent no-op branch")
-    let mut objects := ob
-    let mut log := lb
-    for act in a++b do
-      if let .append path bytes := act then
-        if path == objFile then objects := objects ++ bytes.toByteArray
-        else if path == logFile then log := log ++ bytes.toByteArray
-        else throw (IO.userError "unexpected fixture append")
+  let st := loaded
+  let [tip] := st.frontier | throw (IO.userError "expected one checked root")
+  if mode == "capture" then
     IO.FS.createDirAll s!"{out}/.mochi"
-    IO.FS.writeBinFile s!"{out}/.mochi/objects" objects
-    IO.FS.writeBinFile s!"{out}/.mochi/log" log
-    let some (.ok st) := afterOn loaded (a++b)
-      | throw (IO.userError "fixture extension failed")
-    IO.println s!"fixture frontier={st.frontier}"
-    pure (objects,log,st)
-    else pure (ob,lb,loaded)
+    IO.FS.writeBinFile s!"{out}/.mochi/objects" ob
+    IO.FS.writeBinFile s!"{out}/.mochi/log" lb
   let inp : Input := {now:=1729}
   let i : InputB := {now:=1729}
   let cmd := ACmd.wsNew "wsnew-profile" none true
@@ -161,24 +148,16 @@ def main (args : List String) : IO UInt32 := do
     IO.FS.writeBinFile (out++".whole.plan") (encodePlan res.1).toByteArray
     IO.println s!"packet={encoded.size} http={bytes.size} batch={res.1.batch.isSome}"
   if mode != "whole" then
-    let a ← phase "merge-heads" fun _ => do
-      let a := mergeHeadsOn st "wsnew-profile" "merge heads"
-      let r ← IO.mkRef a
-      return ← r.get
-    let post ← phase "afterOn" fun _ => do
-      let s := (afterOn st a).get!.toOption.get!
-      let r ← IO.mkRef s
-      return ← r.get
     let view ← phase "changeView" fun _ => do
-      let v := post.changeView st.nextChange
+      let v := st.changeView tip
       let r ← IO.mkRef v
       return ← r.get
     let checkout ← phase "checkoutActs" fun _ => do
-      let c := checkoutActs inp.now true "wsnew-profile" post view (wsDir "wsnew-profile") (.change st.nextChange)
+      let c := checkoutActs inp.now true "wsnew-profile" st view (wsDir "wsnew-profile") (.change tip)
       let r ← IO.mkRef c
       return ← r.get
     let batch ← phase "batchOf" fun _ => do
-      let b := Crash.batchOf (noOut true a ++ checkout)
+      let b := Crash.batchOf checkout
       let r ← IO.mkRef b
       return ← r.get
     let msgs ← phase "split-reply" fun _ => do

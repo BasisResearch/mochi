@@ -55,8 +55,8 @@ def run(root, store, binary, managed):
     props = ['-p' + line for line in DROPIN.read_text().splitlines() if '=' in line] if managed else []
     cmd = ['systemd-run', '--user', '--quiet', '--working-directory=' + str(db),
            *props, '--unit', unit, binary, 'serve', '--port', str(listen),
-           '--token-file', token, '--hot', '--land-hard-ms', '1800000', '--footprint',
-           '--land-mem-mb', '14000', '--plan-pool', '8']
+           '--token-file', token, '--land-hard-ms', '1800000', 
+           '--plan-child-mb', '14000', '--plan-pool', '8']
     with (root / 'caddy.log').open('w') as log:
         proxy = sp.Popen(['caddy', 'run', '--config', config], cwd=root,
                          env=dict(os.environ, XDG_CONFIG_HOME=str(root), XDG_DATA_HOME=str(root)),

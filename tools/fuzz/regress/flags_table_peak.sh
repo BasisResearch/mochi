@@ -25,6 +25,7 @@
 # sampled 8,097 MB, with rss_end_mb=969.
 #
 # Usage: tools/fuzz/regress/flags_table_peak.sh [MOCHI] [MOCHID]
+. "$(dirname "$0")/../checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../../../spec" && pwd)/.lake/build/bin
 M=${1:-$B/mochi}; D=${2:-$B/mochid}
@@ -39,13 +40,13 @@ mkdir -p "$T/S" "$T/src" || exit 2
 i=0
 while [ $i -lt 40 ]; do i=$((i+1)); printf 'f%s l1\nf%s l2\nf%s l3\n' $i $i $i > "$T/src/f$i.txt"; done
 cd "$T/S" || exit 2
-$M init >/dev/null 2>&1 || { echo "setup: init failed"; exit 2; }
-$M snapshot --agent a --intent "the store" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot failed"; exit 2; }
+checked_store "$M" . "$T/src" || exit 2
+"$M" workspace new writer --base head >/dev/null || exit 2
 n=0
 while [ $n -lt 60 ]; do
-  n=$((n+1)); printf 'f1 l1\nedit %s\n' $n > "$T/src/f1.txt"
-  printf 'f2 l1\nalso %s\n' $n > "$T/src/f2.txt"
-  $M snapshot --agent a --intent "edit $n" "$T/src" >/dev/null 2>&1 || { echo "setup: snapshot $n failed"; exit 2; }
+  n=$((n+1)); printf 'f1 l1\nedit %s\n' $n > ws/writer/f1.txt
+  printf 'f2 l1\nalso %s\n' $n > ws/writer/f2.txt
+  "$M" land --agent a --intent "edit $n" writer >/dev/null || exit 2
 done
 rm -f "$T/S/.mochi-flags"
 

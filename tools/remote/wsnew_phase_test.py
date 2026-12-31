@@ -28,6 +28,9 @@ import time
 import urllib.error
 import urllib.request
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / "spec/.lake/build/bin"
 # Phases the request line may carry. The sum must account for `ms`.
@@ -141,7 +144,7 @@ class Fixture:
                         HOME=str(root), TMPDIR=str(root), CURL_HOME=str(root),
                         XDG_CONFIG_HOME=str(root), MOCHI_TOKEN=os.urandom(16).hex(),
                         MOCHI_TYPED_RESOLVE="0", MOCHI_DISK_FLOOR="0",
-                        MOCHI_AUTO_UPGRADE="0", MOCHI_NO_MIRROR="1", MOCHI_RESOLVE_RETRY="0",
+                        MOCHI_AUTO_UPGRADE="0", MOCHI_NO_MIRROR="1",
                         LEAN_NUM_THREADS="2")
         (root / "token").write_text(self.env["MOCHI_TOKEN"])
         (root / ".curlrc").write_text('header = "Authorization: Bearer ' +
@@ -153,9 +156,8 @@ class Fixture:
         (seed / "head.txt").write_text("original\n")
         for i in range(24):
             (seed / f"file{i}.txt").write_text("".join(f"line {j}\n" for j in range(512)))
-        for args in (["init"], ["snapshot", "--agent", "seed", str(seed)]):
-            subprocess.run([client, *args], cwd=self.store, env=self.env, check=True,
-                           capture_output=True, timeout=30)
+        self.env['ELAN_HOME'] = os.environ.get('ELAN_HOME', str(Path.home() / '.elan'))
+        self.env.update(genesis(client, server, self.store, seed))
 
     def log(self):
         return self.logfile.read_text(errors="replace")
@@ -170,9 +172,9 @@ class Fixture:
         self.url = f"http://127.0.0.1:{port}"
         self.logfile = self.root / "daemon.log"
         with self.logfile.open("wb") as log:
-            # The same engine production runs: --hot --footprint.
+            # The same engine production runs.
             self.proc = subprocess.Popen(
-                [self.server, "serve", "--hot", "--footprint", "--port", str(port),
+                [self.server, "serve", "--port", str(port),
                  "--private", "--token-file", self.root / "token", "--plan-pool", "2"],
                 cwd=self.store, env=self.env, stdout=log, stderr=subprocess.STDOUT,
                 start_new_session=True)
@@ -209,12 +211,11 @@ class Fixture:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.read().decode("utf8", "replace").strip()
 
-    def land(self, ws, agent, intent):
-        """Exit 3 is a flagged (conflicted) landing, which this gate wants."""
+    def land(self, ws, agent, intent, expected=0):
         p = subprocess.run([self.client, "land", "--agent", agent, "--intent", intent, ws,
                             "--remote", self.url], cwd=self.work, env=self.env,
                            capture_output=True, text=True, timeout=180)
-        check(p.returncode in (0, 3), (ws, p.returncode, (p.stdout + p.stderr)[-300:]))
+        check(p.returncode == expected, (ws, p.returncode, (p.stdout + p.stderr)[-300:]))
         return p.returncode
 
     def requests(self, kind=None):
@@ -464,9 +465,9 @@ def main():
             check(not others, "status named files that were not edited: %r" % others)
         case("status reads the derived dictionary and names exactly the edit", usable)
 
-    # A conflicted head is the case the derivation must refuse: the checkout writes
-    # one side's bytes at the file's own path, so those bytes are not the base's.
-    with tempfile.TemporaryDirectory(prefix="wsnew-conflict-") as tmp:
+    # An overlapping edit stays private, so the next checkout is of a clean main: every
+    # row carries ids, and its own bytes are the base dictionary.
+    with tempfile.TemporaryDirectory(prefix="wsnew-overlap-") as tmp:
         fx = Fixture(Path(tmp), a.mochi, a.mochid)
         fx.start()
         try:
@@ -474,9 +475,11 @@ def main():
                 fx.run("workspace", "new", w, "--base", "head")
                 (fx.ws(w) / "head.txt").write_text("side %s\n" % w)
             fx.land("a", "a", "one side")
-            flagged = fx.land("b", "b", "the other side")
+            refused = fx.land("b", "b", "the other side", expected=1)
+            kept = (fx.ws("b") / "head.txt").read_text()
             before = len(fx.requests("status-basis"))
             fx.run("workspace", "new", "c", "--base", "head")
+            head_c = (fx.ws("c") / "head.txt").read_text()
             sides = (fx.ws("c") / ".mochi/conflicts").exists()
             at_c = int((fx.ws("c") / ".mochi/base").read_text().strip())
             crows_code, crows_body = fx.get("/api/cli/rows/%d" % at_c)
@@ -485,42 +488,25 @@ def main():
         finally:
             fx.stop()
 
-        def conflicted_setup():
-            check(flagged == 3, "the second landing was not flagged conflicted (exit %s)" % flagged)
-            check(sides, "the checkout of a conflicted head wrote no .mochi/conflicts/")
-        case("a conflicted head checks out with its sides", conflicted_setup)
+        def overlap_private():
+            check(refused == 1, "the overlapping landing was not refused (exit %s)" % refused)
+            check(kept == "side b\n", "the refusal changed the author's file: %r" % kept)
+            check(head_c == "side a\n" and not sides,
+                  "main shows the refused side: %r, conflicts %s" % (head_c, sides))
+        case("an overlapping landing stays out of the next checkout", overlap_private)
 
-        def manifest_serves_conflicted():
-            # C31-R-rows-per-file: a conflict no longer refuses the whole manifest.
-            # The old guard read `P.rows`, which is per CHANGE, so one conflicted
-            # board file from 300 changes back disabled the delta for every base
-            # and every agent.
-            check(crows_code == 200,
-                  "a main with one conflicted file refused the whole manifest (%d %r); the "
-                  "property is per file, not per store" % (crows_code, crows_body[:120]))
-        case("one conflicted file does not refuse the whole manifest", manifest_serves_conflicted)
-
-        def conflicted_row_has_no_ids():
-            check(crows_code == 200, "no manifest to inspect")
+        def every_row_has_ids():
+            check(crows_code == 200, "no manifest: %d %r" % (crows_code, crows_body[:120]))
             _, entries = rows_entries(crows_body)
-            check("head.txt" in entries,
-                  "the conflicted path is not in the manifest: %r" % sorted(entries)[:6])
-            check(entries["head.txt"] is False,
-                  "the conflicted file's row carries ids, so heldPaths could hold it and a "
-                  "delta would skip sending bytes the client does not have")
-            clean = [p for p, has in entries.items() if has]
-            check(clean, "no row in the manifest carries ids at all: %r" % sorted(entries)[:6])
-        case("a conflicted file's row carries no ids, so it can never be held",
-             conflicted_row_has_no_ids)
+            check("head.txt" in entries and all(entries.values()),
+                  "rows without ids: %r" % [p for p, has in entries.items() if not has][:6])
+        case("every row of the manifest carries ids", every_row_has_ids)
 
-        def falls_back():
-            check(after > before,
-                  "a conflicted checkout kept its own bytes as the base dictionary "
-                  "instead of asking the canonical endpoint")
-            # The canonical endpoint refuses a conflicted numbered base, so no cache is
-            # the correct outcome -- exactly what the unchanged path did.
-            check(not cached, "a dictionary was cached for a conflicted base")
-        case("a conflicted checkout takes the canonical path, not its own bytes", falls_back)
+        def still_derived():
+            check(after == before and cached,
+                  "the checkout asked for its own base again: %d requests, cached %s"
+                  % (after - before, cached))
+        case("the checkout still derives its status basis", still_derived)
 
     # C31-R-wsnew-delta: a checkout made from what a local workspace already
     # holds must be the same tree, and must cost only what differs.

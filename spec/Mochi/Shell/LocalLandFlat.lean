@@ -7,14 +7,14 @@ namespace Mochi.Shell.FootRead
     IO (Option (Mochi.ChangeId × List (Nat × List String × Option (List Nat)))) := do
   let changes := R.main.toList.length
   let kept ← try
-      let raw ← IO.FS.readBinFile flatTabStampFile
+      let raw ← Fs.readBinFile flatTabStampFile
       match (Mochi.Impl.Fast.readFramesB raw 0).1 with
       | [one] =>
         match Mochi.Disk.headTreeStampB.decode one with
         | none => pure none
         | some st =>
           if st.coversExact (fun b => (tabHash b).toNat) ob lb changes then
-            let data ← IO.FS.readBinFile flatTabFile
+            let data ← Fs.readBinFile flatTabFile
             if (tabHash data).toNat == st.dataH then
               match Mochi.Foot.flatSavedDataB.decode data with
               | some (c, rows) => if R.main.contains c then pure (some (c, rows)) else pure none
@@ -34,7 +34,7 @@ namespace Mochi.Shell.FootRead
   let rows := Mochi.Foot.flatRowsAt R fp.c fp.files
   unless busy do
     try
-      IO.FS.createDirAll dir
+      Fs.createDirAll dir
       let data := Mochi.Foot.flatSavedDataB.enc
         (fp.c, rows) ByteArray.empty
       if ← Mochi.Disk.replaceTable flatTabFile data then

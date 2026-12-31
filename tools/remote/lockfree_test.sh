@@ -28,13 +28,16 @@ tmo() { s=$1; shift; "$@" & p=$!; ( sleep "$s"; kill -9 $p 2>/dev/null ) & w=$!;
 
 mkdir S C src
 printf 'x = 0\n' > src/f.py
-(cd S && $M init >/dev/null && $M snapshot --agent setup ../src >/dev/null)
+python3 -B "$R/tools/fuzz/checked_genesis.py" --mochi "$M" --mochid "$B/mochid" \
+  --store "S" --source "src" --env "$T/genesis.env" >/dev/null || exit 1
+. "$T/genesis.env"
+(cd S && "$M" workspace new writer --base head && echo probe > ws/writer/probe) || exit 1
 (cd S && exec "$B/mochid" serve --port $PORT) > daemon.log 2>&1 & DPID=$!
 for w in $(seq 200); do curl -s -o /dev/null "$URL/api" 2>/dev/null && break; sleep 0.05; done
 
 # (c) writes fail fast with the message, and change nothing
 cp S/.mochi/log log.before
-(cd S && MOCHI_LOCK_WAIT=1 tmo 10 $M snapshot ../src) > w.out 2>&1 && fail "a local snapshot ran while the daemon holds the lock"
+(cd S && MOCHI_LOCK_WAIT=1 tmo 10 $M land writer) > w.out 2>&1 && fail "a local landing ran while the daemon holds the lock"
 grep -q "locked by another process" w.out || fail "no clear message: $(cat w.out)"
 (cd S && MOCHI_LOCK_WAIT=1 tmo 10 $M workspace new x --base head) > w.out 2>&1 && fail "a local workspace new ran"
 grep -q "locked by another process" w.out || fail "no clear message: $(cat w.out)"
@@ -79,5 +82,5 @@ done
 
 # (d) without the daemon, the lock is free again
 kill $DPID; wait $DPID 2>/dev/null || true; DPID=
-(cd S && tmo 20 $M snapshot --agent after ../src >/dev/null) || fail "a local write after the daemon stopped"
+(cd S && tmo 30 $M refresh writer && tmo 30 $M land --agent after writer >/dev/null) || fail "a local write after the daemon stopped"
 echo "OK: $nreads lock-free log reads during $N landings, each a state the store was in; writes refused fast"

@@ -20,8 +20,7 @@ def refreshActsCheckoutB (rows : List (ChangeId × List Flag))
     if !st.mainSet.contains n then failA json s!"change {n} has not landed" else
     match st.frontier with
     | [h] => refreshOnCheckoutB rows rep inp files json ws o l st und n h
-    | _ =>
-      refreshMergeOnRK rows rep { inp with files := files.toW } json ws o l st n
+    | _ => failA json "expected one checked root"
 
 theorem refreshActsCheckoutB_eq (rows : List (ChangeId × List Flag))
     (rep : FState → ChangeId → Except String (FState × Change R × Report))

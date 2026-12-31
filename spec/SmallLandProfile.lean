@@ -302,7 +302,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"changes={s.storeOrder.size} main={s.main.size} head={s.main.back?}"
     return s
   let [h] := st.frontier | throw (IO.userError
-    s!"fixture needs one head, got {st.frontier}; run mochi merge-heads on a private copy first")
+    s!"fixture needs one head, got {st.frontier}")
   let files ← phase "workspace (setup)" fun _ => do
     let some fs := viewFilesB st.headView | throw (IO.userError "head does not flatten")
     unless fs.any (·.1 == ["README.md"]) do throw (IO.userError "README missing")

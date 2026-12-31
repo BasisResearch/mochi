@@ -8,19 +8,15 @@ def planWsLazy (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now
   | .agent (.wsRm n j) inp => actionsPlan (runAOnRest (.wsRm n j)
       { inp.toInput with now := now } (Thunk.pure []) (Thunk.pure []) default)
   | .agent (.wsView n j) inp =>
-      -- Same per-key synthetic merge as `planWsF`; bytes stay unforced.
       match readFrontier R with
       | [f] => actionsPlan (
           if !validWsName n then failA j s!"invalid workspace name {n}" else
           if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
           checkoutVMark now j n (readSides R) (readView R f) (wsDir n) (viewMarker [f]))
-      | _ =>
-          if R.hasObj (MergedReader.hash R (readFrontier R) n) then
-            reloadPlan prov rows now req ⟨S.bytes,S.l,.ok default⟩
-          else actionsPlan (
-            if !validWsName n then failA j s!"invalid workspace name {n}" else
-            if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
-            readMergedCheckout now j n R)
+      | _ => actionsPlan (
+          if !validWsName n then failA j s!"invalid workspace name {n}" else
+          if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
+          failA j "expected one checked root")
   | .agent (.wsNew n (some i) j) inp => actionsPlan (
       if !validWsName n then failA j s!"invalid workspace name {n}" else
       if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
@@ -32,7 +28,10 @@ def planWsLazy (prov : Bool) (rows : Option (List (ChangeId × List Flag))) (now
           if !validWsName n then failA j s!"invalid workspace name {n}" else
           if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
           checkoutV now j n (readSides R) (readView R f) (wsDir n) (.change f))
-      | _ => reloadPlan prov rows now req ⟨S.bytes,S.l,.ok default⟩
+      | _ => actionsPlan (
+          if !validWsName n then failA j s!"invalid workspace name {n}" else
+          if !inp.toInput.files.isEmpty || !inp.toInput.base.isEmpty then failA j s!"workspace {n} already exists" else
+          failA j "expected one checked root")
   | _ => reloadPlan prov rows now req ⟨S.bytes,S.l,.ok default⟩
 
 

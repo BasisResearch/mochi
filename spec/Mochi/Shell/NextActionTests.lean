@@ -46,7 +46,7 @@ private def next (s : String) (o : Opts := {}) : Option (List String × Nat) := 
 #guard next "{\"ok\":false,\"workspace\":\"b\",\"error\":\"main has open conflicts\",\"conflicts\":[{\"id\":\"F12\",\"path\":\"m\"}],\"exit\":4}" ==
   some (["mochi workspace new b-fix --base head --json", "mochi conflict claim F12 --workspace b-fix --json"], 4)
 #guard next "{\"ok\":false,\"workspace\":\"b\",\"error\":\"your edits conflict\",\"conflicts\":[\"m\"],\"sides\":[],\"exit\":3}" ==
-  some (["mochi land b --json"], 3)
+  some (["mochi workspace new b-fix --base head --json"], 3)
 #guard next "{\"ok\":true,\"status\":\"claimed\",\"owner\":\"b\",\"ids\":[\"L5\",\"F1\"],\"remaining\":[\"L5\",\"F1\"],\"change\":null,\"exit\":0}" ==
   some (["mochi refresh b --json", "mochi resolve L5 F1 --workspace b --json"], 0)
 #guard next "{\"ok\":false,\"status\":\"contended\",\"owner\":\"b\",\"ids\":[\"L5\"],\"remaining\":[\"L5\"],\"exit\":6}" { workspace := some "c" } ==

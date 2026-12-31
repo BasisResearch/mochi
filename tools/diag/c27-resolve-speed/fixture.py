@@ -47,7 +47,7 @@ def main():
     url = f'http://127.0.0.1:{port}'
     logpath = out/'daemon.log'
     with logpath.open('wb') as log:
-        daemon = subprocess.Popen([str(mochid), 'serve', '--hot', '--no-mapped', '--plan-pool', '1', '--port', str(port)],
+        daemon = subprocess.Popen([str(mochid), 'serve', '--no-mapped', '--plan-pool', '1', '--port', str(port)],
                                   cwd=store, env=env, stdout=log, stderr=log)
     steps = []
     def cli(words, expected=(0,)):

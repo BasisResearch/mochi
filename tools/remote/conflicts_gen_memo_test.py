@@ -35,6 +35,9 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 
 def free_port():
     with socket.socket() as s:
@@ -75,19 +78,17 @@ def main():
         return journal.count(f'conflicts items: built gen={gen} ')
 
     try:
-        subprocess.run([M, 'init'], cwd=store, env=env, check=True, capture_output=True)
         src = work / 'src'
         src.mkdir()
         for i in range(20):
             (src / f'f{i:02d}.txt').write_text(f'line {i}\n')
         (src / 'shared.txt').write_text('one\ntwo\nthree\n')
-        subprocess.run([M, 'snapshot', '--agent', 'memo', '--intent', 'the base', str(src)],
-                       cwd=store, env=env, check=True, capture_output=True)
+        env.update(genesis(M, D, store, src))
 
         port = free_port()
         url = f'http://127.0.0.1:{port}'
         log = logpath.open('w')
-        daemon = subprocess.Popen([D, 'serve', '--hot', '--footprint', '--port', str(port)],
+        daemon = subprocess.Popen([D, 'serve', '--port', str(port)],
                                   cwd=store, env=env, stdout=log, stderr=log,
                                   start_new_session=True)
         try:
@@ -131,25 +132,15 @@ def main():
             (client / 'ws/b/shared.txt').write_text('one\nB EDIT\nthree\n')
             code, out = run(['land', '--agent', 'memo', '--intent', 'b edits shared.txt too',
                              'b', '--remote', url], client, check=False)
-            # A conflicted landing lands and reports the conflict with a non-zero exit;
-            # that is the fixture working, not a failure. What must not happen is the
-            # landing not happening, or being reported clean.
-            if 'landed' not in out:
-                fail(f'b\'s landing did not land: {out.strip()[:400]}')
-            if 'conflicted' not in out:
-                fail('the overlapping landing was reported clean, so this fixture no longer '
-                     f'makes a conflict and (b) proves nothing: {out.strip()[:400]!r}')
-
+            assert code == 1 and 'private proposal ' in out, out
+            proposal = out.split('private proposal ', 1)[1].split()[0]
+            _, private = run(['proposal', 'file', proposal, 'shared.txt'], client)
+            assert private == 'one\nB EDIT\nthree\n', private
+            _, published = run(['show', 'shared.txt', '--remote', url], client)
+            assert published == 'one\nA EDIT\nthree\n', published
             rc3, out3 = run(['conflicts', '--all', '--remote', url], client, check=False)
-            if rc3 not in (0, 4):
-                fail(f'conflicts after the landing did not answer (rc {rc3}): {out3.strip()[:300]}')
-            if out3 == out2:
-                fail('conflicts returned the PREVIOUS generation\'s answer after a landing '
-                     'that made a conflict: the memo outlived its generation')
-            if 'shared.txt' not in out3:
-                fail('the new conflict on shared.txt is not in the reply after the landing:\n'
-                     f'{out3.strip()[:600]!r}')
-
+            assert (rc3, out3) == (rc1, out1), 'private conflict was published'
+            assert run(['conflicts', '--all', '--remote', url], client, check=False) == (rc3, out3)
             journal = logpath.read_text()
             gens = sorted({int(l.split('gen=')[1].split(' ')[0])
                            for l in journal.splitlines()
@@ -163,7 +154,7 @@ def main():
                          'times after the landings')
             print(f'--- generations that built items: {gens} ---')
             print('PASS: one build per generation, both replies byte-identical within a '
-                  'generation, and a landing that makes a conflict shows it')
+                  'generation, and a conflicting proposal stays private')
             return 0
         finally:
             try:

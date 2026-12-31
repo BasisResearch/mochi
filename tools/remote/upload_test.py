@@ -1,4 +1,4 @@
-"""One request decoder for raw and MZ1 frames with both legacy startup flags."""
+"""One request decoder for raw and MZ1 frames."""
 from contextlib import contextmanager
 import http.client
 import os
@@ -16,9 +16,8 @@ from mapped_writer_test import Fixture, wait_for
 
 
 @contextmanager
-def serve(f, flag):
-    # C31-R-one-serve routes BOTH legacy options to serveFoot. The older
-    # Fixture.serve assumes --no-mapped still selects a loaded daemon.
+def serve(f):
+    """`Fixture.serve` with a bearer token, which the upload route needs."""
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -28,13 +27,13 @@ def serve(f, flag):
     token = f.root / "token"
     token.write_text(f.env["MOCHI_TOKEN"])
     with f.logs[-1].open("wb") as log:
-        proc = subprocess.Popen([f.server, "serve", flag, "--port", str(port),
+        proc = subprocess.Popen([f.server, "serve", "--port", str(port),
                                  "--token-file", token, "--plan-pool", "1"],
                                 cwd=f.store, env=f.env, stdout=log, stderr=log,
                                 start_new_session=True)
         try:
             wait_for(lambda: "ready on" in f.log(), 15, "daemon")
-            assert "(footprint;" in f.log(), (flag, f.log())
+            assert "(footprint;" in f.log(), f.log()
             yield
             assert proc.poll() is None
         finally:
@@ -57,15 +56,15 @@ def request(f, body=None, auth=True):
         conn.close()
 
 
-def exercise(f, flag):
-    with serve(f, flag):
+def exercise(f):
+    with serve(f):
         code, feature, pid = request(f)
         assert code == 200 and feature == "mz1" and pid.strip()
         before = f.disk()
 
         # Equivalent protocol refusals establish that the same decoder saw
         # the same bytes. Extra input, even a second stream, is an error.
-        raw = b"\x04" + bytes(100000)
+        raw = b"\x05" + bytes(100000)
         z = zlib.compress(raw)
 
         def frame(size, stream):
@@ -118,6 +117,5 @@ def exercise(f, flag):
 
 
 if __name__ == "__main__":
-    for flag in ("--footprint", "--no-mapped"):
-        with tempfile.TemporaryDirectory() as tmp:
-            exercise(Fixture(Path(tmp), Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()), flag)
+    with tempfile.TemporaryDirectory() as tmp:
+        exercise(Fixture(Path(tmp), Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()))

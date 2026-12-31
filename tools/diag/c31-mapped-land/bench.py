@@ -166,7 +166,7 @@ class Arm:
             port = sock.getsockname()[1]
         self.url = f'http://127.0.0.1:{port}'
         self.cli = args.out / 'bin/mochi'
-        self.command = [str(args.out / 'bin/mochid'), 'serve', '--hot', '--plan-pool', '1',
+        self.command = [str(args.out / 'bin/mochid'), 'serve', '--plan-pool', '1',
                         '--port', str(port), '--no-mapped' if mode == 'loaded' else '--footprint']
         self.log = (self.out / 'daemon.log').open('w')
         self.proc = subprocess.Popen(self.command, cwd=self.store, env=env, stdout=self.log,
@@ -251,7 +251,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     env = {k: v for k, v in os.environ.items() if not k.startswith(('MOCHI_', 'MOCHID_'))}
     env.update(LEAN_NUM_THREADS='6', MOCHI_LEAN_THREADS='6', MOCHI_AUTO_UPGRADE='0',
-               MOCHI_NO_MIRROR='1', MOCHI_RESOLVE_RETRY='0', MOCHI_DISK_FLOOR='1G')
+               MOCHI_NO_MIRROR='1', MOCHI_DISK_FLOOR='1G')
     seed = {n: sha(args.fixture / '.mochi' / n) for n in ['objects', 'log']}
     result = dict(fixture=str(args.fixture), seed_sha256=seed, requests=[], pairs=[],
                   default_caps=True, threads=6, binaries={}, passed=False)

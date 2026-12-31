@@ -54,7 +54,7 @@ def replaceTable (path : String) (b : ByteArray) : IO Bool := do
   let tmp := path ++ ".tmp"
   if (← writePath tmp b 2) != 0 then return false
   if !(← fsyncPath tmp) then return false
-  try IO.FS.rename tmp path catch _ => return false
+  try Mochi.Shell.Fs.rename tmp path catch _ => return false
   fsyncPath ((System.FilePath.mk path).parent.getD ".").toString
 
 /-- **Recovery** of one table with rows of `w` cells: its magic and the cells
@@ -87,7 +87,7 @@ def IxTabs.deps (t : IxTabs) : String := t.dir ++ "/deps"
 /-- Build the tables from scratch (each by `replaceTable`). -/
 def buildTabs (dir : String) (ix : List (ChangeId × Nat × Nat)) (L : List (ChangeId × List ChangeId)) :
     IO (Option IxTabs) := do
-  IO.FS.createDirAll dir
+  Mochi.Shell.Fs.createDirAll dir
   let t : IxTabs := ⟨dir, ix.length, (flatDeps L).length, (ix.getLast?.map (·.1)).getD 0, strictIdsB ix⟩
   if !(← replaceTable t.deps (encTM tabMagic (flatDeps L))) then return none
   if !(← replaceTable t.span (encIx (spanRows 0 L))) then return none

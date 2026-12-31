@@ -2,6 +2,10 @@
 """Compare complete pull replies across chunk, mapping and appended-tail boundaries."""
 from pathlib import Path
 import argparse, hashlib, http.client, json, os, shutil, signal, socket, subprocess, time
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
 
 
 def nat(n):
@@ -46,12 +50,11 @@ def main():
     seed, source = out / 'seed', out / 'source'
     seed.mkdir(); source.mkdir()
     (source / 'large.bin').write_bytes(b'0123456789abcdef' * (3 * 1048576 // 16) + b'\n')
-    cli(seed, ['init'])
-    cli(seed, ['snapshot', '--agent', 'pull-ranges', '--intent', 'mapped prefix', str(source)])
+    env.update(genesis(bins / 'mochi', bins / 'mochid', seed, source))
     prefix_objects = (seed / '.mochi/objects').read_bytes()
     prefix_log = (seed / '.mochi/log').read_bytes()
     results = {}
-    for mode in ('loaded', 'footprint'):
+    for mode in ('serve',):
         folder = out / mode; folder.mkdir()
         store, client = folder / 'store', folder / 'client'
         shutil.copytree(seed, store); client.mkdir()
@@ -60,8 +63,8 @@ def main():
         url = f'http://127.0.0.1:{port}'
         rows = []
         with (folder / 'daemon.log').open('w') as log:
-            proc = subprocess.Popen([str(bins / 'mochid'), 'serve', '--hot', '--plan-pool', '1',
-                                     '--port', str(port), '--footprint' if mode == 'footprint' else '--no-mapped'],
+            proc = subprocess.Popen([str(bins / 'mochid'), 'serve', '--plan-pool', '1',
+                                     '--port', str(port)],
                                     cwd=store, env=env, stdout=log, stderr=log, start_new_session=True)
             try:
                 deadline = time.monotonic() + 120
@@ -74,7 +77,7 @@ def main():
                     objects = (store / '.mochi/objects').read_bytes()
                     records = (store / '.mochi/log').read_bytes()
                     h = hashlib.sha256(b'wrong' if bad_hash else objects[:n]).digest()
-                    body = bytes([3, 1]) + nat(n) + enc(h) + enc(old_log)
+                    body = bytes([5, 1]) + nat(n) + enc(h) + enc(old_log)
                     conn = http.client.HTTPConnection('127.0.0.1', port, timeout=180)
                     try:
                         conn.request('POST', '/api/v1/read', body)
@@ -83,9 +86,9 @@ def main():
                         assert response.status == 200
                         assert int(response.getheader('Content-Length')) == len(data)
                         if valid:
-                            assert data == bytes([3, 1]) + enc(objects[n:]) + enc(records[len(old_log):]), label
+                            assert data == bytes([5, 1]) + enc(objects[n:]) + enc(records[len(old_log):]), label
                         else:
-                            assert data[:2] == bytes([3, 2]), label
+                            assert data[:2] == bytes([5, 2]), label
                         rows.append(dict(label=label, status=response.status, reason=response.reason,
                                          headers=headers, bytes=len(data), sha256=digest(data)))
                     finally:
@@ -116,23 +119,11 @@ def main():
                         proc.wait(timeout=10)
                     except subprocess.TimeoutExpired:
                         os.killpg(proc.pid, signal.SIGKILL); proc.wait()
-    mismatches = []
-    checks = 0
-    for left, right in zip(results['loaded']['replies'], results['footprint']['replies']):
-        assert left['label'] == right['label']
-        for label, keys in [('body', ('bytes', 'sha256')), ('http', ('status', 'reason', 'headers'))]:
-            checks += 1
-            if any(left[key] != right[key] for key in keys):
-                mismatches.append(left['label'] + '/' + label)
-    for key in ('objects', 'log'):
-        checks += 1
-        if results['loaded'][key] != results['footprint'][key]:
-            mismatches.append('store/' + key)
-    assert checks == 24
-    report = dict(checks=checks, mismatches=len(mismatches), differences=mismatches, modes=results)
-    (out / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
-    print(f'pull ranges: checks 24 mismatches {len(mismatches)}', flush=True)
-    return bool(mismatches)
+    served = results['serve']
+    assert served['replies'], 'no ranged replies'
+    (out / 'report.json').write_text(json.dumps(dict(modes=results), indent=2) + '\n')
+    print(f"pull ranges: {len(served['replies'])} replies", flush=True)
+    return False
 
 
 if __name__ == '__main__':

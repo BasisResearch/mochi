@@ -7,6 +7,10 @@ import shutil
 import subprocess
 import tempfile
 import time
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis, commit_file
 
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / 'spec/.lake/build/bin'
@@ -28,7 +32,7 @@ def serving(store, log):
         s.bind(('127.0.0.1', 0))
         port = s.getsockname()[1]
     with log.open('wb') as stream:
-        p = subprocess.Popen([str(BIN / 'mochid'), 'serve', '--footprint', '--hot',
+        p = subprocess.Popen([str(BIN / 'mochid'), 'serve', 
                               '--plan-pool', '1', '--port', str(port)],
                              cwd=store, env=ENV, stdout=stream, stderr=stream)
         try:
@@ -47,20 +51,19 @@ def serving(store, log):
 
 
 def check_batch(top, older=False):
-    """Compare a two-change publication with an independent cold reconstruction."""
+    """Compare a folded content and mode publication with an independent cold reconstruction."""
     store, src, client, cold = [top / s for s in ('batch', 'seed', 'wsroot', 'cold')]
     for p in (store, src, client, cold):
         p.mkdir()
     for name in ('edit', 'kept', 'old', 'gone'):
         (src / name).write_text(name + '\n')
-    cli(store, 'init')
-    cli(store, 'snapshot', '--agent', 'seed', str(src))
+    ENV.update(genesis(BIN / 'mochi', BIN / 'mochid', store, src))
     table = Path('.mochi/footprint/flat-parent')
     with serving(store, top / 'batch.log') as url:
         cli(client, 'workspace', 'new', 'both', '--base', 'head', '--remote', url)
         w = client / 'ws/both'
         if older:
-            # Fork from the seed. The chmod companion will join both branches.
+            # The first workspace must refresh after another edit.
             cli(client, 'workspace', 'new', 'other', '--base', 'head', '--remote', url)
             other = client / 'ws/other'
             (other / 'unrelated').write_text('on main only\n')
@@ -68,6 +71,7 @@ def check_batch(top, older=False):
             cli(client, 'land', 'other', '--remote', url)
             (other / 'unrelated').write_text('changed on main\n')
             cli(client, 'land', '--intent', 'advance', 'other', '--remote', url)
+            cli(client, 'refresh', 'both', '--remote', url)
         metadata = top / 'before-reply'
         shutil.copytree(w / '.mochi', metadata)
         (w / 'edit').write_text('replacement\n')
@@ -77,8 +81,8 @@ def check_batch(top, older=False):
         (w / 'gone').unlink()
         response = cli(client, 'land', '--json', 'both', '--remote', url)
         base = int((w / '.mochi/base').read_text())
-        assert response.splitlines()[1:] == [f'change {base + 1} landed'.encode()], response
-        assert f'flat prefix publication: base=some {base + 1} saved=true' in (top / 'batch.log').read_text()
+        assert len(response.splitlines()) == 1 and base == (4 if older else 2), response
+        assert f'flat prefix publication: base=some {base} saved=true' in (top / 'batch.log').read_text()
         submitted_modes = (w / '.mochi/modes').read_bytes()
         assert submitted_modes != (metadata / 'modes').read_bytes()
         published = (store / table).read_bytes()
@@ -102,8 +106,8 @@ def check_batch(top, older=False):
         assert [p.read_bytes() for p in durable] == contents
         cli(client, 'workspace', 'new', 'check', '--base', 'head', '--remote', url)
         view = client / 'ws/check'
-        assert int((view / '.mochi/base').read_text()) == base + 1
-        expected = {'edit', 'kept', 'new', 'renamed'}
+        assert int((view / '.mochi/base').read_text()) == base
+        expected = {'edit', 'kept', 'new', 'renamed', 'spec'}
         if older:
             expected.add('unrelated')
             assert (view / 'unrelated').read_bytes() == b'changed on main\n'
@@ -127,8 +131,7 @@ def main():
         for p in (store, src, client):
             p.mkdir()
         (src / 'f').write_text('initial\n')
-        cli(store, 'init')
-        cli(store, 'snapshot', '--agent', 'seed', str(src))
+        ENV.update(genesis(BIN / 'mochi', BIN / 'mochid', store, src))
         fp = store / '.mochi/footprint'
         stamp, payload = [fp / s for s in ('flat-parent-stamp-v2', 'flat-parent')]
         log = top / 'cold.log'
@@ -150,7 +153,10 @@ def main():
         # A genuine append while the daemon is stopped. Its older historical
         # rows remain valid, and only the child's changed file needs advancing.
         (src / 'f').write_text('offline tail\n')
-        cli(store, 'snapshot', '--agent', 'offline', str(src))
+        prefix = [p.read_bytes() for p in (stamp, payload)]
+        commit_file(BIN / 'mochi', store, ENV, 'f', (src / 'f').read_bytes())
+        for p, data in zip((stamp, payload), prefix):
+            p.write_bytes(data)
         with serving(store, top / 'append.log') as url:
             assert 'boot cache flat prefix: advanced;' in (top / 'append.log').read_text()
             assert cli(client, 'show', 'f', '--remote', url) == b'offline tail\n'

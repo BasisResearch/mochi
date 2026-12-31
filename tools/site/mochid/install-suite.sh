@@ -5,14 +5,13 @@
 # builds nothing -- the suite builds its own checkout. Idempotent. Run as root on the box
 # from a checkout (SRC, default /srv/mochid-src).
 #
-# WHY THIS EXISTS: the suite ran only inside the auto-merge's JOIN, and a single head
-# skips the join ("no join needed"), so a single-head revision was deployed with only the
-# statement check behind it. The statement check answers a different question and cannot
-# stand in for the suite.
+# Every deployment requires the suite and statement checks.
 set -e
 SRC=${SRC:-/srv/mochid-src}; D=$SRC/tools/site/mochid; BIN=${MOCHI_BIN_DIR:-/srv/mochid/bin}
 id mochi >/dev/null 2>&1 || { echo "install-suite.sh: no user mochi (run install.sh first)" >&2; exit 1; }
 install -d $BIN
+install -m 644 "$SRC/tools/checked_history.py" "$BIN/checked_history.py.new" && mv "$BIN/checked_history.py.new" "$BIN/checked_history.py"
+cmp "$SRC/tools/checked_history.py" "$BIN/checked_history.py"
 install -m 755 $D/mochi-suite-check $BIN/mochi-suite-check.new && mv $BIN/mochi-suite-check.new $BIN/mochi-suite-check
 # The same comparison install-statements.sh makes, for the same reason: a deploy that
 # installs something older than its own checkout is silent unless something looks.

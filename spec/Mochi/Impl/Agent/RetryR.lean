@@ -158,16 +158,10 @@ def endsOk (acts : List Action) : Bool :=
   | some (.exit c) => c == exitOk
   | _ => false
 
-/-- The head a `refresh` moves to, and the state it is in: the head, or with
-several heads the merge change `refreshActs` lands first, on the state extended
-by it (`mergeHeadsOn`, `afterOn`: no reload of the store). -/
 def refreshTarget (ws : String) (st : FState) : Option (FState × ChangeId) :=
   match st.frontier with
   | [h] => some (st, h)
-  | _ =>
-    match afterOn st (mergeHeadsOn st (wsId ws) "merge heads") with
-    | some (.ok st1) => some (st1, st1.nextChange - 1)
-    | _ => none
+  | _ => none
 
 /-- `refresh` of a workspace with no edits onto a conflicted head (it moves by
 sync, `refreshOn`): the plan, then the sides of the head's conflicted files, as a

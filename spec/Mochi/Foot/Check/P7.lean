@@ -227,8 +227,7 @@ def fixtures : IO Nat := do
   let released ← loadDisk (applyBatch claimed releasePlan)
   if (readQueue (Rd.ofState released)).head?.bind (·.2.2) != none then
     throw (IO.userError "release did not clear the holder")
-  -- Two concurrent edits to the same file test side materialization, and
-  -- two heads test workspace-new's explicit merge-heads fallback.
+  -- Replay a forked archive. Head checkout must refuse without a batch.
   let cid := st.main.toList.getLast?.getD 0
   let branch := seed.performAll (Fast.run (.snapshot "fixture" (some cid) "a" "branch a" [])
     seed.objs seed.log [(["Fixture.lean"], "theorem a : True := by trivial\n".toUTF8.toList)])
@@ -246,7 +245,16 @@ def fixtures : IO Nat := do
       .agent (.wsNew "test" (some a) false) {},
       .agent (.status "test" true) { base := (Base.change a).render.toUTF8 }] do
     bad := bad + (← checkOne "fixture/two-head" true (some []) both.objs.toByteArray both.log.toByteArray bst r).1
-  let merged := both.performAll (Fast.run (.mergeHeads "fixture" "merge fixture heads") both.objs both.log [])
+  let denied := planWsF true (some []) 7 (Rd.ofState bst) (.agent (.wsNew "test" none true) {})
+    ⟨both.objs.toByteArray, both.log.toByteArray, .ok bst⟩
+  let .acts reply := denied.reply | throw (IO.userError "expected a checkout refusal")
+  if denied.batch.isSome || !denied.server.isEmpty || exitOf reply != some exitFailed then
+    throw (IO.userError "forked archive allowed a checkout")
+  -- The old conflicted revision is an archive fixture, never a command.
+  let obj : CObj := ⟨bst.nextChange, [a,b], [], ⟨"fixture","archived conflict"⟩, [], []⟩
+  let bytes := cobjC.enc obj
+  let rs : List (Record Cli.Hash) := [.submit (objHash bytes), .land obj.id]
+  let merged := both.performAll [.append objFile (frame bytes), .append logFile (writeRecords Codec.bytes rs)]
   let mst ← loadDisk merged
   let m := mst.main.toList.getLast?.getD 0
   if (viewFilesV (readView (Rd.ofState mst) m)).isSome then

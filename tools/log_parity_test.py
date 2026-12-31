@@ -4,6 +4,7 @@
 Usage: python3 tools/log_parity_test.py [MOCHI [MOCHID]]
 Optional binary arguments let this regression demonstrate the old failure.
 """
+from fuzz.checked_genesis import genesis
 import json
 import os
 from pathlib import Path
@@ -34,7 +35,7 @@ def checked(store, *args):
     return r.stdout
 
 
-def differential(store, label, server_mode):
+def differential(store, label, pool):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -44,7 +45,7 @@ def differential(store, label, server_mode):
     before = {p: (store / ".mochi" / p).read_bytes() for p in ("objects", "log")}
     with tempfile.TemporaryFile() as log:
         server = subprocess.Popen([D, "serve", "--port", str(port), "--token-file", str(token),
-                                   "--no-children", server_mode],
+                                   "--plan-pool", str(pool)],
                                   cwd=store, env=ENV, stdout=log, stderr=log)
         try:
             for _ in range(600):
@@ -67,37 +68,37 @@ def differential(store, label, server_mode):
                             "Authorization": "Bearer " + ENV["MOCHI_TOKEN"]})
                         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
                                 request, timeout=10) as reply:
-                            assert reply.read() == remote.stdout, "legacy CLI log lost merge rows"
+                            assert reply.read() == remote.stdout, "CLI log lost checked rows"
                     if json_flag:
                         payload = json.loads(remote.stdout)
                         assert "changes" in payload
-                        if label in ("populated", "merge"):
-                            assert len(payload["changes"]) == (28 if label == "populated" else 4)
-                            merges = [c for c in payload["changes"] if c["intent"] == "merge heads"]
-                            assert len(merges) == 1 and merges[0]["landed"]
-                            assert merges[0]["deps"] == ([25, 26] if label == "populated" else [2, 3])
-                        if label == "populated":
-                            assert any(not c["landed"] for c in payload["changes"])
-                    elif label in ("populated", "merge") and opts != ["-n", "0"]:
+                        rows = payload["changes"]
+                        limit = int(opts[1]) if opts else 0
+                        # A limited log is newest first, the whole log oldest first.
+                        want = (list(range(label, 0, -1))[:limit] if limit else
+                                list(range(1, label + 1)))
+                        assert [c["id"] for c in rows] == want, rows
+                        assert all(c["landed"] and c["intent"] != "pending" for c in rows)
+                        assert all(c["deps"] == [c["id"] - 1] for c in rows if c["id"] > 1)
+                    elif opts != ["-n", "0"]:
                         lines = remote.stdout.decode().splitlines()
                         ids = [int(line.split()[0]) for line in lines]
-                        total, merge_id = (27, 27) if label == "populated" else (4, 4)
-                        assert len(ids) == min(int(opts[1]) if opts else 20, total), ids
-                        assert ids == sorted(ids, reverse=True) and ids[0] == merge_id, ids
-                        assert "merge heads" in lines[0], lines[0]
-                    elif label == "empty" or opts == ["-n", "0"]:
+                        count = min(int(opts[1]) if opts else 20, label)
+                        assert ids == list(range(label, label-count, -1)), ids
+                        if label > 1:
+                            assert f"edit {label}" in lines[0], lines[0]
+                    else:
                         assert remote.stdout == b"no changes\n", remote.stdout
-                    for mode in ("--no-mapped", "--mapped"):
-                        local = run(store, *args, mode)
-                        assert (local.returncode, local.stdout, local.stderr) == (
-                            remote.returncode, remote.stdout, remote.stderr), (
-                            label, server_mode, mode, args,
-                            "local", local.returncode, local.stdout, local.stderr,
-                            "remote", remote.returncode, remote.stdout, remote.stderr)
-                        comparisons += 1
+                    local = run(store, *args)
+                    assert (local.returncode, local.stdout, local.stderr) == (
+                        remote.returncode, remote.stdout, remote.stderr), (
+                        label, pool, args,
+                        "local", local.returncode, local.stdout, local.stderr,
+                        "remote", remote.returncode, remote.stdout, remote.stderr)
+                    comparisons += 1
             for p, b in before.items():
                 assert (store / ".mochi" / p).read_bytes() == b, f"log wrote {p}"
-            print(f"ok: {label}, daemon {server_mode}, {comparisons} byte comparisons", flush=True)
+            print(f"ok: {label}, daemon {pool}, {comparisons} byte comparisons", flush=True)
         finally:
             server.terminate()
             try:
@@ -110,39 +111,22 @@ def differential(store, label, server_mode):
 with tempfile.TemporaryDirectory(prefix="mochi-log-parity-") as tmp:
     store = Path(tmp) / "store"
     store.mkdir()
-    checked(store, "init")
-    src = store / "src"
+    src = Path(tmp) / "src"
     src.mkdir()
     (src / "p.txt").write_text("base\n")
-    checked(store, "snapshot", "--agent", "setup", str(src))
-    for i in range(24):
-        (src / "p.txt").write_text(f"edit {i}\n")
-        checked(store, "snapshot", "--agent", "alice <alice@example.test>",
-                "--intent", f"edit {i}\n" + "x" * 175, str(src))
-    # A second head with a disjoint addition, then an internal merge (visible in log).
-    (src / "p.txt").write_text("base\n")
-    (src / "branch.txt").write_text("branch\n")
-    checked(store, "snapshot", "--on", "1", "--agent", "bob", str(src))
-    checked(store, "merge", "26")
-    checked(store, "merge-heads", "--agent", "setup", "--intent", "merge heads")
-    # Submitted but unlanded: JSON includes it; human log does not.
-    checked(store, "snapshot", "--on", "1", "--agent", "pending", str(src))
-    for mode in ("--no-mapped", "--footprint"):
-        differential(store, "populated", mode)
-    empty = Path(tmp) / "empty"
-    empty.mkdir()
-    checked(empty, "init")
-    for mode in ("--no-mapped", "--footprint"):
-        differential(empty, "empty", mode)
-    # The incident's minimal four-change shape: retain the fourth, merge row.
-    tiny = Path(tmp) / "merge"
-    tiny.mkdir()
-    checked(tiny, "init")
-    checked(tiny, "snapshot", "--agent", "setup", str(src))
-    for who in ("alice", "bob"):
-        checked(tiny, "workspace", "new", who, "--base", "1")
-        checked(tiny, "land", "--agent", who, who)
-    checked(tiny, "merge-heads", "--agent", "lead")
-    for mode in ("--no-mapped", "--footprint"):
-        differential(tiny, "merge", mode)
+    ENV.update(genesis(M, D, store, src))
+    for who in ("alice", "pending"):
+        checked(store, "workspace", "new", who, "--base", "1")
+    for count in (1, 4, 28):
+        if count > 1:
+            start = 2 if count == 4 else 5
+            for i in range(start, count + 1):
+                (store / "ws/alice/p.txt").write_text(f"edit {i}\n")
+                checked(store, "land", "--agent", "alice <alice@example.test>",
+                        "--intent", f"edit {i}\n" + "x" * 175, "alice")
+            (store / "ws/pending/p.txt").write_text("private\n")
+            refused = run(store, "land", "--intent", "pending", "pending")
+            assert refused.returncode == 1 and b"private proposal" in refused.stderr, refused
+        for pool in (1, 2):
+            differential(store, count, pool)
 print("log parity: mismatches 0 (96 byte comparisons)")

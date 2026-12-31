@@ -1,5 +1,4 @@
-# mochid as one long-running daemon (C18 daemon; docs/mochid.md). Replaces
-# mochid.socket + mochid@.service: stop and disable those first (switch-daemon.sh).
+# mochid as one long-running daemon (C18 daemon; docs/mochid.md).
 # Caddy proxies /api/* to 127.0.0.1:7878 as before.
 [Unit]
 Description=mochid daemon (the canonical Mochi store)
@@ -10,12 +9,7 @@ User=mochi
 Group=mochi
 WorkingDirectory=/srv/mochi
 # the daemon checks the landing token too (in addition to Caddy)
-# --hot is on (board C27-M): with the kept flags table (.mochi-flags, built once by
-# `mochid flags-table` in /srv/mochi as user mochi) and the thin-store conflicts list, a
-# hot refresh on a copy of this store grows the daemon 0.43 GB and a landing 0.66 GB.
-# (Provenance of this store is verified, board C27-G; with --hot, landings and refresh
-# plan on the hot state when the runtime checkers pass, planOnG_eq.)
-ExecStart=/srv/mochid/bin/mochid serve --port 7878 --token-file /etc/mochid/token --hot
+ExecStart=/srv/mochid/bin/mochid serve --port 7878 --token-file /etc/mochid/token
 Restart=on-failure
 # production first under load (board C31-R3): default weights are 100, fleet.slice has 20
 CPUWeight=1000

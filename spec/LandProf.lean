@@ -197,8 +197,7 @@ def mainRefreshOpen (dir ws : String) : IO Unit := do
   let reads ← readOpt (ws ++ "/.mochi/reads")
   let inp : Input :=
     { files := files.filter (fun (p, _) => !p.contains ".mochi"), base := base, reads := reads,
-      imports := (← readOpt (ws ++ "/.mochi/imports")), wsFacts := (← readOpt (ws ++ "/.mochi/facts")),
-      pinned := (← readOpt (dir ++ "/.mochi/pinned")), facts := (← readOpt (dir ++ "/.mochi/facts")),
+      imports := (← readOpt (ws ++ "/.mochi/imports")),
       now := 1765000000 }
   let n := match Base.parse base with
     | some (.change i) => i
@@ -206,7 +205,7 @@ def mainRefreshOpen (dir ws : String) : IO Unit := do
   let h := (st.frontier.head?).getD n
   IO.println s!"base change {n}, head {h}, frontier {st.frontier.length}, reads {(parseReads reads).length}"
   if st.frontier.length != 1 then
-    IO.println "NOTE: several heads, so the daemon would take refreshMergeOnRK, not this branch"
+    IO.println "NOTE: refresh requires a single checked root"
   let dirw := wsDir ws
   let cid := st.nextChange
   -- the terms, in the order refreshOnFIKRows binds them

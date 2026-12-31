@@ -50,7 +50,7 @@ with socket.socket() as sock:
 env = {**os.environ, 'LEAN_NUM_THREADS': '6'}
 for key in ['MOCHI_TOKEN', 'MOCHI_REMOTE', 'MOCHID_FOOTPRINT']:
     env.pop(key, None)
-args = [str(binary), 'serve', '--hot', '--port', str(port), '--plan-pool', '1',
+args = [str(binary), 'serve', '--port', str(port), '--plan-pool', '1',
         '--boot-rows-max', '1000000' if a.at_boot else '0',
         '--footprint' if a.mapped else '--no-mapped']
 if a.land_mem_mb is not None:

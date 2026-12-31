@@ -80,7 +80,7 @@ os.execv(''' + repr(curl) + r''', [''' + repr(curl) + r''', "--write-out", metri
     log = out/'daemon.log'
     begin = time.perf_counter()
     with log.open('wb') as stream:
-        proc = subprocess.Popen(['nice', '-n', '10', str(daemon), 'serve', '--no-mapped', '--hot',
+        proc = subprocess.Popen(['nice', '-n', '10', str(daemon), 'serve', '--no-mapped', 
                                  '--plan-pool', '1', '--port', str(port), '--token-file', str(out/'token')],
                                 cwd=out/'store', env=env, stdout=stream, stderr=stream,
                                 start_new_session=True)

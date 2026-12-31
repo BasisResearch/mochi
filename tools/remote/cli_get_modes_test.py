@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI GET parity: socket activation versus loaded serve on the same store.
+"""CLI GET routes of the daemon, against the local client on the same store.
 Usage: cli_get_modes_test.py [MOCHI] [MOCHID]. Uses private loopback fixtures.
 """
 import contextlib
@@ -12,6 +12,9 @@ import subprocess
 import sys
 import tempfile
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
 
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / "spec/.lake/build/bin"
@@ -30,28 +33,26 @@ def checked(store, *args):
 
 
 @contextlib.contextmanager
-def server(store, mode):
+def server(store):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    args = ([D, "serve", "--no-mapped", "--no-children", "--port", str(port)]
-            if mode == "serve" else
-            [sys.executable, str(ROOT / "tools/remote/inetd.py"), D, str(store), str(port)])
+    args = [D, "serve", "--port", str(port)]
     with tempfile.TemporaryFile() as log:
         p = subprocess.Popen(args, cwd=store, env=ENV, stdout=log, stderr=log,
                              start_new_session=True)
         try:
             for _ in range(300):
-                assert p.poll() is None, f"{mode} exited before ready"
+                assert p.poll() is None, "the daemon exited before ready"
                 log.seek(0)
                 if b"ready" in log.read():
                     break
                 time.sleep(0.02)
             else:
-                raise AssertionError(f"{mode} startup timeout")
+                raise AssertionError("daemon startup timeout")
             yield port
         finally:
-            # Only this test's private process group, including an inetd child.
+            # Only this test's private process group.
             import signal
             os.killpg(p.pid, signal.SIGTERM) if p.poll() is None else None
             try:
@@ -68,7 +69,7 @@ def request(port, method, path):
         return r.status, tuple(r.getheaders()), r.read()
 
 
-def differential(store, populated):
+def check(store, populated):
     cases = [("GET", p) for p in (
         "/api/cli/log-all/2", "/api/cli/log-all/0", "/api/cli/log-json",
         "/api/cli/log/2", "/api/cli/log/100?fresh=1", "/api/cli/raw/lib.py",
@@ -85,35 +86,34 @@ def differential(store, populated):
                 ("show", "lib.py"), ("show", "1")]
     before = {n: (store / ".mochi" / n).read_bytes()
               for n in ("objects", "log", "events.jsonl") if (store / ".mochi" / n).exists()}
-    all_replies = []
-    all_commands = []
-    for mode in ("serve", "socket"):
-        with server(store, mode) as port:
-            replies = [request(port, *case) for case in cases]
-            assert replies[0][0] == 200, (mode, "complete log", replies[0])
-            assert replies[2][0] == 200, (mode, "JSON log", replies[2])
-            if populated:
-                assert replies[0][2].splitlines()[0].split()[0] == b"4", "merge row lost"
-                assert len(replies[0][2].splitlines()) == 2
-                assert len(json.loads(replies[2][2])["changes"]) == 4
-                assert replies[7][2] == b"\x00binary\xff", "raw bytes changed"
-                assert all(replies[i][0] == 200 for i in (5, 6, 7, 8, 9, 12, 13, 14, 15))
-                outputs = [checked(store.parent, *cmd, "--remote", f"http://127.0.0.1:{port}")
-                           for cmd in commands]
-                assert b"return 10" in outputs[5], "blame contents missing"
-                all_commands.append(outputs)
-            assert replies[10][0] == 404 and replies[11][0] == 404, "missing reads must be 404"
-            assert replies[-1][0] != 200, "POST incorrectly admitted as a GET"
-            all_replies.append(replies)
-    for case, left, right in zip(cases, *all_replies):
-        assert left == right, (store.name, case, "serve", left, "socket", right)
+    with server(store) as port:
+        replies = [request(port, *case) for case in cases]
+        assert replies[0][0] == 200, ("complete log", replies[0])
+        assert replies[2][0] == 200, ("JSON log", replies[2])
+        if populated:
+            assert replies[0][2].splitlines()[0].split()[0] == b"4", "fourth row lost"
+            assert len(replies[0][2].splitlines()) == 2
+            assert len(json.loads(replies[2][2])["changes"]) == 4
+            assert replies[7][2] == b"\x00binary\xff", "raw bytes changed"
+            assert all(replies[i][0] == 200 for i in (5, 6, 7, 8, 9, 12, 13, 14, 15)), [(i, r[0], r[2][:70]) for i, r in enumerate(replies) if r[0] != 200]
+            served = [checked(store.parent, *cmd, "--remote", f"http://127.0.0.1:{port}")
+                      for cmd in commands]
+            assert b"return 10" in served[5], "blame contents missing"
+        assert replies[10][0] == 404 and replies[11][0] == 404, "missing reads must be 404"
+        assert replies[-1][0] != 200, "POST incorrectly admitted as a GET"
+        # Asking again gives the same answer, from the daemon's kept replies too.
+        for case, left, right in zip(cases, replies, [request(port, *case) for case in cases]):
+            assert left == right, (store.name, case, left, right)
     if populated:
-        for cmd, left, right in zip(commands, *all_commands):
-            assert left == right, (cmd, left, right)
+        for cmd, remote in zip(commands, served):
+            if cmd[0] in ("history", "blame") or cmd[0] == "show" and len(cmd) == 2 and cmd[1].isdigit():
+                continue  # only a server answers it
+            local = checked(store, *cmd)
+            assert remote == local, (cmd, "served", remote, "local", local)
     for name, data in before.items():
         assert (store / ".mochi" / name).read_bytes() == data, f"GET changed {name}"
-    print(f"PASS {store.name}: {len(cases)} HTTP status/header/body comparisons, "
-          f"{len(commands) if populated else 0} CLI byte comparisons", flush=True)
+    print(f"PASS {store.name}: {len(cases)} repeated HTTP replies, "
+          f"{len(commands) if populated else 0} CLI comparisons with the local client", flush=True)
 
 
 with tempfile.TemporaryDirectory(prefix="mochi-cli-get-modes-") as tmp:
@@ -125,18 +125,21 @@ with tempfile.TemporaryDirectory(prefix="mochi-cli-get-modes-") as tmp:
     (src / "binary.dat").write_bytes(b"\x00binary\xff")
     store = base / "populated"
     store.mkdir()
-    checked(store, "init")
-    checked(store, "snapshot", "--agent", "setup", str(src))
+    ENV.update(genesis(M, D, store, src))
     for who in ("alice", "bob"):
         checked(store, "workspace", "new", who, "--base", "1")
     (store / "ws/alice/lib.py").write_text("def answer():\n    return 10\n")
     (store / "ws/bob/sp ace/λ.txt").write_text("bob's edit\n")
     checked(store, "land", "alice")
+    checked(store, "refresh", "bob")
     checked(store, "land", "bob")
-    checked(store, "merge-heads", "--agent", "lead")
-    differential(store, True)
+    (store / "ws/bob/note").write_text("fourth change")
+    checked(store, "land", "bob")
+    check(store, True)
     empty = base / "empty"
     empty.mkdir()
-    checked(empty, "init")
-    differential(empty, False)
-print("CLI GET mode parity: mismatches 0 (40 HTTP + 9 CLI comparisons)")
+    source = base / "blank"
+    source.mkdir()
+    ENV.update(genesis(M, D, empty, source))
+    check(empty, False)
+print("CLI GET parity: mismatches 0")

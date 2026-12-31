@@ -176,12 +176,6 @@ def runCA (cmd : Cmd) (ck : ByteArray) (lb : ByteArray) (objs : Option ByteArray
               (objLen + (appended objFile acts).length) (lb.size + (appended logFile acts).length)
               (lastFrameOf (appended logFile acts))
         | .error e => [.act (.err (e ++ "\n"))]
-      | .mergeHeads ag it => match st.doMergeHeads ag it with
-        | .ok (st', acts) => acts.map .act ++
-            ckptActsB (pending + 2) st'
-              (objLen + (appended objFile acts).length) (lb.size + (appended logFile acts).length)
-              (lastFrameOf (appended logFile acts))
-        | .error e => [.act (.err (e ++ "\n"))]
       -- C27-R-modes-land
       | .chmods ag it ops => match st.doChmods ops ag it with
         | .ok (st', acts) => acts.map .act ++

@@ -436,7 +436,7 @@ def main (args : List String) : IO UInt32 := do
       pure (⟨some batch, [], .acts []⟩ : Plan)
     | none =>
       IO.println "delta=empty-merge (no next object in frozen suffix)"
-      let (_, da) ← match st.doMergeHeads "replan-delta" "one intervening empty landing" with
+      let (_, da) ← match st.doChmods [] "replan-delta" "one intervening empty landing" with
         | .ok x => pure x
         | .error e => throw (IO.userError e)
       pure (ReplanMemo.actsPlan da)

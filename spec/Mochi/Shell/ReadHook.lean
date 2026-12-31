@@ -1,3 +1,4 @@
+import Mochi.Shell.Retry
 import Mochi.Impl.ReadCapture
 
 /-!
@@ -40,21 +41,21 @@ def capturedReads (root : String) : IO (Option (List Mochi.Path × String)) := d
   let root := (← IO.FS.realPath root).toString
   let name := s!".mochi-barrier-{← IO.Process.getPID}-{← IO.monoNanosNow}"
   let barrier := s!"{root}/{name}"
-  IO.FS.writeFile barrier ""
+  Mochi.Shell.Fs.writeFile barrier ""
   let mut text := ""
   let mut seen := false
   for _ in [0:1000] do
-    text ← IO.FS.readFile log
+    text ← Mochi.Shell.Fs.readFile log
     if (text.splitOn barrier).length > 1 then
       seen := true
       break
     IO.sleep 10
-  IO.FS.removeFile barrier
+  Mochi.Shell.Fs.removeFile barrier
   unless seen do
     throw <| IO.userError s!"read capture: {log} never logged the barrier (is mochi-reads running on a root containing {root}?)"
   -- read after the barrier is logged, so this open is after it
-  let start := ((← (do IO.FS.readFile s!"{root}/.mochi/start") <|> pure "").trimAscii).toString
-  let pids := ((← (do IO.FS.readFile (pidsPath log)) <|> pure "").splitOn "\n").filterMap String.toNat?
+  let start := ((← (do Mochi.Shell.Fs.readFile s!"{root}/.mochi/start") <|> pure "").trimAscii).toString
+  let pids := ((← (do Mochi.Shell.Fs.readFile (pidsPath log)) <|> pure "").splitOn "\n").filterMap String.toNat?
   return some (Mochi.Impl.ReadCapture.sliceReadSet root pids (if start.isEmpty then none else some start) name text,
     name)
 

@@ -5,6 +5,8 @@ The comparator implements tree-check's exit/JSON contract; these tests cover
 checkout provenance and durable baseline policy, not Lean's fingerprint logic.
 No network, daemon, toolchain or systemd service is used.
 """
+import hashlib
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -26,8 +28,13 @@ cmd = pathlib.Path(sys.argv[0]).name
 if cmd == 'mochid':
     print('mochi 7890 ' + str(p / 'store') + ' /unused /unused main'); sys.exit(0)
 if cmd == 'mochi':
+    if s.get('restart') == a[0] and not (p/'restarted').exists():
+        (p/'restarted').touch()
+        sys.exit('Connection refused')
     if a[:1] == ['log']:
         with (p / 'logs').open('a') as f: f.write('log\n')
+        if s.get('confirmation_exit') and (p/'checkouts.jsonl').exists():
+            sys.exit(s['confirmation_exit'])
         if s.get('hang_log'): time.sleep(60)
         if s.get('log_exit'): sys.exit(s['log_exit'])
         if '--json' in a: print(json.dumps({'changes': s['changes']}))
@@ -40,15 +47,14 @@ if cmd == 'mochi':
             (p / 'hung-child').write_text(str(child.pid))
             time.sleep(60)
         n = a[2]; b = a[a.index('--base') + 1]
-        if b == 'head' and '--remote' in a:
-            sys.exit('a merged view must be planned on a private store, off production')
-        at = s['head'] if b == 'head' else int(b)
-        # A numbered newest landing can omit an earlier concurrent main head.
-        data = s['view'] if b == 'head' else s['numbered'].get(str(at), s['view'])
+        at = int(b)
+        data = s['view']
+        if s.get('checkout_exit'):
+            sys.exit(s['checkout_exit'])
         root = pathlib.Path('ws') / n
         (root / '.mochi').mkdir(parents=True)
-        base = {'view': s.get('marker', s['heads'])} if b == 'head' else s.get('numbered_marker', at)
-        (root / '.mochi/base').write_text('view' + ''.join(' ' + str(i) for i in base['view']) if isinstance(base, dict) else str(base))
+        base = s.get('numbered_marker', at)
+        (root / '.mochi/base').write_text(str(base))
         (root / 'spec/Mochi').mkdir(parents=True)
         # The nodes this double produces are `model.json`, so the MODEL must live in the
         # .lean tree as well: the real `tree-nodes` derives its output from the .lean
@@ -93,7 +99,7 @@ if a[0] == 'tree-check':
     approved = [x.split()[1] for x in pathlib.Path(a[3]).read_text().splitlines()]
     changed = [k for k, v in old.items() if new.get(k) != v]
     bad = [k for k in changed if k not in approved]
-    print(json.dumps(dict(ok=not bad, statements_changed=bad, spec_defs_changed=[],
+    print(json.dumps(dict(ok=not bad, meaning_exact=True, statements_changed=bad, spec_defs_changed=[],
          approved_changed=[k for k in changed if k in approved],
          theorems_added=[k for k in new if k not in old], meaning_changed=[])))
     sys.exit(3 if bad else 0)
@@ -102,17 +108,6 @@ raise SystemExit('unknown fake invocation: ' + str(a))
 
 
 class LeanEnv(unittest.TestCase):
-    """`lean_env` resolves the pinned toolchain the way its HOST holds it.
-
-    The box kept toolchains as directories under /opt/mochi-lean with no elan, so the
-    checker built `<lean>/<toolchain>/bin:/usr/bin:/bin` and nothing else. vibux has no
-    /opt/mochi-lean and /usr/bin holds one file, so that PATH has no `lake` and every
-    build would fail in seconds -- which is what `mochi-suite-check` did on the box for a
-    week before change 2126, with nothing saying why. The third case is the one that
-    matters: a pin that is neither installed nor reachable REFUSES, rather than building
-    with some other toolchain and calling the verdict this revision's.
-    """
-
     def lean_env(self, lean, path, pin='leanprover/lean4:v4.34.1'):
         body = (D / 'mochi-statement-check').read_text().split("<<'PY'", 1)[1]
         start = body.index('def lean_env(')
@@ -130,17 +125,19 @@ class LeanEnv(unittest.TestCase):
         self.addCleanup(shutil.rmtree, lean, True)
         tcbin = lean / 'leanprover--lean4---v4.34.1/bin'
         tcbin.mkdir(parents=True)
+        (tcbin / "lake").touch()
         got = self.lean_env(lean, '/usr/bin:/bin')
         self.assertEqual(got['PATH'], f'{tcbin}:/usr/bin:/bin')
 
-    def test_falls_back_to_a_reachable_lake(self):
+    def test_uninstalled_pin_refuses_even_with_a_reachable_lake(self):
         lean = Path(tempfile.mkdtemp(prefix='lean-root-'))
         self.addCleanup(shutil.rmtree, lean, True)
         fake = Path(tempfile.mkdtemp(prefix='fakebin-'))
         self.addCleanup(shutil.rmtree, fake, True)
         (fake / 'lake').write_text('#!/bin/sh\n')
         (fake / 'lake').chmod(0o755)
-        self.assertEqual(self.lean_env(lean, str(fake))['PATH'], str(fake))
+        with self.assertRaisesRegex(RuntimeError, 'missing pinned toolchain'):
+            self.lean_env(lean, str(fake))
 
     def test_an_unreachable_pin_refuses(self):
         lean = Path(tempfile.mkdtemp(prefix='lean-root-'))
@@ -149,10 +146,10 @@ class LeanEnv(unittest.TestCase):
         self.addCleanup(shutil.rmtree, empty, True)
         with self.assertRaises(RuntimeError) as e:
             self.lean_env(lean, str(empty))
-        self.assertIn('no Lean toolchain', str(e.exception))
+        self.assertIn('missing pinned toolchain', str(e.exception))
 
 
-class StatementCheck(unittest.TestCase):
+class WorkerCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='statement-check-test-')
         self.addCleanup(self.tmp.cleanup)
@@ -162,6 +159,7 @@ class StatementCheck(unittest.TestCase):
         for n in ('mochi', 'mochid', 'leanfacts'):
             (self.bin / n).write_text(FAKE)
             (self.bin / n).chmod(0o755)
+        shutil.copyfile(D.parents[1] / 'checked_history.py', self.bin / 'checked_history.py')
         (self.bin / 'mochi-project-env').write_text((D / 'mochi-project-env').read_text())
         leanbin = self.root / 'lean/test---lean/bin'
         leanbin.mkdir(parents=True)
@@ -175,14 +173,30 @@ class StatementCheck(unittest.TestCase):
         for n in ('log', 'objects'):
             (self.root / 'store/.mochi' / n).write_text('append-only fixture')
         self.public = self.root / 'www/statements/mochi.json'
-        self.env = dict(os.environ, CASE=str(self.root), MOCHI_BIN_DIR=str(self.bin),
+        self.env = dict(os.environ, CASE=str(self.root), MOCHI_STATEMENTS_SETTLE_TRIES="0", MOCHI_BIN_DIR=str(self.bin),
                         MOCHI_STATEMENTS_DIR=str(self.work), MOCHI_WWW=str(self.root / 'www'),
                         MOCHI_LEAN=str(self.root / 'lean'), MOCHI_TOKEN_FILE=str(self.root / 'no-token'),
                         MOCHI_TOKENS_DIR=str(self.root / 'no-tokens'))
 
+        self.seed(1, {'T': 'a'})
+
+    def seed(self, at, model):
+        nodes = self.work / 'initial.nodes'
+        decls = self.work / 'initial.nodes.decls'
+        nodes.write_text(json.dumps(model))
+        decls.write_text('written declarations')
+        receipt = dict(schema=2, at=at, heads=[at], nodes=nodes.name,
+                       context=hashlib.sha256(json.dumps([at]).encode()).hexdigest(),
+                       nodes_sha256=hashlib.sha256(nodes.read_bytes()).hexdigest(),
+                       decls_sha256=hashlib.sha256(decls.read_bytes()).hexdigest())
+        (self.work / 'green.json').write_text(json.dumps(receipt))
+        self.ids = [at]
+
     def state(self, at, model, **extra):
-        s = dict(head=at, changes=[dict(id=at, deps=[], landed=True)], heads=[at],
-                 view=model, numbered={})
+        self.ids = sorted(set(self.ids + [at]))
+        rows = [dict(id=n, deps=self.ids[i-1:i] if i else [], landed=True)
+                for i, n in enumerate(self.ids)]
+        s = dict(head=at, changes=rows, view=model)
         s.update(extra)
         (self.root / 'state.json').write_text(json.dumps(s))
         return s
@@ -191,12 +205,23 @@ class StatementCheck(unittest.TestCase):
         p = subprocess.run(['sh', str(D / 'mochi-statement-check')], env=self.env,
                            capture_output=True, text=True, timeout=30)
         self.assertEqual(p.returncode, 0 if ok else 1, p.stderr + p.stdout)
+        if ok and not self.public.exists():
+            return None
         rows = json.loads(self.public.read_text())
         return rows[-1]
 
     def green(self):
         return json.loads((self.work / 'green.json').read_text())
 
+    def counts(self):
+        """How much Lean work the run did: builds and nodes extractions."""
+        def n(name):
+            f = self.root / name
+            return len(f.read_text().splitlines()) if f.exists() else 0
+        return n('builds'), n('extractions')
+
+
+class StatementCheck(WorkerCase):
     def test_sorry_report_names_its_change_and_never_decides_the_verdict(self):
         report = self.public.parent / 'mochi-sorry.json'
         self.state(1, {'T': 'a'}); self.run_check()
@@ -208,51 +233,6 @@ class StatementCheck(unittest.TestCase):
         self.state(3, {'T': 'a', 'U': 'b', 'V': 'c'}, sorries_exit=4)
         self.assertTrue(self.run_check()['ok'])
         self.assertEqual(json.loads(report.read_text()), got)
-
-    def test_actual_main_includes_concurrent_landing(self):
-        original = {'old': 'unchanged', **{'RefreshStructure.' + str(i): 'type' for i in range(21)}}
-        self.state(1781, original)
-        self.run_check()
-        # 1783's individual snapshot is from before1781; main includes both.
-        self.state(1783, original, heads=[1781, 1783], changes=[
-            dict(id=1781, deps=[], landed=True), dict(id=1783, deps=[], landed=True)],
-            numbered={'1783': {'old': 'unchanged'}})
-        before = self.green()
-        v = self.run_check(False)
-        self.assertEqual((v['at'], v['from'], v['heads']), (1783, 1781, [1783]))
-        self.assertEqual(len(v['statements_changed']), 21)
-        self.assertEqual(self.green(), before)
-        completed = [r for r in json.loads(self.public.read_text()) if not r.get('checking')]
-        self.assertTrue(completed[-2]['ok'])
-        self.assertEqual(completed[-2]['heads'], [1781])
-
-    def test_green_fork_checks_each_number_without_advancing_whole_main(self):
-        self.state(1, {'T': 'a'}); self.run_check()
-        before = self.green()
-        self.state(3, {'T': 'a', 'L': 'b', 'R': 'c'}, heads=[2, 3], changes=[
-            dict(id=1, deps=[], landed=True), dict(id=2, deps=[1], landed=True),
-            dict(id=3, deps=[1], landed=True)], numbered={
-                '2': {'T': 'a', 'L': 'b'}, '3': {'T': 'a', 'R': 'c'}})
-        self.run_check()
-        rows = [r for r in json.loads(self.public.read_text()) if not r.get('checking')][-2:]
-        self.assertEqual([r['heads'] for r in rows], [[2], [3]])
-        self.assertEqual([r['checked_at'] for r in rows], [2, 3])
-        self.assertEqual([r['from'] for r in rows], [1, 1])
-        self.assertTrue(all(r['ok'] and r['numbered_only'] for r in rows))
-        self.assertEqual(self.green(), before)
-        calls = [json.loads(line) for line in (self.root / 'checkouts.jsonl').read_text().splitlines()]
-        self.assertEqual([c[c.index('--base') + 1] for c in calls], ['1', '2', '3'])
-        self.assertTrue(all('--view' not in c for c in calls))
-        # Loss of the saved receipt must not promote a head-only green to main.
-        (self.work / 'green.json').unlink()
-        self.assertIn('no recoverable', self.run_check(False)['error'])
-        self.assertFalse((self.work / 'green.json').exists())
-
-    def test_fork_cannot_bootstrap_independent_self_baselines(self):
-        self.state(2, {'T': 'a'}, heads=[1, 2], changes=[
-            dict(id=1, deps=[], landed=True), dict(id=2, deps=[], landed=True)])
-        self.assertIn('existing verified baseline', self.run_check(False)['error'])
-        self.assertFalse((self.work / 'green.json').exists())
 
     def test_wall_clock_timeout_writes_failure_and_kills_own_command_group(self):
         self.state(1, {'T': 'a'}); self.run_check()
@@ -276,8 +256,7 @@ class StatementCheck(unittest.TestCase):
         self.assertTrue(not child.stdout.strip() or 'Z' in child.stdout, child.stdout)
 
     def test_red_stays_red_then_restoration_passes(self):
-        self.state(1781, {'RefreshFlat': 'original'})
-        self.run_check()
+        self.seed(1781, {'RefreshFlat': 'original'})
         before = self.green()
         self.state(1784, {'RefreshFlat': 'weakened'})
         for _ in range(2):
@@ -293,29 +272,18 @@ class StatementCheck(unittest.TestCase):
         self.assertEqual((v['at'], v['from']), (1786, 1781))
         self.assertEqual(self.green()['at'], 1786)
 
-    def test_pinned_approval_is_a_real_green(self):
-        self.state(1, {'T': 'a'}); self.run_check()
-        self.state(2, {'T': 'b'}, approve=['T'])
-        v = self.run_check()
-        self.assertEqual(v['approved_changed'], ['T'])
-        self.assertEqual(self.green()['at'], 2)
+    def test_candidate_cannot_approve_its_own_change(self):
+        self.state(2, {'T': 'altered'}, approve=['T'])
+        self.assertEqual(self.run_check(False)['approved_changed'], ['T'])
+        self.assertEqual(self.green()['at'], 1)
 
-    def test_main_moving_during_bootstrap_does_not_forge_a_baseline(self):
-        newer = self.state(2, {'T': 'a'})
-        self.state(1, {'T': 'a'}, move_on_build=newer)
-        v = self.run_check(False)
-        self.assertEqual((v['at'], v['checked_at'], v['exit']), (1, 1, 6))
-        self.assertTrue(v['stale'])
-        self.assertFalse((self.work / 'green.json').exists())
-        self.assertEqual(self.run_check()['at'], 2)
-        self.assertEqual(self.green()['at'], 2)
-
-    def counts(self):
-        """How much Lean work the run did: builds and nodes extractions."""
-        def n(name):
-            f = self.root / name
-            return len(f.read_text().splitlines()) if f.exists() else 0
-        return n('builds'), n('extractions')
+    def test_no_second_writer(self):
+        self.state(2, {'T': 'a'})
+        with (self.work / 'lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.assertIsNone(self.run_check())
+            self.assertFalse((self.root / 'logs').exists())
+        self.assertTrue(self.run_check()['ok'])
 
     def test_unchanged_lean_tree_reuses_nodes_instead_of_extracting_them(self):
         """C31-R-statements-unchanged-lean: a head whose Lean tree is byte-identical to
@@ -327,6 +295,7 @@ class StatementCheck(unittest.TestCase):
         constants and a 195 MB nodes file, against 0.6 s for an already-warm
         `lake build`. So the extraction IS the cost, and it was being paid to re-derive
         bytes the baseline already held."""
+        self.seed(1780, {'T': 'same'})
         self.state(1781, {'T': 'same'})
         self.run_check()
         self.assertEqual(self.green()['at'], 1781)
@@ -341,9 +310,19 @@ class StatementCheck(unittest.TestCase):
                          'the run built or extracted nodes for a tree identical to green')
         self.assertEqual(self.green()['at'], 1784, 'green must still advance onto it')
 
+    def test_reuse_rechecks_policy(self):
+        self.state(2, {'T': 'a'})
+        self.assertTrue(self.run_check()['ok'])
+        before = self.counts()
+        self.state(3, {'T': 'a'}, compare_exit=4)
+        self.assertFalse(self.run_check(False)['ok'])
+        self.assertEqual(self.counts(), before)
+        self.assertEqual(self.green()['at'], 2)
+
     def test_changed_lean_tree_is_still_extracted(self):
         """The converse, so the skip cannot be vacuous: a head whose tree differs does
         the work. Without this, a bug that always skipped would pass the case above."""
+        self.seed(1780, {'T': 'first'})
         self.state(1781, {'T': 'first'})
         self.run_check()
         before = self.counts()
@@ -357,21 +336,18 @@ class StatementCheck(unittest.TestCase):
                            'a changed Lean tree must still be extracted')
 
     def test_head_moves_while_building(self):
-        self.state(1781, {'T': 'original'}); self.run_check()
+        self.seed(1781, {'T': 'original'})
         before = self.green()
+        self.state(1784, {'T': 'original'})
         newer = self.state(1785, {'T': 'bad'})
+        self.ids.pop()
         self.state(1784, {'T': 'original'}, move_on_build=newer)
-        # The run now goes round again when the log moved during it, so ONE run checks
-        # both: 1784, which it saw move and therefore marks numbered_only, and then
-        # 1785, which arrived during it. Before, 1785 waited for the path unit to fire
-        # again, and when the unit went inactive instead the landing was never checked
-        # at all (1976/1977, while the 1975 run was working). Green still does not
-        # advance: 1784 is numbered_only and 1785 is red.
         v = self.run_check(False)
         rows = json.loads(self.public.read_text())
         first = [r for r in rows if r.get('at') == 1784 and not r.get('checking')][-1]
         self.assertEqual((first['at'], first['checked_at'], first['from']), (1784, 1784, 1781))
-        self.assertTrue(first['numbered_only'])
+        self.assertTrue(first['stale'])
+        self.assertFalse(first['ok'])
         self.assertEqual(v['at'], 1785)
         self.assertEqual(self.green(), before)
 
@@ -409,90 +385,6 @@ class StatementCheck(unittest.TestCase):
             self.assertEqual(v['at'], 2)
             self.assertEqual(self.green(), before)
 
-    def test_legacy_red_and_false_self_green_are_not_baselines(self):
-        self.public.parent.mkdir(parents=True)
-        self.public.write_text(json.dumps([
-            dict(at=1781, **{'from': 1780}, ok=True, exit=0),
-            dict(at=1784, **{'from': 1781}, ok=False, exit=3),
-            dict(at=1784, **{'from': 1784}, ok=True, exit=0)]))
-        (self.work / 'last.at').write_text('1784')
-        (self.work / 'last.nodes').write_text('tainted')
-        self.state(1785, {'T': 'bad'}, numbered={'1781': {'T': 'original'}},
-                   changes=[dict(id=1781, deps=[], landed=True),
-                            dict(id=1785, deps=[1781], landed=True)])
-        v = self.run_check(False)
-        self.assertEqual((v['at'], v['from']), (1785, 1781))
-        self.assertEqual(self.green()['at'], 1781)
-        self.assertEqual((self.work / 'last.nodes').read_text(), 'tainted')
-
-    def test_interrupted_bootstrap_can_retry_without_forging_a_green(self):
-        self.state(1, {'T': 'a'}, build_exit=1)
-        self.run_check(False)
-        self.assertFalse((self.work / 'green.json').exists())
-        self.state(1, {'T': 'a'})
-        self.assertTrue(self.run_check()['ok'])
-
-    def test_unknown_head_is_explicitly_non_green(self):
-        self.state(1, {'T': 'a'}); self.run_check()
-        before = self.green()
-        self.state(2, {'T': 'a'}, log_exit=1)
-        v = self.run_check(False)
-        self.assertIsNone(v['at'])
-        self.assertEqual(v['from'], 1)
-        self.assertTrue(v['head_unknown'])
-        self.assertFalse(v['ok'])
-        self.assertEqual(self.green(), before)
-
-    def test_legacy_toolchain_rebaseline_and_descendant_green_are_ignored(self):
-        self.public.parent.mkdir(parents=True)
-        self.public.write_text(json.dumps([
-            dict(at=1, **{'from': 0}, ok=True, exit=0),
-            dict(at=2, **{'from': 1}, ok=True, exit=4, rebaselined='different environment'),
-            dict(at=3, **{'from': 2}, ok=True, exit=0)]))
-        self.state(4, {'T': 'bad'}, numbered={'1': {'T': 'original'}},
-                   changes=[dict(id=1, deps=[], landed=True),
-                            dict(id=4, deps=[1], landed=True)])
-        self.assertEqual(self.run_check(False)['from'], 1)
-
-    def test_legacy_partial_main_is_not_silently_recovered(self):
-        self.public.parent.mkdir(parents=True)
-        self.public.write_text(json.dumps([dict(at=1783, **{'from': 1781}, ok=True, exit=0)]))
-        self.state(1785, {'T': 'a'}, changes=[
-            dict(id=1781, deps=[], landed=True), dict(id=1783, deps=[], landed=True),
-            dict(id=1785, deps=[1781, 1783], landed=True)])
-        v = self.run_check(False)
-        self.assertIn('not a whole-main', v['error'])
-        self.assertFalse((self.work / 'green.json').exists())
-
-    def test_truncated_box_history_uses_explicit_clean_incident_anchor(self):
-        self.public.parent.mkdir(parents=True)
-        rows = [dict(at=1220, **{'from': 1220}, ok=True, exit=0)] * 296
-        rows += [dict(at=1781, **{'from': 1780}, ok=True, exit=0),
-                 dict(at=1783, **{'from': 1781}, ok=False, exit=3),
-                 dict(at=1784, **{'from': 1783}, ok=False, exit=3),
-                 dict(at=1784, **{'from': 1784}, ok=True, exit=0)]
-        self.public.write_text(json.dumps(rows))
-        self.state(1785, {'T': 'bad'}, numbered={'1781': {'T': 'original'}},
-                   changes=[dict(id=1781, deps=[], landed=True),
-                            dict(id=1785, deps=[1781], landed=True)])
-        self.assertEqual(self.run_check(False)['from'], 1781)
-        self.assertEqual(self.green()['at'], 1781)
-
-    def test_unknown_or_corrupt_baseline_cannot_turn_green(self):
-        self.state(1, {'T': 'a'})
-        (self.work / 'last.at').write_text('0')
-        self.assertIn('no verdict history', self.run_check(False)['error'])
-        (self.work / 'last.at').unlink()
-        # A history with no connected green is not a bootstrap opportunity.
-        self.public.write_text(json.dumps([dict(at=1, **{'from': 0}, ok=False, exit=3)]))
-        self.assertIn('no recoverable', self.run_check(False)['error'])
-        self.public.unlink()
-        self.run_check()
-        g = self.green()
-        (self.work / g['nodes']).write_text('corrupted')
-        self.assertIn('do not agree', self.run_check(False)['error'])
-        self.assertEqual(self.green(), g)
-
 
 if __name__ == '__main__':
-    unittest.main(verbosity=2)
+    unittest.main()

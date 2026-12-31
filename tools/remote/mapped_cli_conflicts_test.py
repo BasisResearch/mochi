@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
-"""Loaded/mapped CLI routes and kept-table conflicts, on private stores only."""
+"""CLI routes and kept-table conflicts, on private stores only.
+
+The local client and the daemon must agree.
+An overlapping edit is refused and lists nothing; `stale` and `resolved` read the archived
+stale landing a migration can carry over."""
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import tempfile
 import time
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
 
 
 def main():
@@ -23,7 +32,7 @@ def main():
     for key in ('MOCHI_REMOTE', 'MOCHI_TOKEN', 'MOCHI_AUTO_UPGRADE', 'MOCHID_FOOTPRINT',
                 'MOCHI_MAPPED', 'MOCHI_LEANFACTS'):
         env.pop(key, None)
-    checks, mismatches, regressions, batches = 0, [], [], []
+    checks, mismatches, regressions, batches, seeds = 0, [], [], [], {}
     temporary = tempfile.TemporaryDirectory(prefix='mochi-mapped-cli-') if args.out is None else None
     root = Path(temporary.name) if temporary else args.out.resolve()
     if not temporary:
@@ -50,19 +59,27 @@ def main():
         return b''.join(chunks)
 
     try:
-        for case in ('empty', 'clean', 'file', 'tree', 'dropped', 'resolved'):
+        for case in ('empty', 'clean', 'file', 'tree', 'dropped', 'stale', 'resolved'):
             base = root/case
             store, source = base/'store', base/'source'
             store.mkdir(parents=True)
             source.mkdir()
-            run(store, ['init'])
             if case != 'empty':
                 (source/'a.txt').write_bytes(b'base\n')
                 (source/'binary.dat').write_bytes(b'\x00\xffraw\r\nbytes\x80')
                 (source/'empty.txt').write_bytes(b'')
                 (source/'space λ.txt').write_bytes('unicode λ\n'.encode())
-                run(store, ['snapshot', '--agent', 'setup', str(source)])
-            if case not in ('empty', 'clean'):
+            carried = ({'a.txt': b'left\n'}, {'empty.txt': b'right\n'}, 'a.txt')
+            kind = (case == 'empty', case in ('stale', 'resolved'))
+            if kind not in seeds:
+                seeds[kind] = base/'seed', genesis(mochi, mochid, base/'seed', source,
+                                                   stale=carried if kind[1] else None)
+            shutil.copytree(seeds[kind][0], store, dirs_exist_ok=True)
+            env.update(seeds[kind][1])
+            if case == 'resolved':
+                run(store, ['workspace', 'new', 'bob', '--base', 'head'])
+                run(store, ['resolve', 'L3', '--workspace', 'bob', '--intent', 'read both'])
+            if case in ('file', 'tree', 'dropped'):
                 for who in ('alice', 'bob'):
                     run(store, ['workspace', 'new', who, '--base', '1'])
                 alice, bob = store/'ws/alice', store/'ws/bob'
@@ -76,18 +93,19 @@ def main():
                     else:
                         (bob/'a.txt').write_bytes(b'bob\n')
                 run(store, ['land', '--agent', 'alice', '--intent', 'alice side', 'alice'])
-                run(store, ['land', '--agent', 'bob', '--intent', 'bob side', 'bob'], (3,))
-                if case == 'resolved':
-                    report = json.loads(run(store, ['conflicts', '--json'], (0,))[1])
-                    fid = next(i['id'] for i in report['items'] if i['id'].startswith('F'))
-                    run(store, ['refresh', 'bob'], (0, 3, 4))
-                    (bob/'a.txt').write_bytes(b'alice\nbob\n')
-                    run(store, ['resolve', fid, '--workspace', 'bob', '--intent', 'keep both'], (0, 3))
+                kept = [(store/'.mochi'/n).read_bytes() for n in ('objects', 'log')]
+                refused = run(store, ['land', '--agent', 'bob', '--intent', 'bob side', 'bob'], (1,))
+                assert b'private proposal ' in refused[2], refused
+                assert kept == [(store/'.mochi'/n).read_bytes() for n in ('objects', 'log')]
             # Save the original reference, including the cold replay, before the
             # table exists. The fixture is tiny; production is never replayed.
             expected_local = {}
             for words in (['conflicts'], ['conflicts', '--json'], ['conflicts', '--all']):
-                expected_local[tuple(words)] = run(store, [*words, '--no-mapped'], (0, 4))
+                expected_local[tuple(words)] = run(store, words, (0, 4))
+            rows = json.loads(expected_local[('conflicts', '--json')][1])
+            assert rows['open'] == (['L3'] if case == 'stale' else []), (case, rows)
+            assert [i['id'] for i in rows['items']] == (
+                ['L3'] if case in ('stale', 'resolved') else []), (case, rows)
             run(store, ['flags-table'], binary=mochid)
             # A table for a different main prefix is never interpreted as a
             # clean answer. The small reference fallback remains observable.
@@ -97,33 +115,28 @@ def main():
             fields = header.split(' ')
             fields[-1] = str(int(fields[-1])+1)
             flags.write_text(' '.join(fields)+'\n'+rest)
-            for selector in ('--mapped', '--no-mapped'):
-                same(f'{case}/{selector}/stale-table',
-                     run(store, ['conflicts', '--json', selector], (0, 4)),
-                     expected_local[('conflicts', '--json')])
+            same(f'{case}/stale-table', run(store, ['conflicts', '--json'], (0, 4)),
+                 expected_local[('conflicts', '--json')])
             flags.write_text(valid_flags)
             immutable = {name: hashlib.sha256((store/'.mochi'/name).read_bytes()).hexdigest()
                          for name in ('objects', 'log')}
             replies, outputs = {}, {}
-            for mode in ('loaded', 'mapped'):
-                for words, reference in expected_local.items():
-                    got = run(store, [*words, '--mapped' if mode == 'mapped' else '--no-mapped'], (0, 4))
-                    same(f'{case}/{mode}/local/{words}', got, reference)
+            for words, reference in expected_local.items():
+                same(f'{case}/local/{words}', run(store, list(words), (0, 4)), reference)
+            for mode in ('serve',):
                 with socket.socket() as s:
                     s.bind(('127.0.0.1', 0))
                     port = s.getsockname()[1]
                 logpath = base/f'{mode}.log'
                 with logpath.open('wb') as log:
-                    daemon = subprocess.Popen([mochid, 'serve', '--hot',
-                        '--footprint' if mode == 'mapped' else '--no-mapped',
-                        '--plan-pool', '1', '--port', str(port)],
+                    daemon = subprocess.Popen(
+                        [mochid, 'serve', '--plan-pool', '1', '--port', str(port)],
                         cwd=store, env=env, stdout=log, stderr=log)
                 try:
                     end = time.monotonic()+30
                     while 'ready' not in logpath.read_text():
                         assert daemon.poll() is None and time.monotonic() < end, logpath.read_text()
                         time.sleep(.02)
-                    assert ('(footprint;' in logpath.read_text()) == (mode == 'mapped'), logpath.read_text()
                     paths = ['/api/cli/raw/a.txt', '/api/cli/raw/binary.dat',
                              '/api/cli/raw/empty.txt', '/api/cli/raw/space%20%CE%BB.txt',
                              '/api/cli/raw/missing', '/api/cli/log/0',
@@ -138,7 +151,7 @@ def main():
                         regressions.append(f'{case}/{mode}/timer-workers/{seconds:.3f}s')
                     for path in paths[-3:]:
                         assert replies[mode][path].startswith(b'HTTP/1.1 200 '), (mode, path, replies[mode][path])
-                    if case not in ('empty', 'tree'):
+                    if case != 'empty':
                         same(f'{case}/{mode}/exact-binary',
                              replies[mode]['/api/cli/raw/binary.dat'].split(b'\r\n\r\n', 1)[1],
                              (source/'binary.dat').read_bytes())
@@ -160,10 +173,8 @@ def main():
                     except subprocess.TimeoutExpired:
                         daemon.kill()
                         daemon.wait()
-            for path in replies['loaded']:
-                same(f'{case}/HTTP/{path}', replies['loaded'][path], replies['mapped'][path])
-            for words in outputs['loaded']:
-                same(f'{case}/CLI/{words}', outputs['loaded'][words], outputs['mapped'][words])
+            for words, reference in expected_local.items():
+                same(f'{case}/remote/{words}', outputs['serve'][words], reference)
             for name, digest in immutable.items():
                 same(f'{case}/immutable/{name}',
                      hashlib.sha256((store/'.mochi'/name).read_bytes()).hexdigest(), digest)

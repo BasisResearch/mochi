@@ -92,20 +92,11 @@ structure Input where
   base : Bytes := []
   /-- `WS/.mochi/reads`, written by the read-set capture (empty if absent). -/
   reads : Bytes := []
-  /-- `.mochi/pinned`: the proof gate's policy (C17; empty if absent, and
-  then the gate is off). -/
-  pinned : Bytes := []
   /-- The modes of the workspace's files that are NOT plain files, as the walk reported them
   (C27-R-modes-land): `none` when the walk did not report modes at all -- an older client, or a
   command that does not read them -- which is NOT the same as "every file is plain", because a
   landing that took absence for plainness would drop every executable bit on main. -/
   modes : Option (List (List String × Tree.Kind)) := none
-  /-- `.mochi/facts`: the elaborated facts of `main`, written by `leanfacts`
-  (empty if absent). -/
-  facts : Bytes := []
-  /-- `WS/.mochi/facts`: the elaborated facts of the workspace, written by
-  `leanfacts write WS` (empty if absent). -/
-  wsFacts : Bytes := []
   /-- `land`/`resolve` with the Linux capture: the workspace-relative name of the
   barrier the read set was cut at (`ReadHook.capturedReads`), else empty. A landing
   records it in `WS/.mochi/start`, so the next landing's reads start there
@@ -216,15 +207,6 @@ def startFile (dir : String) : String := dir ++ "/.mochi/start"
 /-- Written (empty) by `workspace new`: its open is the new workspace's first start
 mark, so a re-created workspace does not inherit its predecessor's reads. -/
 def createdMark : String := ".mochi/created"
-
-/-- `.mochi/pinned`: the proof gate's policy (C17). -/
-def pinnedFile : String := ".mochi/pinned"
-
-/-- `.mochi/facts`: the elaborated facts of `main` (C17). -/
-def factsFile : String := ".mochi/facts"
-
-/-- `WS/.mochi/facts`: the elaborated facts of a workspace (C17). -/
-def wsFactsFile (dir : String) : String := dir ++ "/.mochi/facts"
 
 /-- `WS/.mochi/imports`: Lake's import graph of a workspace (C15b). -/
 def importsFile (dir : String) : String := dir ++ "/.mochi/imports"
@@ -512,15 +494,6 @@ def replyTail (code : Nat) : List (String × J) :=
 /-- Drop stdout messages (with `--json`, stdout carries only the JSON object). -/
 def noOut (json : Bool) (acts : List Action) : List Action :=
   if json then acts.filter fun a => match a with | .out _ => false | _ => true else acts
-
-/-- **Commit the merge only if what it was for succeeded.** A `mergeHeads` batch is built
-before the step it is for has decided, and `refresh`, `claim` and `release` put it in the
-reply either way: a refusal then moved `main` while telling the agent its workspace was
-unchanged, and the batch's own "change N landed" was printed although nothing had landed
-(C27-R-refresh-refusal-writes, found by `tools/fuzz`). On any exit but `exitOk` the batch is
-dropped whole -- no append and no print -- so the refusal says what happened. -/
-def mergeThen (json : Bool) (a1 r : List Action) : List Action :=
-  if exitOf r == some exitOk then noOut json a1 ++ r else r
 
 /-- The error messages of actions, joined. -/
 def errText (acts : List Action) : String :=
@@ -1320,23 +1293,9 @@ def landReplyOf (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : 
     let dflags := (declFlags S M' c (rs.map (·.1))).toOption.getD []
     let dwit := declWitnesses S M' c rs
     let dstale := Flag.stale ∈ dflags
-    -- C17: the elaborated-facts gate (P1-P3), from the facts `leanfacts` wrote.
-    -- The workspace's base is `WS/.mochi/base`, which is what `leanfacts write WS`
-    -- labels its facts with; a workspace on the head is labelled with `main`'s tip.
-    let wsBase : Option ChangeId := match Base.parse inp.base with
-      | some (.change n) => some n
-      | _ => M'.getLast?
-    -- and the statement fingerprints' flags added to P1 (`withFp`, never weaker)
-    -- (`leanfacts statements` writes them after the workspace's facts: `parseWsFacts`)
-    let (wsf, fpf) := Facts.parseWsFacts inp.wsFacts
-    let gv0 := Facts.gateVerdict (Facts.parsePolicy inp.pinned) (Facts.parseFactsFile inp.facts)
-      wsf (M'.getLast?) wsBase r.flags
-    let gv := Facts.withFp gv0 fpf wsBase
-    let gvF := gv.fields ++ [("fingerprint", .bool (Facts.fpApplies gv0 fpf wsBase).isSome)]
     let lost := (Mochi.Impl.Agent.dropped src).filter fun (f, cs) => removesB c f || cs.contains c.id
     let treeBad := decide (treePath ∈ c.writes) && !(treeConflicts src.tree).isEmpty
-    let code := max (max (max (max (landExit r) xcode) (if dstale then exitFlagged else exitOk))
-      (if gv.flagged then exitFlagged else exitOk)) (if lost.isEmpty && !treeBad then exitOk else exitFlagged)
+    let code := max (max (max (landExit r) xcode) (if dstale then exitFlagged else exitOk)) (if lost.isEmpty && !treeBad then exitOk else exitFlagged)
     let lostText : List String := lost.map fun (f, cs) =>
       if cs.contains c.id then
         s!"dropped: your edits to {pathOrInode src f} are in no file on main: another landing removed or re-created it without them; they are open as F{f} (mochi conflicts)"
@@ -1360,22 +1319,18 @@ def landReplyOf (inp : Input) (json : Bool) (ws : String) (dir : String) (cid : 
       ("workspace", .str (agentOf S i)), ("diff", .str d)])
     (if json then [outJ (.obj ([("ok", .bool true), ("workspace", .str ws)] ++ reportJ src S c r ++
       [("changed", chgJ), ("sides", sdsJ)] ++
-      [("decl_stale", dwJ), ("p4_dropped", p4J), ("gate", .obj gvF), ("dropped", lostJ),
+      [("decl_stale", dwJ), ("p4_dropped", p4J), ("dropped", lostJ),
         ("tree_conflicts", .arr ((if treeBad then (treeConflicts src.tree).eraseDups else []).map fun f => .str s!"F{f}"))] ++ xj ++
       replyTail code))]
      else reportLines src S r ++ (lostText ++ treeText).map (fun t => say (t ++ "\n")) ++
       chg.map (fun (p, d) => say s!"--- {pathStr p}: changed on main since you read it (your file -> main)\n{d}\n") ++
       sds.map (fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabel S i}'s side\n{d}\n") ++
-      gv.lines.map (fun t => say (t ++ "\n")) ++ (dwit.map fun (j, ds) =>
+      (dwit.map fun (j, ds) =>
       say s!"decl-stale: {changeLabel S j} changed {", ".intercalate ds}, which this change uses\n") ++
       dropped.map fun (p, n) =>
         say s!"p4: kept main's proof of {n} ({pathStr p}); this change's proof of the same statement was dropped\n") ++
     (if dstale && !retry then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id), ("flag", .str "decl-stale"),
       ("decl_stale", dwJ)]] else []) ++
-    (if gv.how.ran then [event inp.now "gate" ([("workspace", .str ws),
-      ("change", .num c.id)] ++ gv.fields)] else []) ++
-    (if gv.flagged then [event inp.now "flag" [("workspace", .str ws), ("change", .num c.id),
-      ("flag", .str "gate"), ("gate", .obj gvF)]] else []) ++
     [safeWrite (baseFile dir) (Base.change cid).render.toUTF8.toList, safeWrite (readsFile dir) []] ++ landedModes dir inp ++
     -- the next landing's captured reads start at this one's barrier
     (if inp.mark.isEmpty then [] else [safeWrite (startFile dir) (inp.mark ++ "\n").toUTF8.toList]) ++
@@ -2717,28 +2672,15 @@ def headCheckoutOf (inp : Input) (json : Bool) (n : String) (st : FState) (f : C
     List Action :=
   checkoutActs inp.now json n st (st.changeView f) (wsDir n) (.change f)
 
-/-- A workspace on the head. With one head change `f`, it is based on `f`.
-With several, `merge-heads` first lands a change with no content of its own on
-all of them (conflicted or not), and the workspace is based on it, so it lands
-like any other: never refused, even if `main` moves. -/
-
-def headWorkspace (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState) : List Action :=
+/-- Check out the sole root without writing the store. -/
+def headWorkspace (inp : Input) (json : Bool) (n : String) (st : FState) : List Action :=
   match st.frontier with
   | [f] => headCheckoutOf inp json n st f
-  | _ =>
-    let cid := st.nextChange
-    let a1 := Fast.run (.mergeHeads n "merge heads") o l []
-    if !snapAppends a1 then failA json (errText a1) else
-    let d1 := (⟨o, l⟩ : Disk).performAll a1
-    match FState.load d1.objs d1.log with
-    | .error e => failA json e
-    | .ok st1 => mergeThen json a1 (checkoutActs inp.now json n st1 (st1.changeView cid) (wsDir n) (.change cid))
+  | _ => failA json "expected one checked root"
 
 /-! ## A read-only view of main's heads (C31-G7-head-view)
 
-`workspace new NAME --base head --view` checks out the files a `--base head`
-would, without landing the merge change that one lands. What it cannot share is
-the marker: `checkoutActs` writes `marker.render` into `WS/.mochi/base`, puts
+The read-only checkout uses a separate marker. The checkout writes it into the workspace, puts
 `marker.toJ` in the report and in the `workspace_new` event, and **every `Base`
 round-trips** through `Base.render`/`Base.parse` -- so a marker nothing can be
 based on is not a `Base`, and the two action lists differ at the marker and
@@ -2805,32 +2747,10 @@ theorem checkoutMark_ofBase (now : Nat) (json : Bool) (ws : String) (st : FState
 
 /-! ## The head checkout, read-only -/
 
-/-- The `merge-heads` batch a `--base head` on several heads lands. -/
-def mergeBatch (n : String) (o l : Bytes) : List Action :=
-  Fast.run (.mergeHeads n "merge heads") o l []
-
-/-- The state a `--base head` checks out from when main has several heads: the
-merge applied to the two files **in memory**, which is what `Cli.headWorkspace`
-already computes before it commits anything. -/
-def mergedState (o l : Bytes) (a1 : List Action) : Except String FState :=
-  let d1 := (⟨o, l⟩ : Disk).performAll a1
-  FState.load d1.objs d1.log
-
-/-- A read-only view of main's heads: `Cli.headWorkspace`'s checkout with a marker
-nothing can be based on, and the merge never committed. Line for line it is
-`headWorkspace` with `Marker.ofBase` replaced by `viewMarker` and `mergeThen json
-a1` dropped. -/
-def headView (inp : Input) (json : Bool) (n : String) (o l : Bytes) (st : FState) : List Action :=
+def headView (inp : Input) (json : Bool) (n : String) (st : FState) : List Action :=
   match st.frontier with
   | [f] => checkoutMark inp.now json n st (st.changeView f) (wsDir n) (viewMarker [f])
-  | _ =>
-    let cid := st.nextChange
-    let a1 := mergeBatch n o l
-    if !snapAppends a1 then failA json (errText a1) else
-    match mergedState o l a1 with
-    | .error e => failA json e
-    | .ok st1 =>
-      checkoutMark inp.now json n st1 (st1.changeView cid) (wsDir n) (viewMarker st.frontier)
+  | _ => failA json "expected one checked root"
 
 /-! ## The obligation queue (C14 P6) -/
 
@@ -2855,12 +2775,11 @@ def obligationsActs (json : Bool) (st : FState) : List Action :=
     say s!"{k}  {pathStr d.path}:{d.line}  {match h with | some a => "claimed by " ++ a | none => "unclaimed"}\n") ++
   [.exit code]
 
-/-- Land a claim or release of `o` by `a` (a `merge-heads` change with that
-intent), then check on the reloaded store that `o`'s holder is `want`. -/
+/-- Record a claim or release with no file edits and verify the new holder. -/
 def noteWith (inp : Input) (json : Bool) (o l : Bytes) (a kind ob : String) (want : Option String) :
     List Action :=
   let intent := if kind = "claim" then claimIntent ob else releaseIntent ob
-  let a1 := Fast.run (.mergeHeads a intent) o l []
+  let a1 := Fast.run (.chmods a intent []) o l []
   if !snapAppends a1 then failA json (errText a1) else
   let d1 := (⟨o, l⟩ : Disk).performAll a1
   match FState.load d1.objs d1.log with
@@ -2901,8 +2820,7 @@ conflict, so the agent re-runs its tests on `main` instead of handing off.
 
 The workspace is landed in memory exactly as `land` would land it
 (`landStore`: snapshot on its base, merge), and its files become that
-landing's `main`; the store is not written (`refresh_store`: nothing, or one
-`merge-heads` when `main` has several heads, as `workspace new --base head`).
+landing's main. The store is unchanged.
 It is refused, and the workspace left alone, if that landing would conflict,
 if `main` already has an open conflict (exit 4, `refuseOpen`, `refresh_open`), or if a file read since the last landing (the pending read set) would change:
 the next landing's read set names files of its base, so every pending read
@@ -3488,6 +3406,16 @@ def conflictedOn (st : FState) (inp : Input) (json : Bool) (ws : String) (n h : 
        uh.map fun (_, p) => say s!"conflicted on main: {pathStr p} (mochi conflicts)\n") ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
 
+/-- A refused refresh preserves local edits. They can be reconciled on a fresh base. -/
+def refreshConflictAdvice : String :=
+  "your edits conflict with main. Reconcile them in a fresh workspace based on head, then test and land there"
+
+def refreshReadAdvice : String :=
+  "Review the changed files and reapply your edits in a fresh workspace based on head"
+
+def refreshKeptAdvice : String :=
+  "Review the retained files before landing. Delete them if the removal was intended"
+
 /-- Refresh onto head `h` of the store `o`/`l` (state `st`), from base `n`. -/
 def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FState) (n h : ChangeId) :
     List Action :=
@@ -3509,11 +3437,11 @@ def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSta
       let (_, sds) := reportHunks st2 src2 c r
       let cs := r.conflicts.map (showKey src2)
       (if json then [outJ (.obj [("ok", .bool false), ("workspace", .str (wsId ws)),
-          ("error", .str "your edits conflict with main; land them (mochi land), then resolve"),
+          ("error", .str Mochi.Impl.Agent.refreshConflictAdvice),
           ("conflicts", .arr (cs.map .str)),
           ("sides", .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
             ("workspace", .str (agentOf (storeOf st2) i)), ("diff", .str d)])), ("exit", .num exitFlagged)])]
-       else [.err s!"refresh refused: your edits conflict with main in {", ".intercalate cs}; land them (mochi land), then resolve\n"] ++
+       else [.err s!"refresh refused: {Mochi.Impl.Agent.refreshConflictAdvice}. Conflicting paths: {", ".intercalate cs}\n"] ++
         sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabel (storeOf st2) i}'s side\n{d}\n") ++
       [.exit exitFlagged]
     else
@@ -3533,7 +3461,7 @@ def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSta
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => fileAt oldV p != fileAt newV p
     if !moved.isEmpty then
-      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed. {Mochi.Impl.Agent.refreshReadAdvice}"
     else
     let S := storeOf st
     let src := srcOfF st
@@ -3558,7 +3486,7 @@ def refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSta
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
       (if keptP.isEmpty then [] else
-        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base. {Mochi.Impl.Agent.refreshKeptAdvice}\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
@@ -3586,11 +3514,11 @@ def refreshOnM (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSt
       let (_, sds) := reportHunks st2 src2 c r
       let cs := r.conflicts.map (showKey src2)
       (if json then [outJ (.obj [("ok", .bool false), ("workspace", .str (wsId ws)),
-          ("error", .str "your edits conflict with main; land them (mochi land), then resolve"),
+          ("error", .str Mochi.Impl.Agent.refreshConflictAdvice),
           ("conflicts", .arr (cs.map .str)),
           ("sides", .arr (sds.map fun (p, i, d) => .obj [("path", .str (pathStr p)), ("change", .num i),
             ("workspace", .str (agentOf (storeOf st2) i)), ("diff", .str d)])), ("exit", .num exitFlagged)])]
-       else [.err s!"refresh refused: your edits conflict with main in {", ".intercalate cs}; land them (mochi land), then resolve\n"] ++
+       else [.err s!"refresh refused: {Mochi.Impl.Agent.refreshConflictAdvice}. Conflicting paths: {", ".intercalate cs}\n"] ++
         sds.map fun (p, i, d) => say s!"--- {pathStr p}: conflict, your side -> {changeLabel (storeOf st2) i}'s side\n{d}\n") ++
       [.exit exitFlagged]
     else
@@ -3607,7 +3535,7 @@ def refreshOnM (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSt
     let keptP := kept.map (·.1)
     let moved := (parseReads inp.reads).filter fun p => nc.lookup p != hc.lookup p
     if !moved.isEmpty then
-      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed; land first (mochi land), then refresh"
+      failA json s!"refresh refused: since your last landing you read {", ".intercalate (moved.map pathStr)}, which main has changed. {Mochi.Impl.Agent.refreshReadAdvice}"
     else
     let S := storeOf st
     let src := srcOfF st
@@ -3632,7 +3560,7 @@ def refreshOnM (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FSt
       hs.map (fun (p, d) => say s!"--- {pathStr p}: changed (your last read -> main)\n{d}\n") ++
       (if others.isEmpty then [] else [say s!"also changed: {", ".intercalate (others.map pathStr)}\n"]) ++
       (if keptP.isEmpty then [] else
-        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base; land them (mochi land) to open them as conflict items, or delete the file if main's removal is right\n"]) ++
+        [say s!"kept: your edits to {", ".intercalate (keptP.map pathStr)} are in no file on main: another landing removed or re-created it without them, so they are still in your workspace and not on your new base. {Mochi.Impl.Agent.refreshKeptAdvice}\n"]) ++
       (if opn.isEmpty then [] else
         [say s!"next: run your tests here, then mochi resolve {" ".intercalate opn} --workspace {wsId ws}\n"])) ++
     [event inp.now "refresh" [("workspace", .str (wsId ws)), ("from", .num n), ("base", .num h)], .exit exitOk]
@@ -3654,14 +3582,7 @@ def refreshActs (inp : Input) (json : Bool) (ws : String) (o l : Bytes) (st : FS
     if !st.mainSet.contains n then failA json s!"change {n} has not landed" else
     match st.frontier with
     | [h] => refreshOn inp json ws o l st n h
-    | _ =>
-      let a1 := Fast.run (.mergeHeads (wsId ws) "merge heads") o l []
-      if !snapAppends a1 then failA json (errText a1) else
-      let d1 := (⟨o, l⟩ : Disk).performAll a1
-      match FState.load d1.objs d1.log with
-      | .error e => failA json e
-      | .ok st1 =>
-        mergeThen json a1 (refreshOn inp json ws d1.objs d1.log st1 n (st1.nextChange - 1))
+    | _ => failA json "expected one checked root"
 
 /-! ## Workspace status (`docs/disk.md`) -/
 
@@ -3732,14 +3653,14 @@ def runAOn (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState) : List Action 
       | some i =>
         if st.mainSet.contains i then checkoutActs inp.now json n st (st.changeView i) (wsDir n) (.change i)
         else failA json s!"change {i} has not landed"
-      | none => headWorkspace inp json n o l st
+      | none => headWorkspace inp json n st
     -- C31-G7-head-view: the same checkout with a marker nothing can be based on
     -- and no merge committed (`HeadView.headWorkspace_view`). Defined beside
     -- `headWorkspace` rather than here, so this file keeps one shape per command.
     | .wsView n _ =>
       if !validWsName n then failA json s!"invalid workspace name {n}" else
       if !inp.files.isEmpty || !inp.base.isEmpty then failA json s!"workspace {n} already exists" else
-      headView inp json n o l st
+      headView inp json n st
     | .wsRm n _ =>
       if !validWsName n then failA json s!"invalid workspace name {n}" else
       if inp.base.isEmpty then failA json s!"no workspace {n}" else

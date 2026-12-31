@@ -77,7 +77,7 @@ the covered entries are checked against the stamp before the tables are used. -/
 def reuse (ob lb : ByteArray) (scanLocs : List (Cli.Hash × Nat × Nat))
     (small : Mochi.Foot.Small) : IO (Option Mochi.Disk.RdTables) := do
   try
-    let raw ← IO.FS.readBinFile s!"{dir}/stamp"
+    let raw ← Fs.readBinFile s!"{dir}/stamp"
     let some st := Mochi.Disk.stampB.decode raw | return none
     unless st.covers (fun b => (tabHash b).toNat) ob lb do return none
     let order := small.storeOrder.toList
@@ -101,7 +101,7 @@ rather than a table that claims more than it holds. -/
 def build (ob lb : ByteArray) (scanLocs : List (Cli.Hash × Nat × Nat))
     (small : Mochi.Foot.Small) : IO (Option Mochi.Disk.RdTables) := do
   try
-    IO.FS.createDirAll dir
+    Fs.createDirAll dir
     let (locs, ix) := Mochi.Disk.locatedIndex ob lb scanLocs
     unless ← Mochi.Disk.replaceTable s!"{dir}/index" (Mochi.Disk.encIx ix) do return none
     let om ← Mochi.Disk.Mmap.open objFile
@@ -132,7 +132,7 @@ def build (ob lb : ByteArray) (scanLocs : List (Cli.Hash × Nat × Nat))
 def buildMeta (ob lb : ByteArray) (scanLocs : List (Cli.Hash × Nat × Nat))
     (small : Mochi.Foot.Small) : IO (Option Mochi.Disk.RdTables) := do
   try
-    IO.FS.createDirAll dir
+    Fs.createDirAll dir
     let (locs, ix) := Mochi.Disk.locatedIndex ob lb scanLocs
     unless ← Mochi.Disk.replaceTable s!"{dir}/index" (Mochi.Disk.encIx ix) do return none
     let om ← Mochi.Disk.Mmap.open objFile
@@ -224,14 +224,14 @@ def headFiles (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
     IO (Option (List (Mochi.Tree.Inode × List String))) := do
   let changes := R.main.toList.length
   let kept ← try
-      let raw ← IO.FS.readBinFile headFilesStampFile
+      let raw ← Fs.readBinFile headFilesStampFile
       match (Mochi.Impl.Fast.readFramesB raw 0).1 with
       | [one] =>
         match Mochi.Disk.headTreeStampB.decode one with
         | none => pure none
         | some st =>
           if st.coversExact (fun b => (tabHash b).toNat) ob lb changes then
-            let data ← IO.FS.readBinFile headFilesFile
+            let data ← Fs.readBinFile headFilesFile
             if (tabHash data).toNat == st.dataH then
               pure (Mochi.Disk.headFilesDataB.decode data)
             else pure none
@@ -247,7 +247,7 @@ def headFiles (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
   let some fs := Mochi.Disk.headFilesOf R | return none
   unless busy do
     try
-      IO.FS.createDirAll dir
+      Fs.createDirAll dir
       let data := Mochi.Disk.headFilesDataB.enc fs ByteArray.empty
       if ← Mochi.Disk.replaceTable headFilesFile data then
         let st : Mochi.Disk.HeadTreeStamp :=
@@ -288,14 +288,14 @@ def flatRows (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
     IO (Option (Mochi.ChangeId × List (Nat × List String × Option (List Nat)))) := do
   let changes := R.main.toList.length
   let kept ← try
-      let raw ← IO.FS.readBinFile flatTabStampFile
+      let raw ← Fs.readBinFile flatTabStampFile
       match (Mochi.Impl.Fast.readFramesB raw 0).1 with
       | [one] =>
         match Mochi.Disk.headTreeStampB.decode one with
         | none => pure none
         | some st =>
           if st.coversExact (fun b => (tabHash b).toNat) ob lb changes then
-            let data ← IO.FS.readBinFile flatTabFile
+            let data ← Fs.readBinFile flatTabFile
             if (tabHash data).toNat == st.dataH then
               match Mochi.Foot.flatSavedDataB.decode data with
               | some (c, rows) => if R.main.contains c then pure (some (c, rows)) else pure none
@@ -314,7 +314,7 @@ def flatRows (busy : Bool) (ob lb : ByteArray) (R : Mochi.Foot.Rd) :
   let some fp ← pure (Mochi.Foot.flatSavedOf R) | return none
   unless busy do
     try
-      IO.FS.createDirAll dir
+      Fs.createDirAll dir
       let data := Mochi.Foot.flatSavedDataB.enc
         (fp.c, Mochi.Foot.flatRowsAt R fp.c fp.files) ByteArray.empty
       if ← Mochi.Disk.replaceTable flatTabFile data then
@@ -358,7 +358,7 @@ one. `none` is not a failure: `Foot.clientStoreTexts` then reads line texts the
 way it did before. -/
 def textIndex (D : Mochi.Disk.RdTables) : IO (Option Mochi.Disk.Mmap) := do
   try
-    let raw ← IO.FS.readBinFile textIndexFile
+    let raw ← Fs.readBinFile textIndexFile
     let some (count, _) := Mochi.Disk.verifyTextBytes raw
       (Mochi.Disk.checkedTextSpans D) D.small.storeOrder.toList | return none
     -- `verifyTextBytes_sound`: `count` is `(ixCells (textSpanRows D)).length`,
@@ -384,8 +384,8 @@ def buildTextIndex (D : Mochi.Disk.RdTables) : IO Unit := do
     -- (C31-G7-mapped-indexes keeps the client off a cache it did not write), and
     -- `textIndex` already refuses it, so the read falls back safely. This writes
     -- only the fresh-store case the daemon has never served.
-    unless ← (textIndexFile : System.FilePath).pathExists do
-      IO.FS.createDirAll dir
+    unless ← Fs.pathExists textIndexFile do
+      Fs.createDirAll dir
       discard <| Mochi.Disk.replaceTable textIndexFile (Mochi.Disk.encIx (Mochi.Disk.textSpanRows D))
   catch _ => pure ()
 

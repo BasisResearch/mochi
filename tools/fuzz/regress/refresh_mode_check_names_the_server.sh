@@ -19,6 +19,7 @@
 #   4. the mode-relevant refusal still exists and still points at `workspace status`:
 #      a base marker that disagrees with the status is refused, saying so
 # Usage: tools/fuzz/regress/refresh_mode_check_names_the_server.sh   (after `lake build mochi mochid`)
+. "$(dirname "$0")/../checked_store.sh"
 set -e
 R=$(cd "$(dirname "$0")/../../.." && pwd); B=$R/spec/.lake/build/bin
 T=$(mktemp -d); Q=
@@ -28,8 +29,7 @@ fail() { echo "FAIL: $1"; exit 1; }
 
 mkdir -p "$T/src"; printf 'one\n' > "$T/src/a.txt"
 mkdir "$T/S"; cd "$T/S"
-"$B/mochi" init >/dev/null
-"$B/mochi" snapshot --agent setup "$T/src" >/dev/null
+checked_store "$B/mochi" . "$T/src" || exit 2
 echo tok > "$T/token"; MOCHI_TOKEN=tok; export MOCHI_TOKEN
 # A scratch store in a temp dir, as wsrm_discards_unlanded.sh does: the floor guards real
 # stores on a full disk, not a fixture that makes two changes. Without this the fixture
@@ -37,7 +37,7 @@ echo tok > "$T/token"; MOCHI_TOKEN=tok; export MOCHI_TOKEN
 # about what it is checking.
 export MOCHI_DISK_FLOOR=0
 PORT=$((31000 + $$ % 9000)); URL=http://127.0.0.1:$PORT
-("$B/mochid" serve --port $PORT --token-file "$T/token" --hot) > "$T/s.log" 2>&1 &
+("$B/mochid" serve --port $PORT --token-file "$T/token") > "$T/s.log" 2>&1 &
 Q=$!
 i=0; while [ $i -lt 600 ]; do curl -s -o /dev/null "$URL/api" 2>/dev/null && break; i=$((i+1)); sleep 0.2; done
 [ $i -lt 600 ] || fail "the scratch daemon never became ready"

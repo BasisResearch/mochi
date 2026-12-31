@@ -43,6 +43,9 @@ import threading
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 
 def die_with_parent():
     """Make a spawned daemon die if this test does, even if the test is SIGKILLed.
@@ -146,28 +149,25 @@ def stand_in_server(mode, ready, port_out, project_body):
             held.append(conn)      # never reply, never close
 
 
-def run_case(name, mode, mochi, mochid, root, files, budget_s):
+def run_case(name, mode, mochi, mochid, root, seed, budget_s):
     """Make a workspace against a real daemon, then land at the stand-in server."""
     env = dict(os.environ)
     for k in ('MOCHI_REMOTE', 'MOCHI_TOKEN', 'MOCHI_READS_LOG'):
         env.pop(k, None)
     env['MOCHI_DISK_FLOOR'] = '0'
     work = root / name
-    store, client, src = work / 'store', work / 'client', work / 'src'
-    for d in (store, client, src):
-        d.mkdir(parents=True)
-    for i in range(files):
-        (src / f'f{i:04d}.txt').write_text(f'line one of {i}\nline two of {i}\n')
-    subprocess.run([str(mochi), 'init'], cwd=store, env=env, check=True, capture_output=True)
-    subprocess.run([str(mochi), 'snapshot', '--agent', 'gate', '--intent', 'the fixture',
-                    str(src)], cwd=store, env=env, check=True, capture_output=True)
+    store, client = work / 'store', work / 'client'
+    client.mkdir(parents=True)
+    seed_store, seed_env = seed
+    shutil.copytree(seed_store, store)
+    env.update(seed_env)
 
     port = free_port()
     url = f'http://127.0.0.1:{port}'
     logpath = work / 'daemon.log'
     log = logpath.open('w')
     daemon = subprocess.Popen(
-        [str(mochid), 'serve', '--hot', '--port', str(port), '--plan-pool', '1', '--footprint'],
+        [str(mochid), 'serve', '--port', str(port), '--plan-pool', '1'],
         cwd=store, env=env, stdout=log, stderr=log, preexec_fn=die_with_parent)
     try:
         err = wait_ready(daemon, logpath)
@@ -265,8 +265,13 @@ def main():
     failures = []
     root = Path(tempfile.mkdtemp(prefix='land-conn-lost-'))
     try:
+        src = root / 'src'
+        src.mkdir()
+        for i in range(args.files):
+            (src / f'f{i:04d}.txt').write_text(f'line one of {i}\nline two of {i}\n')
+        seed = root / 'seed', genesis(mochi, mochid, root / 'seed', src)
         for name, mode in (('A-reset', 'reset'), ('B-silent', 'silent')):
-            got, err = run_case(name, mode, mochi, mochid, root, args.files, args.budget_s)
+            got, err = run_case(name, mode, mochi, mochid, root, seed, args.budget_s)
             if err:
                 print(err, file=sys.stderr)
                 return 2

@@ -67,7 +67,7 @@ Usage: prepare_run.py RUN_ID [--root DIR] [--source DIR] [--harness opencode|cla
               w4/task.py and w4/prep_task.sh (TASK/src.git, task.json, pinned, store-src); RUN_ID is
               e1-<dry|pilot|NNNN>-<A|C>-W4-k<k>-s<NN>-r<n>, the arm from --arm. Every agent gets the same
               obligation list; arm C's paragraph adds the obligation queue (P6) and the facts gate (P1-P3).
-              The Lean toolchain, Mathlib and leanfacts come from $E2ENV (default /opt/e2-env).
+              The Lean toolchain, and Mathlib come from $E2ENV (default /opt/e2-env).
 Arm C needs `mochi` (or $MOCHI) and, on Linux, `mochi-reads` (or $MOCHI_READS).
 """
 import argparse, json, os, pwd, re, shlex, shutil, subprocess, sys, pathlib, tempfile, time
@@ -177,18 +177,10 @@ VCS = {
          "work, then run `../bin/land`: it puts your branch in the merge queue, which rebases it onto `main`, "
          "runs the tests and fast-forwards `main`. `../bin/land --status` shows where it is. If the queue rejects "
          "it, the queue gives it to the resolver, whose job that is; you may also fix it yourself and land again.",
-    "C": "Version control: this directory is a Mochi workspace started from `main`; it is not a git repository and "
-         "git is not available. When your work is ready, run `../bin/land`: it records the workspace as a change "
-         "and lands it on `main` (`mochi land`), which never blocks; your files stay as they are and only the "
-         "workspace's base moves to the new `main`. It reports conflicts and stale flags (a file you read changed on "
-         "`main` since you started), with the changed lines and both sides of each conflict, so you need not re-read "
-         "whole files. `../bin/refresh` moves this workspace onto the current `main` and keeps your edits (it refuses "
-         "if they conflict with `main`, or if `main` changed a file you read since your last landing; then land "
-         "first). `../bin/conflicts` lists what is open (conflicted files F<n>, flagged landings L<n>). To resolve, "
-         "run `../bin/fresh <name>` for a new workspace `../<name>` on the current `main` (a conflicted file is "
-         "written as one side), fix the files there, run the tests, and run `../bin/resolve <id>...` from it. "
-         "Resolve them yourself or run `../bin/handoff \"<what>\"` to give them to the resolver.",
-    # arm C's paragraph: PREREG amendment 2026-12-07 (agent-ux's draft, docs/e1-agent-ux.md, plus refresh)
+    "C": "Work in this Mochi workspace. Test and run ../bin/land. A refused edit remains private. "
+         "Keep it, refresh, review and retest before resubmitting. For an existing public conflict, "
+         "claim its IDs before editing. Wait if another worker holds the claim. After integrating "
+         "and testing, run ../bin/resolve <id>... or hand off with ../bin/handoff.",
     "D": "Version control: this directory is a jj workspace started from `main` (see `jj help`). Describe your "
          "change, then run `../bin/land`: it rebases your change onto `main` and moves `main` to it; jj records any "
          "conflict in the commit instead of stopping. Resolve conflicts yourself or run `../bin/handoff \"<what>\"` "
@@ -197,13 +189,8 @@ VCS = {
 
 
 def vcs_prompt(run):
-    if not run.get("coordinate"):
-        return VCS[run["arm"]]
-    return (VCS["C"].split(" To resolve,")[0] +
-            " On conflict run ../bin/land only once. The hook tries to claim your conflict. "
-            "Follow the notice. Stay here, refresh, integrate all sides and test before "
-            "../bin/resolve <id>.... If another worker holds it, wait or do independent work. "
-            "Check reconciliation before stopping. Release before ../bin/handoff.")
+    return VCS[run["arm"]]
+
 
 def agent_prompt(run, task, k, harness="opencode"):
     end = ("When your change is on `main`, run `../bin/done`, then say DONE." if harness == "claude"
@@ -224,7 +211,7 @@ RESOLVE_GIT = ("resolve the conflict in that workspace so that both their change
 def resolver_prompt(run, k):
     procedure = ("claim the ticket IDs here with mochi conflict claim ID... --workspace resolver --json, "
                  "integrate only while holding the claim or verify the other worker's resolution"
-                 if run.get("coordinate") else RESOLVE.get(run["arm"], RESOLVE_GIT))
+                 if run["arm"] == "C" else RESOLVE.get(run["arm"], RESOLVE_GIT))
     return (f"You are the resolver for a team of {k} developers working on this repository at the same time. "
             f"When one of them cannot land a change, a ticket appears in `../queue/` naming their workspace and "
             f"what went wrong. For each open ticket: {procedure}, then move the "
@@ -285,12 +272,18 @@ def make_mochi(rd, src, base, mochi):
     (root / "base").mkdir(parents=True)
     tar = subprocess.run(["git", "-C", str(src), "archive", base], check=True, capture_output=True).stdout
     subprocess.run(["tar", "-x", "-C", str(root / "base")], input=tar, check=True)
-    sh(mochi, "init", cwd=str(root))
-    sh(mochi, "snapshot", "base", cwd=str(root))
-    shutil.rmtree(root / "base")
+    # A benchmark run starts from a private checked fixture, just like the CLI tests.
+    sys.path.insert(0, str(HERE.parent / "fuzz"))
+    from checked_genesis import genesis
+    source = rd / "base"
+    (root / "base").rename(source)
+    binary = pathlib.Path(mochi).resolve(strict=True)
+    publication = genesis(binary, binary.with_name("mochid"), root, source)
+    shutil.rmtree(source)
     (root / "ws").mkdir()
     for d in ("bin", "queue"):
         (root / "ws" / d).symlink_to(pathlib.Path("..", "..", d))
+    return publication
 
 
 def add_workspace(rd, arm, name, tools=None):
@@ -362,8 +355,7 @@ VCS_W4 = {
     "A": VCS["A"],
     "C": VCS["C"] + " `../bin/obligations` lists the open `sorry` obligations on `main` and who has claimed "
          "each; `../bin/claim <name>` claims one before you work on it (refused if another developer holds it) "
-         "and `../bin/release <name>` gives it back. Landing also elaborates the Lean files you changed (a "
-         "minute or two) and flags a landing that changes a pinned statement, adds an axiom or loses a proof.",
+         "and `../bin/release <name>` gives it back. Run the project checks before submitting.",
 }
 
 
@@ -372,8 +364,6 @@ def w4_prompt(run, task, k, harness):
            if harness == "claude" else
            "When your proofs are on `main` and no open obligation is left for you, say DONE.")
     vcs = VCS_W4[run["arm"]]
-    if run.get("coordinate"):
-        vcs = vcs.replace(VCS["C"], vcs_prompt(run))
     return (f"You are one of {k} developers working on this repository at the same time. Your task:\n\n"
             f"{task['text'].strip()}\n\n{vcs}\n\nRun `lake build` before you land. {end}")
 
@@ -392,48 +382,10 @@ def w4(taskdir, run_id, arm):
     return run, [{"agent": f"a{i + 1}", "text": text} for i in range(k)], task
 
 
-def w4_env():
-    return {"LEAN_SYSROOT": str(E2ENV / "lean"),
-            "LEAN_PATH": ":".join(str(p) for p in sorted((E2ENV / "packages").glob("*/.lake/build/lib/lean")))}
-
-
 def w4_workspace(ws):
     """Lake's packages: the prebuilt, read-only Mathlib of $E2ENV (`.lake` is never versioned)."""
     (ws / ".lake").mkdir(exist_ok=True)
     (ws / ".lake" / "packages").symlink_to(E2ENV / "packages")
-
-
-def w4_store(rd, taskdir, tools):
-    """Arm C: the facts gate's inputs. The task's pin policy, the elaborated-facts cache seeded from the
-    task's store (so no cold extraction per run), and the facts of main (change 1)."""
-    st = rd / "mochi" / ".mochi"
-    shutil.copy(taskdir / "pinned", st / "pinned")
-    shutil.copytree(taskdir / "store-src" / ".mochi" / "facts-cache", st / "facts-cache")
-    r = subprocess.run([tools["leanfacts"], str(rd / "mochi"), "write"], capture_output=True, text=True,
-                       env=dict(os.environ, **w4_env()))
-    if r.returncode:
-        raise SystemExit(f"prepare_run: leanfacts write: {r.stdout}{r.stderr}")
-
-
-def w4_harness_build(rd, tools, src):
-    """Arm C: the harness's own Lake build of main (RD/hbuild/main, from a fresh workspace's files) and
-    main's statement nodes and facts from its .olean files (`leanfacts nodes-main`). `bin/land` builds each
-    workspace from a copy of it and the statement check reads only those builds (`runtools.w4_build`; PREREG
-    amendment 2026-12-09)."""
-    d = rd / "hbuild" / "main"
-    d.mkdir(parents=True)
-    subprocess.run(["rsync", "-a", "--exclude", ".lake", "--exclude", ".mochi", f"{src}/", f"{d}/"], check=True)
-    (d / ".lake").mkdir()
-    (d / ".lake" / "packages").symlink_to(E2ENV / "packages")
-    env = dict(os.environ, **w4_env())
-    env["PATH"] = str(E2ENV / "lean" / "bin") + ":" + env.get("PATH", "")
-    r = subprocess.run([tools["lake"], "build"], cwd=d, env=env, capture_output=True, text=True)
-    if r.returncode:
-        raise SystemExit(f"prepare_run: lake build of main: {(r.stdout + r.stderr)[-2000:]}")
-    r = subprocess.run([tools["leanfacts"], str(rd / "mochi"), "nodes-main", str(d)], env=env, capture_output=True,
-                       text=True)
-    if r.returncode:
-        raise SystemExit(f"prepare_run: leanfacts nodes-main: {r.stdout}{r.stderr}")
 
 
 def synthetic(path, run_id, arm):
@@ -554,22 +506,8 @@ def install_coordination(rd):
         shutil.copyfile(HERE.parent / "agent" / rel, dest)
 
 
-def coordinated_client(run, harness, tools, requested):
-    if requested is False:
-        return False
-    if run["arm"] != "C" or harness != "opencode":
-        if requested:
-            raise SystemExit("--coordinate needs an OpenCode C run")
-        return False
-    probe = subprocess.run([tools["mochi"], "conflict"], capture_output=True, text=True, timeout=10)
-    supported = "mochi conflict claim" in (probe.stdout + probe.stderr)
-    if requested and not supported:
-        raise SystemExit("--coordinate needs a conflict-aware client")
-    return supported
-
-
 def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="second", synth=None, arm=None,
-            model=None, permissions="auto", w4dir=None, coordinate=None):
+            model=None, permissions="auto", w4dir=None):
     task4 = None
     if w4dir:
         w4dir = pathlib.Path(w4dir).resolve()
@@ -584,12 +522,7 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
         run = find_run(run_id)
         s = find_set(run["taskset"])
     tools = need_arm_tools(run["arm"])
-    coordinate = coordinated_client(run, harness, tools, coordinate)
-    if coordinate:
-        run = dict(run, coordinate=True)
     if task4:
-        # E2_LEANFACTS: a leanfacts build to test before it is deployed to $E2ENV/bin
-        tools["leanfacts"] = os.environ.get("E2_LEANFACTS") or str(E2ENV / "bin" / "leanfacts")
         tools["lean"] = str(E2ENV / "lean" / "bin")
         tools["lake"] = str(E2ENV / "lean" / "bin" / "lake")
     rd = root / run_id
@@ -610,14 +543,12 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
     if source:
         base = sh("git", "-C", str(src), "rev-parse", "HEAD")
     if run["arm"] == "C":
-        make_mochi(rd, src, base, tools["mochi"])
-        if task4:
-            w4_store(rd, w4dir, tools)
+        run["publication"] = make_mochi(rd, src, base, tools["mochi"])
     else:
         make_repo(rd, src, base)
     isolated = harness == "opencode" and owner == OC_USER
     install_bin(rd, run["arm"], bool(task4), OC / "harness" if isolated else HERE)
-    if coordinate:
+    if run["arm"] == "C" and harness == "opencode":
         install_coordination(rd)
     (rd / "queue" / "done").mkdir(parents=True)
     (rd / "prompts").mkdir()
@@ -631,8 +562,6 @@ def prepare(run_id, root, source=None, harness="opencode", owner=None, profile="
     if task4:
         for w in workspaces.values():
             w4_workspace(pathlib.Path(w))
-        if run["arm"] == "C":
-            w4_harness_build(rd, tools, workspaces["resolver"])
     (rd / "prompts" / "resolver.md").write_text(resolver_prompt(run, k))
     if run["workload"] == "W2":
         ws = add_workspace(rd, run["arm"], "taskA", tools)
@@ -720,8 +649,6 @@ if __name__ == "__main__":
     ap.add_argument("--permissions", choices=("auto", "allow"), default="auto")
     ap.add_argument("--synthetic")
     ap.add_argument("--w4")
-    ap.add_argument("--coordinate", action=argparse.BooleanOptionalAction, default=None,
-                    help="OpenCode C conflict notices (automatic on capable clients, --no-coordinate for baseline)")
     ap.add_argument("--arm", choices=tuple("ABCD"))
     a = ap.parse_args()
     owner = a.owner or (evals_user() if a.harness == "claude" else evals_user(OC_USER))
@@ -732,4 +659,4 @@ if __name__ == "__main__":
     if root.name != "e1runs":
         raise SystemExit("prepare_run: the root must be named e1runs (coord/tracker.py attributes transcripts by it)")
     print(prepare(a.run, root, a.source, a.harness, owner, a.profile, a.synthetic, a.arm, a.model, a.permissions,
-                  a.w4, a.coordinate))
+                  a.w4))

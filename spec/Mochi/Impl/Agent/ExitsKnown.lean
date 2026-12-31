@@ -113,12 +113,12 @@ theorem exitSet_checkoutMark (now : Nat) (json : Bool) (ws : String) (st : FStat
 
 /-- A view reports `exitOk` or a refusal, never anything else. -/
 theorem exitSet_headView (inp : Input) (json : Bool) (nm : String)
-    (o l : Bytes) (st : FState) : ExitSet (headView inp json nm o l st) :=
-  (headView_outcome inp json nm o l st).exitSet
+    (st : FState) : ExitSet (headView inp json nm st) :=
+  (headView_outcome inp json nm st).exitSet
 
 theorem exitSet_headWorkspace (inp : Input) (json : Bool) (nm : String)
-    (o l : Bytes) (st : FState) : ExitSet (headWorkspace inp json nm o l st) :=
-  (headWorkspace_outcome inp json nm o l st).exitSet
+    (st : FState) : ExitSet (headWorkspace inp json nm st) :=
+  (headWorkspace_outcome inp json nm st).exitSet
 
 theorem exitSet_noteWith (inp : Input) (json : Bool) (o l : Bytes)
     (a kind ob : String) (want : Option String) :
@@ -185,8 +185,8 @@ theorem exitSet_landReplyOf (inp : Input) (json : Bool) (ws dir : String) (cid :
   · dsimp only
     simp only [← List.append_assoc]
     refine exitSet_exit ?_
-    exact Nat.max_le.2 ⟨Nat.max_le.2 ⟨Nat.max_le.2 ⟨Nat.max_le.2 ⟨landExit_le _, hx _ _ _ _⟩,
-      ite_le5 (by decide) (by decide)⟩, ite_le5 (by decide) (by decide)⟩,
+    exact Nat.max_le.2 ⟨Nat.max_le.2 ⟨Nat.max_le.2 ⟨landExit_le _, hx _ _ _ _⟩,
+      ite_le5 (by decide) (by decide)⟩,
       ite_le5 (by decide) (by decide)⟩
 
 theorem exitSet_landWith (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
@@ -230,13 +230,6 @@ theorem exitSet_refuseOpen (json : Bool) (ws : String) (cs : List (Nat × List S
     ExitSet (refuseOpen json ws cs) :=
   ⟨exitOpen, by cases json <;> simp [refuseOpen, exitOf], by decide⟩
 
-theorem exitSet_mergeThen (json : Bool) (a1 r : List Action) (h : ExitSet r) :
-    ExitSet (mergeThen json a1 r) := by
-  unfold mergeThen
-  split
-  · exact exitSet_append h
-  · exact h
-
 set_option maxHeartbeats 1000000 in
 theorem exitSet_refreshOn (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
     (st : FState) (n h : ChangeId) : ExitSet (refreshOn inp json ws o l st n h) := by
@@ -274,11 +267,7 @@ theorem exitSet_refreshActs (inp : Input) (json : Bool) (ws : String) (o l : Byt
       · exact exitSet_failA _ _
       · split
         · exact exitSet_refreshOn _ _ _ _ _ _ _ _
-        · split
-          · exact exitSet_failA _ _
-          · split
-            · exact exitSet_failA _ _
-            · exact exitSet_mergeThen _ _ _ (exitSet_refreshOn _ _ _ _ _ _ _ _)
+        · exact exitSet_failA _ _
 
 /-- Nothing is outside `exits_known` any more. `refresh` was the last one: its walk is
 now `exitSet_refreshOn` and `exitSet_refreshActs`, and every code it can report was always
@@ -319,14 +308,14 @@ theorem exits_known (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FState)
           · split
             · exact exitSet_checkoutActs _ _ _ _ _ _ _
             · exact exitSet_failA _ _
-          · exact exitSet_headWorkspace _ _ _ _ _ _
+          · exact exitSet_headWorkspace _ _ _ _
     | wsView n j =>
       simp only [runAOn]
       split
       · exact exitSet_failA _ _
       · split
         · exact exitSet_failA _ _
-        · exact exitSet_headView _ _ _ _ _ _
+        · exact exitSet_headView _ _ _ _
     | land ws ag it rd j =>
       simp only [runAOn]
       split

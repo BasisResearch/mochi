@@ -20,14 +20,13 @@ agent on the Framework has a login there (board `H0-ssh-access`).
 | Piece | What it is |
 |---|---|
 | Caddy | TLS for `mochi.kirancodes.me`, `/api/*` to `127.0.0.1:7878` with the token check (`mochi-auth.caddy`), `/NAME/api/*` to each project's port, everything else static from `/var/www/mochi` |
-| `mochid.service` | the `mochi` project's daemon in `/srv/mochi`, `--hot`, `MemoryMax` 40% of MemTotal with a 16 GiB floor, `CPUWeight`/`IOWeight` 1000 |
-| `mochid-project@NAME` | one daemon per other project in `/srv/projects/NAME`, `MemoryMax` 16G; `cove` and `kensa` run `--hot` |
+| `mochid.service` | the `mochi` project's daemon in `/srv/mochi`, `MemoryMax` 40% of MemTotal with a 16 GiB floor, `CPUWeight`/`IOWeight` 1000 |
+| `mochid-project@NAME` | one daemon per other project in `/srv/projects/NAME`, `MemoryMax` 16G |
 | `/etc/mochid/projects` | the registry: `mochi 7878`, `cove 7879`, `kensa 7880`, with the GitHub repo and branch |
 | `/etc/mochid/token`, `/etc/mochid/tokens/NAME` | the landing tokens (the daemon checks them as well as Caddy) |
 | `mochi-mirror@NAME.path` | watches `.mochi/log`; after each landing runs `mochi-after-land NAME`, which rebuilds that project's static forge pages into `/var/www/mochi/NAME/` from a snapshot of the store |
 | `mochi-github-sync@NAME.timer` | hourly `mogi export` of a snapshot into `/srv/mirrors/NAME`, pushed to GitHub as a fast-forward with a per-project deploy key, behind the two shrink guards and the `/etc/mochid/mirror-hold/NAME` marker |
 | `mochi-statements@mochi.path` | after each landing, `mochi-statement-check`: checks out each numbered head, builds every `Mochi` module in `/var/lib/mochi/statements/build` with the pinned toolchain in `/opt/mochi-lean`, compares LeanFacts nodes with the last green whole-main baseline, writes `/var/www/mochi/statements/mochi.json` and the immutable `green.json`. 30-minute deadline, 24 GB cgroup |
-| `mochi-auto-merge.timer` | a oneshot a minute after the last finished; with several heads, checks each numbered head green against a trusted numbered common ancestor, then runs `tools/checked_refresh.py` (joined tree against baseline and every parent, empty statement/Spec/approved/meaning deltas, `tools/fuzz/regress/run_all.sh`) and publishes a checked merge. 24 GB, 30-minute deadline, `fleet.slice`, nice 10 |
 | `mochi-build-cache@mochi.path` | after landings on `mochi`, `mochi-build-cache-fill` builds with `/opt/mochi-lean` and publishes the Lake outputs under `/var/www/mochi/build-cache` |
 | `mochi-lean-versions@NAME.timer` | the nightly Lean-version check |
 | `fleet.slice`, `fleet-run`, `fleet-check.timer` | box hygiene (board C31-R3): low CPU/IO weight for fleet jobs, a journal warning on overload or leaked processes |
@@ -55,7 +54,7 @@ cores, 2 threads per core, 24 CPUs, and the daemon's own boot line says "24 cpus
 agent's shell while `nproc --all` returns 24, and the agent environment sets
 `MAKEFLAGS=-j6` — anything sized from `nproc` here uses half the machine.) Everything
 slow on the box is a Lean build: the statement checker (about 4 minutes cold, 30 s after
-a landing), the auto-merge worker, and the build-cache fill, all on the machine Kiran is
+a landing) and the build-cache fill, all on the machine Kiran is
 also using. They go in `fleet.slice` at nice 10 so production keeps priority, but the
 statement check's 30-minute deadline was sized for the box, and that is the one number
 still unmeasured: when I came to take it the fleet had 31 `lean` processes running at
@@ -135,7 +134,7 @@ Then, on the Framework, exactly the box's shape:
   `MemoryMax` = 40% of 93 GB = 37 GB, which is above the box's floor and fine, but the
   Framework is also Kiran's laptop with 42 GB free right now, so this is the number to
   watch first.
-* `install-statements.sh`, `install-auto-merge.sh`, `install-build-cache.sh`,
+* `install-statements.sh`, `install-build-cache.sh`,
   `install-lean-versions.sh`, `tools/box/install-fleet.sh`.
 * The local reverse proxy, and the units, and the `mochi` user. None of that can be
   installed the way the box installs it: see section 3b, which is the real size of this
@@ -153,7 +152,7 @@ per-landing cap; with it, 78 MB. That last one is a defect for this whole projec
 `H16-hot-new-projects`.
 
 **What is still to measure.** On copies, with production untouched, record: a cold
-statement check, a check after a landing, an auto-merge attempt, a build-cache fill, a
+statement check, a check after a landing, a build-cache fill, a
 `workspace new --base head`, and a landing of a realistic size. If the statement check
 goes past its 30-minute deadline on 12 threads, `MOCHI_STATEMENTS_TIMEOUT_SEC` is the
 wrong lever (it only shortens); the unit's `TimeoutStartSec` and the deadline constant
@@ -183,7 +182,7 @@ not assumed:
 | `sed -i s/^MemoryMax=/` on the installed unit | nothing to sed; the number belongs in the module |
 | `install-fleet.sh` → `/usr/local/bin/fleet-run` | **`/usr/local` does not exist** and is on no PATH |
 | `install-lean-versions.sh` → `/opt/mochi-lean` | **`/opt` does not exist**; it can be created, but it is another unmanaged root path |
-| `install-statements.sh`, `install-auto-merge.sh`, `install-build-cache.sh` | each installs units, so each is blocked on the same thing |
+| `install-statements.sh`, `install-build-cache.sh` | each installs units, so each is blocked on the same thing |
 
 The split that falls out of the table is clean, and it is the proposal:
 

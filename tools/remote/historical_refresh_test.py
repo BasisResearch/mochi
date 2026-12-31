@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Dirty refresh over a resolved historical base. Private loopback stores only."""
+"""Dirty refresh over a historical base. Private loopback stores only.
+
+Every overlap keeps the workspace's bytes, modes and base, and writes nothing to the
+store. A refresh that does go through loses neither side."""
 import argparse
 import json
 from pathlib import Path
@@ -8,7 +11,7 @@ import tempfile
 from mapped_writer_test import BIN, Fixture, check, files
 
 
-def exercise(f, mapped, baseline):
+def exercise(f):
     def command(*args, code=0):
         p = f.start(*args, "--json")
         out = p.communicate(timeout=15)[0]
@@ -17,34 +20,28 @@ def exercise(f, mapped, baseline):
 
     def snapshot(name):
         ws = f.ws(name)
-        return files(ws), {str(p.relative_to(ws)): p.stat().st_mode & 0o111
-                           for p in ws.rglob("*") if p.is_file()}
+        return ({k: v for k, v in files(ws).items() if not k.startswith(".mochi/conflicts/")},
+                {str(p.relative_to(ws)): p.stat().st_mode & 0o111
+                 for p in ws.rglob("*") if p.is_file() and ".mochi" not in p.parts})
 
-    def rejected(name, why):
+    def kept(name, code, why=None):
         command("workspace", "status", name)
         before, store = snapshot(name), f.disk()
-        reply = command("refresh", name, code=1)
-        check(why in reply["error"], reply)
-        if name == "unresolved" and not baseline:
-            check("mochi resolve" in reply["error"] and "head.txt" in reply["error"], reply)
-        check(before == snapshot(name) and store == f.disk(), ("changed on refusal", name))
+        reply = command("refresh", name, code=code)
+        if why:
+            check(why in reply["error"], reply)
+        else:
+            check(reply["conflicts"], reply)
+        check(before == snapshot(name) and store == f.disk(), ("changed on refusal", name, reply))
 
-    with f.serve(mapped=mapped):
+    with f.serve():
         f.new("setup")
         for path in ("keep", "delete", "mode", "read", "overlap", "mode-conflict"):
             (f.ws("setup") / path).write_bytes(b"before\n")
         command("land", "--agent", "setup", "--intent", "seed paths", "setup")
-        for name in ("one", "two"):
+        for name in ("dirty", "moved-read", "overlap", "prefix", "different-mode", "clean",
+                     "alias", "alias-parent"):
             f.new(name)
-            (f.ws(name) / "head.txt").write_text(name + "\n")
-        command("land", "--agent", "one", "--intent", "first", "one")
-        command("land", "--agent", "two", "--intent", "second", "two", code=3)
-        for name in ("unresolved", "dirty", "edited-side", "moved-read", "overlap",
-                     "prefix", "different-mode", "clean", "fix", "alias", "alias-parent"):
-            f.new(name)
-        (f.ws("unresolved") / "extra").write_text("pending\n")
-        old = "your base" if baseline else "ambiguous historical"
-        rejected("unresolved", old if baseline else "main still has conflicts")
         dirty = f.ws("dirty")
         origin = int((dirty / ".mochi/base").read_text())
         (dirty / "keep").write_bytes(b"\x00\xffpending\n")
@@ -52,21 +49,17 @@ def exercise(f, mapped, baseline):
         (dirty / "new").write_bytes(b"unpublished\n")
         (dirty / "mode").chmod(0o755)
         (dirty / ".mochi/reads").write_text("read\n")
-        (f.ws("edited-side") / "head.txt").write_text("mine\n")
         (f.ws("overlap") / "overlap").write_text("mine\n")
         (f.ws("moved-read") / "keep").write_text("pending\n")
         (f.ws("moved-read") / ".mochi/reads").write_text("head.txt\n")
         (f.ws("alias") / "docs").mkdir()
         (f.ws("alias") / "docs/New.md").write_text("unpublished\n")
         (f.ws("alias-parent") / "BRANCH").write_text("unpublished\n")
+        folds = (f.ws("alias-parent") / "branch").exists()
         (f.ws("prefix") / "branch").write_text("local file\n")
         (f.ws("different-mode") / "mode-conflict").write_text("local edit\n")
-        report = command("conflicts", code=0)
-        ids = report["open"]
-        check(any(i.startswith("F") for i in ids), report)
-        (f.ws("fix") / "head.txt").write_text("resolved\n")
-        command("resolve", *ids, "--workspace", "fix", "--intent", "combine sides")
         f.new("later")
+        (f.ws("later") / "head.txt").write_text("resolved\n")
         (f.ws("later") / "overlap").write_text("upstream\n")
         (f.ws("later") / "mode-conflict").chmod(0o755)
         (f.ws("later") / "docs").mkdir()
@@ -76,22 +69,21 @@ def exercise(f, mapped, baseline):
         f.run("land", "--agent", "later", "--intent", "later move", "later")
         f.new("latest")
         head = int((f.ws("latest") / ".mochi/base").read_text())
-        check(head > origin, "expected a newer resolved head")
+        check(head > origin, "expected a newer head")
         st = command("workspace", "status", "dirty")
-        check(st["base_conflicted"] == ["head.txt"] and st["changed"] == ["keep"]
-              and st["removed"] == ["delete"] and st["added"] == ["new"], st)
-        rejected("edited-side", old)
-        rejected("overlap", old)
-        rejected("prefix", old)
-        rejected("alias", old)
-        rejected("alias-parent", old)
-        rejected("different-mode", old)
-        rejected("moved-read", old if baseline else "read files main has changed")
+        check(st["changed"] == ["keep"] and st["removed"] == ["delete"] and st["added"] == ["new"], st)
+        kept("overlap", 3)
+        kept("prefix", 3)
+        kept("moved-read", 1, "you read head.txt, which main has changed")
+        kept("alias", 3)    # both sides made docs/
+        if folds:
+            kept("alias-parent", 1, "aliases")
+        else:
+            check(command("refresh", "alias-parent")["base"] == head, "distinct names did not refresh")
+            check((f.ws("alias-parent") / "BRANCH").read_text() == "unpublished\n" and
+                  (f.ws("alias-parent") / "branch/new").read_text() == "main file\n", "lost a side")
         check(command("refresh", "clean")["base"] == head, "clean sync failed")
         check((f.ws("clean") / "head.txt").read_bytes() == b"resolved\n", "stale clean side")
-        if baseline:
-            rejected("dirty", old)
-            return
         committed = f.disk()
         reply = command("refresh", "dirty")
         check(reply["from"] == origin and reply["base"] == head and not reply["conflicted"], reply)
@@ -108,6 +100,11 @@ def exercise(f, mapped, baseline):
               "lost executable bit or changed mode baseline")
         check((dirty / ".mochi/reads").read_text() == "read\n", "lost read set")
         check(committed == f.disk(), "refresh appended to the store")
+        # One side changed the bytes and the other the mode. Neither may be lost silently.
+        path = f.ws("different-mode") / "mode-conflict"
+        command("refresh", "different-mode")
+        check(path.read_text() == "local edit\n", "refresh lost the edit")
+        check(path.stat().st_mode & 0o100, "refresh silently dropped main's executable bit")
         return reply
 
 
@@ -115,15 +112,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mochi", type=Path, default=BIN / "mochi")
     parser.add_argument("--mochid", type=Path, default=BIN / "mochid")
-    parser.add_argument("--baseline", action="store_true", help="expect the old dirty-base refusal")
     args = parser.parse_args()
-    replies = []
-    for mapped in (True, False):
-        with tempfile.TemporaryDirectory(prefix="historical-refresh-") as tmp:
-            f = Fixture(Path(tmp), args.mochi.resolve(), args.mochid.resolve())
-            replies.append(exercise(f, mapped, args.baseline))
-    check(replies[0] == replies[1], replies)
-    print("ok: historical refresh, mapped and loaded", replies[0])
+    with tempfile.TemporaryDirectory(prefix="historical-refresh-") as tmp:
+        reply = exercise(Fixture(Path(tmp), args.mochi.resolve(), args.mochid.resolve(), rows=1))
+    print("ok: historical refresh", reply)
 
 
 if __name__ == "__main__":

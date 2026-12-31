@@ -19,6 +19,7 @@
 # the guard is told to stand down, so 1 is not passing because the land was impossible.
 #
 # Usage: tools/cross_project_test.sh   (after `lake build mochi mochid`)
+. "$(dirname "$0")/fuzz/checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../spec" && pwd)/.lake/build/bin
 M=$B/mochi; D=$B/mochid
@@ -53,10 +54,11 @@ mkdir -p S1/src S2/src A
 printf 'one\n' > S1/src/a.txt
 printf 'one-b\n' > S1/src/b.txt
 printf 'PROJECT-TWO-ONLY\n' > S2/src/p2only.txt
-(cd S1 && $M init >/dev/null && $M snapshot --agent setup src >/dev/null) || fail "seed 1"
-(cd S2 && $M init >/dev/null && $M snapshot --agent setup src >/dev/null) || fail "seed 2"
+checked_store "$M" "S1" "S1/src" || fail "seed 1"
+S1_ENV=$fixture_root/env
+checked_store "$M" "S2" "S2/src" || fail "seed 2"
 echo tok > token; export MOCHI_TOKEN=tok
-(cd S1 && exec "$D" serve --port $P1 --token-file ../token) > s1.log 2>&1 & Q1=$!
+(. "$S1_ENV" && cd S1 && exec "$D" serve --port $P1 --token-file ../token) > s1.log 2>&1 & Q1=$!
 (cd S2 && exec "$D" serve --port $P2 --token-file ../token) > s2.log 2>&1 & Q2=$!
 i=0; while [ $i -lt 300 ]; do
   kill -0 "$Q1" 2>/dev/null && kill -0 "$Q2" 2>/dev/null || fail "a private daemon stopped before ready"

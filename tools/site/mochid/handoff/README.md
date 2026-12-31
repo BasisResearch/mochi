@@ -81,8 +81,7 @@ process. Keep a known-good compatible build for rollback. The first enrolment
 from a server that does not retain its listener still needs a normal restart.
 Never enable the drop-in while an automatic rollback can select a pre-handoff
 binary. Check the user manager supports FileDescriptorStorePreserve=yes and
-sets FDSTORE=1 with this drop-in (tested on systemd 260.4). The old inetd
-mochid.socket is unrelated and must stay off.
+sets FDSTORE=1 with this drop-in (tested on systemd 260.4).
 
 From this directory on vibux, for one canary, then each approved host unit,
 choose the exact service name. Save the effective unit first. These steps are

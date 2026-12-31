@@ -36,7 +36,9 @@ def entries : List Entry := [
   { words := ["workspace", "gc"], usage := Disk.gcUsage, does := "delete workspaces that are idle and hold no unlanded edits" },
   entry "diff" "[NAME] [--json] [--remote URL]" "your edits against the workspace's base; NAME may be left out inside ws/NAME",
   entry "land" "[--agent A] [--intent TEXT] [--read PATH]... [--json] [--remote URL] NAME"
-    "put the workspace's edits on main. Exit 0: clean, done. Exit 3: stale or conflicted, and the report says what to do",
+    "submit the workspace against the checked head. On refusal keep the edits, refresh, review and retest",
+  entry "proposal show" "ID" "show the private proposal and rejection evidence",
+  entry "proposal file" "ID PATH" "read a file from the submitted workspace image",
   entry "refresh" "NAME [--json] [--remote URL]" "move the workspace onto main, keeping your edits",
   entry "resolve" "ID... --workspace NAME [--intent TEXT] [--read PATH]... [--json] [--remote URL]"
     "settle the flags ID (L12, F7) with the workspace's files. Exit 5: something you named is still open",
@@ -55,15 +57,10 @@ def entries : List Entry := [
   { words := ["build-cache"], usage := BuildCache.usage, does := "fetch or store a Lean package's build outputs" },
   { words := ["toolchain"], usage := Toolchains.usage },
   entry "status" "" "the disk space workspaces and caches use",
-  entry "clone" "[--head|--checkpoint|--full] URL [DIR]" "copy a store",
-  entry "pull" "[URL]" "bring a clone up to date",
-  entry "fetch-history" "" "add the history to a checkpoint clone",
+  entry "clone" "[--head] URL [DIR]" "copy a store",
   { words := ["mirror"], usage := Mochi.Disk.mirrorUsage },
   { words := ["forge"], usage := Mochi.Forge.Api.usage },
   entry "init" "" "make a store here",
-  entry "snapshot" "[--on N] [--agent A] [--intent TEXT] [--read PATH]... DIR" "record DIR as a change",
-  entry "merge" "N" "merge change N into main",
-  entry "merge-heads" "[--agent A] [--intent TEXT]" "join main's heads",
   entry "recover" "" "finish or undo an interrupted write",
   { words := ["upgrade"], usage := Upgrade.usage },
   entry "version" "[--build]" "the protocol version, or this client's build"]
@@ -111,6 +108,7 @@ def answer (ws : List String) : IO UInt32 := do
   (← IO.getStdout).putStr (String.join (es.map (·.text))); return 0
 
 #guard entries.all fun e => e.usage.startsWith "usage: mochi " && e.usage.endsWith "\n"
+#guard ["snapshot", "merge", "merge-heads", "pull"].all fun c => (under [c]).isEmpty
 #guard asked ["land", "--help"] == some ["land"]
 #guard asked ["workspace", "-h"] == some ["workspace"]
 #guard asked ["--help"] == some []

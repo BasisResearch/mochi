@@ -1,110 +1,43 @@
 # Trusted computing base
 
-Everything executable in `spec/` is either the spec or proved equal or
-refining to it, except the functions listed here. The shell that talks to the
-operating system is unverified. Entries have no logic of their own except the
-few decisions `runProc` and `main` make, listed in their rows. The crash
-model (`spec/Mochi/Crash/`, T10) covers every command: the shell only
-performs the system calls the proved protocol asks for. When the L/syscall work
-lands, these entries go.
+The Lean model covers checked admission and the resulting store
+transitions. The shell, the external checker and the deployment remain
+trusted. A proof about a successful admission assumes a valid reader,
+a correctly constructed index, a reachable store and faithful evidence.
 
-Pinned implicit merge publication uses `Foot/RequiredMerge.lean`. Actual
-head/frontier trees determine whether `spec/pinned` is present; a request
-cannot turn the policy off with empty metadata. Local mapped/loaded/fallback,
-both daemon workers and one-shot HTTP check before effects. Head checkout,
-refresh, claim/release and low-level merge-heads require a version-2 receipt
-bound to all current heads. Direct merge/publishing snapshot and legacy
-head-based land/resolve refuse in pinned stores because a head-only check
-cannot certify arbitrary edits. Numbered land/resolve keep their old gates.
-`pinned_eq`, `required_eq` and `readRefusal_eq` connect mapped observations to
-the existing loaded state under `Rd.Agrees` and its invariant. `guard_eq_old`,
-`guard_checked`, `admitted_eq_old` and `requestGuard_eq_old` preserve the old
-plan when admitted; refusal has no batch or server actions. Old statements
-and Spec definitions are unchanged; only standard Lean axioms are used.
-Mapped policy detection uses `RequiredMergeQuery.queryRefusal_eq`: the
-existing tree-query projection preserves the live `spec/pinned` observation
-without expanding raw predecessor lists in the parent. It requires the same
-load/invariant/reader/key-cache contracts as that projection, and makes no
-`Rd.Agrees` claim for the projected reader itself.
+`Mochi.Remote.Publication.target` rejects a second tip. `propose` checks
+the base. `prepare` checks the one-object WAL batch against its actual
+parent and audits replay. `decision` requires source equality or matching
+evidence once main has `spec/pinned`, and refuses a result that drops the
+file. `refines` states this with `Policed`: on a main without the file it
+claims every property of a landing except the statement check. The local planner uses `Admission.localAdmission`. The served
+writer uses `Admission.prepare` and `Admission.resume` to bind an audited
+batch to its job and generation. Changes to file modes share the content
+revision. Checkout and refresh have no publishing effect.
 
-The existing trusted client/checker shell now includes
-`tools/checked_merge.py` (`checked_refresh.py` is its compatibility entry).
-It builds the read-only joined view and independently checked numbered
-baseline, extracts real LeanFacts nodes, and compares with the baseline AND
-each current parent's nodes. Exact empty type, Spec, approved and meaning
-deltas are required. The receipt records these verdicts and ordered head IDs;
-the daemon validates its schema/verdicts and exact current frontier before
-WAL, audit or workspace actions. Filesystem observations, faithful execution
-of Lake/LeanFacts, transport and the receipt producer remain trusted shell
-assumptions. The daemon does not elaborate Lean or authenticate a maliciously
-forged receipt; this admission closes accidental raw-client bypasses, not
-adversarial protocol forgery. A bare optional head witness cannot admit a
-merge. New clients require capability 2 from servers before sending any
-potential head-merging command, including internal retry checkouts. No new
-native primitive or axiom is introduced.
-`tools/site/mochid/head-view.py` selects a real numbered deployment revision
-from the clone's actual landed graph and the box's schema-2 statement verdicts.
-A sole head is allowed unless its latest verdict is red. With several heads,
-only a completed green verdict for that exact numbered source qualifies; a green merged view cannot certify its largest parent's
-snapshot. Missing eligible revisions, wrong checkout markers and conflicts
-refuse. The helper never requests a head or merged-view checkout, and checks
-the selected numbered base before returning its exact BuildInfo stamp.
-`deploy-from-mochi.sh` requires its matching helper, preserves build failures
-and verifies the compiled client stamp before installation. An explicit
-`MOCHI_DEPLOY_REVISION` pin must independently meet the same sole-head or green
-numbered-revision policy; it never bypasses a verdict or selects another ID.
-Authenticated box
-verdict provenance and subprocess/filesystem adequacy remain ordinary trusted
-deployment I/O. No planner, Spec definition, theorem or axiom changes.
+`MOCHI_PUBLICATION_TIMEOUT_MS` is the only limit on a statement check. It has
+no default and no cap. `Admission.openStore` refuses a writer when it is unset
+or not a positive number, so each service sets it in its unit.
 
-The existing statement checker checks each immutable numbered frontier head,
-without constructing a merged view. Per-head greens keep the saved whole-main
-baseline unchanged; only a successful still-sole snapshot advances it. A
-wall-clock timer kills only its own spawned command group and publishes a
-failed timeout verdict. Partial-head greens cannot be recovered as whole-main
-baselines. Numbered checkout provenance, subprocess/filesystem execution and
-deadline delivery remain trusted shell I/O; no native or Lean changes.
+`tools/migrate_publication.py` gives every store one root through `mochid
+publication-roots`. The root is the latest head that holds every edit on
+main. A landed change outside its history must edit nothing. It stops being
+landed, keeps its object and number, and is listed as `superseded` in
+`trusted.json`. The shortened log is replayed and must give the same files
+and modes before it replaces the old one. When no head holds every edit, the
+migration refuses. `tools/remote/migrate_heads_test.py` covers the shapes.
 
-The box's `auto_checked_merge.py` is additional orchestration in this same
-trusted checker shell. It reads the existing authenticated verdict history,
-selects a green numbered common ancestor, and builds/checks each numbered
-parent with the real kernel comparator. Separate head verdicts cannot advance
-the main checker's baseline. If numbered history is unavailable, it verifies
-the existing durable green nodes/declarations hashes and compares those nodes
-with the common ancestor before accepting that numbered reference. Missing
-declarations, nonempty deltas or corrupt/missing green data refuse; legacy
-successes and self-comparisons cannot create an anchor. An observed/checked
-numbered green is retained with its hash across public-history truncation.
-It then invokes the mandatory joined checker
-with extra frontier/verdict restrictions and the complete joined regression
-gate. Latest red, missing or incomplete verdicts refuse, including a red
-published during testing. The server's existing exact-frontier receipt guard
-rejects a racing landing before commit. This introduces no native primitive,
-Lean axiom or change to existing statements; verdict-file provenance and
-faithful subprocess/filesystem execution remain trusted I/O. Its systemd
-timer is a separate bounded `fleet.slice` worker and has no daemon restart action.
+Trusted operations include the offline observation and archive, checking
+the independent baseline and binding the seed, worker isolation and
+timeouts, receipt delivery, the writer lock and generation, faithful
+filesystem calls and backup restoration. A successful Python invocation
+alone does not establish those assumptions. The release selector and
+statement worker rely on authenticated history and exact revision IDs.
 
 Mapped refresh logs its selected query, tree-advance or indexed entry.
-`tools/refresh_snapshots_test.sh` requires both selected-entry markers as well
-as complete output parity, so a selector ignored by the runtime cannot make
-the control comparison pass. Existing planner contracts and trusted entries
+`tools/refresh_snapshots_test.sh` requires the selected-entry marker on every
+run, as well as the expected output. Existing planner contracts and trusted entries
 are unchanged.
-
-Mapped multi-head workspace views use `Foot/MergedReader.lean`,
-`Foot/MergedWire.lean` and `Foot/MergedCached.lean`. `merge_facts` and
-`readMergedCheckout_eq` retain the
-reference synthetic merge's ordered snapshots, side files and marker, while
-constructing each key only when read. `reply_eq` and `ws_sound` preserve the
-batch, server event and complete HTTP bytes, with the original collision
-fallback. Premises are the existing load, state invariant and `Rd.Agrees`.
-The cached wrapper reuses `SnapshotJoinMemo.reader_eq` under the existing
-`KeyCache.Valid` contract, without changing the shared snapshot reader.
-Equal ID sets do not determine snapshot order: `Counterexample.different`
-checks this in the kernel; `canon_ordered_unique` proves uniqueness for equal
-ordered IDs. The reply stays inside the existing bounded workspace attempt.
-No trusted entry or axiom is added. `tools/view_merged_test.sh` checks complete
-text/JSON replies, differing head/frontier order, files, modes, refusals and
-unchanged store bytes.
 
 Mapped refresh uses `Foot/MappedRefreshQueries.lean` before canonical head
 memoization. `plan_eq` preserves the entire previous guarded plan, including
@@ -116,10 +49,10 @@ P6b's published/retreated tables, preserving its fallback. `prepare_eq`
 justifies the existing per-file and text producers. Premises are the existing
 successful load, state invariant, source read agreement, key-cache validity
 and flat-table certificate. No trusted entry or axiom is added.
-`tools/refresh_snapshots_test.sh` compares complete replies and workspace file
-bytes, modes and symlinks with the query reader disabled/enabled in both
-readers, at head and at a historical base with a nonempty edit/read marker
-and intervening executable-mode changes.
+`tools/refresh_snapshots_test.sh` compares the refreshed workspace's file bytes,
+modes and symlinks with a fresh checkout of the head carrying the same edit, at
+head and at a historical base with a nonempty edit/read marker and intervening
+executable-mode changes.
 
 Refresh checkout and conflict scans share `Foot/RefreshHeadDocs.lean`'s exact
 preview-document table. `doc_eq`, `view_eq`, `conflictFiles_eq` and
@@ -389,14 +322,11 @@ spec/c/
 tools/linux/mochi-reads.c
 tools/wasm/uv_stubs.c
 tools/lake_imports.py
-tools/checked_merge.py
-tools/checked_refresh.py
+tools/migrate_publication.py
+tools/publication_check.py
+tools/checked_history.py
 tools/site/mochid/head-view.py
-tools/site/mochid/auto_checked_merge.py
-tools/site/mochid/mochi-auto-merge
-tools/site/mochid/install-auto-merge.sh
-tools/site/mochid/mochi-auto-merge.service
-tools/site/mochid/mochi-auto-merge.timer
+tools/site/mochid/mochi-statement-check
 tools/site/mochid/deploy-from-mochi.sh
 tools/site/mochid/publish-clients.sh
 tools/site/mochid/install-client.sh
@@ -574,9 +504,9 @@ added and the original hash API and specification definitions are unchanged.
 | `Shell.Upload.pack`, `unpack` | `spec/c/mochi_upload.c` calls zlib's buffer API. The client checks the frame round trip byte for byte. The receiving shell checks authorization and wire length before reading, bounds the allocation by the landing body cap and requires one complete stream with exact input consumption and output length. The ordinary versioned request decoder and admission checks receive those bytes. |
 | `fsyncPath`, `truncatePath` | The C shim `spec/c/mochi_fs.c`: `fsync` (`fcntl(F_FULLFSYNC)` on macOS) of a file or directory by path, and `truncate`. Lean's runtime has neither. Each call is made again on `EINTR`. |
 | `writePath`, `writeFileR` | `c/mochi_fs.c`: writes bytes to a file (at offset 0, appended, as a new file, or appended creating it) with `open`/`write`/`close`, no stdio buffer. `open` and `write` are made again on `EINTR`, and a partial `write` continues after the bytes it wrote, so no byte is written twice (an `EINTR` after `close` is not an error: the descriptor is released). Returns 0 or the errno. |
-| `retryIntr`, `pathExistsR`, `isDirR` (`Mochi/Shell/Retry.lean`) | Runs an action again while it fails with `IO.Error.interrupted` (`EINTR`). Used only for actions that did nothing when interrupted: reads, rename, unlink, mkdir, directory listings. `pathExistsR`/`isDirR` are `pathExists`/`isDir`, which report an interrupted `stat` as "absent", retried. Every `.mochi` call of the shell (`sys`, `readArr`, `readOrEmpty`, `perform`'s store writes, `agentInput`, `savedRemote`, `clone`) goes through these or `writePath`; `tools/remote/eintr_test.sh` checks it under injected `EINTR`s and real signals. |
+| `Mochi.Shell.Fs` (`Mochi/Shell/Retry.lean`) | The file calls of `mochi`, `mogi` and `mochid`: read, write, list, stat, make, rename and remove by path. Each makes an interrupted call (`EINTR`) again, so no caller retries or sees one. `Fs.pathExists` and `Fs.isDir` answer from a completed `stat`; Lean's own report an interrupted one as "absent". `Fs.createDirAll` makes the directories itself, because Lean's reads an interrupted `stat` as "already exists". Writes go through `writePath`. Open handles (`IO.FS.Handle`) are outside it. `tools/remote/eintr_test.sh` interrupts, one at a time, every file call of `workspace new` and `land` and compares the outcome with an uninterrupted run. |
 | `lockFile`, `StoreLock` (`c/mochi_fs.c`: `mochi_lock_path`, `mochi_unlock_fd`) | `open(O_CREAT\|O_CLOEXEC)` and `flock(LOCK_EX)` (with `LOCK_NB` when not waiting), each made again on `EINTR`; the descriptor, "held by another process" (`EWOULDBLOCK`), or an error. Replaces Lean's `Handle.lock`/`tryLock`, which crash (null file name) when `flock` fails with `EINTR`. |
-| `sys` | Performs one system call of the crash model (`Mochi.Crash.Call`) on `.mochi/<name>` and returns its `Ret`: read, create (`eexist` if present), rename, write at offset 0, append, truncate, `fsync`, unlink, `fsync` of `.mochi`, `mkdir .mochi`, `fsync` of `.`. Any exception is `err`; an interrupted call is made again (`retryIntr`, `writePath`), never `err`. Trusted to behave as the model's `Step` (`spec/Mochi/Crash/FS.lean`), including that the real file system meets the model's assumptions. |
+| `sys` | Performs one system call of the crash model (`Mochi.Crash.Call`) on `.mochi/<name>` and returns its `Ret`: read, create (`eexist` if present), rename, write at offset 0, append, truncate, `fsync`, unlink, `fsync` of `.mochi`, `mkdir .mochi`, `fsync` of `.`. Any exception is `err`; an interrupted call is made again (`Mochi.Shell.Fs`, `writePath`), never `err`. Trusted to behave as the model's `Step` (`spec/Mochi/Crash/FS.lean`), including that the real file system meets the model's assumptions. |
 | `performAll` | Performs a command's messages (`perform`). |
 | `runProc` | One `mochi` process: follows `Mochi.Crash.walNext` from `.bootO`, performing each call with `sys`; when the boot reports, asks the core (`make`, see `main`) for the command's batch, messages and checkpoints; supplies the batch once when `wal` asks; prints the messages and then writes the checkpoints (`ckWrite`) only after the acknowledgement (or at once if there is no batch); exits when `wal` asks for another batch or stops. Its calls follow `walNext` exactly (`Mochi.Crash.Run`/`CliTrace` are this as relations: `cli_exec`, `cli_t10`, `cli_t10_stable`), but it does decide, unproved: it supplies the batch only once, prints the messages only after `.ack` (so output means durable: shell logic, not a theorem), exits on the next `recv` or `.stop`, and reports an error if a begun batch was not acknowledged. |
 | `readArr` | Reads `.mochi/head` as a `ByteArray` (`IO.FS.readBinFile`, no conversion); an absent file reads as empty. |
@@ -588,13 +518,13 @@ added and the original hash API and specification definitions are unchanged.
 | `workspaceDiff` | Reads the workspace files and numbered base, obtains that base from the remote's `diff-basis` (or legacy clean `basis`) endpoint or a local array-loaded store, then prints `WorkspaceDiff.entriesA` with the existing hunk renderer. It accepts a remote baseline only when its decoded number matches the requested base. It neither writes files nor treats the working tree or a client cache as the baseline. |
 | `codeOf` | The process's exit code from performed messages: the core's last `exit` if there is one, else 0 unless a message was an error. `runProc` uses it for the messages it performs (after the acknowledgement, or at once without a batch). |
 | `lockStore` | If `.mochi` exists, takes an exclusive `flock` on `.mochi/lock` (`lockFile`, waiting). Unproved decision: `mochi` processes run one at a time, which is the store protocol's model (one process); parallel agents would otherwise load the same state and both write change `n + 1`. |
-| `run` | Before human `workspace new --base head` and `refresh`, explains on stderr that multiple heads cause an automatic merge landing; JSON and explicit-base checkout are quiet. Valid remote-only read forms without `--remote URL` print a concise option hint and exit 2 before local parsing. For `checkout`/`land`/`conflicts` (`Agent.parseA`), refuses (unproved) if there is no `.mochi`, then calls `agent` (no checkpoint is written; the next command replays the records since the last one). Otherwise: For `search ARGS`, refuses (unproved) if there is no `.mochi`, then runs `runProc` with a `make` that has no batch and no checkpoint and whose messages are `Search.run ARGS` (proved core, `spec/Mochi/Search/`) on the bytes the boot reported: a read-only command. Sends `forge ...` to `forge`. Otherwise calls `Cli.parse`; reads `.mochi/head` with `readArr`; decides (unproved) to refuse commands other than `init`/`recover` when there is no `.mochi`, and gives `init`/`recover` a `make` with no batch; for `snapshot DIR`, runs `walk DIR`; runs `runStoreA` with the command's `makeA`, which runs `Fast.runCA` on the head and the log as a byte array without the objects, and again with the objects as a byte array only if asked (as `CkptRefine.shellRun`; `runCA_eq`: the actions of `runCB` on their bytes), and splits its actions into `Mochi.Crash.batchOf` of the plain actions and the checkpoints; exit code 0 unless a message was an error or the protocol stopped. |
+| `run` | Samples the workspace for admission. Valid remote-only read forms without `--remote URL` print a concise option hint and exit 2 before local parsing. For `checkout`/`land`/`conflicts` (`Agent.parseA`), refuses (unproved) if there is no `.mochi`, then calls `agent` (no checkpoint is written; the next command replays the records since the last one). Otherwise: For `search ARGS`, refuses (unproved) if there is no `.mochi`, then runs `runProc` with a `make` that has no batch and no checkpoint and whose messages are `Search.run ARGS` (proved core, `spec/Mochi/Search/`) on the bytes the boot reported: a read-only command. Sends `forge ...` to `forge`. Otherwise calls `Cli.parse`; reads `.mochi/head` with `readArr`; decides (unproved) to refuse commands other than `init`/`recover` when there is no `.mochi`, and gives `init`/`recover` a `make` with no batch; for `snapshot DIR`, runs `walk DIR`; runs `runStoreA` with the command's `makeA`, which runs `Fast.runCA` on the head and the log as a byte array without the objects, and again with the objects as a byte array only if asked (as `CkptRefine.shellRun`; `runCA_eq`: the actions of `runCB` on their bytes), and splits its actions into `Mochi.Crash.batchOf` of the plain actions and the checkpoints; exit code 0 unless a message was an error or the protocol stopped. |
 | `main` | Takes the lock without waiting (`tryLockStore`); if another process holds it (the `mochid` daemon holds it for its whole life), records that in `storeBusy`. Calls `run`, and releases the lock after it returns (using the handle there keeps it open until then). |
 | `tryLockStore` | If `.mochi` exists, tries an exclusive `flock` on `.mochi/lock` without waiting (`lockFile`): the lock, or that another process holds it. |
 | `lockMark`, `writeLockMark`, `lockMarkIs` | The process that takes the store lock writes a mark (its lock fd and the monotonic clock) into the file it locked, and can ask later whether `.mochi/lock` still holds that mark. Unproved decision, and a detector rather than a lock: `flock` is held on the open file, so a `.mochi/lock` that someone removes -- a leftover file looks stale and deleting it is the obvious thing to try -- stops excluding anyone, and the next `mochi` creates and locks a new file at the same name. Two `mochi pull`s then appended the same records to one clone and left it unloadable ("duplicate change 1175"); `mochi pull` now checks the mark immediately before its append and refuses with a message naming the cause (C27-R-pull-race, `tools/remote/pull_race_test.sh`). A write failure is ignored: without the mark the check only loses its detector. |
 | `runStore` | One store command for `run`, `forge`, `agent` and `search` (`run` and `agent` take `runStoreA` instead; see its row). Without `storeBusy`, exactly `runProc`. With it (another process holds the lock): reads the store lock-free (`readLockFree`) and runs the command's `make` on what it read. Unproved decisions: if `make` has no batch and its messages only print (`printsOnly`: `out`, `err`, `exit`), it performs them and writes no checkpoint; otherwise it waits for the lock (`waitLock`) and then runs `runProc` as usual, or prints `busyWrite` and exits 1. `Crash.lockFree_clean`: what it read is a clean store, the files the locked boot's fast path would report unchanged, so `make` is run exactly as `runProc` would run it on files holding those bytes. That the read is a state the store was really in is argued in `Crash/LockFree.lean` and checked by `tools/lockfree_check.py` (every interleaving with the writer, with failures, repairs and recoveries) and `tools/remote/lockfree_test.sh` (against the daemon). |
 | `readLockFree` | Reads `.mochi/log`, `.mochi/objects`, `.mochi/dirty` and `.mochi/log` again with `sys`, in that order, and asks `Crash.lockFree` (proved core) whether to use them; reads again every 50 ms while it refuses, up to 200 times, then gives up with a message. |
-| `readStoreArr` | `sys (.read f)`'s bytes as a `ByteArray`: `some` exactly where `sys` answers `.data`, `none` where it answers `.enoent` or `.err`. The same retry contract as `readArr` (`retryIntr`). Trusted as `sys` is. |
+| `readStoreArr` | `sys (.read f)`'s bytes as a `ByteArray`: `some` exactly where `sys` answers `.data`, `none` where it answers `.enoent` or `.err`. The same retry contract as `readArr` (`Mochi.Shell.Fs`). Trusted as `sys` is. |
 | `readLockFreeA` | `readLockFree` with the files as byte arrays (C27-R-client-ux item 1): the same four reads in the same order -- log, objects, marker, log, with `readStoreArr` for the three file reads and `sys` for the marker -- and `Fast.lockFreeA` in place of `Crash.lockFree`. `lockFreeA_eq`: it accepts exactly what `Crash.lockFree` accepts and holds its bytes, so `lockFree_clean` applies to it unchanged; the 133 MB objects file is never turned into a `List UInt8`. Same retry (every 50 ms, 200 times). |
 | `cleanArrays` | The store's two files as byte arrays when the protocol's boot would take its fast path: the same three reads `walNext` makes from `.bootO` -- objects, log, marker -- in that order, with `Fast.validB` for `Crash.fastOK`'s torn-tail test (`validB_iff`: `Crash.valid c = c`). `none` when a file is absent or the marker is present, i.e. exactly when recovery has to run, and the caller then takes the unchanged list protocol. Unproved decision: that these three reads stand for the boot's, which is the same assumption the daemon's `bootArraysFromFiles` makes (`fastBootArrays_follows`). |
 | `runProcA` | One `mochi` process on a clean store, from its two files as byte arrays. On a clean store `walNext` from `.bootO` reaches `.fastRec co cl`, whose report is the bytes `runProc` hands `make` and whose continuation is `.serve co.length cl.length`; so `makeA ob lb` stands for `make ob.toList lb.toList` and the rest of the protocol is `runProc`'s, entered at `.serve` with the command's batch already in hand. `walNext` asks for a batch only at `.serve` and this process answers once, so the batch is supplied as a constant and `make` is never consulted again. The same unproved decisions as `runProc`, and one more: that `cleanArrays` stands for the boot. |
@@ -603,7 +533,7 @@ added and the original hash API and specification definitions are unchanged.
 | `FootRead.headFilesFile`, `headFilesStampFile`, `headFiles` | The head's live files kept beside the mapped tables (C31-G7-mapped-indexes). `headSelected R []` decodes every change on main that writes the tree -- +1,567 MB and 9.6 s on a 1,175-landing clone of production, which is the whole of the mapped reader's memory -- and what its consumers want is one step on: the tree flattened, with its file inodes and their paths (2,423 entries, 94 KB here). The ops themselves are NOT kept: measured, `Disk.headTreeDataB` of the head's 10,897 tree ops is 177 MB, because each `Tree.Op` carries its causal past, and reading it back cost more than the fold it saved. `TreeK.flatten` is a merge and not a fold, so there is no tail to extend this over: the stamp names the store EXACTLY (both files' lengths and hashes and the store order's length, `HeadTreeStamp.coversExact`) and the table is written again whenever main moves. Payload first, then the checksum-framed stamp, so an interrupted write is a miss next time. Unproved decisions: that the files are the ones the stamp names (the same assumption as the writer tables' and the boot caches'), and that it does not write while another process holds the store lock. What it must establish is the premise of `Disk.headFilesTab_eq` -- that the table holds `Disk.headFilesOf R` -- and `Foot.showRdTab_eq` then says `mochi show` prints what the loaded state prints. |
 | `FootRead.flatTabFile`, `flatTabStampFile`, `flatRows`, `flatTab` | The flat prefix table kept beside the mapped tables (C31-G7-mapped-indexes), so neither the daemon's first publish nor a local `workspace status` rebuilds `Foot.buildFlatTab`. The payload is the change it is keyed on (`main.back?`) and one row per live file: the inode, its path, and **`Option (List Nat)`** -- the file's flattened line ids, or `none` where the file has no flattening. The option is not decoration: an earlier payload carried `List Nat` and reported a conflicted file as an empty file, which the twenty-step loaded-vs-mapped differential caught on a conflicted path. Rows are built by `Foot.flatRowsAt R c files`, which reads `Foot.flatFileRd` for each file, so the premise of `Foot.RowsFor` holds by construction at the point of writing. Stamped exactly like the head-files table (`Disk.HeadTreeStamp.coversExact`: both files' lengths and hashes and the store order's length), payload first and the checksum-framed stamp last, and never written while another process holds the store lock. Unproved decisions: that the rows read back are the rows written, and the stamp's description of the store. What it must establish is `Foot.RowsFor` -- the live files with their flattenings for that change -- and `Foot.statusRowsB_eq` then says a status off the table is `statusKeyB`, which `statusKeyB_eq`/`statusB_eq` carry to the loaded state's own status; `Foot.flatTab_ok` says the same rows make a `TabI` satisfying `TabI.OK`. |
 | `FootRead.textIndexFile`, `textIndex` | P5's mapped text index, **read** (C31-G7-mapped-indexes). `.mochi/footprint/text-index` is written and kept canonical by `Mochid.prepareFootTexts`; this reads it and never writes it, so a local command cannot change what a daemon would publish. Without it `Disk.textRead` answers each line id by `ownerOfA` -> the owning change -> `get c` -> a scan of that change's texts, and `rdDisk`'s object cache holds exactly one change, so a `workspace status` -- which reads every live line, their owners spread over the whole store -- decodes a change per line: measured over forty minutes on a 1,175-landing clone, 13.3 s with the index. What it must establish is `Foot.TextIndexWritten D (some tm)`, and it establishes it on the same standard as the daemon's own reuse path: `Disk.verifyTextBytes`, the exact streaming check, whose `verifyTextBytes_sound` gives `raw = encIx (textSpanRows D)` and the canonical cell count, plus the `< 256^8` cell bound read off that count and the `16 + 8 * count` size agreement the daemon rejects on. **No stamp is read**: a stamp is a hash and a hash does not establish canonicality (`prepareFootTexts` says so), and verifying outright costs 1.8 s for 1,599,080 texts. Unproved decisions: that the mapped file reads back the bytes just verified, and `Fits` for the cells of a payload that equals `encIx` of them -- the same two the daemon's accept path makes. `Foot.clientStoreTexts_eq` then says the client's reads with the index in front of them ARE `clientStore`'s, so every plan, status and read statement carries over unchanged, and `none` is not a failure: the line reads fall back to what they did before. |
-| `mappedBytes`, `mappedLocal` | Which reader a local command takes -- **every** local command, agent commands included (C31-G7-local-mapped-default; `mappedAgent`, which asked for a flag and never decided by size, is gone). `--no-mapped`/`--mapped` or `MOCHI_MAPPED=0|1` decide it outright, otherwise the mapped reader is taken when `.mochi/objects` is at least `mappedBytes` (16 MB). A speed choice only -- below the threshold, writing the tables costs more than loading the store; `Foot.clientPlan_eq`, `clientPlanTab_eq`, `showLogRd_eq` and `showRd_eq` are about every store. Above it the loaded reader is not a speed choice at all: measured on a 1,175-landing clone under a 4 GB cap, `workspace new` with `--no-mapped` is KILLED and a workspace cannot be made, so `workspace status` and `land` cannot be reached either. What is still slow on the mapped reader is recorded on the board item, and `--no-mapped` remains the escape hatch. |
+| `localReads`, `readMapped`, `localLog` | A local `mochi log` or `mochi show [PATH]` opens the store as `agent` does: recovered under the lock, or read lock-free while a daemon holds it, then the mapped tables. There is no other reader to choose. `show --at N` replays to a past change. |
 | `agentMapped` | An agent command on the mapped reads. Builds the reader (`FootRead.snapshot`), reads the same inputs `remoteAgent` reads for `--remote` (`agentInputB`), rewrites a resolve's `--read`s with `Foot.withFlagReadsRd` as the daemon does, and plans with `Foot.clientPlanTab` on the flat prefix table `FootRead.flatTab` reads -- `clientPlanTab_eq`: that plan is the daemon's loaded plan on the same store. Before planning it tries `Foot.wsNewLocal`, the local half of `Direct.wsNewPrefix`: a `workspace new NAME --base head` on a single head is answered from the same table by `Foot.checkoutActsTab` instead of flattening each of the head's live files, and `wsNewLocal_eq` says those actions are `runAOnF`'s -- the loaded command's own -- so they are performed directly rather than through a plan. `none` from it means the command is not that one, or main has more than one head, and the request is planned as before. It then performs `Plan.localActs`: the plan's server half (the event log) and then `Remote.clientActs` of its reply, which is how `Remote.agentPlan` splits a local command's own messages (`Foot.localActs_perm`: the two halves are a permutation of them, and `server_half_appendAfter`/`client_half_not_appendAfter`: the halves touch disjoint files, so performing one after the other reorders nothing). A plan with a batch goes through `runProc` entered at `.serve`, as `runProcA` does, after `waitLock` if another process holds the lock. `none`: the mapped reader declined and the caller runs `agent` as before. |
 | `readMapped` | `mochi log` and `mochi show [PATH]` on the mapped reads (`Foot.showLogRd_eq`, `Foot.showRdTab_eq`: the actions `Fast.showLog`/`showView` give on the loaded state). `show --at N` is not here: it needs a past change's snapshot, which `Fast.needsFull` already loads by full replay for. |
 | `waitLock` | With `storeBusy`, tries `tryLockStore` every 100 ms for `MOCHI_LOCK_WAIT` seconds (default 5); true once this process holds the lock. `pull` (which appends to the store) uses it before anything else. |
@@ -771,19 +701,11 @@ exception. `fileFinding_utf8` connects decoded bytes to that rule;
 The shell's early return before invoking the protocol remains trusted shell
 control flow, exercised by `tools/no_sorry_text_server_test.py` in both modes.
 
-The same rule runs on the local client (C31-R-textgate-scope):
-`Mochi.Shell.TextGate.check` reads the project's `.mochi/textgate` and, when it
-says `scope written`, the base dictionary in `WS/.mochi/status-basis`, and hands
-both to `Remote.TextGate.refusalSet`/`refusalSetB`. What is trusted there is
-only the reading: an absent, oversized, undecodable or foreign-URL file gives
-`none`, which widens the check to every supplied file rather than narrowing it
-(`scopedFiles_noBasis`). `refusalSet_default` equates the default setting with
-the server's gate, `findingFor_sound` that a scoped refusal is one the full
-check makes too, and `findingFor_written_complete` states what `scope written`
-assumes about the base -- that its own files are clean. The two local early
-returns, in `agent` and `agentMapped`, are the same trusted shell control flow
-as the server's, exercised by `tools/textgate_local_test.sh` and
-`tools/textgate_scope_test.sh`.
+The local client runs `Mochi.Shell.TextGate.check` on the same sampled
+input it passes to the planner. It calls `Mochi.Remote.TextGate.findingB`
+directly. The theorem `check_no_effect` proves the resulting refusal actions
+cannot write. The file walk and the early return in the shell remain trusted.
+The regression in `tools/textgate_local_test.sh` exercises that boundary.
 Unicode word/space ranges are pinned to CPython Unicode 16.0.0 and checked
 at every code point by `tools/no_sorry_text_test.py`; Python itself is not
 part of the Lean proof. Invalid UTF-8 Lean source is refused explicitly
@@ -795,16 +717,15 @@ for mochi.kirancodes.me; refuses `POST /api/v1` without the bearer token;
 forwards `/api/*`), and `mochi-after-land` (unverified mirror glue: runs
 `mogi export`, whose result is checked by `exportCheck_sound`, chains the
 exported tree onto `mochi-main` with `git commit-tree`, pushes, rebuilds the
-forge page). `tools/remote/inetd.py` is a test harness, not shipped.
+forge page).
 
 ### `mochid serve`: the daemon (C18 daemon)
 
 | Function | What it does |
 | --- | --- |
 | `worker` | Interprets the proved daemon machine `Remote.dNext` with `mk = Remote.planOn` on one thread. `call` → `sys`; `emit`/`recv` → continue; `wait` → take the next landing job from the queue, set `planning` (start time, resident memory), compute the next state (which computes the plan) on its own task, then clear `planning`. For a landing (`planSnapT` names its state) the plan is computed in a forked child under its own caps (below) and the machine is stepped with it as a constant planner (`waitStep_const`); `--plan-in-process` plans in the daemon as before. If that took longer than `landHardMs`, it answers "not landed" and stays at the waiting state, which is the machine without that step. `publish S` → set the snapshot reference; `deliver p S` → `performAll p.server`, set the snapshot, finish the line/flags tables, publish the complete read bundle, then answer the job with `Http.render`; `refuse r` → answer the job with `r`; `done` → answer, exit 1 (systemd restarts; boot recovers). It never chooses when to reply: replies come from `deliver`, after `ack` for a batch (`daemon_acked`). |
-| `handle` | One connection. Reads the head with `recvBy` (by `headMs`, at most `headBytes`), `Http.parseHead`, `checkHead` (411/401/413 before any body byte), `admit` (503 when the class is full), then reads exactly `Content-Length` body bytes by a deadline (`bodyGraceMs` + length / `bodyRate`). `Http.route`/`reqOf`, then `Remote.TextGate.refusalB` checks supplied land/resolve source bytes before queueing or planning; an accepted agent request on the landing route goes to the worker's queue and waits for its answer; anything else is `serveRead`. |
-| `serveRead` | Takes the current snapshot, computes `Http.render rt (planOn now req S).reply` on its own task, answers it, or `503` at `readSoftMs`. The read slot is held until the computation ends. |
 | `watchdog` | Every 100 ms. A landing still being planned in the daemon (in-process: `--plan-in-process`, or no child could be forked) past `landHardMs`, or whose resident memory grew by more than `landMemBytes` (Linux `/proc/self/statm`; none on macOS), is answered "not landed", and the daemon exits 75. Such a landing has had no system call of its own: the cap applies only while `planning` is set, before the machine is stepped on the plan. A read running past `readHardMs` also makes it exit 75. A stop is a crash for T10 (`daemon_run`), so acknowledged landings survive and the restart rebuilds the cache (`daemon_snaps`, `restart_extends`; checked by `daemon_crash_test.sh`). |
+| `handleFoot`, `submitFoot`, `workerFoot`, `planFoot` | The daemon's only request path. `handleFoot` reads one request, checks the token, refuses land and resolve files through the proved `Remote.TextGate.refusalB`, answers reads from the published mapped snapshot, and hands writes to `submitFoot`. That plans on one snapshot, runs `Publication.preflight` outside the writer, and asks `Admission.prepare` for a permit bound to that snapshot and batch. `workerFoot` is the single writer: `Admission.resume` runs the store protocol only with the permit for the current generation. Trusted: that no other call writes the WAL, the mapping of the store files, the clock and the child transport. |
 | `acceptFoot`, `serveFoot` | The store lock covers boot, service and drain. After the first publication, `c/mochid_socket.c` opens or validates a listening socket on 127.0.0.1. The systemd fd store holds the same listener across stop, backup and start. SIGTERM stops acceptance on enrolled units. The handler closes before releasing its slot, and exit waits for the last writer turn. See [handoff](../tools/site/mochid/handoff/README.md). |
 | `recvBy`, `readHeadBy`, `readBodyBy`, `sendClose` | Dedicated handler threads poll to the receive deadline. The C shim sends through short writes with a 120 s send idle timeout, then shuts down the client write side. |
 
@@ -3266,11 +3187,6 @@ remaining error-handler/syscall effects and inflate remain pending. `tools/mread
 
 ## Test drivers (not shipped)
 
-`spec/Mochi/Foot/Check/MergedView.lean` (`viewmergedcheck`) builds private
-multi-head fixtures and compares complete batch, server and HTTP replies,
-including text/JSON, differing insertion/frontier order and refusal cases.
-It never writes the canonical store and adds no trusted entry.
-
 `spec/Mochi/Foot/Check/LocalRR.lean` (`localrr_readercheck`) compares complete compact historical-root and file snapshot values and P7 cold row tables on private stores. It never writes the canonical store and does not ship; it adds no trusted entry.
 
 `spec/ReplanCheck.lean` (`replancheck`) compares complete encoded plans with
@@ -3423,8 +3339,8 @@ Unknown/failed status refuses; gc forwards its explicit discard opt-in.
 | `Cas.putBytes`, `Cas.putFile`, `Cas.placeBlob` | Add bytes or a file to the cache (a file by clone, checked against its SHA-256 after cloning); place a blob at a path by clone, or by hard link only when asked (`linkSafe`: `.olean`, `.ilean`, `.olean.private`, `.olean.server`, `.ir`, `.ir.sig` and `.c`, which Lean replaces rather than writes into; checked on v4.34.1 by `tools/multilean_test.sh` section 6 and by hand on v4.37.0-rc1: a rebuild over linked outputs leaves every blob as it was). Trusted: a Lean that wrote into one of these would corrupt the shared blob, which `get` would then report as corrupt and not place. |
 | `BuildCache.get`/`put` (changed) | `get` also reads the machine's cache (its index text is added to the source's; the plan is `get_sound` for any text), checks each blob's SHA-256 before placing it, and places it with `placeBlob`; `put` adds outputs with `putFile`. |
 | `beginRefreshStructure`, `refreshMkdir`, `refreshBeforeWrite`, `refreshRemoval`, `recoverRefreshStructure` (`Shell/Store.lean`, C27-R-refresh-structural-io) | Refresh's existing same-base read-only preflight enables this controller for the current process only. Shared list/array action executors use `RefreshStructure.relative`, `mustMove` and the prefix set proved equal to `obsoleteRemoval` by `empty_index`/`remember_eq`; existing planner/action definitions and wire statements are unchanged. Only ordinary component-checked paths under the workspace are adapted. lstat each parent, rename a blocking file/link or whole directory into a fresh `.mochi/conflicts/workspace-structure-*` root before replacement, and report the exact location. Fresh roots prevent overwriting any recovery, including repeated moves of one path; ignored/untracked children and modes survive the directory rename. Late rmtree skips produced paths/ancestors and removals below blocked/missing parents; a removed directory is itself recovered. Pure `relative_safe`, `prepare_compatible`, `displaced_subtree`, `replacement_keeps_subtree`, `erase_keeps_produced` and both `fixture_*` lemmas prove scope, compatible behavior, complete entry recovery and incoming-output preservation in the hierarchical entry model. Existing same-workspace exclusion, faithful observations, atomic same-filesystem rename, fresh destination and syscall/error adequacy remain IO assumptions. No new primitive or trusted file; this does not claim full-command crash atomicity. Checked by `tools/fuzz/structural.py` on loaded, mapped and private hot-daemon routes. |
-| `applyModes dir before`, `captureRefreshModes`, `modeParentsBlocked` (C27-R-refresh-local-mode-loss) | The existing trusted mode I/O boundary now executes `Impl/Agent/RefreshModePolicy.plan`, shared by local loaded/mapped refresh and daemon replies. Before any refresh dispatch or store lock, a read-only status against the same workspace base supplies byte-changed/added paths; schema, workspace, base and successful exit are checked, otherwise refresh refuses before writes. Cold local preflight uses refresh's verified text-index producer and exact prepared source, avoiding an unused head flat-table build; `RefreshModeStatus.actions_eq` proves its complete old status reply under the existing load/invariant and table certificates. The walk supplies observed bytes and exe/link/plain kinds. `captureFast_eq` and `finishFast_eq` prove the indexed controller equals the reference policy; `proposed_C3_mode_edit`, `proposed_C3_byte_edit` and `fixture_drop` prove the proposed preservation property, while `untouched_main` selects main's kind. Adoption of this NEW C3 statement is pending Kiran; behavior repair is lead-authorized. The mode file remains the new base's baseline. Old/new baseline paths plus captured edits are processed; a touched path keeps its observed kind, an absent path is restored with observed bytes/kind, and an obstructed path or unrepresentable merged symlink target gets a complete recovery under a fresh `.mochi/conflicts/workspace-modes-*` directory. Ancestors are inspected without following links; links already present are left intact, plain/exe conversion reads the target rather than the referent, and chmod is batched in groups of 200. File/dir observations, status UTF-8/JSON decoding, same-workspace exclusion of concurrent external edits, chmod/ln/readlink and syscall adequacy remain trusted IO, not conclusions of the kernel proof. No new primitive or trusted file. The other four workspace metadata policies are unchanged and remain open on the board. Checked by `refresh_loses_local_modes.sh` and `refresh_preserves_modes.sh` (loaded, mapped and private hot daemon). |
-| `walkModes`, `landModeInput` (C27-R-modes-land) | Two existing `find` walks report links and owner-executable files under the workspace. Both prune `.mochi`. Land and resolve abort on a failed walk. The shell also reads the workspace’s existing `.mochi/modes` with the refresh reader. All three inputs use the existing one-path-per-line convention. The client appends `ModeBasis.metadata` in the reserved namespace. Lean proves this leaves the raw proposals and the next modes file unchanged, and proves the previous-mode lookup for each live candidate. The numbered-base planner checks the submitted location and previous mode before emitting a chmod. Correctness still assumes a faithful filesystem walk and workspace metadata. See `tools/modes_land_test.sh` and `tools/remote/perf/stale-land-modes.sh`. |
+| `applyModes dir before`, `captureRefreshModes`, `modeParentsBlocked` (C27-R-refresh-local-mode-loss) | The existing trusted mode I/O boundary now executes `Impl/Agent/RefreshModePolicy.plan`, shared by local loaded/mapped refresh and daemon replies. Before any refresh dispatch or store lock, a read-only status against the same workspace base supplies byte-changed/added paths; schema, workspace, base and successful exit are checked, otherwise refresh refuses before writes. Cold local preflight uses refresh's verified text-index producer and exact prepared source, avoiding an unused head flat-table build; `RefreshModeStatus.actions_eq` proves its complete old status reply under the existing load/invariant and table certificates. The walk supplies observed bytes and exe/link/plain kinds. `captureFast_eq` and `finishFast_eq` prove the indexed controller equals the reference policy; `proposed_C3_mode_edit` and `fixture_drop` prove that an edited mode is kept. A byte edit whose mode or file type the workspace did not change follows main's (`byte_edit_follows_main`; `proposed_C3` and `proposed_C3_byte_edit` allow either), and `untouched_main` selects main's kind elsewhere. This changed the C3 statement approved 2026-12-16; the change is pending Kiran. The mode file remains the new base's baseline. It cannot tell a bit main dropped from a file main removed, so when a protected executable or link is missing from it, `modesRemoved` runs the same status again and keeps the mode of a path main no longer has; if that status fails, refresh fails and names the files. Old/new baseline paths plus captured edits are processed; a path with an edited mode keeps its observed kind, any other takes main's, an absent path is restored with observed bytes/kind, and an obstructed path or unrepresentable merged symlink target gets a complete recovery under a fresh `.mochi/conflicts/workspace-modes-*` directory. Ancestors are inspected without following links; links already present are left intact, plain/exe conversion reads the target rather than the referent, and chmod is batched in groups of 200. File/dir observations, status UTF-8/JSON decoding, same-workspace exclusion of concurrent external edits, chmod/ln/readlink and syscall adequacy remain trusted IO, not conclusions of the kernel proof. No new primitive or trusted file. The other four workspace metadata policies are unchanged and remain open on the board. Checked by `refresh_loses_local_modes.sh` and `refresh_preserves_modes.sh` (loaded, mapped and private hot daemon). |
+| `walkModes`, `landModeInput` (C27-R-modes-land) | Two existing `find` walks report links and owner-executable files under the workspace. Both prune `.mochi`. Land and resolve abort on a failed walk. The shell also reads the workspace’s existing `.mochi/modes` with the refresh reader. All three inputs use the existing one-path-per-line convention. The client appends `ModeBasis.metadata` in the reserved namespace. Lean proves this leaves the raw proposals and the next modes file unchanged, and proves the previous-mode lookup for each live candidate. The numbered-base planner checks the submitted location and previous mode before emitting a chmod. Correctness still assumes a faithful filesystem walk and workspace metadata. See `tools/modes_land_test.sh` and `tools/fuzz/regress/stale_base_modes.sh`. |
 | `Disk.floorCheck` | Refuses `workspace new` when `freeBytes` is below `MOCHI_DISK_FLOOR` (default 10 GB); an unreadable free space never refuses. |
 | `Disk.gc` | Per workspace: runs `mochi workspace status --json` (proved: `statusActs`) as a process; removes a clean workspace unused for the grace period with `mochi workspace rm`; for one with edits unused for `--idle` days removes only `.lake` directories, or (with `--discard-unlanded`) the workspace. Never removes one whose status it cannot read. Use is the newest modification time under it. |
 | `Disk.list`, `Disk.status` | Read `.mochi/events.jsonl` (folded by `Workspaces.rows`, pure) or a published `workspaces.json`; sum apparent file sizes. Print only. |
@@ -3487,7 +3403,7 @@ remain the existing I/O assumptions; no foreign function or axiom is added.
 Boot timing uses elapsed monotonic time including these reads. Tree admission,
 pool sizing, request planning and commit validation are unchanged.
 
-### Opt-in mapped daemon (`--footprint`, C27-S4-P0)
+### The daemon's mapped tables (C27-S4-P0)
 
 `serveFoot` holds the existing store lock throughout its lifetime and uses the
 existing WAL recovery interpreter and syscalls before opening any mapping. Its
@@ -3523,18 +3439,9 @@ HTTP parsing, token admission, deadlines, text rejection and resource caps reuse
 the existing functions. A capped plan never enters the WAL. The four integration
 checks and the daemon-mode retry check exercise both this path and recovery.
 
-The mapped parent retains metadata, mapped tables and an unforced object thunk.
-The separately owned P4 land planner is still incomplete, so land uses the
-explicit, capped byte-reload compatibility path in a child. Cold provenance,
-some refresh/resolve continuations and specialized legacy GETs likewise keep
-explicit bounded compatibility branches. This mode has no resident loaded store
-in its parent; it does not promise sub-1-GB memory for those compatibility
-children. Bare `mochid serve` selects the original loaded path while mapped
-request latency is being improved. `--footprint` or `MOCHID_FOOTPRINT=1` selects
-mapped mode; `--no-mapped` overrides either opt-in. `mappedServeOptIn_eq` and
-`mappedServeOptIn_default` prove the restored selection policy. The former
-`mappedServe` selector and all four of its policy theorems remain unchanged.
-This changes shell selection only; engine statements and assumptions are unchanged.
+The parent retains metadata, mapped tables and an unforced object thunk. It holds no
+loaded store. `mochid serve` has no option that selects another reader; an unknown option
+stops it (`badServeArg`).
 Tables are rebuilt at boot, so no manual prebuild is needed. Required-table
 failure stops startup rather than falling back to a resident loaded store.
 
@@ -3575,7 +3482,7 @@ counter lasts for a daemon session (loaded and mapped modes); one-shot service
 has no cross-process counter. It adds no persistent state and resets on restart.
 
 
-The refusal count survives a refresh that joins multiple heads, and claims/releases. The two-head HTTP regression first reproduced a lost count, then passed with the count retained after refresh and another movement of main. Only a successful batched land/resolve resets it.
+The refusal count survives refresh, claim and release. Only a successful batched land/resolve resets it.
 
 The mapped speed adapter retains grouped numeric operation IDs, tree edits,
 change metadata and packed operation rows for the initial immutable prefix.
@@ -3684,7 +3591,7 @@ preserve the complete ordered output on every input, including repeated IDs.
 Its compiler equality is imported before PackedColumns is compiled. Existing
 definitions and statements are unchanged, with no new axiom or trusted entry.
 The cold writer-table fold uses `writerStepGrouped_eq` to preserve the existing
-`Disk.stepG` (also identified by `footprintWriterStep_eq`). Set-based key
+`Disk.stepG`. Set-based key
 deduplication includes the tree key and preserves the original order exactly.
 `writersTabsShared_eq` preserves all four canonical writer tables while
 sharing the bucket array across bucket lookups; it needs no validity premise.

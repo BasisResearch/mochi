@@ -4,7 +4,7 @@
 # THREE FAULTS IT COULD NOT GET PAST, all found while trying to certify 2111's meaning changes:
 #
 # 1. It imported EVERY module under Mochi/ into one environment. Many of them declare `main`
-#    (Mochi/Foot/Check/P1, P2, P3, P5, P6, MergedView, Mochi/Disk/Reads, Mochi/Fields/Board,
+#    (Mochi/Foot/Check/P1, P2, P3, P5, P6, Mochi/Disk/Reads, Mochi/Fields/Board,
 #    Mochi/Foot/ColdRows, Mochi/Forge/HeadDiskRun, ...), so it aborted with "import
 #    Mochi.Foot.Check.P2 failed, environment already contains 'main' from Mochi.Foot.Check.P1".
 #    It now imports only the modules that DECLARE the requested names; `importModules` pulls

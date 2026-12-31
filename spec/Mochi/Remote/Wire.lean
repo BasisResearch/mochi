@@ -12,8 +12,7 @@ bytes, and a clone carries the whole store).
 * `Req.agent cmd inp`: run the agent command `cmd` (`workspace new`, `land`,
   `conflicts`, `resolve`, ...) with what the client's shell read for it (the
   workspace walk, its `.mochi/base` and `.mochi/reads`, the capture's barrier
-  mark, and C17's gate inputs `.mochi/pinned`, `.mochi/facts` and the
-  workspace's `.mochi/facts`).
+  mark and import graph).
 * `Req.pull n h log`: the store after the client's: the client's objects file
   has length `n` and hash `h`, its log is `log` (a clone is a pull from empty).
 * `Req.forge q`: a forge query.
@@ -146,18 +145,16 @@ def modeEntry : Codec (List String × Tree.Kind) := prod (list string) Mochi.Imp
 
 def input : Codec Input where
   enc i := (list file).enc i.files ++ bytes.enc i.base ++ bytes.enc i.reads ++
-    bytes.enc i.pinned ++ (option (list modeEntry)).enc i.modes ++
-    bytes.enc i.facts ++ bytes.enc i.wsFacts ++ string.enc i.mark ++
+    (option (list modeEntry)).enc i.modes ++
+    string.enc i.mark ++
     bytes.enc i.imports ++ nat.enc i.now
   dec b := do
     let (fs, r) ← (list file).dec b; let (ba, r) ← bytes.dec r; let (rd, r) ← bytes.dec r
-    let (pn, r) ← bytes.dec r
     let (md, r) ← (option (list modeEntry)).dec r
-    let (fa, r) ← bytes.dec r; let (wf, r) ← bytes.dec r
     let (mrk, r) ← string.dec r; let (im, r) ← bytes.dec r; let (n, r) ← nat.dec r
-    pure ((⟨fs, ba, rd, pn, md, fa, wf, mrk, im, n⟩ : Input), r)
+    pure ((⟨fs, ba, rd, md, mrk, im, n⟩ : Input), r)
   dec_enc i rest := by
-    obtain ⟨fs, ba, rd, pn, md, fa, wf, mrk, im, n⟩ := i
+    obtain ⟨fs, ba, rd, md, mrk, im, n⟩ := i
     simp [List.append_assoc, Codec.dec_enc]
 
 def action : Codec Action where
@@ -224,10 +221,8 @@ end C
 /-! ## Encode and decode -/
 
 /-- A version byte, so a client and a server of different protocol versions
-refuse each other instead of misreading. Version 2 added C17's gate inputs
-to `Input`; version 3 added C15b's import graph; version 4 added the walk's file modes
-(C27-R-modes-land), which a landing needs to put an executable bit or a symlink on main. -/
-def version : UInt8 := 4
+refuse each other instead of misreading. Version 5 removes client-supplied policy and facts. -/
+def version : UInt8 := 5
 
 def encodeReq (r : Req) : Bytes := version :: C.req.enc r
 def decodeReq : Bytes → Option Req
@@ -340,7 +335,6 @@ def sampleReqs : List Req :=
   [.pull 0 [] [], .pull 5000 [1, 2, 3] (List.replicate 129 1), .forge .bundle, .forge (.blame "a/b"),
    .agent (.land "alice" (some "q") "fix \"x\"" [["a", "b"]] true)
      { files := [(["a", "b.txt"], [104, 105]), ([], [])], base := [49, 10],
-       pinned := [112, 105, 110, 32, 65, 10], facts := [0], wsFacts := [1, 2],
        mark := ".mochi-barrier-7-9", imports := [97, 9, 98, 10], now := 1765000000000 },
    .agent (.resolve ["F1", "L3"] "ws/r" "" [] false) {},
    .agent (.wsNew "n" none true) {}, .agent (.wsNew "n" (some 300) false) {},

@@ -16,25 +16,15 @@ unchanged from `spec/Main.lean`, so `mochid` can use them).
 
 open Mochi.Impl Mochi.Impl.Cli Mochi.Shell
 
-/-- Write bytes to a file (`how`: 0 at offset 0 of an existing file, 1 appended to an
-existing one, 2 a new or emptied file, 3 appended, creating it): 0 or the errno.
-Retries `EINTR` and continues partial writes (`c/mochi_fs.c`, `Mochi.Shell.Retry`). -/
-@[extern "mochi_write_path"] opaque writePath (p : @& String) (b : @& ByteArray) (how : UInt8) : IO UInt32
-
-/-- `writePath`, failing with the errno. -/
-def writeFileR (f : System.FilePath) (b : ByteArray) (how : UInt8) : IO Unit := do
-  let e ← writePath f.toString b how
-  unless e == 0 do throw (IO.Error.otherError e s!"cannot write {f}")
-
 /-- Read a file as a `ByteArray`; an absent file reads as empty. -/
 def readArr (p : System.FilePath) : IO ByteArray := do
-  if ← pathExistsR p then retryIntr (IO.FS.readBinFile p) else return ByteArray.empty
+  if ← Fs.pathExists p then Fs.readBinFile p else return ByteArray.empty
 
 /-- The kind of the file at `p` WITHOUT following a link (lstat), or `none` when there is
 nothing there. -/
 def symlinkKind (p : String) : IO (Option IO.FS.FileType) := do
   try
-    let m ← retryIntr (System.FilePath.symlinkMetadata p)
+    let m ← Fs.symlinkMetadata p
     pure (some m.type)
   catch _ => pure none
 
@@ -75,7 +65,7 @@ def refreshLeafExists (root : String) (rel : List String) : IO Bool := do
   let mut parent := root
   for component in rel, i in [:rel.length] do
     parent := parent ++ "/" ++ component
-    let some kind ← (try pure (some (← retryIntr (System.FilePath.symlinkMetadata parent)).type)
+    let some kind ← (try pure (some (← Fs.symlinkMetadata parent).type)
                       catch
                       | .noFileOrDirectory .. => pure none
                       | e => throw e) | return false
@@ -109,7 +99,7 @@ def recoverRefreshStructure (root : String) (rel : List String) : IO Unit := do
     throw (IO.userError s!"refresh recovery metadata is not a directory: {metadataDir}")
   let conflicts := metadataDir ++ "/conflicts"
   match ← symlinkKind conflicts with
-  | none => retryIntr (IO.FS.createDir conflicts)
+  | none => Fs.createDir conflicts
   | some .dir => pure ()
   | _ => throw (IO.userError s!"refresh recovery path is obstructed: {conflicts}")
   let stem := conflicts ++ "/workspace-structure-" ++ toString (← IO.monoMsNow)
@@ -118,11 +108,11 @@ def recoverRefreshStructure (root : String) (rel : List String) : IO Unit := do
   while (← symlinkKind dest).isSome do
     n := n + 1
     dest := stem ++ "-" ++ toString n
-  retryIntr (IO.FS.createDir dest)
+  Fs.createDir dest
   let source := root ++ "/" ++ String.intercalate "/" rel
   let copy := dest ++ "/" ++ String.intercalate "/" rel
-  if let some parent := (copy : System.FilePath).parent then retryIntr (IO.FS.createDirAll parent)
-  retryIntr (IO.FS.rename source copy)
+  if let some parent := (copy : System.FilePath).parent then Fs.createDirAll parent
+  Fs.rename source copy
   (← IO.getStderr).putStr s!"kept displaced workspace entry: {copy}\n"
 
 def refreshStructureKind (k : Option IO.FS.FileType) : Option Mochi.Impl.Agent.RefreshStructure.Kind :=
@@ -138,7 +128,7 @@ def refreshDirectory (root : String) (rel : List String) : IO Unit := do
     let k ← symlinkKind p
     if Mochi.Impl.Agent.RefreshStructure.mustMove true (refreshStructureKind k) then
       recoverRefreshStructure root parts
-    if k != some .dir then retryIntr (IO.FS.createDir p)
+    if k != some .dir then Fs.createDir p
     refreshProduced parts
 
 def refreshMkdir (p : String) : IO Bool := do
@@ -179,7 +169,7 @@ def refreshRemoval (p : String) : IO Bool := do
   match ← symlinkKind p with
   | none => pure ()
   | some .dir => recoverRefreshStructure c.root rel
-  | _ => retryIntr (IO.FS.removeFile p)
+  | _ => Fs.removeFile p
   return true
 
 /-- Every regular file under `root`, as (path components, bytes). Directories
@@ -196,15 +186,15 @@ like the directory it stands for (a `.lake` symlink is still not landed). -/
 partial def walk (root : System.FilePath) (rel : List String) : IO (List (List String × Bytes)) := do
   let dir := rel.foldl (· / ·) root
   let mut out := []
-  for e in ← retryIntr dir.readDir do
-    match (← retryIntr e.path.symlinkMetadata).type with
+  for e in ← Fs.readDir dir do
+    match (← Fs.symlinkMetadata e.path).type with
     | .dir => if !skipDir e.fileName then out := out ++ (← walk root (rel ++ [e.fileName]))
     | .symlink =>
       if skipDir e.fileName then pure () else
       match ← readLinkTarget e.path.toString with
       | some t => out := out ++ [(rel ++ [e.fileName], t.toUTF8.toList)]
       | none => pure ()
-    | .file => out := out ++ [(rel ++ [e.fileName], (← retryIntr (IO.FS.readBinFile e.path)).toList)]
+    | .file => out := out ++ [(rel ++ [e.fileName], (← Fs.readBinFile e.path).toList)]
     | _ => pure ()
   return out
 
@@ -213,7 +203,7 @@ def perform : Action → IO Bool
   | .out b => do (← IO.getStdout).write b.toByteArray; return true
   | .err m => do (← IO.getStderr).putStr m; return false
   | .mkdir d => do
-    unless ← refreshMkdir d do retryIntr (IO.FS.createDirAll d)
+    unless ← refreshMkdir d do Fs.createDirAll d
     return true
   | .append f b => do writeFileR f b.toByteArray 3; return true
   -- a workspace file: a clone from the per-machine object cache, holding
@@ -224,7 +214,7 @@ def perform : Action → IO Bool
   | .write f b => do
     refreshBeforeWrite f
     match ← symlinkKind f with
-    | some .symlink => retryIntr (IO.FS.removeFile f)
+    | some .symlink => Fs.removeFile f
     | _ => pure ()
     if (f.splitOn "/").contains ".mochi" then writeFileR f b.toByteArray 2
     else Mochi.Shell.Cas.materialize f b.toByteArray
@@ -233,9 +223,9 @@ def perform : Action → IO Bool
   | .rmtree d => do
     if ← refreshRemoval d then return true
     match ← symlinkKind d with
-    | some .dir => retryIntr (IO.FS.removeDirAll d)
+    | some .dir => Fs.removeDirAll d
     | none => pure ()
-    | _ => retryIntr (IO.FS.removeFile d)
+    | _ => Fs.removeFile d
     return true
   | .exit _ => return true
 
@@ -253,21 +243,21 @@ behave as the model's `Step`. -/
 def inStore (f : Mochi.Crash.Name) : System.FilePath := (mochiDir : System.FilePath) / f
 
 /-- Perform one system call of the model. Any exception is `err`. A call that a
-signal interrupts is made again (`retryIntr`, `writePath`): `EINTR` is never `err`. -/
+signal interrupts is made again (`Mochi.Shell.Fs`, `writePath`): `EINTR` is never `err`. -/
 def sys (c : Mochi.Crash.Call) : IO Mochi.Crash.Ret := do
-  let exists_ (f : Mochi.Crash.Name) : IO Bool := pathExistsR (inStore f)
+  let exists_ (f : Mochi.Crash.Name) : IO Bool := Fs.pathExists (inStore f)
   let write (f : Mochi.Crash.Name) (d : Bytes) (how : UInt8) : IO Mochi.Crash.Ret := do
     return if (← writePath (inStore f).toString d.toByteArray how) == 0 then .wrote d.length else .err
   try
     match c with
     | .read f =>
-      if ← exists_ f then return .data (← retryIntr (IO.FS.readBinFile (inStore f))).toList else return .enoent
+      if ← exists_ f then return .data (← Fs.readBinFile (inStore f)).toList else return .enoent
     | .create f =>
       if ← exists_ f then return .eexist
       return if (← writePath (inStore f).toString ByteArray.empty 2) == 0 then .ok else .err
     | .rename a b =>
       unless ← exists_ a do return .enoent
-      retryIntr (IO.FS.rename (inStore a) (inStore b))
+      Fs.rename (inStore a) (inStore b)
       return .ok
     | .write f off d =>
       unless ← exists_ f do return .enoent
@@ -286,11 +276,11 @@ def sys (c : Mochi.Crash.Call) : IO Mochi.Crash.Ret := do
       return if ← fsyncPath mochiDir then .ok else .err
     | .unlink f =>
       unless ← exists_ f do return .enoent
-      retryIntr (IO.FS.removeFile (inStore f))
+      Fs.removeFile (inStore f)
       return .ok
     | .mkdir =>
-      if ← pathExistsR mochiDir then return .eexist
-      retryIntr (IO.FS.createDir mochiDir)
+      if ← Fs.pathExists mochiDir then return .eexist
+      Fs.createDir mochiDir
       return .ok
     | .fsyncparent =>
       return if ← fsyncPath "." then .ok else .err
@@ -369,12 +359,12 @@ partial def runProc (make : Bytes → Bytes → Option Mochi.Crash.Batch × List
 
 /-- The bytes of a file, or `[]` if it does not exist. -/
 def readOrEmpty (f : System.FilePath) : IO Bytes := do
-  if ← pathExistsR f then return (← retryIntr (IO.FS.readBinFile f)).toList else return []
+  if ← Fs.pathExists f then return (← Fs.readBinFile f).toList else return []
 
 /-- Hold an exclusive lock on `.mochi/lock` for the rest of the process, so
 `mochi` processes run one at a time (the store protocol's model has one). -/
 def lockStore : IO (Option StoreLock) := do
-  if ← isDirR mochiDir then
+  if ← Fs.isDir mochiDir then
     let some l ← lockFile ((mochiDir : System.FilePath) / "lock") true |
       throw (IO.userError "cannot lock .mochi/lock")
     return some l
@@ -402,18 +392,18 @@ def lockMark (l : StoreLock) : IO String := do
 /-- Write the mark into the held lock file. Failure is not fatal: the mark is a
 detector, never a lock. -/
 def writeLockMark (mark : String) : IO Unit := do
-  try IO.FS.writeFile ((mochiDir : System.FilePath) / "lock") mark catch _ => pure ()
+  try Fs.writeFile ((mochiDir : System.FilePath) / "lock") mark catch _ => pure ()
 
 /-- Is `.mochi/lock` still the file this process marked? `false` if it was
 removed, replaced, or marked by another process. -/
 def lockMarkIs (mark : String) : IO Bool := do
-  try return (← IO.FS.readFile ((mochiDir : System.FilePath) / "lock")) == mark
+  try return (← Fs.readFile ((mochiDir : System.FilePath) / "lock")) == mark
   catch _ => return false
 
 /-- Take the lock on `.mochi/lock` if no other process holds it (`.ok none`
 when there is no store), without waiting; `.error ()` if another holds it. -/
 def tryLockStore : IO (Except Unit (Option StoreLock)) := do
-  if ← isDirR mochiDir then
+  if ← Fs.isDir mochiDir then
     match ← lockFile ((mochiDir : System.FilePath) / "lock") false with
     | some l => return .ok (some l)
     | none => return .error ()

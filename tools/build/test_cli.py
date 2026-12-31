@@ -10,6 +10,9 @@ import tempfile
 import threading
 from store import Layer, server
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 
 def check(binary, pin):
     with tempfile.TemporaryDirectory() as d:
@@ -38,8 +41,8 @@ def check(binary, pin):
         env = dict(os.environ, MOCHI_BUILD_PROFILE=str(profile),
                    MOCHI_CACHE=str(home/'cas'))
         root = home/'test'
-        src = root/'src'
-        src.mkdir(parents=True)
+        src = home/'src'
+        src.mkdir()
         (src/'lean-toolchain').write_text(pin+'\n')
         (src/'lakefile.toml').write_text('name = "trial"\ndefaultTargets = ["Trial"]\n'
                                         '[[lean_lib]]\nname = "Trial"\n')
@@ -59,8 +62,7 @@ def check(binary, pin):
             return result
 
         try:
-            run('init')
-            run('snapshot', '--agent', 'setup', 'src')
+            env.update(genesis(binary, Path(binary).with_name('mochid'), root, src))
             run('workspace', 'new', 'one', '--base', '1', expected='index')
             one = root/'ws/one'
             run('build', where=one, expected='publish')

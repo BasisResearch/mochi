@@ -222,38 +222,19 @@ theorem exitOf_checkoutActs (n : Nat) (j : Bool) (ws : String) (st : FState) (v 
     (dir : String) (m : Base) : exitOf (checkoutActs n j ws st v dir m) = some exitOk := by
   simp [checkoutActs, exitOf, List.foldl_append]
 
-/-- The same with a batch in front, which is what `mergeThen` builds. -/
-theorem exitOf_append_checkoutActs (A : List Action) (now : Nat) (json : Bool) (ws : String)
-    (st : FState) (v : FView) (dir : String) (marker : Base) :
-    exitOf (A ++ checkoutActs now json ws st v dir marker) = some exitOk := by
-  rw [exitOf_append, exitOf_checkoutActs]
-
-/-- **`headWorkspace` either refuses with the reply alone or succeeds.** The multi-head
-path builds a `mergeHeads` batch before it knows whether the checkout will work, and
-used to put it in the reply either way -- the `noOut ... ++ failA` shape of
-C27-R-refuse-after-append. It now goes through `mergeThen`, which drops the batch unless
-the continuation exits `exitOk`, so every refusing outcome is a bare `failA`. Stated as
-a disjunction with no hypotheses so that `split` can take the two matches apart. -/
 theorem headWorkspace_outcome (inp : Input) (json : Bool) (nm : String)
-    (o l : Bytes) (st : FState) :
-    FailOrOk json (headWorkspace inp json nm o l st) := by
+    (st : FState) :
+    FailOrOk json (headWorkspace inp json nm st) := by
   unfold headWorkspace
   split
   · exact Or.inr (exitOf_checkoutActs ..)
-  · dsimp only
-    split
-    · exact Or.inl ⟨_, rfl⟩
-    · split
-      · exact Or.inl ⟨_, rfl⟩
-      · refine Or.inr ?_
-        simp only [mergeThen, exitOf_checkoutActs, beq_self_eq_true, ↓reduceIte]
-        exact exitOf_append_checkoutActs ..
+  · exact Or.inl ⟨_, rfl⟩
 
 theorem headWorkspace_replyOnly_or_ok (inp : Input) (json : Bool) (nm : String)
-    (o l : Bytes) (st : FState) :
-    (headWorkspace inp json nm o l st).all replyOnly = true
-      ∨ exitOf (headWorkspace inp json nm o l st) = some exitOk :=
-  (headWorkspace_outcome inp json nm o l st).reply
+    (st : FState) :
+    (headWorkspace inp json nm st).all replyOnly = true
+      ∨ exitOf (headWorkspace inp json nm st) = some exitOk :=
+  (headWorkspace_outcome inp json nm st).reply
 
 /-! ### The read-only view (C31-G7-head-view) -/
 
@@ -261,26 +242,19 @@ theorem exitOf_checkoutMark (n : Nat) (j : Bool) (ws : String) (st : FState) (v 
     (dir : String) (m : Marker) : exitOf (checkoutMark n j ws st v dir m) = some exitOk := by
   simp [checkoutMark, exitOf, List.foldl_append]
 
-/-- A view either only replies or exits `exitOk`: it never lands anything, so there
-is no third case. -/
 theorem headView_outcome (inp : Input) (json : Bool) (nm : String)
-    (o l : Bytes) (st : FState) :
-    FailOrOk json (headView inp json nm o l st) := by
+    (st : FState) :
+    FailOrOk json (headView inp json nm st) := by
   unfold headView
   split
   · exact Or.inr (exitOf_checkoutMark ..)
-  · dsimp only
-    split
-    · exact Or.inl ⟨_, rfl⟩
-    · split
-      · exact Or.inl ⟨_, rfl⟩
-      · exact Or.inr (exitOf_checkoutMark ..)
+  · exact Or.inl ⟨_, rfl⟩
 
 theorem headView_replyOnly_or_ok (inp : Input) (json : Bool) (nm : String)
-    (o l : Bytes) (st : FState) :
-    (headView inp json nm o l st).all replyOnly = true
-      ∨ exitOf (headView inp json nm o l st) = some exitOk :=
-  (headView_outcome inp json nm o l st).reply
+    (st : FState) :
+    (headView inp json nm st).all replyOnly = true
+      ∨ exitOf (headView inp json nm st) = some exitOk :=
+  (headView_outcome inp json nm st).reply
 
 /-- Three trailing actions rather than one or two (`CliProof.exitOf_append_exit`,
 `exitOf_append_exit2`): the shape `noteWith` ends with, a line of output, the event and
@@ -289,12 +263,6 @@ theorem exitOf_append_exit3 (acts : List Action) (a b : Action) (k : Nat) :
     exitOf (acts ++ [a, b, .exit k]) = some k := by
   unfold exitOf; simp [List.foldl_append]
 
-/-- **`noteWith` either refuses with the reply alone or succeeds**, the same shape as
-`headWorkspace_replyOnly_or_ok` and for the same reason: all three of its refusals --
-the bad batch, the reload error and the "not {kind}ed after landing" internal error --
-return a bare `failA` and drop the `mergeHeads` batch they had built. The `intent` is
-generalised away first because it is an `if` on `kind` that `split` would otherwise take
-apart before the one that matters. -/
 theorem noteWith_outcome (inp : Input) (json : Bool) (o l : Bytes)
     (a kind ob : String) (want : Option String) :
     FailOrOk json (noteWith inp json o l a kind ob want) := by
@@ -342,26 +310,6 @@ theorem releaseActs_replyOnly_or_ok (inp : Input) (json : Bool) (o l : Bytes) (s
   · exact Or.inl (failA_replyOnly _ _)
   · exact Or.inl (failA_replyOnly _ _)
 
-/-- The constructors this proof excludes. Deliberately CONSERVATIVE: excluding a
-constructor only strengthens A's hypothesis, so over-excluding is safe and
-under-excluding would not be. **`wsNew` came off the list at base 1453**: `headWorkspace`
-has adopted `mergeThen` (Cli.lean:2104), which drops the merge batch unless the
-continuation exits `exitOk`, so the three internal-error paths that used to refuse while
-keeping the merge are now bare `failA`s -- see `headWorkspace_replyOnly_or_ok`. **`claim` and `release` came off at base 1463**: both go
-through `noteWith`, whose three refusals drop the batch the same way
-(`noteWith_replyOnly_or_ok`). The tactical obstacle that had held those two up was not
-`set ... with` after all -- it is that `split` cannot see through a `let`, so `dsimp only`
-has to zeta-reduce first, and then the `intent` conditional has to be generalised away so
-that `split` reaches the refusal it is aimed at rather than that one. **`refresh` came off at base 1475**: `refreshActs` adopted `mergeThen` in 1356, so
-`refreshOn`'s five `failA` paths and its `refuseOpen` path no longer carry the merge batch,
-and `refresh_refusal_prints` shows every exit but `exitOk` prints only. `resolve` stays for the separate reason that `resolveExtra` returns `exitUnresolved`
-while `landChecked` keeps the batch (audit bug 3). That is deliberate and it is now
-documented rather than bare: 1176 fixed it in the transaction wrapper and left this
-reference planner unguarded on purpose, so **A for `resolve` is proved where production
-runs it** -- `Remote.ResolveRefusal.resolve_refusal_has_no_effect` -- and the exclusion
-here records that the REFERENCE planner, the thing every twin is proved equal to, still
-commits on a refusal. Fixing it here would have to change every twin in the same landing.
-Narrowing this list further is C27-R-refuse-after-append. -/
 def ACmd.refusalCommits : ACmd → Bool
   | .resolve .. => true    -- Cli.lean:2077, audit bug 3; fixed only in the wrappers
   | _ => false
@@ -531,49 +479,10 @@ theorem refreshOn_replyOnly_or_ok (inp : Input) (json : Bool) (ws : String) (o l
           · try dsimp only at hG
             subst hG; exact Or.inr (hexit2 _ _ _)
 
-/-- **A refused `mochi refresh` either refuses with the reply alone or succeeds**, the same
-shape and for the same reason as `headWorkspace_replyOnly_or_ok` and
-`noteWith_replyOnly_or_ok`: since 1356 `refreshActs` wraps the multi-head merge batch in
-`mergeThen`, which drops the batch unless the inner step exits `exitOk`, so every refusal is
-a bare `failA`, a `refuseOpen` or the conflicts reply -- each of them out, err and exit only.
-
-`Impl/Agent/CliProof.lean` carries the same fact in the `printB` vocabulary
-(`refresh_refusal_prints`, `refresh_refusal_no_effect`) but it IMPORTS this module, so the
-two cannot share a proof until the refusal family lives in one place; the generic steps are
-local `have`s here rather than new names for that reason (C27-R-refuse-after-append). -/
 theorem refreshActs_replyOnly_or_ok (inp : Input) (json : Bool) (ws : String) (o l : Bytes)
     (st : FState) :
     (refreshActs inp json ws o l st).all replyOnly = true
       ∨ exitOf (refreshActs inp json ws o l st) = some exitOk := by
-  have key : ∀ (B : List Action) (e : Option Nat) (k : Nat),
-      B.foldl (fun e a => match a with | .exit k => some k | _ => e) none = some k →
-      B.foldl (fun e a => match a with | .exit k => some k | _ => e) e = some k := by
-    intro B
-    induction B with
-    | nil => intro e k h; exact absurd h (by simp)
-    | cons a B ih =>
-      intro e k h
-      cases a <;> simp only [List.foldl_cons] at h ⊢
-      case exit m => exact h
-      all_goals exact ih e k h
-  have hright : ∀ (A B : List Action) (k : Nat),
-      exitOf B = some k → exitOf (A ++ B) = some k := by
-    intro A B k h
-    unfold exitOf at h ⊢
-    rw [List.foldl_append]
-    exact key B _ k h
-  have hmerge : ∀ (j : Bool) (a1 r : List Action),
-      (r.all replyOnly = true ∨ exitOf r = some exitOk) →
-      (mergeThen j a1 r).all replyOnly = true ∨ exitOf (mergeThen j a1 r) = some exitOk := by
-    intro j a1 r hr
-    unfold mergeThen
-    by_cases he : (exitOf r == some exitOk) = true
-    · rw [if_pos he]
-      exact Or.inr (hright _ _ _ (by simpa using he))
-    · rw [if_neg he]
-      rcases hr with hp | hok
-      · exact Or.inl hp
-      · exact absurd (by simpa using hok) he
   generalize hG : refreshActs inp json ws o l st = A
   unfold refreshActs at hG
   dsimp only at hG
@@ -586,12 +495,7 @@ theorem refreshActs_replyOnly_or_ok (inp : Input) (json : Bool) (ws : String) (o
     · subst hG; exact Or.inl (failA_replyOnly _ _)
     · split at hG
       · subst hG; exact refreshOn_replyOnly_or_ok inp json ws o l st _ _
-      · split at hG
-        · subst hG; exact Or.inl (failA_replyOnly _ _)
-        · split at hG
-          · subst hG; exact Or.inl (failA_replyOnly _ _)
-          · subst hG
-            exact hmerge _ _ _ (refreshOn_replyOnly_or_ok inp json ws _ _ _ _ _)
+      · subst hG; exact Or.inl (failA_replyOnly _ _)
 
 /-- The original unrestricted-state helper, retained to preserve the existing
 `refusal_claims_nothing` statement. The approved public A, with its load equation
@@ -640,7 +544,7 @@ theorem refusal_has_no_effect_of_unproved (cmd : ACmd) (inp : Input) (o l : Byte
             exact noEffect_of_replyOnly (failA_replyOnly _ _)
         | none =>
           simp only [runAOn, h1, h2, Bool.false_eq_true, ↓reduceIte] at hx ⊢
-          rcases headWorkspace_replyOnly_or_ok inp j nm o l st with hp | hok
+          rcases headWorkspace_replyOnly_or_ok inp j nm st with hp | hok
           · exact noEffect_of_replyOnly hp
           · exact absurd (Option.some.inj (hx.symm.trans hok)) (refusalCode_not_ok hr)
   | wsView nm j =>
@@ -651,7 +555,7 @@ theorem refusal_has_no_effect_of_unproved (cmd : ACmd) (inp : Input) (o l : Byte
       · simp only [runAOn, h1, h2, Bool.false_eq_true, ↓reduceIte]
         exact noEffect_of_replyOnly (failA_replyOnly _ _)
       · simp only [runAOn, h1, h2, Bool.false_eq_true, ↓reduceIte] at hx ⊢
-        rcases headView_replyOnly_or_ok inp j nm o l st with hp | hok
+        rcases headView_replyOnly_or_ok inp j nm st with hp | hok
         · exact noEffect_of_replyOnly hp
         · exact absurd (Option.some.inj (hx.symm.trans hok)) (refusalCode_not_ok hr)
   | claim ob ws j =>
@@ -760,7 +664,6 @@ theorem refusal_claims_nothing (cmd : ACmd) (inp : Input) (o l : Bytes) (st : FS
 #print axioms failA_replyOnly
 #print axioms reads_have_no_effect
 #print axioms exitOf_checkoutActs
-#print axioms exitOf_append_checkoutActs
 #print axioms headWorkspace_replyOnly_or_ok
 #print axioms exitOf_append_exit3
 #print axioms noteWith_replyOnly_or_ok

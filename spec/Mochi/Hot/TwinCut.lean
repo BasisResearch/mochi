@@ -6,7 +6,7 @@ import Mochi.Impl.Agent.FastReport
 # C27-P4: the store as it was after each landing is a twin
 
 Every command appends at most one `land` record, as its last record
-(`snapshot`, `merge`, `merge-heads`), or resets the store (`init`), or leaves
+(`snapshot`, `merge`), or resets the store (`init`), or leaves
 its records alone (`recover`, and every command that only reads or fails). So
 for a store `d` built by `mochi` commands (`Twin d rd`), the records up to any
 `land` record are the whole log of an earlier store built by `mochi` commands,
@@ -159,21 +159,6 @@ theorem doSnapshotFolded_shape {st s : FState} {W : Workspace} {on : Option Chan
          intro k i hk
          rcases k with _ | k <;> simp at hk ⊢)
 
-theorem doMergeHeads_shape {st s : FState} {ag it : String} {acts : List Action}
-    (h : st.doMergeHeads ag it = .ok (s, acts)) :
-    ∃ b recs m, acts = [.append objFile (frames [b]), .append logFile (writeRecords Codec.bytes recs), say m] ∧
-      LandLast recs := by
-  unfold FState.doMergeHeads at h
-  simp only [pure, Except.pure] at h
-  repeat' split at h
-  all_goals first
-    | (simp [throw, throwThe, MonadExceptOf.throw] at h; done)
-    | (simp only [Except.ok.injEq, Prod.mk.injEq] at h
-       obtain ⟨-, rfl⟩ := h
-       refine ⟨_, _, _, by rw [frames_one], ?_⟩
-       intro k i hk
-       rcases k with _ | _ | k <;> simp at hk ⊢)
-
 /-- The same for a mode change (C27-R-modes-land): two appends and a line of output, the last
 record a landing. -/
 theorem doChmods_shape {st s : FState} {ops : List (Tree.Inode × Tree.Parent × Tree.Name × Tree.Kind)}
@@ -245,21 +230,6 @@ theorem twin_cuts {d rd : Disk} (h : Twin d rd) : Cuts d := by
           exact cuts_append hl ih t2 [b] recs (by rw [ef, performAll_snap]) hll
       · simp only [hw, Bool.not_false, ↓reduceIte] at ef
         rw [ef]; exact cuts_quiet ih (quiet_err _)
-    | mergeHeads ag it =>
-      have ef : Fast.run (.mergeHeads ag it) fd.objs fd.log files =
-          match fst.doMergeHeads ag it with
-          | .ok (_, acts) => acts
-          | .error e => [.err (e ++ "\n")] := by
-        simp only [Fast.run, hl]; try rfl
-      cases hs : fst.doMergeHeads ag it with
-      | error e =>
-        rw [hs] at ef; dsimp only at ef
-        rw [ef]; exact cuts_quiet ih (quiet_err _)
-      | ok p =>
-        obtain ⟨s, acts⟩ := p
-        rw [hs] at ef; dsimp only at ef
-        obtain ⟨b, recs, m, rfl, hll⟩ := doMergeHeads_shape hs
-        exact cuts_append hl ih t2 [b] recs (by rw [ef, performAll_snap]) hll
     | chmods ag it ops =>
       have ef : Fast.run (.chmods ag it ops) fd.objs fd.log files =
           match fst.doChmods ops ag it with

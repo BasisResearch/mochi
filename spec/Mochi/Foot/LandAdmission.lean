@@ -1,12 +1,28 @@
 import Mochi.Foot.PackedKeys
-import Mochi.Foot.RequiredMergeQuery
+import Mochi.Foot.ReplyRead
+import Mochi.Foot.LandRead
+import Mochi.Foot.KeyPrefix
+import Mochi.Impl.Agent.Workspaces
+import Mochi.Foot.TreeQueryReader
+import Mochi.Foot.TreeReadMapRefresh
 import Mochi.Foot.SavedBasis
 
 /-! Keep the footprint daemon's admission checks out of the expanded key cache.
 On a cold numbered base the early tree check only needs paths and a size bound. -/
 namespace Mochi.Foot.LandAdmission
 open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast Mochi.Impl.Agent Mochi.Remote
-open PackedKeys RequiredMerge
+open PackedKeys
+
+def marker (tops : List Tree.Op) : Bool :=
+  (liveFiles tops (lenientTree tops)).any (fun (_,p) => p == ["spec", "pinned"])
+
+def protectedTree (R : Rd) : Bool := marker (ReplyRd.view R none).tree
+
+def protectedState (s : FState) : Bool := marker (ReplyRd.ofView s.headView).tree
+
+theorem protectedTree_eq {R : Rd} {st : FState} (h : R.Agrees st) (I : st.Inv) :
+    protectedTree R = protectedState st := by
+  simp only [protectedTree,protectedState,ReplyRd.view_eq h I]
 
 def deps (cells : Cells) (R : Rd) (i : Nat) : List Nat :=
   match cells[i]? with
@@ -32,42 +48,8 @@ theorem frontier_cached (c : Cells) (R : Rd) :
 
 theorem frontier_eq (c : Cells) (R : Rd) (h : (cache c).Valid R) :
     frontier c R = frontierRd R := by
-  rw [frontier_cached, cached_frontier _ _ h]
-
-/-- Only a legacy base or a multi-head publisher can require a pinned-tree read.
-Keep both the reader and its cache behind this branch. -/
-def check (keys : Thunk KeyCache) (R : Rd) (cmd : ACmd) (base : Bytes)
-    (fr : List Nat) (evidence : ByteArray) : Option Resp :=
-  if legacyHead cmd base || (publisher cmd && multi fr) then
-    queryRefusal keys.get R cmd base fr evidence
-  else none
-
-theorem check_eq (keys : Thunk KeyCache) (R : Rd) (cmd : ACmd) (base : Bytes)
-    (fr : List Nat) (evidence : ByteArray) :
-    check keys R cmd base fr evidence = queryRefusal keys.get R cmd base fr evidence := by
-  unfold check
-  split
-  · rfl
-  · next h =>
-    simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at h
-    simp [queryRefusal, readRefusal, requiredAt, h.1, h.2, refusal]
-
-def admission (c : Cells) (keys : Thunk KeyCache) (R : Rd) (cmd : ACmd)
-    (base : Bytes) (evidence : ByteArray) : Option Resp :=
-  if legacyHead cmd base || publisher cmd then
-    check keys R cmd base (frontier c R) evidence
-  else none
-
-theorem admission_eq (c : Cells) (keys : Thunk KeyCache) (hk : keys.get = cache c)
-    (R : Rd) (cmd : ACmd) (base : Bytes) (evidence : ByteArray) :
-    admission c keys R cmd base evidence =
-      queryRefusal keys.get R cmd base (cachedFrontier keys.get R) evidence := by
-  rw [admission, ← check_eq]
-  split
-  · rw [frontier_cached, hk]
-  · next h =>
-    simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at h
-    simp [check, h.1, h.2]
+  rw [frontier_cached, cachedFrontier_eq _ _ h]
+  rfl
 
 abbrev Measure := List String × Nat
 
@@ -149,8 +131,6 @@ theorem cold_eq (cap : Nat) (R : Rd) (n : Nat) :
 #print axioms deps_eq
 #print axioms frontier_cached
 #print axioms frontier_eq
-#print axioms check_eq
-#print axioms admission_eq
 #print axioms joinGo_size
 #print axioms joinedSize_eq
 #print axioms scan_eq

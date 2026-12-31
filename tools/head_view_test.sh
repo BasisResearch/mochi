@@ -1,23 +1,6 @@
 #!/bin/sh
-# C31-G7-head-view: `workspace new NAME --base head --view` checks out what a
-# `--base head` checks out, lands no merge change, and cannot be landed from.
-#
-# Three things are tested, and the third is the one the spec does not prove:
-#   1. The FILES match a `--base head` checkout of the same heads, byte for byte.
-#      (`HeadView.headWorkspace_view` says the actions do; this is that end to end.)
-#   2. Main does not move. A `--base head` on several heads lands a merge change;
-#      the view must leave the change count where it was.
-#   3. `WS/.mochi/base` holds a marker `Base.parse` refuses, so `land` and
-#      `workspace status` refuse the view. That rejection is a trusted-shell fact
-#      -- `String.splitOn` carries no theorems in the toolchain, so no tactic but
-#      `native_decide` closes even `Base.parse [] = none`, and that fails the axiom
-#      gate (C31-G7-base-parse-bridge). This test is what stands behind it.
-#
-# It also exercises the new wire tag: `--remote` encodes `ACmd.wsView` as tag 10
-# and the daemon decodes it, so a round trip that produces the right files is a
-# round-trip test of the codec (`Wire.acmd`'s `dec_enc` proves it for every value;
-# this checks the deployed path agrees).
-# Usage: tools/head_view_test.sh   (after `lake build mochi mochid`)
+# A read-only view and a full checkout see identical bytes and modes. Neither moves main.
+. "$(dirname "$0")/fuzz/checked_store.sh"
 set -eu
 R=$(cd "$(dirname "$0")/.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi; D=$B/mochid
 [ -x "$M" ] || { echo "SKIP: mochi not built"; exit 0; }
@@ -36,44 +19,18 @@ fail() { echo "FAIL: $1"; [ -f "$T/d.log" ] && tail -5 "$T/d.log"; exit 1; }
 mkdir -p "$T/S" "$T/src"
 printf 'one\ntwo\n' > "$T/src/a.txt"
 printf '#!/bin/sh\nprintf mode-ok\n' > "$T/src/run.sh"
-printf 'run.sh' > "$T/src/run-link"
+chmod +x "$T/src/run.sh"
+ln -s run.sh "$T/src/run-link"
 cd "$T/S"
-$M init >/dev/null
-$M snapshot --agent setup --intent "the store" ../src >/dev/null
-# Snapshot currently captures contents, not filesystem modes. Seed the two
-# mode ops through the existing primitive (the same one the importer uses),
-# on this private fixture only, without requiring a Git repository.
-cat > "$T/modes.lean" <<'LEAN'
-import Mochi.Impl.Fast.Cli
-open Mochi Mochi.Impl Mochi.Impl.Cli Mochi.Impl.Fast
-def main (args : List String) : IO Unit := do
-  let root : System.FilePath := args.head!
-  let ob ← IO.FS.readBinFile (root / ".mochi/objects")
-  let lb ← IO.FS.readBinFile (root / ".mochi/log")
-  let .ok st := FState.load ob.toList lb.toList | throw (IO.userError "fixture load")
-  let tops := (st.headView.get treePath).treeOps.toList
-  let some places := TreeK.flatten ⟨tops⟩ | throw (IO.userError "fixture tree")
-  let mut modes := []
-  for (name, kind) in [("run.sh", Tree.Kind.exe), ("run-link", Tree.Kind.link)] do
-    let some (f, p, n) := places.find? (fun (_, _, n) => n == name)
-      | throw (IO.userError s!"fixture missing {name}")
-    modes := modes ++ [(f, p, n, kind)]
-  let .ok (_, acts) := st.doChmods modes "setup" "fixture modes"
-    | throw (IO.userError "fixture mode change")
-  for a in acts do
-    if let .append p bs := a then
-      let h ← IO.FS.Handle.mk (root / p) .append
-      h.write bs.toByteArray
-LEAN
-(cd "$R/spec" && lake env lean --run "$T/modes.lean" "$T/S") || fail "mode fixture"
+checked_store "$M" . ../src
 for w in p q; do $M workspace new $w --base head >/dev/null 2>&1; done
 # Protocol 4 carries link targets and modes through land; keep the checkout intact.
 printf 'from p\n' > ws/p/a.txt; $M land p >/dev/null
 printf 'from q\n' > ws/q/b.txt
-set +e; $M land q >/dev/null 2>&1; set -e
-heads=$($M --no-mapped conflicts 2>&1 | grep -c "conflicted file" || true)
-
-changes() { $M --no-mapped log 2>/dev/null | grep -c '^ *[0-9]' || echo 0; }
+stale_proposal "$M" . q b.txt
+"$M" refresh q
+"$M" land q
+changes() { $M log 2>/dev/null | grep -c '^ *[0-9]' || echo 0; }
 
 # 1 + 2: the view, then a workspace, from the same heads.
 before=$(changes)
@@ -81,16 +38,14 @@ $M workspace new v1 --base head --view > "$T/v1.out" 2>&1 || fail "the view fail
 after_view=$(changes)
 [ "$before" = "$after_view" ] \
   || fail "the view moved main: $before change(s) before, $after_view after"
-$M --mapped workspace new vm --base head --view > "$T/vm.out" 2>&1 || fail "mapped view"
+$M workspace new vm --base head --view > "$T/vm.out" 2>&1 || fail "mapped view"
 [ "$(changes)" = "$before" ] || fail "mapped view moved main"
 $M workspace new w1 --base head > "$T/w1.out" 2>&1 || fail "the workspace failed: $(cat "$T/w1.out")"
 after_ws=$(changes)
 
-# the workspace landed the merge the view did not
-[ "$after_ws" -gt "$after_view" ] \
-  || fail "--base head landed nothing, so this fixture does not test what it says ($after_view -> $after_ws)"
-
-# 1: the files agree, ignoring each workspace's own .mochi
+[ "$after_ws" = "$after_view" ] || fail "workspace creation moved the checked head"
+cmp ws/p/a.txt ws/w1/a.txt
+cmp ws/q/b.txt ws/w1/b.txt
 ( cd ws/v1 && find . -type f -not -path './.mochi/*' | sort ) > "$T/v.list"
 ( cd ws/w1 && find . -type f -not -path './.mochi/*' | sort ) > "$T/w.list"
 cmp -s "$T/v.list" "$T/w.list" || {
@@ -108,7 +63,7 @@ for w in v1 vm w1; do
 done
 
 # The single-head local mapped route must use the same marker-aware prefix.
-$M --mapped workspace new local-fast-view --base head --view > "$T/local-fast.out" 2>&1 || fail "single-head mapped view"
+$M workspace new local-fast-view --base head --view > "$T/local-fast.out" 2>&1 || fail "single-head mapped view"
 [ "$(changes)" = "$after_ws" ] || fail "single-head mapped view moved main"
 cmp -s ws/local-fast-view/a.txt ws/w1/a.txt || fail "local prefix view bytes"
 [ -x ws/local-fast-view/run.sh ] && [ -L ws/local-fast-view/run-link ] || fail "local prefix modes"
@@ -118,8 +73,8 @@ grep -q '^view' ws/v1/.mochi/base || fail "the view's .mochi/base is not a view 
 grep -qE '^[0-9]+$|^head' ws/w1/.mochi/base || fail "the workspace's .mochi/base is not a base"
 
 set +e
-$M --no-mapped land v1 > "$T/land.out" 2>&1; lrc=$?
-$M --no-mapped workspace status v1 > "$T/status.out" 2>&1; src=$?
+$M land v1 > "$T/land.out" 2>&1; lrc=$?
+$M workspace status v1 > "$T/status.out" 2>&1; src=$?
 set -e
 [ "$lrc" != 0 ] || fail "land accepted a read-only view (exit 0): $(head -c 120 "$T/land.out")"
 [ "$src" != 0 ] || fail "workspace status accepted a read-only view (exit 0)"
@@ -157,8 +112,5 @@ case "$_hat" in '' | *[!0-9]*) fail "headws did not record a numbered change (.m
   fail "a landing from the helper's workspace was accepted"
 cmp -s "$T/box/ws/verification-view/a.txt" "$T/C/ws/remote-view/a.txt" || fail "headws bytes"
 cmp -s .mochi/objects "$T/remote-before.objects" && cmp -s .mochi/log "$T/remote-before.log" || fail "headws moved main"
-if [ "${MOCHID_FOOTPRINT:-0}" = 1 ]; then
-  grep -q 'foot: agent:workspace-view answered by wsFootAttempt' "$T/d.log" || fail "mapped view bypassed the prefix route"
-fi
 echo 'head view modes and headws: local/remote executable/symlink checks PASS; main unmoved'
 

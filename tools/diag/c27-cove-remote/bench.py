@@ -35,7 +35,7 @@ def main():
             except OSError:time.sleep(.1)
         raise TimeoutError('owned server readiness')
     try:
-        daemon=spawn([str(a.daemon),'serve','--port',str(dp),'--token-file',str(token),'--hot','--no-mapped','--plan-pool','1','--land-mem-mb','3222'],store);ready(daemon,dp)
+        daemon=spawn([str(a.daemon),'serve','--port',str(dp),'--token-file',str(token),'--no-mapped','--plan-pool','1','--land-mem-mb','3222'],store);ready(daemon,dp)
         projects=a.out/'projects.caddy';projects.write_text('handle /cove/api/* {\nuri strip_prefix /cove\nreverse_proxy 127.0.0.1:'+str(dp)+'\n}\n')
         config=a.config.read_text().replace('mochi.kirancodes.me {','http://127.0.0.1:'+str(cp)+' {').replace('import /etc/caddy/mochi-projects.caddy','import '+str(projects)).replace('import /etc/caddy/mochi-auth.caddy','').replace('127.0.0.1:7878','127.0.0.1:'+str(dp))
         cfg=a.out/'Caddyfile';cfg.write_text('{\nadmin off\nauto_https off\n}\n'+config)

@@ -39,7 +39,7 @@ theorem stamp_eq (front tail lb data : ByteArray) (base : Nat) :
 
 def write (p : Prefix) (tail lb : ByteArray) (R : Rd) (r : SavedRows) : IO Bool := do
   try
-    IO.FS.createDirAll FootRead.dir
+    Fs.createDirAll FootRead.dir
     let data := flatSavedDataB.enc r ByteArray.empty
     unless ← Mochi.Disk.replaceTable FootRead.flatTabFile data do return false
     Mochi.Disk.replaceTable FootRead.flatTabStampFile

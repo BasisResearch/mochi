@@ -21,6 +21,7 @@
 # the store mismatch. A FileNotFoundError, or any failure that does not name it, is a
 # regression of the fix.
 # Usage: tools/remote/port_collision_test.sh   (after `lake build mochi mochid`; needs python3)
+. "$(dirname "$0")/../fuzz/checked_store.sh"
 set -e
 command -v python3 >/dev/null 2>&1 || { echo "FAIL: python3 is not on PATH, and this suite needs it (see C27-R-daemon-crash-flake); a suite that cannot run has NOT passed" >&2; exit 1; }
 R=$(cd "$(dirname "$0")/../.." && pwd); B=$R/spec/.lake/build/bin; M=$B/mochi; D=$B/mochid
@@ -33,7 +34,7 @@ fail() { echo "FAIL: $1"; exit 1; }
 # a foreign store: one change, no D.lean, like anything else that might hold the port
 mkdir -p F/src
 printf 'print(1)\n' > F/src/main.py
-(cd F && $M init >/dev/null && $M snapshot --agent setup src >/dev/null) || fail "foreign store"
+checked_store "$M" F F/src || fail "foreign store"
 
 FIX=$(python3 "$R/tools/remote/free_port.py" 2 | head -1)
 TAKEN=$((FIX + 1))

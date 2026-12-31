@@ -43,11 +43,6 @@ theorem built_shaped {st : State} (h : Built st) : Shaped st.store := by
         (BuiltSnap.snapshotM_shape (ok_of_good G _) hW _ _ _ _ _)) hl
     · exact shaped_submit ih hs1 (BuiltSnap.snapshotM_shape (change_ok_of_good G hi _) hW _ _ _ _ _)
   | merge _ hl ih => exact shaped_land ih hl
-  | mergeHeads hb hm ih =>
-    obtain ⟨-, -, s1, -, hs, hl, -, -⟩ := doMergeHeads_eq hm
-    exact shaped_land (shaped_submit ih hs (fun p hp => by
-      obtain ⟨e, he, rfl⟩ := List.mem_map.1 hp
-      exact SettleProof.settle_shape (ok_of_good (Forge.Repo.built_good hb) _) _ e he)) hl
   | chmods _ hm ih =>
     -- every edit of a mode change is at the tree path (C27-R-modes-land)
     obtain ⟨-, -, s1, -, hs, hl, -, -⟩ := doChmods_eq hm

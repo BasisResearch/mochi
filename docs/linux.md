@@ -180,8 +180,7 @@ Result, 10 rounds each:
 
 - Every read set was exactly the agent's two files. `mochi`'s own walk and the other
   workspaces' opens were excluded.
-- The log also holds the base and the `merge heads` changes that `workspace new` makes when
-  `main` has several heads.
+- The log also holds the base.
 
 **Read sets per landing (branch `read-slice`, on the box 2026-12-06).** The stress test now
 also has, per N, a workspace `keep` that lands every round and a workspace `again` that is
@@ -201,14 +200,6 @@ removed and re-made under the same name every round; each round both read that r
 land: every land exited 0 or 3 and the log held every change in both runs. `keep` is flagged
 stale every round, rightly: its files are its own last landing's, and each round's `doc-K.txt`
 has since changed on `main`.)
-
-**Edits that conflict no longer serialise the agents.** If every agent appends to one shared
-file, `main` gets a conflicted head. Before `merge-heads`, a workspace made from that head had
-base `head <frontier>`, and `land` refused it once the frontier moved, so only one lander per
-round got through. Now `mochi workspace new NAME --base head` on a conflicted head first lands an
-empty merge of the heads (`mochi merge-heads`, through the landing engine) and bases the workspace
-on that change, so later landings are not refused. The refusal remains only for workspaces made
-by older binaries.
 
 **Display (fixed in 2fb3eb0):** a land's `reads` used to show a conflicted or re-created file as
 `(removed file N)`. `showKey` now falls back to the file's last known path in the tree ops.

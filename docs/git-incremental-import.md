@@ -29,7 +29,7 @@ ordinary landing, a fresh numbered checkout is compared with that commit's
 archive, checking every path's bytes and mode. The JSON record contains the
 initial/final log hashes, full Git hashes and author metadata, replies, change
 IDs, and per-path size, SHA256 and mode. The tool refuses to overwrite a record.
-Mapped mode is the default; `--no-mapped` selects the tested loaded alternative.
+
 
 For the lead's mode-correct Cove cut-over, with the store offline and a checkout
 containing this tool (adjust only the store directory if the cut-over used a

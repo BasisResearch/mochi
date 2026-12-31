@@ -14,6 +14,7 @@
 #   4. a plain file never becomes executable
 #   5. the mode-free half: a bytes-only landing adds its own change and no mode change
 # Usage: tools/modes_land_test.sh [MOCHI]
+. "$(dirname "$0")/fuzz/checked_store.sh"
 set -u
 B=$(cd "$(dirname "$0")/../spec" && pwd)/.lake/build/bin
 MOCHI=${1:-$B/mochi}
@@ -24,8 +25,7 @@ cd "$T" || exit 1
 
 mkdir src && printf 'echo hi\n' > src/run.sh && printf 'x\n' > src/plain.txt
 mkdir m && cd m || exit 1
-$MOCHI init >/dev/null 2>&1 || fail "init"
-$MOCHI snapshot --intent "first" "$T/src" >/dev/null 2>&1 || fail "snapshot"
+checked_store "$MOCHI" . "$T/src" || exit 2
 
 # 1. chmod +x in a workspace lands
 $MOCHI workspace new w1 --base head >/dev/null 2>&1 || fail "workspace new w1"

@@ -15,6 +15,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 import validated_snapshot as vs
+from fuzz.checked_genesis import genesis
 
 TOOL = Path(vs.__file__).resolve()
 SH = "/bin/sh"
@@ -146,18 +147,30 @@ def unit_process():
 def unit_box(root):
     rows = vs.landed_rows(log((1, [], True), (2, [1], True), (3, [2], True)))
     context = hashlib.sha256(b"[1, 2, 3]").hexdigest()
-    row = dict(schema=2, at=3, checked_at=3, heads=[3], ok=True, exit=0, context=context, meaning_exact=True,
+    row = dict(schema=2, at=3, checked_at=3, **{"from": 1}, heads=[3], ok=True, exit=0, context=context, meaning_exact=True,
                statements_changed=[], spec_defs_changed=[], approved_changed=[], meaning_changed=[])
-    path, policy = root / "box.json", dict(box_green=True)
+    path = root / "box.json"
     path.write_text(json.dumps([row]))
-    vs.require_box_green(policy, path, rows, 3)
-    vs.require_box_green({}, None, rows, 3)
+    vs.require_box_green(path, rows, 3)
+    for base in (None, 3, 99):
+        path.write_text(json.dumps([dict(row, **{"from": base})]))
+        refused("box verdict", vs.require_box_green, path, rows, 3)
+    path.write_text(json.dumps([row]))
+    assert not vs.numbered_green(dict(row, stale=True))
     fork = vs.landed_rows(log((1, [], True), (2, [1], True), (3, [1], True)))
-    refused("different history", vs.require_box_green, policy, path, fork, 3)
-    refused("--box-history", vs.require_box_green, policy, None, rows, 3)
-    refused("box verdict", vs.require_box_green, policy, path, rows, 2)
+    refused("different history", vs.require_box_green, path, fork, 3)
+    refused("--box-history", vs.require_box_green, None, rows, 3)
+    refused("box verdict", vs.require_box_green, path, rows, 2)
     path.write_text(json.dumps([row, dict(row, ok=False, exit=1)]))
-    refused("box verdict", vs.require_box_green, policy, path, rows, 3)
+    refused("box verdict", vs.require_box_green, path, rows, 3)
+
+
+def box_row(rows, n):
+    # A synthetic worker verdict for selection tests on a linear fixture.
+    return dict(schema=2, at=n, checked_at=n, heads=[n], ok=True, exit=0,
+                context=vs.context(vs.ancestry(rows, n)), meaning_exact=True,
+                statements_changed=[], spec_defs_changed=[], approved_changed=[],
+                meaning_changed=[], **{"from": rows[n]["deps"][0]})
 
 
 class Store:
@@ -171,12 +184,14 @@ class Store:
         # discovery of where the utilities really are. Use the tool's OWN search path so
         # the two cannot drift: it still puts the FHS directories first, so on an FHS host
         # this is byte-for-byte the old value.
-        self.env = dict(HOME=str(root), PATH=vs.default_search_path(), MOCHI_CACHE=str(root / "cache"), MOCHI_DISK_FLOOR="0",
+        self.env = dict(HOME=str(root), PATH=vs.default_search_path() + os.pathsep + str(Path(sys.executable).parent), MOCHI_CACHE=str(root / "cache"), MOCHI_DISK_FLOOR="0",
                         MOCHI_AUTO_UPGRADE="0", LEAN_NUM_THREADS="2", NO_PROXY="*")
-        (root / "src").mkdir()
-        (root / "src/tracked").write_text("good\n")
-        self.cli("init")
-        self.cli("snapshot", "--agent", "fixture", "src")
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "tracked").write_text("good\n")
+            self.env.update(genesis(mochi, mochi.with_name("mochid"), root, tmp))
+
+        self.box = root / "box.json"
+        self.box.write_text("[]")
 
     def run(self, args, code):
         result = subprocess.run([str(a) for a in args], cwd=self.root, env=self.env, capture_output=True,
@@ -189,7 +204,7 @@ class Store:
 
     def tool(self, command, target, policy, *extra, code=0):
         return self.run([sys.executable, TOOL, command, target, "--policy", policy, "--evidence", self.evidence,
-                         "--mochi", self.mochi, *extra], code)
+                         "--mochi", self.mochi, "--box-history", self.box, *extra], code)
 
     def rows(self):
         return vs.landed_rows(self.cli("log", "--json"))
@@ -198,7 +213,10 @@ class Store:
         self.cli("workspace", "new", name, "--base", base)
         (self.root / "ws" / name / path).write_text(text)
         self.cli("land", "--intent", f"write {path}", name)
-        return max(self.rows())
+        rows = self.rows()
+        n = max(rows)
+        self.box.write_text(json.dumps(json.loads(self.box.read_text()) + [box_row(rows, n)]))
+        return n
 
     def bytes(self):
         return [hashlib.sha256((self.root / ".mochi" / f).read_bytes()).hexdigest() for f in ("objects", "log")]
@@ -210,12 +228,13 @@ class Store:
 def integration(root, mochi):
     s = Store(root, mochi)
     policy = write_policy(root / "policy.json", "grep -q good tracked", "test -f tracked")
-    first = max(s.rows())
+    s.tool("check", 1, policy, code=4)
+    first = s.edit("initial", "head", "tracked", "good first\n")
     before = s.bytes()
     record = json.loads(s.tool("check", first, policy).stdout)
     assert record["status"] == "passed" and len(record["checks"]) == 2
     assert all(c["peak_rss_bytes"] > 0 and c["elapsed_ms"] >= 0 for c in record["checks"])
-    assert s.bytes() == before and s.workspaces() == [], "a check must land nothing and leave no workspace"
+    assert s.bytes() == before and s.workspaces() == ["initial"], "a check must land nothing and leave no workspace"
 
     # A red head: selection stays behind while --base head still moves.
     red = s.edit("breaks", "head", "tracked", "bad\n")
@@ -224,7 +243,7 @@ def integration(root, mochi):
     chosen = json.loads(s.tool("select", "safe", policy).stdout)
     assert (chosen["selected"], chosen["heads"], chosen["behind"]) == (first, [red], 1), chosen
     assert [r["at"] for r in chosen["rejected"]] == [red]
-    assert (root / "ws/safe/tracked").read_text() == "good\n"
+    assert (root / "ws/safe/tracked").read_text() == "good first\n"
     assert (root / "ws/safe/.mochi/base").read_text().split() == [str(first)]
     assert s.bytes() == before, "selection must not publish"
     s.cli("workspace", "new", "ordinary", "--base", "head")
@@ -258,22 +277,19 @@ def integration(root, mochi):
     assert "modified tracked" in s.tool("check", fixed, cheat, code=4).stderr
     assert "did not complete" in s.tool("select", "none", cheat, code=4).stderr
 
-    # On a fork, the later branch is partial; the merge that joins them is not.
-    left = s.edit("left", fixed, "left", "l\n")
-    right = s.edit("right", fixed, "right", "r\n")
+    # A stale edit cannot manufacture another selectable revision.
+    left = s.edit("left", fixed, "tracked", "good left\n")
     s.tool("check", left, policy)
-    assert "does not contain every change" in s.tool("check", right, policy, code=4).stderr
-    forged = dict(json.loads((s.evidence / f"{left}.json").read_text()), at=right)
-    vs.write_record(s.evidence, right, forged)
-    chosen = json.loads(s.tool("select", "forked", policy).stdout)
-    assert chosen["selected"] == left and "partial" in chosen["rejected"][0]["reason"], chosen
-    assert chosen["heads"] == [left, right]
-    s.cli("workspace", "new", "join", "--base", "head")
-    joined = max(s.rows())
-    s.tool("check", joined, policy)
-    chosen = json.loads(s.tool("select", "joined", policy).stdout)
-    assert (chosen["selected"], chosen["behind"]) == (joined, 0), chosen
-    assert (root / "ws/joined/left").exists() and (root / "ws/joined/right").exists()
+    s.cli("workspace", "new", "stale", "--base", fixed)
+    (root / "ws/stale/tracked").write_text("other\n")
+    before = s.bytes()
+    refused_edit = subprocess.run([mochi, "land", "--agent", "fixture", "--intent", "stale", "stale"],
+                                  cwd=root, env=s.env, capture_output=True, timeout=120)
+    assert refused_edit.returncode and s.bytes() == before
+    assert (root / "ws/stale/tracked").read_text() == "other\n"
+    chosen = json.loads(s.tool("select", "current", policy).stdout)
+    assert (chosen["selected"], chosen["heads"], chosen["behind"]) == (left, [left], 0), chosen
+    assert (root / "ws/current/tracked").read_text() == "good left\n"
 
 
 def main():
@@ -291,7 +307,7 @@ def main():
     if opts.unit:
         return
     with tempfile.TemporaryDirectory(prefix="validated-store-") as temp:
-        integration(Path(temp).resolve(), opts.mochi.resolve(strict=True))
+        integration(Path(temp).resolve() / "store", opts.mochi.resolve(strict=True))
     print("PASS: real CLI cases")
 
 

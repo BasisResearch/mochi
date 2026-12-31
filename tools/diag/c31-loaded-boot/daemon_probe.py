@@ -10,7 +10,7 @@ if a.warm_flags is not None:shutil.copyfile(a.warm_flags,store/'.mochi-flags')
 with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
 url=f'http://127.0.0.1:{port}';env=dict(os.environ,LEAN_NUM_THREADS='6',MOCHI_DISK_FLOOR='1G',MOCHI_TEST_EXPORT='0')
 for k in ['MOCHI_REMOTE','MOCHI_TOKEN','MOCHID_FOOTPRINT','MOCHI_FOOTPRINT','MOCHI_AUTO_UPGRADE','MOCHID_FLAGS']:env.pop(k,None)
-args=[str(binary),'serve','--no-mapped','--hot','--plan-pool','1','--port',str(port)]
+args=[str(binary),'serve','--no-mapped','--plan-pool','1','--port',str(port)]
 if a.boot_rows_max is not None:args += ['--boot-rows-max',str(a.boot_rows_max)]
 result={'binary':str(binary),'sha256':digest(binary),'source':source,'args':args,'phases':{}};phase=['boot'];start=time.monotonic();stop=threading.Event()
 log=(out/'daemon.log').open('wb');d=subprocess.Popen(args,cwd=store,env=env,stdout=log,stderr=log,start_new_session=True)

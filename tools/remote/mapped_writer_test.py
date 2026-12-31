@@ -17,6 +17,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
+
 
 BIN = Path(__file__).resolve().parents[2] / "spec/.lake/build/bin"
 
@@ -59,22 +62,21 @@ def files(root):
 
 
 class Fixture:
-    def __init__(self, root, client, server):
+    def __init__(self, root, client, server, rows=24576):
         self.root, self.client, self.server = root, client, server
         self.env = dict(PATH=os.environ["PATH"], LC_ALL="C", NO_PROXY="*", no_proxy="*",
                         CURL_HOME=str(root), XDG_CONFIG_HOME=str(root))
         self.env.update(HOME=str(root), MOCHI_TYPED_RESOLVE="0", MOCHI_DISK_FLOOR="0",
                         MOCHI_AUTO_UPGRADE="0", MOCHI_NO_MIRROR="1",
-                        MOCHI_RESOLVE_RETRY="0", LEAN_NUM_THREADS="2")
+                        LEAN_NUM_THREADS="2")
         self.store, self.work, source = (root / k for k in ("store", "work", "seed"))
         for path in (self.store, self.work, source):
             path.mkdir()
         (source / "head.txt").write_text("first\n")
         # Leave enough child work to catch the fork even on a fast host.
-        (source / "rows.txt").write_text("".join(f"line {i}\n" for i in range(24576)))
-        for args in (["init"], ["snapshot", "--agent", "seed", str(source)]):
-            subprocess.run([client, *args], cwd=self.store, env=self.env, check=True,
-                           capture_output=True, timeout=15)
+        (source / "rows.txt").write_text("".join(f"line {i}\n" for i in range(rows)))
+        self.env['ELAN_HOME'] = os.environ.get('ELAN_HOME', str(Path.home() / '.elan'))
+        self.env.update(genesis(client, server, self.store, source))
         self.logs = []
 
     def disk(self):
@@ -87,7 +89,7 @@ class Fixture:
         return self.logs[-1].read_text(errors="replace")
 
     @contextmanager
-    def serve(self, lands=2, cap_ms=10000, mapped=True):
+    def serve(self, lands=2, cap_ms=10000):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
@@ -95,7 +97,7 @@ class Fixture:
         self.logs.append(self.root / f"server-{len(self.logs)}.log")
         with self.logs[-1].open("wb") as log:
             self.proc = subprocess.Popen(
-                [self.server, "serve", "--footprint" if mapped else "--no-mapped", "--hot", "--port", str(port),
+                [self.server, "serve", "--port", str(port),
                  "--plan-pool", "1", "--lands", str(lands), "--land-hard-ms", str(cap_ms)],
                 cwd=self.store, env=self.env, stdout=log, stderr=subprocess.STDOUT,
                 start_new_session=True)
@@ -104,7 +106,7 @@ class Fixture:
                 check(self.proc.poll() is None, "daemon exited during boot")
                 return f"ready on 127.0.0.1:{port}" in self.log()
             wait_for(ready, 15, "daemon")
-            check(("(footprint;" in self.log()) == mapped, "wrong serving mode")
+            check("(footprint;" in self.log(), "wrong serving mode")
             yield
             check(self.proc.poll() is None, "daemon died")
         except BaseException:
@@ -143,8 +145,8 @@ class Fixture:
         # ASCII and all lengths here fit in one varint.
         conn = http.client.HTTPConnection("127.0.0.1", int(self.url.rsplit(":", 1)[1]), timeout=2)
         try:
-            cmd = b"\x04\x00\x08\x04pool\x00"
-            inp = b"\x00\x01" + b"1" + bytes(8)
+            cmd = b"\x05\x00\x08\x04pool\x00"
+            inp = b"\x00\x01" + b"1" + bytes(5)
             conn.request("POST", "/api/v1", body=cmd + inp)
             res = conn.getresponse()
             body = res.read()
@@ -341,8 +343,8 @@ def replacement(f, name, publisher, text, mode):
         row = f.outcome(name, "refused:" + mode if failure else "answered")
         check(int(row["replan_ms"]) > 0 and row["durable"] == "0", row)
         attempts = [dict(x.split("=", 1) for x in l.split() if "=" in x)
-                    for l in f.log().splitlines() if "mapped-refresh attempt=" in l
-                    and l.split("request_id=")[-1] == row["id"]]
+                    for l in f.log().splitlines() if "mapped-refresh attempt=" in l]
+        attempts = [r for r in attempts if r["request_id"] == row["id"]]
         check([r["attempt"] for r in attempts] == ["1", "2"] and
               int(attempts[0]["gen"]) < int(attempts[1]["gen"]), attempts)
         if mode == "time":

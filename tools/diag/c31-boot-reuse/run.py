@@ -18,7 +18,7 @@ def digest(p):
  with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 result={'binary':str(binary),'sha256':digest(binary),'mode':'loaded' if a.loaded else 'mapped','store_sha256':{n:digest(store/'.mochi'/n) for n in ['objects','log']},'phases':[],'queries':{}}
 with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
-args=[str(binary),'serve','--port',str(port),'--hot','--plan-pool','2','--no-mapped' if a.loaded else '--footprint']
+args=[str(binary),'serve','--port',str(port),'--plan-pool','2','--no-mapped' if a.loaded else '--footprint']
 if a.in_process:args.append('--plan-in-process')
 result['in_process']=a.in_process
 result['ready_timeout_s']=a.ready_timeout

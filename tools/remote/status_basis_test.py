@@ -10,6 +10,10 @@ import subprocess
 import tempfile
 import threading
 import time
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from fuzz.checked_genesis import genesis
 
 
 def main():
@@ -25,7 +29,7 @@ def main():
     checks = 0
     with tempfile.TemporaryDirectory(prefix='mochi-status-basis-') as tmp:
         root = Path(tmp)
-        for mode in ('loaded', 'mapped'):
+        for mode in ('serve',):
             base = root/mode
             store, source, client = [base/n for n in ('store', 'source', 'client')]
             for d in (store, source, client):
@@ -39,16 +43,15 @@ def main():
                 assert result.returncode == expected, (words, result.returncode, result.stdout, result.stderr)
                 return result.returncode, result.stdout, result.stderr
 
-            run(['init'], cwd=store)
-            run(['snapshot', '--agent', 'setup', str(source)], cwd=store)
+            env.update(genesis(cli, server, store, source))
             with socket.socket() as reserve:
                 reserve.bind(('127.0.0.1', 0))
                 port = reserve.getsockname()[1]
             url = f'http://127.0.0.1:{port}'
             logpath = base/'daemon.log'
             with logpath.open('wb') as log:
-                daemon = subprocess.Popen([server, 'serve', '--hot', '--plan-pool', '1',
-                    '--port', str(port), '--footprint' if mode == 'mapped' else '--no-mapped'],
+                daemon = subprocess.Popen([server, 'serve', '--plan-pool', '1',
+                    '--port', str(port)],
                     cwd=store, env=env, stdout=log, stderr=log)
             requests = []
             compact = True
@@ -133,7 +136,7 @@ def main():
                 assert (new/'upstream.txt').read_text() == 'upstream\n'
                 assert (new/'.mochi/base').read_text().strip() == '2'
                 assert saved == {str(f.relative_to(old)): f.read_bytes() for f in old.rglob('*') if f.is_file()}
-                assert full_count == 1 and ('POST', '/api/cli/status') in requests, requests
+                assert full_count == 1 and ('GET', '/api/cli/diff-basis/1') in requests, requests
                 checks += 7
                 forbid_second_full = False
                 # A cache may outlive a request's pinned publication. An
@@ -150,20 +153,23 @@ def main():
                     checks += 1
                 finally:
                     basefile.write_bytes(original_base)
-                # A conflicted numbered base has no canonical single-side
-                # basis. Both transports must retain the original fallback.
+                # A refused sibling retains its original basis and local edit.
                 for who in ('alice', 'bob'):
                     run(['workspace', 'new', who, '--base', '2'], remote=proxyurl)
                     (client/f'ws/{who}/edit.txt').write_text(who+' side\n')
                 run(['land', '--agent', 'alice', 'alice'], remote=proxyurl)
-                run(['land', '--agent', 'bob', 'bob'], remote=proxyurl, expected=3)
-                run(['workspace', 'new', 'conflicted', '--base', 'head'], remote=proxyurl)
+                _, _, refusal = run(['land', '--agent', 'bob', 'bob'], remote=proxyurl, expected=1)
+                assert b'private proposal' in refusal
+                assert (client/'ws/bob/.mochi/base').read_text().strip() == '2'
+                assert (client/'ws/bob/edit.txt').read_text() == 'bob side\n'
+                run(['workspace', 'new', 'current', '--base', 'head'], remote=proxyurl)
+                assert (client/'ws/current/edit.txt').read_text() == 'alice side\n'
                 for json in ([], ['--json']):
                     compact = False
-                    full = run(['workspace', 'status', 'conflicted', *json], remote=proxyurl)
+                    full = run(['workspace', 'status', 'bob', *json], remote=proxyurl)
                     compact = True
-                    reference = run(['workspace', 'status', 'conflicted', *json], remote=proxyurl)
-                    assert full == reference, (mode, 'conflicted', json, full, reference)
+                    reference = run(['workspace', 'status', 'bob', *json], remote=proxyurl)
+                    assert full == reference, (mode, 'bob', json, full, reference)
                     assert b'edit.txt' in full[1]
                     checks += 2
             finally:
@@ -176,7 +182,7 @@ def main():
                 except subprocess.TimeoutExpired:
                     daemon.kill()
                     daemon.wait()
-    print(f'checks {checks}, mismatches 0; loaded/mapped full/compact status and carry')
+    print(f'checks {checks}, mismatches 0; full/compact status and carry')
 
 
 if __name__ == '__main__':
