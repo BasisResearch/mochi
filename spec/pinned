@@ -1,9 +1,9 @@
 # The pin policy for spec/ (Kiran's rule, C27 and after): every written theorem of spec/Mochi and
 # every written definition of spec/Mochi/Spec is pinned. A landing that changes, weakens or deletes
-# one is flagged, before landing by tools/spec_statements.sh and after it by the server
-# (mochi-statement-check; verdicts at https://mochi.kirancodes.me/statements/mochi.json).
-# An exception is an `approve NAME` line here, added only with the lead's agreement, in the same
-# landing as the change it approves.
+# one is refused by the server before it is published; tools/spec_statements.sh makes the same
+# comparison locally. An exception is an `approve NAME` line here, added only with Kiran's approval,
+# in the same landing as the change it approves. A line main already has approves nothing more:
+# approving the same name again takes another line. `approve-meaning NAME FINGERPRINT` likewise.
 
 # C27-R-refresh-refusal-writes (itemsc, 2026-12-14; the lead routed the fix and asked for
 # `refresh_open` to be restated at `refreshActs`). A refused `mochi refresh` had already appended

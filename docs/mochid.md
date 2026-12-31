@@ -380,7 +380,11 @@ revalidates the evidence at commit. Unchanged sources use the equality
 case of the same admission rule. Source text checks apply locally and
 remotely to the submitted files. No workspace setting can disable them.
 
-Changes to pinned statements or meanings need Kiran's approval.
+Changes to pinned statements or meanings need Kiran's approval. It is recorded
+as an `approve NAME` or `approve-meaning NAME FINGERPRINT` line in `spec/pinned`,
+in the landing that makes the change. The check accepts exactly the lines that
+landing adds, so a line main already has approves nothing more. It cannot tell
+who wrote a line: the landing's history shows it. No migration is needed.
 
 ## Validated snapshots
 

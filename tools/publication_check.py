@@ -4,6 +4,7 @@
 Run only on trusted sources or inside a separately provisioned worker sandbox.
 Lake evaluates code from the submitted tree. This process is not a sandbox.
 """
+from collections import Counter
 import hashlib
 import shutil
 import json
@@ -171,15 +172,28 @@ def read_binding(seed, checker):
     return binding
 
 
+def approvals(old, new):
+    """The approval lines NEW adds to OLD, two `pinned` files. Only these count for a change
+    from OLD to NEW: an approval is for the landing that adds it, so a line main already has
+    is spent. Approving the same name again takes another line."""
+    def lines(path):
+        rows = (line.split() for line in path.read_text().splitlines()) if path.is_file() else ()
+        return Counter(" ".join(r) for r in rows if r and r[0] in ("approve", "approve-meaning"))
+    return "".join(line + "\n" for line in sorted((lines(new) - lines(old)).elements()))
+
+
 def require_clean(result):
-    fields = ("statements_changed", "spec_defs_changed", "approved_changed",
-              "meaning_changed", "meaning_approved")
+    """Nothing changed but what `approvals` allowed, which tree-check lists apart."""
     if (result.get("ok") is not True or result.get("meaning_exact") is not True
-            or any(result.get(k) != [] for k in fields)):
-        raise ValueError("statement or meaning changed")
+            or any(result.get(k) != [] for k in ("statements_changed", "spec_defs_changed", "meaning_changed"))
+            or any(type(result.get(k)) is not list for k in ("approved_changed", "meaning_approved"))):
+        raise ValueError("a statement or meaning changed with no approval in this landing")
 
 
 def main():
+    if sys.argv[1:2] == ['--approvals'] and len(sys.argv) == 4:
+        print(approvals(Path(sys.argv[2]), Path(sys.argv[3])), end='')
+        return
     root = Path(os.environ["MOCHI_CHECKER_ROOT"]).resolve()
     facts = root / "spec/.lake/build/bin/leanfacts"
     if sys.argv[1:] == ['--open-store']:
@@ -200,7 +214,9 @@ def main():
         if reference is None:
             raise ValueError("store bound with no policy; migrate it again to check statements")
         a, b = [incremental(x, seed, reference, facts) for x in (old, new)]
-        verdict = subprocess.check_output([facts, 'tree-check', a, b, new/'pinned'], cwd=root)
+        granted = Path(tmp) / 'approvals'
+        granted.write_text(approvals(old/'pinned', new/'pinned'))
+        verdict = subprocess.check_output([facts, 'tree-check', a, b, granted], cwd=root)
         require_clean(json.loads(verdict))
     print("mochi publication checked 1")
 
